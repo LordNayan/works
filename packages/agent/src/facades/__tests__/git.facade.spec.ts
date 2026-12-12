@@ -1889,6 +1889,114 @@ describe('GitFacadeService', () => {
                 }),
             );
         });
+
+        // Prod 2026-12-12 — the data sync clones its data repository shallow.
+        // A shallow checkout must never reach a caller that needs history, so a
+        // shallow and a full call for one directory share an operation only when
+        // the full one is already running.
+        describe('shallow (depth) calls', () => {
+            const mountPlugin = () => {
+                const gitPlugin = createMockGitPlugin('github', 'GitHub');
+                const registered = createRegisteredPlugin(gitPlugin, {
+                    capabilities: [PLUGIN_CAPABILITIES.GIT_PROVIDER],
+                });
+                registry.get.mockReturnValue(registered);
+                registry.getByCapability.mockReturnValue([registered]);
+                const releases: Array<(dir: string) => void> = [];
+                gitPlugin.cloneOrPull = jest.fn().mockImplementation(
+                    () =>
+                        new Promise<string>((resolve) => {
+                            releases.push(resolve);
+                        }),
+                );
+                return { gitPlugin, releases };
+            };
+            const call = (depth?: number) =>
+                service.cloneOrPull(
+                    { owner: 'testuser', repo: 'test-repo', ...(depth ? { depth } : {}) },
+                    { providerId: 'github', token: 'test-token' },
+                );
+            // Let every pending call resolve its plugin and token and reach the
+            // in-flight map (a macrotask turn drains all queued microtasks).
+            const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+            it('forwards depth to the plugin', async () => {
+                const gitPlugin = createMockGitPlugin('github', 'GitHub');
+                const registered = createRegisteredPlugin(gitPlugin, {
+                    capabilities: [PLUGIN_CAPABILITIES.GIT_PROVIDER],
+                });
+                registry.get.mockReturnValue(registered);
+                registry.getByCapability.mockReturnValue([registered]);
+
+                await call(1);
+
+                expect(gitPlugin.cloneOrPull).toHaveBeenCalledWith(
+                    expect.objectContaining({ owner: 'testuser', repo: 'test-repo', depth: 1 }),
+                );
+            });
+
+            it('a shallow call joins a full operation already running', async () => {
+                const { gitPlugin, releases } = mountPlugin();
+
+                const full = call();
+                await settle();
+                const shallow = call(1);
+                await settle();
+                releases[0]('/tmp/repo');
+
+                await expect(Promise.all([full, shallow])).resolves.toEqual([
+                    '/tmp/repo',
+                    '/tmp/repo',
+                ]);
+                expect(gitPlugin.cloneOrPull).toHaveBeenCalledTimes(1);
+                expect((gitPlugin.cloneOrPull as jest.Mock).mock.calls[0][0].depth).toBeUndefined();
+            });
+
+            it('a full call never joins a shallow operation: it runs once that one settles, and later calls join it', async () => {
+                const { gitPlugin, releases } = mountPlugin();
+
+                const shallow = call(1);
+                await settle();
+                const full = call();
+                await settle();
+                // The full operation has not started while the shallow one runs.
+                expect(gitPlugin.cloneOrPull).toHaveBeenCalledTimes(1);
+                const laterShallow = call(1);
+                const laterFull = call();
+                await settle();
+
+                releases[0]('/tmp/repo');
+                await expect(shallow).resolves.toBe('/tmp/repo');
+                await settle();
+                expect(gitPlugin.cloneOrPull).toHaveBeenCalledTimes(2);
+                expect((gitPlugin.cloneOrPull as jest.Mock).mock.calls[1][0].depth).toBeUndefined();
+
+                releases[1]('/tmp/repo');
+                await expect(Promise.all([full, laterShallow, laterFull])).resolves.toEqual([
+                    '/tmp/repo',
+                    '/tmp/repo',
+                    '/tmp/repo',
+                ]);
+                expect(gitPlugin.cloneOrPull).toHaveBeenCalledTimes(2);
+            });
+
+            it('a full call queued behind a failed shallow operation still runs, and the map is cleared after', async () => {
+                const { gitPlugin } = mountPlugin();
+                (gitPlugin.cloneOrPull as jest.Mock)
+                    .mockRejectedValueOnce(new Error('shallow clone failed'))
+                    .mockResolvedValueOnce('/tmp/repo')
+                    .mockResolvedValueOnce('/tmp/repo-again');
+
+                const shallow = call(1);
+                const full = call();
+
+                await expect(shallow).rejects.toThrow('shallow clone failed');
+                await expect(full).resolves.toBe('/tmp/repo');
+                // Settled: a new call starts a new operation.
+                await expect(call(1)).resolves.toBe('/tmp/repo-again');
+                expect(gitPlugin.cloneOrPull).toHaveBeenCalledTimes(3);
+            });
+        });
     });
 
     describe('add', () => {

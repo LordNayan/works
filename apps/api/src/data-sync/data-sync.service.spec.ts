@@ -479,6 +479,95 @@ describe('DataSyncService (EW-628)', () => {
                 );
             });
 
+            // Prod 2026-12-12: the Work whose data repository is the 233 MB
+            // platform monorepo (no data/) passed the raised size gate and
+            // cloned it in full on every poll that landed on a pod without a
+            // checkout; each clone ran the API pod out of memory. The provider
+            // now reports the missing data/ before any clone.
+            it('no data/ at the data-repo HEAD (provider check, no clone): skipped:no-data-dir, HEAD recorded, one warning and one skip row per window, no backoff', async () => {
+                const warnSpy = jest
+                    .spyOn(Logger.prototype, 'warn')
+                    .mockImplementation(() => undefined);
+                const debugSpy = jest
+                    .spyOn(Logger.prototype, 'debug')
+                    .mockImplementation(() => undefined);
+                const cached = new Set<string>();
+                cacheManager.get.mockImplementation(async (key: string) =>
+                    cached.has(key) ? '1' : null,
+                );
+                cacheManager.set.mockImplementation(async (key: string) => {
+                    cached.add(key);
+                });
+                workRepository.findById.mockResolvedValue(generatedWork('work-monorepo'));
+                markdownGenerator.readDataRepoHead.mockResolvedValue({
+                    sha: 'sha-monorepo',
+                    sizeKb: 233_383,
+                });
+                markdownGenerator.syncFromDataRepo.mockResolvedValue({
+                    skipped: 'no-data-dir',
+                    filesChanged: 0,
+                    durationMs: 3,
+                });
+                process.env.DATA_SYNC_MAX_DATA_REPO_SIZE_MB = '300';
+
+                for (const source of ['poll', 'manual'] as const) {
+                    await expect(service.runDataSync('work-monorepo', source)).resolves.toEqual({
+                        status: 'skipped',
+                        reason: 'no-data-dir',
+                    });
+                }
+
+                expect(markdownGenerator.syncFromDataRepo).toHaveBeenCalledWith(
+                    expect.objectContaining({ id: 'work-monorepo' }),
+                    expect.anything(),
+                    { expectedSourceSha: 'sha-monorepo' },
+                );
+                expect(workRepository.update).toHaveBeenCalledWith('work-monorepo', {
+                    lastSyncedDataRepoSha: 'sha-monorepo',
+                    pendingSyncRequestedAt: null,
+                    lastPolledAt: expect.any(Date),
+                });
+                expect(activityLogService.log).toHaveBeenCalledTimes(1);
+                expect(activityLogService.log).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        actionType: ActivityActionType.DATA_SYNC_SKIPPED,
+                        summary: 'Sync skipped: no-data-dir',
+                        details: expect.objectContaining({ reason: 'no-data-dir', source: 'poll' }),
+                    }),
+                );
+                const notCloned = expect.stringContaining(
+                    'the data repository has no data/ directory at sha-monorepo; not cloned',
+                );
+                expect(
+                    warnSpy.mock.calls.filter(([message]) => /not cloned/.test(String(message))),
+                ).toEqual([[notCloned]]);
+                expect(debugSpy).toHaveBeenCalledWith(notCloned);
+                expect(cached.has('data-sync:retry-after:work-monorepo')).toBe(false);
+                warnSpy.mockRestore();
+                debugSpy.mockRestore();
+            });
+
+            it('data repository without data/ found by the clone: the HEAD read before it is recorded too', async () => {
+                cacheManager.get.mockResolvedValue(null);
+                workRepository.findById.mockResolvedValue(generatedWork('work-empty'));
+                markdownGenerator.readDataRepoHead.mockResolvedValue({ sha: 'sha-empty' });
+                markdownGenerator.syncFromDataRepo.mockResolvedValue({
+                    skipped: 'no-data',
+                    filesChanged: 0,
+                    durationMs: 12,
+                });
+
+                await expect(service.runDataSync('work-empty', 'poll')).resolves.toEqual({
+                    status: 'skipped',
+                    reason: 'data-repo-empty',
+                });
+                expect(workRepository.update).toHaveBeenCalledWith('work-empty', {
+                    lastSyncedDataRepoSha: 'sha-empty',
+                    pendingSyncRequestedAt: null,
+                    lastPolledAt: expect.any(Date),
+                });
+            });
+
             // Prod 2026-12-09: a Work whose data repository was the 228 MB Works
             // monorepo OOMKilled the API pod on every poll, because the render
             // clones the data repository inside the process.
@@ -1019,6 +1108,83 @@ describe('DataSyncService (EW-628)', () => {
                 },
             );
 
+            // The HEAD a no-data/ skip records is what stops the next polls: on
+            // whichever pod they run, they end at `no-changes` without asking
+            // the provider again, let alone cloning, until a commit lands.
+            it.each([
+                ['no-data-dir', 'no-data-dir'],
+                ['no-data', 'data-repo-empty'],
+            ] as const)(
+                'skipped as %s: the next poll with the same HEAD stops at no-changes; a new HEAD is checked again',
+                async (renderSkip, reason) => {
+                    cacheManager.get.mockResolvedValue(null);
+                    // The Work row as the database holds it between polls.
+                    const row: Record<string, unknown> = syncedWork('work-no-data', null);
+                    workRepository.findById.mockImplementation(async () => ({ ...row }));
+                    workRepository.update.mockImplementation(
+                        async (_id: string, patch: Record<string, unknown>) => {
+                            Object.assign(row, patch);
+                        },
+                    );
+                    markdownGenerator.readDataRepoHead.mockResolvedValue({ sha: 'sha-1' });
+                    markdownGenerator.syncFromDataRepo.mockResolvedValue({
+                        skipped: renderSkip,
+                        filesChanged: 0,
+                        durationMs: 3,
+                    });
+
+                    await expect(service.runDataSync('work-no-data', 'poll')).resolves.toEqual({
+                        status: 'skipped',
+                        reason,
+                    });
+                    expect(row.lastSyncedDataRepoSha).toBe('sha-1');
+
+                    await expect(service.runDataSync('work-no-data', 'poll')).resolves.toEqual({
+                        status: 'skipped',
+                        reason: 'no-changes',
+                    });
+                    expect(markdownGenerator.syncFromDataRepo).toHaveBeenCalledTimes(1);
+
+                    markdownGenerator.readDataRepoHead.mockResolvedValue({ sha: 'sha-2' });
+                    markdownGenerator.syncFromDataRepo.mockResolvedValue({
+                        ...renderStats,
+                        afterSha: 'sha-2',
+                    });
+                    await expect(
+                        service.runDataSync('work-no-data', 'poll'),
+                    ).resolves.toMatchObject({
+                        status: 'success',
+                    });
+                    expect(markdownGenerator.syncFromDataRepo).toHaveBeenCalledTimes(2);
+                    expect(markdownGenerator.syncFromDataRepo).toHaveBeenLastCalledWith(
+                        expect.anything(),
+                        expect.anything(),
+                        { expectedSourceSha: 'sha-2' },
+                    );
+                    expect(row.lastSyncedDataRepoSha).toBe('sha-2');
+                },
+            );
+
+            it('HEAD unknown (read failed) and no data/: skipped, nothing recorded as synced', async () => {
+                cacheManager.get.mockResolvedValue(null);
+                workRepository.findById.mockResolvedValue(syncedWork('work-flaky', null));
+                markdownGenerator.readDataRepoHead.mockRejectedValue(new Error('502'));
+                markdownGenerator.syncFromDataRepo.mockResolvedValue({
+                    skipped: 'no-data',
+                    filesChanged: 0,
+                    durationMs: 3,
+                });
+
+                await expect(service.runDataSync('work-flaky', 'poll')).resolves.toEqual({
+                    status: 'skipped',
+                    reason: 'data-repo-empty',
+                });
+                expect(workRepository.update).toHaveBeenCalledWith('work-flaky', {
+                    pendingSyncRequestedAt: null,
+                    lastPolledAt: expect.any(Date),
+                });
+            });
+
             describe('announces a moved data repository (sites that build from it)', () => {
                 const announced = () =>
                     eventEmitter.emit.mock.calls.filter(
@@ -1070,6 +1236,28 @@ describe('DataSyncService (EW-628)', () => {
                         reason: 'data-repo-empty',
                     });
                     expect(announced()).toHaveLength(1);
+                });
+
+                it('a data repository the provider reports without data/ (not cloned) is announced too', async () => {
+                    cacheManager.get.mockResolvedValue(null);
+                    workRepository.findById.mockResolvedValue(syncedWork('work-landing'));
+                    markdownGenerator.readDataRepoHead.mockResolvedValue({ sha: 'sha-new' });
+                    markdownGenerator.syncFromDataRepo.mockResolvedValue({
+                        skipped: 'no-data-dir',
+                        filesChanged: 0,
+                        durationMs: 3,
+                    });
+
+                    await expect(service.runDataSync('work-landing', 'poll')).resolves.toEqual({
+                        status: 'skipped',
+                        reason: 'no-data-dir',
+                    });
+                    expect(announced()).toEqual([
+                        [
+                            DataRepositoryChangedEvent.EVENT_NAME,
+                            new DataRepositoryChangedEvent('work-landing', 'sha-new'),
+                        ],
+                    ]);
                 });
 
                 it.each<SyncSource>(['poll', 'webhook'])(

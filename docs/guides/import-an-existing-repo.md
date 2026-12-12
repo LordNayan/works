@@ -200,14 +200,16 @@ When both flags are on, a linked data repository can render into the Work's mark
 
 Every run takes a per-Work lock and passes three gates in order: a retry-backoff gate (short-circuits after a recent failure), a pipeline gate (defers while a full generation run is mid-flight), and the render gate that actually syncs and writes a success row into the activity feed.
 
-| Environment variable              | Default | What it controls                                                                                                                            |
-| --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATA_SYNC_WEBHOOK_ENABLED`       | `false` | Whether the GitHub App `push` handler marks Works as pending.                                                                               |
-| `DATA_SYNC_DISPATCHER_ENABLED`    | `false` | Whether the dispatcher fans out due Works on each tick.                                                                                     |
-| `DATA_SYNC_DEBOUNCE_MS`           | `30000` | Quiet period after a push before the flush runs.                                                                                            |
-| `DATA_SYNC_LOCK_TTL_SECONDS`      | `300`   | Lifetime of the per-Work sync lock.                                                                                                         |
-| `DATA_SYNC_RETRY_BACKOFF_SECONDS` | `300`   | How long a failed Work is held back before the dispatcher retries it.                                                                       |
-| `DATA_SYNC_MAX_DATA_REPO_SIZE_MB` | `50`    | Largest data repository (the git provider's size) a sync clones; a bigger one is skipped as `data-repo-too-large`. `0` turns the check off. |
+The render gate checks before it clones anything. A poll whose data-repo HEAD has not moved since the last sync is skipped as `no-changes`; a data repository bigger than `DATA_SYNC_MAX_DATA_REPO_SIZE_MB` is skipped as `data-repo-too-large`; and one whose HEAD has no `data/` directory (as the git provider reports it) is skipped as `no-data-dir` and that HEAD is recorded, so later polls stop at `no-changes` until a commit lands. Otherwise the data repository is cloned shallow (its latest commit only), since the render reads only its current files.
+
+| Environment variable              | Default | What it controls                                                                                                                                         |
+| --------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATA_SYNC_WEBHOOK_ENABLED`       | `false` | Whether the GitHub App `push` handler marks Works as pending.                                                                                            |
+| `DATA_SYNC_DISPATCHER_ENABLED`    | `false` | Whether the dispatcher fans out due Works on each tick.                                                                                                  |
+| `DATA_SYNC_DEBOUNCE_MS`           | `30000` | Quiet period after a push before the flush runs.                                                                                                         |
+| `DATA_SYNC_LOCK_TTL_SECONDS`      | `300`   | Lease of the per-Work sync lock. A running sync renews it every third of the lease, so it only bounds how long the lock of a crashed pod holds the Work. |
+| `DATA_SYNC_RETRY_BACKOFF_SECONDS` | `300`   | How long a failed Work is held back before the dispatcher retries it.                                                                                    |
+| `DATA_SYNC_MAX_DATA_REPO_SIZE_MB` | `50`    | Largest data repository (the git provider's size) a sync clones; a bigger one is skipped as `data-repo-too-large`. `0` turns the check off.              |
 
 ### Force a sync run
 

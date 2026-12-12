@@ -34,6 +34,11 @@ export type SyncEventSkipReason =
 	/** The data repository has no `data/` directory: no items to render yet. */
 	| 'data-repo-empty'
 	/**
+	 * The git provider reports no `data/` directory at the data repository's
+	 * HEAD: skipped before anything is cloned (no items to render yet).
+	 */
+	| 'no-data-dir'
+	/**
 	 * The data repository is bigger than `DATA_SYNC_MAX_DATA_REPO_SIZE_MB` (the
 	 * provider's reported size): it is not cloned, because the clone runs inside
 	 * the API process.
