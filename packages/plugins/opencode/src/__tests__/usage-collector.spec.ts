@@ -80,6 +80,16 @@ describe('OpenCodeUsageCollector', () => {
 		expect(collect([...COMPLETE_RUN, STEP_1_FINISH])).toMatchObject({ totalTokens: 11800, costUsd: 0.02 });
 	});
 
+	// Upstream writes each event with JSON.stringify (noninteractive.ts:367-371 at v2.5.1), so the `type`
+	// value always appears as the literal "step_start" / "step_finish" the collector pre-filters on. The
+	// filter only looks for `"step_`, so spacing and key order do not matter either.
+	it('counts a step_finish however its JSON is spaced or ordered', () => {
+		const { type, timestamp, sessionID, part } = JSON.parse(STEP_1_FINISH) as Record<string, unknown>;
+		const reordered = JSON.stringify({ part, sessionID, timestamp, type }, null, 1).replace(/\n/g, ' ');
+
+		expect(collect([reordered])).toMatchObject({ totalTokens: 5650, costUsd: 0.0123, partial: false });
+	});
+
 	it('ignores non-step events that mention step_ in their text', () => {
 		const text = JSON.stringify({ type: 'text', part: { text: '"step_finish" is the event name' } });
 		expect(collect([text])).toBeUndefined();

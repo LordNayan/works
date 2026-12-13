@@ -42,9 +42,9 @@ Instead, it resolves the active Ever Works `ai-provider` for the current `{ user
 
 ## Settings
 
-| Setting   | Type   | Scope  | Description                                          |
-| --------- | ------ | ------ | ---------------------------------------------------- |
-| `version` | string | hidden | OpenCode CLI version to install (default: `v1.19.5`) |
+| Setting   | Type   | Scope  | Description                                         |
+| --------- | ------ | ------ | --------------------------------------------------- |
+| `version` | string | hidden | OpenCode CLI version to install (default: `v2.5.1`) |
 
 ## Form Schema
 

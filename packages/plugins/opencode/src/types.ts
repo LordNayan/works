@@ -66,6 +66,11 @@ export const OPENCODE_SERVER_MAJOR = 2;
  * True when `version` (a `v`-prefixed or bare semver tag) is OpenCode v2 or later. Unparseable
  * values count as v1, so the v2-only flag and config key are never sent to a binary that may
  * reject them.
+ *
+ * Later majors (v3+) deliberately keep the v2 treatment: dropping `--standalone` would attach the
+ * run to a shared background service with its own config and key. The pin only moves in a
+ * reviewed change, and that change must re-check `run`'s flags and the config schema against the
+ * new tag's source, as the move to v2.5.1 did.
  */
 export function isOpenCodeV2OrLater(version: string | undefined): boolean {
 	const match = /^v?(\d+)\./u.exec(version ?? '');

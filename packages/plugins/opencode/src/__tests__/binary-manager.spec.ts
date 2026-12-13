@@ -130,5 +130,13 @@ describe('binary-manager', () => {
 		it('rejects a platform the plugin does not support', () => {
 			expect(() => getArchiveName('freebsd-x64')).toThrow(/Unsupported OpenCode binary platform/);
 		});
+
+		// Windows is refused earlier, by detectPlatform (see platform.spec.ts), and the Windows zips hold
+		// `opencode.exe` (packages/cli/script/pack.ts:116 at v2.5.1), not the bare `opencode` the install
+		// expects, so neither Windows asset is mapped even though the release publishes both.
+		it.each(['windows-x64', 'windows-arm64'])('maps no asset for %s', (platform) => {
+			expect(V2_5_1_CLI_ASSETS).toContain(`opencode-${platform}.zip`);
+			expect(() => getArchiveName(platform)).toThrow(/Unsupported OpenCode binary platform/);
+		});
 	});
 });
