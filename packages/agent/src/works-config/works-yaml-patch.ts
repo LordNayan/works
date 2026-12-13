@@ -334,9 +334,17 @@ function setLeaf(text: string, map: YAMLMap, path: readonly string[], value: unk
     if (value === undefined) {
         return deletePair(text, map, pair);
     }
-    if (sameValue(valueAt(text, path), value)) {
-        return text;
-    }
+    return sameValue(valueAt(text, path), value) ? text : replaceLeaf(text, map, pair, path, value);
+}
+
+/** Put `value` in place of an existing pair's different value, in the narrowest way. */
+function replaceLeaf(
+    text: string,
+    map: YAMLMap,
+    pair: Pair,
+    path: readonly string[],
+    value: unknown,
+): string {
     const current = pair.value;
     if (isPlainObject(value) && isMap(current) && !current.flow) {
         return setFields(text, path, value);
