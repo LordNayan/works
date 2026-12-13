@@ -24,10 +24,31 @@ function runCommand(command, args, options = {}) {
 		});
 
 		child.on('error', reject);
-		child.on('exit', (code) => {
+		// `close`, not `exit`: with `--json` the last stdout line is `turn.completed`, and `exit` can fire before it is read.
+		child.on('close', (code) => {
 			resolve({ code, stdout, stderr });
 		});
 	});
+}
+
+/**
+ * The `usage` of the last `turn.completed` event in `codex exec --json` stdout, or null when none was printed. Each
+ * `turn.completed` carries the thread's running total, not the turn's own tokens, so the last one is the run's total
+ * (as in src/utils/usage-collector.ts).
+ */
+function lastTurnUsage(stdout) {
+	let usage = null;
+	for (const line of stdout.split('\n')) {
+		try {
+			const event = JSON.parse(line);
+			if (event?.type === 'turn.completed' && event.usage) {
+				usage = event.usage;
+			}
+		} catch {
+			// not an event line
+		}
+	}
+	return usage;
 }
 
 async function main() {
@@ -40,15 +61,19 @@ async function main() {
 		throw new Error('Codex CLI is not installed or not on PATH.');
 	}
 
-	if (!process.env.OPENAI_API_KEY) {
+	// `codex exec` reads an API key from CODEX_API_KEY only, never OPENAI_API_KEY (rust-v0.177.4:
+	// codex-rs/exec/src/lib.rs:878, codex-rs/login/src/auth/manager.rs:1659-1665). Accept either, as the plugin does.
+	const apiKey = process.env.CODEX_API_KEY || process.env.OPENAI_API_KEY;
+	if (!apiKey && !process.env.CODEX_ACCESS_TOKEN) {
 		try {
 			await readFile(authPath, 'utf-8');
 		} catch {
 			throw new Error(
-				`No OPENAI_API_KEY and no local Codex auth found at ${authPath}. Run \`codex login\` or export OPENAI_API_KEY first.`
+				`No CODEX_API_KEY / OPENAI_API_KEY, no CODEX_ACCESS_TOKEN and no local Codex auth found at ${authPath}. Run \`codex login\` or export CODEX_API_KEY first.`
 			);
 		}
 	}
+	const env = apiKey ? { ...process.env, CODEX_API_KEY: apiKey } : process.env;
 
 	const workspace = await mkdtemp(path.join(tmpdir(), 'codex-smoke-'));
 	try {
@@ -76,11 +101,15 @@ async function main() {
 					? ['--dangerously-bypass-approvals-and-sandbox']
 					: ['--sandbox', 'workspace-write']),
 				'--skip-git-repo-check',
+				// The same flags the plugin passes (src/utils/process-runner.ts `buildExecArgs`).
+				'--ignore-user-config',
+				'--json',
+				'--',
 				prompt
 			],
 			{
 				cwd: workspace,
-				env: process.env
+				env
 			}
 		);
 
@@ -139,6 +168,13 @@ async function main() {
 		console.log('Codex smoke test passed.');
 		console.log(`Workspace: ${workspace}`);
 		console.log(parsed);
+		// What the plugin reports as metrics.tokenUsage (src/utils/usage-collector.ts): input + output.
+		const usage = lastTurnUsage(result.stdout);
+		if (usage) {
+			console.log('Token usage (turn.completed):', usage);
+		} else {
+			console.warn('No turn.completed event in the --json output: the plugin would report partial or no usage.');
+		}
 	} finally {
 		if (!process.env.KEEP_CODEX_SMOKE_WORKSPACE) {
 			await rm(workspace, { recursive: true, force: true });

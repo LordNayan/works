@@ -1208,7 +1208,7 @@ Pipeline plugin that delegates the full generation to OpenAI Codex. Useful when 
 
 See [Codex Plugin](./codex-plugin.md) for setup. Refer to `packages/plugins/codex/src/` for the current settings schema.
 
-Default model: `gpt-6.1-sol`; Codex CLI pinned to `0.166.0` (musl build on Linux). Model defaults as of 2026-11-05 — source: [Codex models](https://learn.chatgpt.com/docs/models). Availability depends on your account/plan/region; the picker accepts a custom model id and keeps existing saved selections. **Default shift (2026-11-05):** configs that never saved a model use the new defaults; saved selections are kept. The default moved from `gpt-5.4` and the CLI pin from `0.120.0`. These values ship with the CLI-agents models refresh, [PR #3087](https://github.com/ever-co/works/pull/3087).
+Default model: `gpt-6.1-sol`; Codex CLI pinned to `0.177.4` (musl build on Linux; was `0.166.0` until 2026-12-13). Runs report token usage from `codex exec --json`, with no cost (Codex prints no price). Model defaults as of 2026-11-05 — source: [Codex models](https://learn.chatgpt.com/docs/models). Availability depends on your account/plan/region; the picker accepts a custom model id and keeps existing saved selections. **Default shift (2026-11-05):** configs that never saved a model use the new defaults; saved selections are kept. The default moved from `gpt-5.4` and the CLI pin from `0.120.0`. These values ship with the CLI-agents models refresh, [PR #3087](https://github.com/ever-co/works/pull/3087).
 
 ### Gemini Generator
 

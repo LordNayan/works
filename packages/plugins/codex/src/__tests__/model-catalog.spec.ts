@@ -66,8 +66,11 @@ describe('codex model catalog (models refresh 2026-11-05)', () => {
 		expect(String(modelField?.description)).toMatch(/custom/i);
 	});
 
-	it('pins the Codex CLI to rust-v0.166.0', () => {
-		expect(DEFAULT_CLI_VERSION).toBe('0.166.0');
+	// Intentional spec change (Ever Works #56 / T-02, 2026-12-13): this case pinned rust-v0.166.0; the pin moved to
+	// rust-v0.177.4, the latest stable release on 2026-12-13. Its bundled catalog
+	// (`codex-rs/models-manager/models.json`) still lists every CURRENT_IDS entry.
+	it('pins the Codex CLI to rust-v0.177.4', () => {
+		expect(DEFAULT_CLI_VERSION).toBe('0.177.4');
 	});
 
 	// Retired ids are still accepted and passed through unchanged; the vendor rejects them at run time.

@@ -60,6 +60,8 @@ The onboarding UI provides a 3-step flow: choose auth mode, configure credential
 | `model`               | string  | global | Model for generation (default: `gpt-6.1-sol`)              |
 | `unsafeBypassSandbox` | boolean | hidden | Bypass Codex sandboxing on incompatible hosts              |
 
+The API key reaches `codex exec` as `CODEX_API_KEY`, the only API-key variable exec reads.
+
 ### Supported Models
 
 Model list as of 2026-11-05 — source: [Codex models](https://learn.chatgpt.com/docs/models) and the
@@ -70,7 +72,7 @@ also accepts a custom model id and keeps existing saved selections.
 | Model id        | Notes                                                                      |
 | --------------- | -------------------------------------------------------------------------- |
 | `gpt-6-astra`   | Flagship                                                                   |
-| `gpt-6.1-sol`   | **Default** (Codex's own default since CLI 0.161.0)                        |
+| `gpt-6.1-sol`   | **Default**                                                                |
 | `gpt-6.1-terra` | Lower cost                                                                 |
 | `gpt-6-luna`    | Cost-sensitive, high volume                                                |
 | `gpt-5.4`       | Legacy: still served by the API, not offered with ChatGPT sign-in any more |
@@ -78,6 +80,9 @@ also accepts a custom model id and keeps existing saved selections.
 All of them have a 1,050,000-token context and 128,000 output tokens. `codex-mini-latest` (retired 2026-02-12) and
 `gpt-5.2-codex` (retired 2026-07-23) are no longer listed. A config that saved one is still accepted and the id is
 passed through unchanged; OpenAI rejects retired ids at run time.
+
+Codex CLI 0.177.4, the pinned version, ranks `gpt-6.3-astra` first in its bundled catalog. It is not in this list;
+enter it as a custom model id to use it.
 
 **Default change (2026-11-05):** the default moved from `gpt-5.4` to `gpt-6.1-sol`. A config that never saved a model
 now runs on `gpt-6.1-sol`; there is no backfill, because Ever Works has no real users yet. Saved models are not
@@ -112,9 +117,20 @@ The plugin automatically downloads and caches the Codex CLI binary:
 - Supports Linux (x64/arm64) and macOS (x64/arm64). On Linux the plugin always downloads the static musl build:
   openai/codex has published no `*-unknown-linux-gnu` assets since 0.128.0, and the musl binary also runs on glibc.
 - Falls back to a system-installed `codex` command if download fails
-- Default CLI version: `0.166.0` ([`rust-v0.166.0`](https://github.com/openai/codex/releases/tag/rust-v0.166.0),
-  latest stable on 2026-10-29; was `0.120.0` before 2026-11-05)
-- Sandboxed runs use `codex exec --sandbox workspace-write`. `--full-auto` was removed from `codex exec` in 0.147.0.
+- Default CLI version: `0.177.4` ([`rust-v0.177.4`](https://github.com/openai/codex/releases/tag/rust-v0.177.4),
+  latest stable on 2026-12-13; was `0.166.0` before 2026-12-13 and `0.120.0` before 2026-11-05)
+- Every run is `codex exec <sandbox flag> --skip-git-repo-check --ignore-user-config --json [--model …] -- <prompt>`
+  (`src/utils/process-runner.ts`, `buildExecArgs`).
+- Sandboxed runs use `--sandbox workspace-write`. `--full-auto` was removed from `codex exec` in 0.147.0, and exec
+  has no `-a` / `--ask-for-approval` flag. **Meaning change in 0.174.0** (openai/codex#63515): exec used to force
+  approvals to `never`; it now does so only with `--dangerously-bypass-approvals-and-sandbox`. A sandboxed run uses
+  the default policy, prints a `WARNING: This thread is configured to ask a human for approval` notice on stderr and
+  rejects every approval request, so a command still never leaves the sandbox.
+- `--ignore-user-config` keeps the host's `$CODEX_HOME/config.toml` (in api-key and access-token modes, the server
+  user's `~/.codex/config.toml`) from changing the approval, reviewer or sandbox policy. Auth still uses
+  `CODEX_HOME`, so device-auth runs are unaffected.
+- `--json` prints one event per stdout line; the plugin logs readable lines and reads token usage from it (see
+  [Token usage](#token-usage)).
 - **Bubblewrap (Linux):** since `rust-v0.129.0` the Linux binary no longer compiles bubblewrap in. Its sandbox runs a
   `bwrap` from `PATH`, or else the bundled `codex-resources/bwrap` next to the executable, and panics with
   "bubblewrap is unavailable" when neither exists. The plugin therefore also downloads the release's
@@ -130,6 +146,25 @@ The plugin automatically downloads and caches the Codex CLI binary:
 - **Sandbox write blocks**: Detected and logged, but **never** retried with sandbox bypass on their own. The detector reads Codex's stdout/stderr, which is model-produced text that injected content (a fetched page, a README) can steer, so it cannot be allowed to escalate a run to `--dangerously-bypass-approvals-and-sandbox`. Bypass happens only when the operator explicitly enables `unsafeBypassSandbox` (then every run starts bypassed). See [Sandbox bypass](#sandbox-bypass).
 - **Structured output recovery**: If Codex completes without writing item files, the plugin attempts a second pass using `--output-schema` and `--output-last-message` to recover structured output.
 - **Masked secrets**: The `getRealSecret` helper filters out UI placeholder values (`••••`) before using credentials.
+- **Error detail**: a failed run is described by its own `turn.failed` (or `error`) event. Exec's routine stderr
+  notices ("Reading additional input from stdin...", printed on every run because stdin is not a terminal, and the
+  human-approval warning) are skipped.
+
+## Token usage
+
+Every run passes `--json`, and the plugin reads the run's tokens from its `turn.completed` event
+(`src/utils/usage-collector.ts`, sources cited there), the same way the OpenCode plugin reports its usage:
+
+- `metrics.tokenUsage.total.totalTokens` = input + output tokens. Cached input tokens are part of the input count and
+  reasoning tokens part of the output count, so neither is added on top.
+- `metrics.custom.usage` holds the breakdown (input, cached input, cache-write input, output, reasoning, turns,
+  sub-agents, `partial`). A code edit reports the same object as `extra.usage`.
+- The generation run and the structured-output recovery run are summed.
+- **No cost**: Codex prints no price, so `metrics.totalCost` / `costUsd` stay unset.
+- **Partial**: a turn that failed, was interrupted or was killed prints no `turn.completed`, so its tokens are
+  unknown; a sub-agent runs on its own thread, whose usage exec does not print. The total is then a lower bound,
+  `partial` is true and the result carries a warning.
+- **No events, no usage**: a run that printed no turn event records no usage at all, not zero.
 
 ## Project Structure
 
@@ -147,7 +182,9 @@ src/
   utils/
     binary-manager.ts      # CLI binary download and caching
     pipeline-helpers.ts    # State management, auth resolution, progress reporting
-    process-runner.ts      # Codex CLI subprocess execution
+    process-runner.ts      # Codex CLI subprocess execution (`codex exec` arguments)
+    exec-events.ts         # `codex exec --json` events: readable log lines, error and last message
+    usage-collector.ts     # Token usage from `turn.completed`
     workspace-manager.ts   # Workspace I/O (create, seed, read, cleanup)
     screenshot-capture.ts  # Screenshot facade integration
     taxonomy-sync.ts       # Merge new categories/tags/brands into _meta files
@@ -205,7 +242,9 @@ For hosts requiring sandbox bypass:
 CODEX_SMOKE_BYPASS_SANDBOX=1 pnpm smoke
 ```
 
-Requires either `OPENAI_API_KEY` in the environment or local Codex auth (`codex login`).
+Requires `CODEX_API_KEY` (or `OPENAI_API_KEY`, which the script passes on as `CODEX_API_KEY`), `CODEX_ACCESS_TOKEN`,
+or local Codex auth (`codex login`). It runs `codex exec` with the plugin's flags and prints the `turn.completed`
+usage, or a warning when the run printed none.
 
 ## Troubleshooting
 

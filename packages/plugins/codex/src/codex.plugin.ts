@@ -63,6 +63,8 @@ import {
 } from './prompt/system-prompt.js';
 import { PROMPT_KEYS } from './prompt-keys.js';
 import { executeCodex, type ExecuteResult } from './utils/process-runner.js';
+import { describeExecLine, readExecOutcome } from './utils/exec-events.js';
+import { partialUsageWarning, sumRunUsage, toUsageMetricsFields, type CodexRunUsage } from './utils/usage-collector.js';
 import { ensureBinary } from './utils/binary-manager.js';
 import { getDeviceAuthStatus, isCodexInstalled, startDeviceAuth, verifyDeviceAuthConnection } from './device-auth.js';
 import {
@@ -126,6 +128,53 @@ const CODEX_SUPPORTED_MODELS: readonly AiModel[] = [
 
 /** Panic text of the Linux sandbox when neither a system nor a bundled bwrap exists (rust-v0.129.0+). */
 const BUBBLEWRAP_UNAVAILABLE = 'bubblewrap is unavailable';
+
+/**
+ * Exec prints this to stderr on every run whose stdin is not a terminal, and the runner's stdin never is
+ * (`codex-rs/exec/src/lib.rs:2816-2819` at rust-v0.177.4, `:2398-2400` at rust-v0.166.0): on its own it says nothing
+ * about why a run failed.
+ */
+const STDIN_NOTICE = 'Reading additional input from stdin';
+
+/**
+ * The stderr notice exec prints when a thread would ask a human for approval, which a sandboxed run always does at
+ * rust-v0.177.4 (`codex-rs/exec/src/approval_warning.rs`): a first `WARNING:` line, then `- To …` hints.
+ */
+const EXEC_APPROVAL_NOTICE =
+	/^(WARNING: This thread is configured to ask a human for approval|- To (review requests|change the thread's saved reviewer|disable approval prompts))/;
+
+/** A stderr line exec prints on routine runs, never the reason a run failed. */
+function isExecNotice(line: string): boolean {
+	return line.includes(STDIN_NOTICE) || EXEC_APPROVAL_NOTICE.test(line);
+}
+
+const INTERACTIVE_INPUT_HINT =
+	'Codex requested interactive input. Your API key may be invalid, missing model/billing access, or you may need to run `codex login`.';
+
+function nonBlankLines(text: string | undefined): string[] {
+	return (text ?? '')
+		.split('\n')
+		.map((line) => line.trim())
+		.filter(Boolean);
+}
+
+/** The last `count` non-blank lines of `text`, joined with ` | `. */
+function lastLines(text: string | undefined, count: number): string {
+	return nonBlankLines(text).slice(-count).join(' | ');
+}
+
+/**
+ * The first stderr line that is not one of exec's routine notices. A run that printed only the stdin notice and never
+ * started a thread most likely could not authenticate, so it gets the interactive-input hint.
+ */
+function stderrErrorDetail(stderr: string | undefined, sawEvents: boolean): string | undefined {
+	const lines = nonBlankLines(stderr);
+	const meaningful = lines.find((line) => !isExecNotice(line));
+	if (meaningful) {
+		return meaningful;
+	}
+	return !sawEvents && lines.some((line) => line.includes(STDIN_NOTICE)) ? INTERACTIVE_INPUT_HINT : undefined;
+}
 
 function buildCodexModel(id: string, name: string, description: string): AiModel {
 	return {
@@ -724,6 +773,8 @@ export class CodexPlugin
 				}
 			});
 
+			// The usage of every `codex exec` run of this job (generation, then the recovery run if one starts).
+			const usageRuns: Array<CodexRunUsage | undefined> = [];
 			let executionResult: ExecuteResult;
 			try {
 				executionResult = await this.runCodexPrompt({
@@ -739,6 +790,7 @@ export class CodexPlugin
 			} finally {
 				taxonomyWatcher.stop();
 			}
+			usageRuns.push(executionResult.usage);
 
 			if (signal.aborted || executionResult.killed) {
 				return this.handleCancel(startTime);
@@ -810,7 +862,8 @@ export class CodexPlugin
 						settings,
 						executionAuthEnv: executionAuthEnv ?? {},
 						onLogEntry,
-						signal
+						signal,
+						usageRuns
 					});
 
 					if (recoveredItems.length > 0) {
@@ -823,22 +876,7 @@ export class CodexPlugin
 					const workspaceOutputs = await describeWorkspaceOutputs(workspacePath);
 					const outputSummary =
 						workspaceOutputs.length > 0 ? workspaceOutputs.join(', ') : 'no visible files created';
-					const stderrExcerpt = executionResult.stderr
-						?.trim()
-						.split('\n')
-						.filter(Boolean)
-						.slice(-2)
-						.join(' | ');
-					const stdoutExcerpt = executionResult.stdout
-						?.trim()
-						.split('\n')
-						.filter(Boolean)
-						.slice(-2)
-						.join(' | ');
-					const cliSummaryParts = [
-						stderrExcerpt ? `stderr: ${stderrExcerpt}` : '',
-						stdoutExcerpt ? `stdout: ${stdoutExcerpt}` : ''
-					].filter(Boolean);
+					const cliSummaryParts = this.describeRunOutput(executionResult);
 					const cliSummary =
 						cliSummaryParts.length > 0 ? ` Codex output excerpt: ${cliSummaryParts.join(' ; ')}.` : '';
 					throw new Error(
@@ -869,7 +907,13 @@ export class CodexPlugin
 
 			reportProgress(onProgress, 6, 100, 'Complete');
 			const duration = Date.now() - startTime;
-			const warnings = [...(generationWarning ? [generationWarning] : []), ...screenshotWarnings];
+			const usage = sumRunUsage(usageRuns);
+			const usageWarning = partialUsageWarning(usage);
+			const warnings = [
+				...(generationWarning ? [generationWarning] : []),
+				...(usageWarning ? [usageWarning] : []),
+				...screenshotWarnings
+			];
 
 			return buildSuccessPipelineResult(
 				{
@@ -880,7 +924,10 @@ export class CodexPlugin
 					collections: metadata.collections || []
 				},
 				{
-					metrics: buildMetrics(startTime, duration, items.length),
+					metrics: {
+						...buildMetrics(startTime, duration, items.length, usage ? { usage } : undefined),
+						...toUsageMetricsFields(usage)
+					},
 					duration,
 					stepsCompleted: this.state?.completedSteps.length ?? 0,
 					totalSteps: STEP_DEFINITIONS.length,
@@ -980,7 +1027,9 @@ export class CodexPlugin
 		signal,
 		onLogEntry,
 		stepId,
-		logPrefix = ''
+		logPrefix = '',
+		outputSchemaPath,
+		outputLastMessagePath
 	}: {
 		readonly workspacePath: string;
 		readonly executionAuthEnv: Record<string, string>;
@@ -991,6 +1040,8 @@ export class CodexPlugin
 		readonly onLogEntry?: PipelineExecutionOptions['onLogEntry'];
 		readonly stepId: CodexStepId;
 		readonly logPrefix?: string;
+		readonly outputSchemaPath?: string;
+		readonly outputLastMessagePath?: string;
 	}): Promise<ExecuteResult> {
 		const { promise, kill } = executeCodex({
 			command: this.codexCommandPath ?? 'codex',
@@ -998,23 +1049,31 @@ export class CodexPlugin
 			env: executionAuthEnv,
 			model,
 			bypassApprovalsAndSandbox,
+			outputSchemaPath,
+			outputLastMessagePath,
 			prompt,
 			signal,
 			onStdoutLine: (line) => {
+				// `--json` prints one event per line; log what it says, not the raw JSON.
+				const entry = describeExecLine(line);
+				if (!entry) {
+					return;
+				}
 				this.emitCodexLog({
 					onLogEntry,
 					stepId,
 					event: 'message',
-					level: 'info',
-					message: `${logPrefix}${line}`
+					level: entry.level,
+					message: `${logPrefix}${entry.message}`
 				});
 			},
 			onStderrLine: (line) => {
+				// Exec prints the stdin and approval notices on every sandboxed run: keep them, but not as warnings.
 				this.emitCodexLog({
 					onLogEntry,
 					stepId,
 					event: 'message',
-					level: 'warn',
+					level: isExecNotice(line) ? 'debug' : 'warn',
 					message: `${logPrefix}${line}`
 				});
 			}
@@ -1034,7 +1093,8 @@ export class CodexPlugin
 		settings,
 		executionAuthEnv,
 		onLogEntry,
-		signal
+		signal,
+		usageRuns
 	}: {
 		readonly work: WorkReference;
 		readonly request: GenerationRequest;
@@ -1044,6 +1104,8 @@ export class CodexPlugin
 		readonly executionAuthEnv: Record<string, string>;
 		readonly onLogEntry?: PipelineExecutionOptions['onLogEntry'];
 		readonly signal: AbortSignal;
+		/** Receives the recovery run's usage, so the job reports the tokens of both runs. */
+		readonly usageRuns?: Array<CodexRunUsage | undefined>;
 	}): Promise<ExistingItems['items']> {
 		const logger = this.context?.logger ?? console;
 		const recoverySchemaPath = path.join(workspacePath, '_meta', RECOVERY_ITEMS_SCHEMA_FILE);
@@ -1059,40 +1121,20 @@ export class CodexPlugin
 			message: 'Codex produced no item files; attempting structured JSON recovery'
 		});
 
-		const recoveryPrompt = this.buildStructuredRecoveryPrompt(work, request, existing);
-		const { promise, kill } = executeCodex({
-			command: this.codexCommandPath ?? 'codex',
-			cwd: workspacePath,
-			env: executionAuthEnv,
+		const recoveryResult = await this.runCodexPrompt({
+			workspacePath,
+			executionAuthEnv,
 			model: typeof settings.model === 'string' ? settings.model : DEFAULT_MODEL,
 			bypassApprovalsAndSandbox: settings.unsafeBypassSandbox === true,
 			outputSchemaPath: recoverySchemaPath,
 			outputLastMessagePath: recoveryOutputPath,
-			prompt: recoveryPrompt,
+			prompt: this.buildStructuredRecoveryPrompt(work, request, existing),
 			signal,
-			onStdoutLine: (line) => {
-				this.emitCodexLog({
-					onLogEntry,
-					stepId: 'collect-results',
-					event: 'message',
-					level: 'info',
-					message: `[recovery] ${line}`
-				});
-			},
-			onStderrLine: (line) => {
-				this.emitCodexLog({
-					onLogEntry,
-					stepId: 'collect-results',
-					event: 'message',
-					level: 'warn',
-					message: `[recovery] ${line}`
-				});
-			}
+			onLogEntry,
+			stepId: 'collect-results',
+			logPrefix: '[recovery] '
 		});
-
-		this.killProcess = kill;
-		const recoveryResult = await promise;
-		this.killProcess = null;
+		usageRuns?.push(recoveryResult.usage);
 
 		if (signal.aborted || recoveryResult.killed || recoveryResult.exitCode !== 0) {
 			return [];
@@ -1165,6 +1207,10 @@ export class CodexPlugin
 		return [result.stderr, result.stdout].filter(Boolean).join('\n').toLowerCase().includes(BUBBLEWRAP_UNAVAILABLE);
 	}
 
+	/**
+	 * Scans the raw output. With `--json` the agent's messages and the commands' output sit inside JSONL string values;
+	 * JSON escapes only quotes, backslashes and control characters, none of which the phrases below contain.
+	 */
 	private detectSandboxWriteBlock(result: ExecuteResult): boolean {
 		const combined = [result.stderr, result.stdout].filter(Boolean).join('\n').toLowerCase();
 
@@ -1333,22 +1379,34 @@ export class CodexPlugin
 		return message.trim().slice(0, LOG_MESSAGE_MAX_LENGTH);
 	}
 
+	/**
+	 * Why a run failed, in one line. With `--json` the run's own error event says it best; after that the first stderr
+	 * line that is not one of exec's routine notices, then the agent's last message.
+	 */
 	private extractErrorDetail(result: ExecuteResult): string {
-		const stderr = result.stderr?.trim();
-		const stdout = result.stdout?.trim();
-		const combined = [stderr, stdout].filter(Boolean).join('\n');
+		const outcome = readExecOutcome(result.stdout ?? '');
+		const detail =
+			outcome.errorMessage ??
+			stderrErrorDetail(result.stderr, outcome.sawEvents) ??
+			(outcome.sawEvents ? outcome.agentMessage : nonBlankLines(result.stdout)[0]);
+		return detail ? detail.slice(0, LOG_MESSAGE_MAX_LENGTH) : `exit code ${result.exitCode}`;
+	}
 
-		if (combined.includes('Reading additional input from stdin')) {
-			return 'Codex requested interactive input. Your API key may be invalid, missing model/billing access, or you may need to run `codex login`.';
+	/** The run's output, for the "no items" error: the stderr tail, then the run's error or its last message. */
+	private describeRunOutput(result: ExecuteResult): string[] {
+		const stderrExcerpt = lastLines(result.stderr, 2);
+		const outcome = readExecOutcome(result.stdout ?? '');
+		const parts = [stderrExcerpt ? `stderr: ${stderrExcerpt}` : ''];
+		if (outcome.sawEvents) {
+			parts.push(outcome.errorMessage ? `error: ${outcome.errorMessage}` : '');
+			parts.push(
+				outcome.agentMessage ? `last message: ${outcome.agentMessage.slice(0, LOG_MESSAGE_MAX_LENGTH)}` : ''
+			);
+		} else {
+			const stdoutExcerpt = lastLines(result.stdout, 2);
+			parts.push(stdoutExcerpt ? `stdout: ${stdoutExcerpt}` : '');
 		}
-
-		if (stderr) {
-			return stderr.split('\n')[0].slice(0, LOG_MESSAGE_MAX_LENGTH);
-		}
-		if (stdout) {
-			return stdout.split('\n')[0].slice(0, LOG_MESSAGE_MAX_LENGTH);
-		}
-		return `exit code ${result.exitCode}`;
+		return parts.filter(Boolean);
 	}
 
 	private async validateApiKey(apiKey: string, model: string): Promise<boolean> {
@@ -1554,8 +1612,8 @@ export class CodexPlugin
 			summary,
 			filesChanged,
 			duration: Date.now() - startTime,
-			error: success ? undefined : result.stderr || `Exit ${result.exitCode}`,
-			extra: { exitCode: result.exitCode }
+			error: success ? undefined : this.extractErrorDetail(result),
+			...codeEditUsageFields(result.usage, result.exitCode)
 		};
 	}
 
@@ -1563,6 +1621,24 @@ export class CodexPlugin
 		this.killProcess?.();
 		this.killProcess = null;
 	}
+}
+
+/**
+ * The run's usage on a code edit: the partial-usage warning and `extra.usage`, as the opencode plugin reports it. No
+ * `costUsd`: Codex prints no price.
+ */
+function codeEditUsageFields(
+	usage: CodexRunUsage | undefined,
+	exitCode: number | null
+): Pick<CodeEditResult, 'warnings' | 'extra'> {
+	if (!usage) {
+		return { extra: { exitCode } };
+	}
+	const warning = partialUsageWarning(usage);
+	return {
+		warnings: warning ? [warning] : undefined,
+		extra: { exitCode, usage }
+	};
 }
 
 export default CodexPlugin;

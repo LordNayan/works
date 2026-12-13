@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PluginContext, PluginSettings } from '@ever-works/plugin';
-
 import { CodexPlugin } from '../codex.plugin.js';
 import * as pipelineHelpers from '../utils/pipeline-helpers.js';
 import * as processRunner from '../utils/process-runner.js';
 import * as workspaceManager from '../utils/workspace-manager.js';
 import * as screenshotCapture from '../utils/screenshot-capture.js';
-import * as binaryManager from '../utils/binary-manager.js';
 import * as taxonomyWatcher from '../utils/taxonomy-watcher.js';
+import {
+	createMockContext,
+	primeSuccessfulRunMocks,
+	TEST_EXISTING,
+	TEST_REQUEST,
+	TEST_WORK
+} from './helpers/codex-plugin-harness.js';
 
 vi.mock('../utils/pipeline-helpers.js', async () => {
 	const actual = await vi.importActual<typeof import('../utils/pipeline-helpers.js')>('../utils/pipeline-helpers.js');
@@ -55,131 +59,17 @@ vi.mock('../utils/taxonomy-watcher.js', () => ({
 	startTaxonomyWatcher: vi.fn(() => ({ stop: vi.fn() }))
 }));
 
-function createMockContext(settingsOverride?: PluginSettings): PluginContext {
-	return {
-		pluginId: 'codex',
-		logger: {
-			log: vi.fn(),
-			error: vi.fn(),
-			warn: vi.fn(),
-			debug: vi.fn()
-		},
-		cache: {
-			get: vi.fn(),
-			set: vi.fn(),
-			delete: vi.fn(),
-			has: vi.fn(),
-			clear: vi.fn()
-		},
-		http: {
-			get: vi.fn(),
-			post: vi.fn(),
-			put: vi.fn(),
-			patch: vi.fn(),
-			delete: vi.fn()
-		},
-		env: {
-			nodeEnv: 'test',
-			isDevelopment: false,
-			isProduction: false,
-			isTest: true
-		},
-		envVars: {
-			get: vi.fn(),
-			has: vi.fn(),
-			getRequired: vi.fn()
-		},
-		services: {},
-		getSettings: vi.fn().mockResolvedValue(
-			settingsOverride ?? {
-				apiKey: 'sk-test',
-				model: 'codex-mini-latest'
-			}
-		),
-		getResolvedSettings: vi.fn(),
-		updateSettings: vi.fn(),
-		onEvent: vi.fn().mockReturnValue({ unsubscribe: vi.fn() }),
-		emitEvent: vi.fn(),
-		registerCustomCapability: vi.fn(),
-		getCustomCapability: vi.fn(),
-		hasCustomCapability: vi.fn(),
-		listCustomCapabilities: vi.fn()
-	} as unknown as PluginContext;
-}
-
 describe('CodexPlugin', () => {
 	let plugin: CodexPlugin;
 
-	const work = {
-		id: 'dir1',
-		name: 'Test Work',
-		slug: 'test-work',
-		description: 'A test work',
-		user: { id: 'user1' }
-	};
-
-	const request = {
-		prompt: 'Generate items for testing tools',
-		name: 'Testing Tools'
-	};
-
-	const existing = {
-		items: [],
-		categories: [],
-		tags: []
-	};
+	const work = TEST_WORK;
+	const request = TEST_REQUEST;
+	const existing = TEST_EXISTING;
 
 	beforeEach(() => {
 		plugin = new CodexPlugin();
 		vi.clearAllMocks();
-
-		vi.mocked(pipelineHelpers.resolveSettings).mockResolvedValue({
-			apiKey: 'sk-test',
-			model: 'codex-mini-latest'
-		});
-		vi.mocked(pipelineHelpers.resolveExecutionAuth).mockResolvedValue({
-			mode: 'api-key',
-			env: { OPENAI_API_KEY: 'sk-test' }
-		});
-		vi.mocked(pipelineHelpers.hasDeviceCodexAuth).mockResolvedValue(false);
-		vi.mocked(binaryManager.ensureBinary).mockResolvedValue('/tmp/codex-generator/bin/codex');
-
-		vi.mocked(workspaceManager.createWorkspace).mockResolvedValue('/tmp/codex-generator/user1/dir1');
-		vi.mocked(workspaceManager.seedExistingItems).mockResolvedValue(undefined);
-		vi.mocked(workspaceManager.seedMetadata).mockResolvedValue(undefined);
-		vi.mocked(workspaceManager.readGeneratedItems).mockResolvedValue([
-			{
-				name: 'Test Item',
-				description: 'A test item',
-				source_url: 'https://example.com',
-				category: 'Testing',
-				tags: ['test']
-			}
-		]);
-		vi.mocked(workspaceManager.collectMetadataFromItems).mockReturnValue({
-			categories: [{ id: 'testing', name: 'Testing' }],
-			tags: [{ id: 'test', name: 'test' }],
-			brands: [],
-			collections: []
-		});
-		vi.mocked(workspaceManager.writeGeneratedItems).mockResolvedValue(undefined);
-		vi.mocked(workspaceManager.cleanupWorkspace).mockResolvedValue(undefined);
-
-		vi.mocked(processRunner.executeCodex).mockReturnValue({
-			promise: Promise.resolve({
-				stdout: 'Done',
-				stderr: '',
-				exitCode: 0,
-				killed: false,
-				duration: 5000
-			}),
-			kill: vi.fn()
-		});
-
-		vi.mocked(screenshotCapture.captureScreenshots).mockResolvedValue({
-			status: 'completed',
-			errors: []
-		});
+		primeSuccessfulRunMocks();
 	});
 
 	afterEach(async () => {

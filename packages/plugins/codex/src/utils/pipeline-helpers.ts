@@ -73,6 +73,18 @@ export function getCodexAccessToken(settings: PluginSettings): string | undefine
 	return getUsableSecret(settings.accessToken);
 }
 
+/**
+ * The environment that hands an OpenAI API key to `codex exec`. Exec reads the key from
+ * `CODEX_API_KEY` only (openai/codex rust-v0.177.4: `codex-rs/exec/src/lib.rs:878` sets
+ * `enable_codex_api_key_env: true`, and `codex-rs/login/src/auth/manager.rs:1659-1665` returns
+ * `read_codex_api_key_from_env()` ahead of every other credential). `OPENAI_API_KEY` is read
+ * nowhere on that path, so a key passed under that name left exec without credentials
+ * (the same at rust-v0.166.0, the previous pin).
+ */
+function apiKeyEnv(apiKey: string): Record<string, string> {
+	return { CODEX_API_KEY: apiKey };
+}
+
 export async function resolveExecutionAuth(settings: PluginSettings): Promise<ResolvedExecutionAuth | null> {
 	const authMode = typeof settings.authMode === 'string' ? settings.authMode : undefined;
 	const apiKey = getUsableSecret(settings.apiKey);
@@ -87,7 +99,7 @@ export async function resolveExecutionAuth(settings: PluginSettings): Promise<Re
 	// the surprise worth preventing. So `api-key` may degrade to a subscription
 	// credential, but no mode ever degrades into `api-key`.
 	if (authMode === 'api-key' && apiKey) {
-		return { mode: 'api-key', env: { OPENAI_API_KEY: apiKey } };
+		return { mode: 'api-key', env: apiKeyEnv(apiKey) };
 	}
 
 	if (authMode === 'access-token') {
@@ -108,10 +120,7 @@ export async function resolveExecutionAuth(settings: PluginSettings): Promise<Re
 	}
 
 	if (apiKey) {
-		return {
-			mode: 'api-key',
-			env: { OPENAI_API_KEY: apiKey }
-		};
+		return { mode: 'api-key', env: apiKeyEnv(apiKey) };
 	}
 
 	if (accessToken) {

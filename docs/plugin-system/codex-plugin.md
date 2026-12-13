@@ -42,15 +42,20 @@ Model list as of 2026-11-05 — source: [Codex models](https://learn.chatgpt.com
 | Model id        | Notes                                                                      |
 | --------------- | -------------------------------------------------------------------------- |
 | `gpt-6-astra`   | Flagship                                                                   |
-| `gpt-6.1-sol`   | **Default** (Codex's own default since CLI 0.161.0)                        |
+| `gpt-6.1-sol`   | **Default**                                                                |
 | `gpt-6.1-terra` | Lower cost                                                                 |
 | `gpt-6-luna`    | Cost-sensitive, high volume                                                |
 | `gpt-5.4`       | Legacy: still served by the API, not offered with ChatGPT sign-in any more |
 
+Codex CLI 0.177.4, the pinned version, ranks `gpt-6.3-astra` first in its bundled catalog. It is not in this list; enter it as a custom model id to use it.
+
 `codex-mini-latest` (retired 2026-02-12) and `gpt-5.2-codex` (retired 2026-07-23) are no longer listed; a config that saved one keeps it as a custom id.
 
-- **CLI version:** the plugin pins Codex CLI `0.166.0` ([`rust-v0.166.0`](https://github.com/openai/codex/releases/tag/rust-v0.166.0), latest stable on 2026-10-29; was `0.120.0`). On Linux it always downloads the static musl build, because openai/codex has published no `*-unknown-linux-gnu` assets since 0.128.0.
-- **Sandbox:** sandboxed runs use `codex exec --sandbox workspace-write`; `--full-auto` was removed from `codex exec` in 0.147.0.
+- **CLI version:** the plugin pins Codex CLI `0.177.4` ([`rust-v0.177.4`](https://github.com/openai/codex/releases/tag/rust-v0.177.4), latest stable on 2026-12-13; was `0.166.0`, and `0.120.0` before 2026-11-05). On Linux it always downloads the static musl build, because openai/codex has published no `*-unknown-linux-gnu` assets since 0.128.0.
+- **Sandbox:** sandboxed runs use `codex exec --sandbox workspace-write`; `--full-auto` was removed from `codex exec` in 0.147.0. Since 0.174.0 (openai/codex#63515) exec forces approvals to `never` only with `--dangerously-bypass-approvals-and-sandbox`; a sandboxed run rejects every approval request instead, so commands still never leave the sandbox.
+- **Host config:** every run passes `--ignore-user-config`, so the host's `$CODEX_HOME/config.toml` cannot change the approval, reviewer or sandbox policy (auth still uses `CODEX_HOME`).
+- **API key:** the key is handed to `codex exec` as `CODEX_API_KEY`, the only API-key variable exec reads.
+- **Token usage:** every run passes `--json`; the run's `turn.completed` tokens are reported as `metrics.tokenUsage.total.totalTokens` (input + output) with the breakdown in `metrics.custom.usage` (a code edit: `extra.usage`). Codex prints no price, so no cost is reported. A failed, interrupted or killed turn, or a run that spawned sub-agents, is reported as a partial lower bound with a warning; a run with no events records no usage.
 
 **Default shift (2026-11-05):** configs that never saved a model use the new defaults; saved selections are kept. The default moved from `gpt-5.4` to `gpt-6.1-sol`.
 
