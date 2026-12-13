@@ -721,7 +721,8 @@ export const APP_ROLLOUT_MIN_S = 300;
 export const APP_ROLLOUT_MAX_S = 2_400;
 export const APP_ROLLOUT_POLL_S = 5;
 export const APP_ROLLOUT_RESTARTS_FAIL = 3;
-export const APP_ROLLOUT_STUCK_POD_S = 180; // ImagePullBackOff / CreateContainerConfigError
+export const APP_ROLLOUT_STUCK_POD_S = 180; // a refused pull / CreateContainerConfigError
+export const APP_ROLLOUT_IMAGE_PULL_S = 900; // a pull still being retried; the deadline's pull allowance
 export const APP_WORKER_STABLE_S = 30;
 export const APP_SMOKE_IN_CLUSTER_WINDOW_S = 120;
 export const APP_SMOKE_RETRY_S = 10;
@@ -768,7 +769,10 @@ export const APP_PREVIEW_IDLE_H = 72;
 
 Component deadline = `clamp(startup.period × startup.failureThreshold + readiness.period ×
 readiness.failureThreshold + 120, 300, 2400)` seconds (web default with the renderer's startup default:
-`10×60 + 10×3 + 120 = 750`).
+`10×60 + 10×3 + 120 = 750`). **Added (2026-12-13):** the deadline measures the app starting, not its image
+arriving. While a pod of the rollout is seen waiting for its image, that time is added to the component's
+deadline, up to `APP_ROLLOUT_IMAGE_PULL_S` (§5.4). The rendered `progressDeadlineSeconds` stays the formula's
+value.
 
 ### 5.4 Rollout predicate and failure classifier — `app-rollout.ts` _(new)_
 
@@ -777,11 +781,32 @@ Component rolled out ⇔ `metadata.generation ≤ status.observedGeneration` **a
 the newest has ready pods, and — for workers without probes — each new pod has `restartCount = 0` for 30 s.
 Early failure from pod status: any container `restartCount ≥ 3` since the Deployment started
 (`crash_loop`, with `lastState.terminated.exitCode` and `reason`), `waiting.reason ∈ {ImagePullBackOff,
-ErrImagePull, CreateContainerConfigError, CreateContainerError, InvalidImageName}` for ≥ 180 s, `OOMKilled`
+ErrImagePull, CreateContainerConfigError, CreateContainerError, InvalidImageName}` for ≥ 180 s (≥ 900 s for a
+pull that is still being retried — see "image pulls" below), `OOMKilled`
 counted as a restart and reported (`oom_killed`), `ProgressDeadlineExceeded` condition (`rollout_timeout`).
 **Added (APW06-G07):** a Deployment whose templates are unchanged is rolled out as soon as the predicate holds
 (generation unchanged, no new ReplicaSet). The worker 30 s stability check and `crash_loop` apply only to pods
 created after the Deployment started; restart counts are measured from that moment.
+
+**Added (2026-12-13) — image pulls.** The first Gauzy deploy on the managed tier failed twice on images of about
+3 GB: one pull error ("network is unreachable") left the container in `ImagePullBackOff` while the kubelet's retry
+downloaded, and the 180 s rule failed the Deployment 2 min 44 s before the image arrived; then a `worker` without
+probes (300 s deadline) was still in `ContainerCreating` at 300 s and its healthy `api` and `web` were removed
+with it. Two rules follow, both bounded by `APP_ROLLOUT_IMAGE_PULL_S` (900 s):
+
+- **Which pull failures are final.** `ErrImagePull` / `ImagePullBackOff` keep the 180 s window only when the pull
+  error is a registry refusal (`not found`, `manifest unknown`, `unauthorized`, `denied`, `forbidden`,
+  `no match for platform`, `invalid reference`). Any other pull error, and a back-off whose cause was never
+  seen, gets 900 s.
+  The error text is read from the waiting message (`ErrImagePull` always carries it; `ImagePullBackOff` does from
+  Kubernetes 1.32) and from the deployer's own record of the last `ErrImagePull` it saw for that container.
+  `InvalidImageName`, `CreateContainerConfigError` and `CreateContainerError` are unchanged. The same rule applies
+  to a Job's pod.
+- **What the component deadline counts.** `app-deployer.ts` adds the time a pod of the current rollout is seen in
+  `ContainerCreating`, `ErrImagePull` or `ImagePullBackOff` to that component's deadline, up to 900 s. Pod status
+  cannot tell a first pull from the pod's volumes being set up (both are `ContainerCreating`), which is why the
+  allowance is capped. Once an allowance is granted the Deployment's own `ProgressDeadlineExceeded` condition is
+  no longer the verdict (the rendered `progressDeadlineSeconds` has no allowance in it); the deployer's clock is.
 
 ### 5.5 Phase machine and rollback — `app-deployer.ts` _(new)_
 
@@ -801,6 +826,15 @@ capture empty (first Deployment) → 'failed'; if policy.scaleFailedFirstDeployT
 platform (`AppPublicSmokeService`, redirects never followed): DNS lookup of the host ≠ ingress address → `dns_not_pointing`; TLS
 handshake/name failure → `tls_not_ready`; connect timeout → `unreachable`; response mismatch while the same check
 passed in-cluster → `check_failed` (health-relevant). Only in-cluster failures and publish failures roll back.
+**Added (2026-12-13):** the ingress address the DNS rule compares with is the one `publish` read off the Ingress;
+`app-deployer.ts` passes it to `hooks.verifyPublic` as `ingressAddress`, and §5.6 hands its IP to
+`AppPublicSmokeService` (it was never passed, so every public check was refused and each first Deployment waited
+out the 600 s window). A run that has no address to compare with is reported after one attempt, not retried for
+the window: nothing in that answer can change between attempts. On `ever-works-apps` (`tls: 'edge'`, §8.3) the
+host resolves to the tier's edge and never to the Ingress address, so §5.6 marks the run `servedThroughEdge`: the
+checks are not dialled, each is reported `dns_not_pointing` at once with a message that says so, and the
+in-cluster checks remain the verdict. Dialling an edge-fronted host without the DNS comparison is not decided
+here.
 
 ### 5.6 `app-deploy` job — `packages/agent/src/app-runtime/app-deploy.orchestrator.ts` _(new)_
 

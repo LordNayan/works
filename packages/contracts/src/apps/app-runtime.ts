@@ -649,6 +649,15 @@ export const APP_ROLLOUT_RESTARTS_FAIL = 3;
 export const APP_ROLLOUT_STUCK_POD_S = 180;
 
 /**
+ * How long a container may wait for its image — FR-27 (spec.md:386-389), plan §5.4 ("image pulls"). It is
+ * the window of an `ErrImagePull` / `ImagePullBackOff` whose pull error is not a registry refusal (the
+ * kubelet retries, and a large image may still be downloading behind the back-off), and the most a
+ * component's deadline ({@link appComponentDeadlineSeconds}) is extended by while its image is being
+ * pulled. A refused pull keeps {@link APP_ROLLOUT_STUCK_POD_S}. plan §5.3:725.
+ */
+export const APP_ROLLOUT_IMAGE_PULL_S = 900;
+
+/**
  * A worker without probes is ready when every replica has run this many seconds
  * without restarting — FR-28 (spec.md:387), plan §5.4:762. plan §5.3:710.
  */

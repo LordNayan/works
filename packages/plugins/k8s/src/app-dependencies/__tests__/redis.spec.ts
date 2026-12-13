@@ -42,6 +42,8 @@ import {
 	REDIS_MEMORY_LIMIT,
 	REDIS_OBJECT_NAMES,
 	REDIS_PORT,
+	REDIS_GID,
+	REDIS_UID,
 	REDIS_PROVIDER_DESCRIPTOR,
 	REDIS_PROVIDER_ID,
 	RedisDependencyProvider,
@@ -50,6 +52,7 @@ import {
 	declaredVersion,
 	generatePassword,
 	redisOutputs,
+	redisPodSecurityContext,
 	redisServerArgs
 } from '../redis.provider';
 import { FakeDependencyCluster, type Json } from './dependency-cluster.fake';
@@ -259,6 +262,69 @@ describe('T20 — the workload shape (FR-36, FR-37, ACC-07-16)', () => {
 });
 
 /* ------------------------------------------------------------------------- *
+ * plan §4.9:578-579: the pod runs as the image's own non-root user
+ * ------------------------------------------------------------------------- */
+
+describe('T20 — the pod security context (plan §4.9:578-579)', () => {
+	/** What the kubelet needs to start the official image under `runAsNonRoot`: a numeric, non-zero user. */
+	const expected = {
+		runAsNonRoot: true,
+		seccompProfile: { type: 'RuntimeDefault' },
+		runAsUser: 999,
+		runAsGroup: 999,
+		fsGroup: 999
+	};
+
+	it("names the pinned image's redis user, 999:999, and never root", () => {
+		// Read from the image config of the digest pinned in `images.ts` (`groupadd -r -g 999 redis;
+		// useradd -r -g redis -u 999 redis`). The image declares no `USER`, so without these ids the kubelet
+		// answers `container has runAsNonRoot and image will run as root` and Redis never starts.
+		expect(REDIS_UID).toBe(999);
+		expect(REDIS_GID).toBe(999);
+		expect(REDIS_UID).toBeGreaterThan(0);
+		expect(redisPodSecurityContext()).toEqual(expected);
+	});
+
+	it('runs the Deployment shape as that user', async () => {
+		const cluster = redisCluster();
+
+		await provider(cluster).provision(REDIS_PROVIDER_ID, context());
+
+		const pod = cluster.appliedOf('Deployment')[0].spec.template.spec;
+		expect(pod.securityContext).toEqual(expected);
+		expect(pod.containers[0].securityContext).toEqual({
+			allowPrivilegeEscalation: false,
+			capabilities: { drop: ['ALL'] }
+		});
+	});
+
+	it('runs the StatefulSet shape as that user, with the group on the data volume', async () => {
+		const cluster = redisCluster();
+
+		await provider(cluster).provision(
+			REDIS_PROVIDER_ID,
+			context({ declared: { version: '7', persistence: true } })
+		);
+
+		const pod = cluster.appliedOf('StatefulSet')[0].spec.template.spec;
+		// `fsGroup` is what lets uid 999 write the append-only file to a freshly provisioned claim.
+		expect(pod.securityContext).toEqual(expected);
+		expect(pod.securityContext.fsGroup).toBe(REDIS_GID);
+	});
+
+	it('runs the ephemeral verification shape as that user too', async () => {
+		const cluster = redisCluster();
+
+		await provider(cluster).provision(
+			REDIS_PROVIDER_ID,
+			context({ ephemeral: true, declared: { version: '7', persistence: true } })
+		);
+
+		expect(cluster.appliedOf('StatefulSet')[0].spec.template.spec.securityContext).toEqual(expected);
+	});
+});
+
+/* ------------------------------------------------------------------------- *
  * plan §4.9:617: the args and the credential
  * ------------------------------------------------------------------------- */
 
@@ -403,20 +469,106 @@ describe('T20 — readiness (FR-41, FR-43, ACC-07-16)', () => {
 		expect(outcome).toMatchObject({ state: 'failed', reason: 'deadlineExceeded', transient: false });
 	});
 
-	it('fails volumeNotReady when a persisted Redis never becomes ready', async () => {
-		const cluster = redisCluster();
+	/** A persisted Redis that never reports a ready replica, ended by the caller's deadline. */
+	async function neverReady(cluster: FakeDependencyCluster) {
 		cluster.readyReplicas = 0;
 		const controller = new AbortController();
 
-		const outcome = await provider(cluster, {
+		return provider(cluster, {
 			sleep: async () => controller.abort()
 		}).provision(
 			REDIS_PROVIDER_ID,
 			context({ declared: { version: '7', persistence: true }, signal: controller.signal })
 		);
+	}
 
-		// The claim is the one thing that can keep the pod unschedulable, so the card names the volume.
-		expect(outcome).toMatchObject({ state: 'failed', reason: 'volumeNotReady', transient: false });
+	/** The dependency's pod as the kubelet reports it while it refuses to start the container. */
+	function seedWaitingPod(cluster: FakeDependencyCluster, reason: string, message: string): void {
+		cluster.seed({
+			apiVersion: 'v1',
+			kind: 'Pod',
+			metadata: {
+				name: 'dep-redis-0',
+				namespace: NAMESPACE,
+				labels: { [APP_DEPENDENCY_POLICY_LABEL]: 'redis' }
+			},
+			status: {
+				phase: 'Pending',
+				containerStatuses: [{ name: 'redis', ready: false, state: { waiting: { reason, message } } }]
+			}
+		});
+	}
+
+	it('fails volumeNotReady when a persisted Redis never becomes ready and its claim never bound', async () => {
+		const cluster = redisCluster();
+		cluster.claimPhase = 'Pending';
+
+		const outcome = await neverReady(cluster);
+
+		// An unbound claim is what keeps the pod unschedulable, so the card names the volume.
+		expect(outcome).toMatchObject({
+			state: 'failed',
+			reason: 'volumeNotReady',
+			transient: false,
+			detail: { claimBound: 'false' }
+		});
+	});
+
+	it('does not blame a bound volume: a container the kubelet will not start reads deadlineExceeded', async () => {
+		const cluster = redisCluster();
+		const message = 'container has runAsNonRoot and image will run as root';
+		seedWaitingPod(cluster, 'CreateContainerConfigError', message);
+
+		const outcome = await neverReady(cluster);
+
+		// stage, 2026-12-13: the claim was Bound and the container was the problem, yet the row read
+		// `volumeNotReady`. The reason now follows what the cluster shows, and the detail says why.
+		expect(outcome).toMatchObject({
+			state: 'failed',
+			reason: 'deadlineExceeded',
+			transient: false,
+			detail: {
+				claimBound: 'true',
+				containerWaiting: 'CreateContainerConfigError',
+				containerMessage: message
+			}
+		});
+	});
+
+	it('keeps volumeNotReady when the claim cannot be read, and still fails when pods cannot be listed', async () => {
+		const unreadableClaim = redisCluster();
+		unreadableClaim.listFails.set('PersistentVolumeClaim', forbidden('forbidden: persistentvolumeclaims'));
+		const first = await neverReady(unreadableClaim);
+		// Nothing better is known, so the answer is the one this path always gave.
+		expect(first).toMatchObject({ state: 'failed', reason: 'volumeNotReady', transient: false });
+		expect(first.state === 'failed' ? first.detail : {}).not.toHaveProperty('claimBound');
+
+		const unreadablePods = redisCluster();
+		unreadablePods.listFails.set('Pod', forbidden('forbidden: pods'));
+		const second = await neverReady(unreadablePods);
+		expect(second).toMatchObject({ state: 'failed', reason: 'deadlineExceeded', detail: { claimBound: 'true' } });
+		expect(second.state === 'failed' ? second.detail : {}).not.toHaveProperty('containerWaiting');
+	});
+
+	it('truncates the kubelet message it records and names the waiting reason on the Deployment shape', async () => {
+		const cluster = redisCluster();
+		cluster.readyReplicas = 0;
+		seedWaitingPod(cluster, 'ImagePullBackOff', 'x'.repeat(500));
+		const controller = new AbortController();
+
+		const outcome = await provider(cluster, { sleep: async () => controller.abort() }).provision(
+			REDIS_PROVIDER_ID,
+			context({ signal: controller.signal })
+		);
+
+		expect(outcome).toMatchObject({
+			state: 'failed',
+			reason: 'deadlineExceeded',
+			detail: { containerWaiting: 'ImagePullBackOff', containerMessage: 'x'.repeat(200) }
+		});
+		// No claim exists on the non-persistent shape, so none is read and none is reported.
+		expect(cluster.ops('list').filter((call) => call.kind === 'PersistentVolumeClaim')).toEqual([]);
+		expect(outcome.state === 'failed' ? outcome.detail : {}).not.toHaveProperty('claimBound');
 	});
 
 	it('answers pending, never a tight loop, when a caller forgets to arm the deadline signal', async () => {

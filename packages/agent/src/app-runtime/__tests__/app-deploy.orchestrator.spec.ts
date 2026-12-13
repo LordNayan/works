@@ -47,6 +47,7 @@ import {
     APP_EVENT_SMOKE_PASSED,
     AppDeployOrchestrator,
     cancelReasonOf,
+    ingressAddressesOf,
     isTerminalState,
     mapOutcome,
     terminalEventName,
@@ -101,6 +102,13 @@ class FakePlugin {
     throwWith: Error | null = null;
     /** Phases the plugin reports, verbatim, through `hooks.onPhase`. */
     phases: string[] = [];
+    /** When set, the plugin asks for the public smoke run with this request (§5.5 phase 7). */
+    verify: {
+        urls: readonly string[];
+        checks: readonly unknown[];
+        windowSeconds: number;
+        ingressAddress?: { ip?: string; hostname?: string } | null;
+    } | null = null;
 
     async deployApp(
         input: { deploymentId: string; components?: unknown },
@@ -111,6 +119,7 @@ class FakePlugin {
                 urls: readonly string[];
                 checks: readonly unknown[];
                 windowSeconds: number;
+                ingressAddress?: { ip?: string; hostname?: string } | null;
             }) => Promise<{ checks: unknown[]; passed: boolean }>;
         },
     ): Promise<Record<string, unknown>> {
@@ -124,6 +133,10 @@ class FakePlugin {
 
         for (const phase of this.phases) {
             await hooks.onPhase(phase);
+        }
+
+        if (this.verify) {
+            await hooks.verifyPublic(this.verify);
         }
 
         return this.result;
@@ -605,6 +618,77 @@ describe('mapOutcome / terminalEventName / isTerminalState (APW-06 T25, §5.6 st
         );
         expect(cancelReasonOf({ outcome: 'cancelled' } as never)).toBeNull();
         expect(cancelReasonOf(null)).toBeNull();
+    });
+});
+
+/* -------------------------------------------------------------------------- *
+ * `hooks.verifyPublic` — the ingress address reaches the public smoke (stage, 2026-12-13)
+ * -------------------------------------------------------------------------- */
+
+describe('AppDeployOrchestrator — hooks.verifyPublic hands the ingress address to the public smoke', () => {
+    const VERIFY = {
+        urls: ['https://app.example.com'],
+        checks: [{ name: 'health', component: 'web', http: { path: '/health' } }],
+        windowSeconds: 600,
+    };
+
+    it('passes the Ingress IP on as the DNS expectation', async () => {
+        // It was never passed, so the smoke had nothing to compare the host's DNS answer with,
+        // refused every check and waited out the whole first-publish window.
+        const h = harness();
+        h.plugin.verify = { ...VERIFY, ingressAddress: { ip: '203.0.113.10' } };
+
+        await h.orchestrator.run(REQUEST);
+
+        expect(h.smoke.calls).toHaveLength(1);
+        expect(h.smoke.calls[0]).toMatchObject({
+            urls: VERIFY.urls,
+            windowSeconds: 600,
+            ingressAddresses: ['203.0.113.10'],
+        });
+        expect(h.smoke.calls[0]).not.toHaveProperty('servedThroughEdge');
+    });
+
+    it('passes nothing for an address it cannot compare with: none, or a load balancer hostname', async () => {
+        for (const ingressAddress of [null, undefined, {}, { hostname: 'lb-1.elb.example.com' }]) {
+            const h = harness();
+            h.plugin.verify = {
+                ...VERIFY,
+                ...(ingressAddress === undefined ? {} : { ingressAddress }),
+            };
+
+            await h.orchestrator.run(REQUEST);
+
+            expect(h.smoke.calls[0].ingressAddresses).toEqual([]);
+        }
+    });
+
+    it('tells the smoke that a managed-tier host sits behind the tier’s edge', async () => {
+        // `tls: 'edge'` (plan §8.3): the host resolves to the edge, never to the Ingress address,
+        // so the address is not offered as an expectation that could never match.
+        const h = harness();
+        h.builderAnswer.input = {
+            ...h.builderAnswer.input,
+            ingress: { className: 'nginx', controllerNamespace: 'ingress', tls: 'edge' },
+        };
+        h.plugin.verify = { ...VERIFY, ingressAddress: { ip: '10.0.0.40' } };
+
+        await h.orchestrator.run(REQUEST);
+
+        expect(h.smoke.calls[0]).toMatchObject({ ingressAddresses: [], servedThroughEdge: true });
+    });
+
+    it('reads only IP addresses out of what the Ingress reported', () => {
+        expect(ingressAddressesOf({ ip: '203.0.113.10' })).toEqual(['203.0.113.10']);
+        expect(ingressAddressesOf({ ip: ' 2001:db8::10 ' })).toEqual(['2001:db8::10']);
+        // An "IP hostname" some controllers report, once, even when both fields carry it.
+        expect(ingressAddressesOf({ ip: '203.0.113.10', hostname: '203.0.113.10' })).toEqual([
+            '203.0.113.10',
+        ]);
+        expect(ingressAddressesOf({ hostname: 'lb-1.elb.example.com' })).toEqual([]);
+        expect(ingressAddressesOf({ ip: 'not-an-ip' })).toEqual([]);
+        expect(ingressAddressesOf(null)).toEqual([]);
+        expect(ingressAddressesOf(undefined)).toEqual([]);
     });
 });
 

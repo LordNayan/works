@@ -114,6 +114,7 @@
  *   (`app-runtime-deletion.service.ts:388`), reused, never re-declared.
  */
 
+import { isIP } from 'node:net';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
     APP_DEPLOYMENT_TERMINAL_STATES,
@@ -1511,9 +1512,15 @@ export class AppDeployOrchestrator {
             urls: readonly string[];
             checks: readonly AppSmokeInput[];
             windowSeconds: number;
+            ingressAddress?: { readonly ip?: string; readonly hostname?: string } | null;
         },
     ): Promise<AppPublicSmokeRun | null> {
         if (!this.smoke?.run) return null;
+
+        // The managed tier publishes behind its own edge (`tls: 'edge'`, wildcard DNS, plan §8.3):
+        // the host resolves to the edge, never to the Ingress address, so that address is not a
+        // DNS expectation there. The smoke run is told so and answers at once.
+        const servedThroughEdge = input?.ingress?.tls === 'edge';
 
         try {
             return await this.smoke.run({
@@ -1524,6 +1531,13 @@ export class AppDeployOrchestrator {
                     request.windowSeconds ??
                     publicSmokeWindowSeconds(input.isFirstDeploymentOnCluster === true),
                 isFirstDeploymentOnCluster: input.isFirstDeploymentOnCluster === true,
+                // The address the plugin's publish phase read off the Ingress. It was never passed
+                // on, so every public smoke of a Deployment was refused for want of it and waited
+                // out the whole first-publish window (stage, 2026-12-13).
+                ingressAddresses: servedThroughEdge
+                    ? []
+                    : ingressAddressesOf(request.ingressAddress),
+                ...(servedThroughEdge ? { servedThroughEdge: true } : {}),
             });
         } catch (error) {
             context.warnings.push({
@@ -2126,6 +2140,21 @@ function text(value: unknown): string | null {
 
 function messageOf(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The addresses the public smoke may compare a host's DNS answer with: the Ingress' reported IP,
+ * else a hostname that is itself an IP. A real hostname (a cloud load balancer's name) is not
+ * resolved here, so it yields nothing — the same rule `app-health.service.ts` applies to its poll.
+ */
+export function ingressAddressesOf(
+    address: { readonly ip?: string | null; readonly hostname?: string | null } | null | undefined,
+): string[] {
+    const values = [text(address?.ip), text(address?.hostname)].filter(
+        (value): value is string => value !== null && isIP(value) !== 0,
+    );
+
+    return [...new Set(values)];
 }
 
 function truncate(value: string | null, max: number): string | null {

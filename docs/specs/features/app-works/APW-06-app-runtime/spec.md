@@ -382,7 +382,11 @@ Every threshold below is a number on purpose.
 | 9   | Scheduled calls applied                                   | 60 s                                                                                   | Live with warnings                            |
 
 - **FR-27.** A rollout fails early — without waiting for its deadline — when a pod restarts 3 times, or when an
-  image cannot be pulled or a container cannot be configured for 180 seconds.
+  image cannot be pulled or a container cannot be configured for 180 seconds. "Cannot be pulled" means the
+  registry refused it (image not found, access denied). A pull that failed for a reason a retry can cure (a
+  network error, a timeout, a busy registry), or whose reason was not seen, is given 900 seconds, because the
+  retry may still be downloading a large image. Time a component spends waiting for its image does not count
+  against its deadline in FR-26 row 3, up to the same 900 seconds per component.
 - **FR-28.** A component with replicas `0` is applied and not waited for. A worker without probes is ready
   when all replicas have run 30 seconds without restarting.
 - **FR-29.** The whole Deployment has a hard limit of 2 hours; reaching it after components changed triggers a
@@ -419,7 +423,10 @@ Every threshold below is a number on purpose.
   inside the cluster"** with guidance, as a warning. Public failures are classified — DNS not pointing at the
   cluster, certificate not ready, unreachable, check failed — and only **check failed** while in-cluster
   passed counts toward health. A failure message quotes the unexpected status or the exact string found,
-  never response bodies beyond 200 characters, and never a secret value.
+  never response bodies beyond 200 characters, and never a secret value. When the platform has no cluster
+  address to compare the host's DNS answer with — the cluster reported none, or the host is served through the
+  Ever Works Apps edge — the public checks are not requested and the warning is reported at once, without
+  waiting for the window in FR-26 row 7.
 
 ### 4.6 Domains and TLS
 

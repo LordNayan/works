@@ -226,6 +226,14 @@ export interface AppPublicSmokeRequest {
      * made (there is nothing to compare against), never "assume it points here".
      */
     ingressAddresses?: readonly string[];
+    /**
+     * `true` ⇔ the host is served through an edge in front of the cluster (the managed tier:
+     * `ingress.tls: 'edge'`, wildcard DNS owned by the tier, plan §8.3). Such a host resolves to
+     * the edge and never to the cluster's ingress address, so the DNS comparison cannot be made
+     * and the run reports that at once instead of comparing against an address that can never
+     * match. The checks are still refused rather than dialled unverified.
+     */
+    servedThroughEdge?: boolean;
     /** The same checks' in-cluster results from §5.6's phase 5, for FR-37's "while in-cluster passed". */
     inCluster?: readonly CheckResult[];
     /** Values that must never appear in an excerpt (Constitution VII); matched literally, scrubbed. */
@@ -398,6 +406,11 @@ export class AppPublicSmokeService {
 
             if (attemptResult.allPassed) break;
 
+            // A refusal for want of an address to compare with is the same on every attempt: the
+            // expectation is the request's own, and it does not change inside one run. Waiting out
+            // the window for it only delayed every first Deployment by 600 s (stage, 2026-12-13).
+            if (dns && dns.pointing === false && dns.expected.length === 0) break;
+
             // Another attempt only if it fits inside the window: a retry that would end after the
             // window is a retry the FR-26 step 7 window never granted.
             if (this.now() - startedAt + retryMs >= windowMs) break;
@@ -431,22 +444,28 @@ export class AppPublicSmokeService {
         dns: AppPublicSmokeDnsVerdict | null;
         allPassed: boolean;
     }> {
-        const dns = await this.dnsVerdict(base, request?.ingressAddresses ?? []);
+        const edge = request?.servedThroughEdge === true;
+        const dns = await this.dnsVerdict(base, edge ? [] : (request?.ingressAddresses ?? []));
 
         if (dns && dns.pointing === false) {
             const expected = dns.expected.join(', ');
             const addresses = dns.addresses.length > 0 ? dns.addresses.join(', ') : 'nothing';
 
-            // Two different refusals share this branch, and they must not share a message: an
-            // empty `expected` means the CALLER gave us no ingress address, which is our
-            // problem to report, not a DNS record the owner has to create.
-            const failedExpectation =
-                dns.expected.length === 0
-                    ? `no ingress address was supplied for ${dns.host}, so the DNS check (§5.5's first ` +
-                      'classification step) cannot run and the public checks are refused rather than ' +
-                      'dialled unverified. Supply `ingressAddresses` once the Deployment has one.'
-                    : `${dns.host} must resolve to the cluster's ingress address (${expected}) ` +
-                      `but resolved to ${addresses}`;
+            // Three different refusals share this branch, and they must not share a message: an
+            // empty `expected` means there was nothing to compare with — because the host sits
+            // behind an edge (nobody's mistake, and nothing the owner can change), or because the
+            // CALLER gave us no ingress address — and neither is a DNS record the owner has to
+            // create.
+            const failedExpectation = edge
+                ? `${dns.host} is served through the Ever Works Apps edge, so it does not resolve to ` +
+                  "the cluster's ingress address and the DNS check (§5.5's first classification step) " +
+                  'cannot be made. The public checks were not run; the in-cluster checks are the verdict.'
+                : dns.expected.length === 0
+                  ? `no ingress address was supplied for ${dns.host}, so the DNS check (§5.5's first ` +
+                    'classification step) cannot run and the public checks are refused rather than ' +
+                    'dialled unverified. Supply `ingressAddresses` once the Deployment has one.'
+                  : `${dns.host} must resolve to the cluster's ingress address (${expected}) ` +
+                    `but resolved to ${addresses}`;
 
             const checksWithDns: CheckResult[] = checks.map((check) => ({
                 name: checkName(check),
