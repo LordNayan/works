@@ -116,6 +116,12 @@ export interface FacadeCloneOptions {
      * default.
      */
     readonly expectExisting?: boolean;
+    /**
+     * Shallow working copy of the last `depth` commits, for a caller that only reads the files at
+     * the tip (the data sync's render). Omitted keeps full history; a call without it never
+     * receives a shallow checkout. See `GitCloneOptions.depth`.
+     */
+    readonly depth?: number;
 }
 
 /**
@@ -438,8 +444,15 @@ export class GitFacadeService implements IGitFacade {
      * Entries are removed as soon as the operation settles, so this is an
      * in-flight dedupe, never a cache — a later call still re-pulls and sees
      * fresh commits.
+     *
+     * `shallow` marks an operation started with `depth`: its checkout serves
+     * the callers that asked for a shallow one, never a full-history caller
+     * (see {@link cloneOrPull}).
      */
-    private readonly cloneOrPullRequests = new Map<string, Promise<string>>();
+    private readonly cloneOrPullRequests = new Map<
+        string,
+        { readonly promise: Promise<string>; readonly shallow: boolean }
+    >();
 
     constructor(
         private readonly registry: PluginRegistryService,
@@ -2323,23 +2336,39 @@ export class GitFacadeService implements IGitFacade {
             // that does not exist yet. Two calls with the same coordinates and
             // opposite expectations therefore never share one in-flight clone.
             cloneOptions.expectExisting === true,
+            // `depth` is NOT part of the key: a shallow and a full call for one
+            // directory must still never run side by side. Instead, a
+            // full-history operation serves every caller, and a shallow one only
+            // the callers that asked for a shallow checkout.
         ].join('\0');
 
+        const shallow = cloneOptions.depth !== undefined;
         const inFlight = this.cloneOrPullRequests.get(key);
-        if (inFlight) {
+        if (inFlight && (shallow || !inFlight.shallow)) {
             this.logger.debug(
                 `Coalescing concurrent cloneOrPull for ${cloneOptions.owner}/${cloneOptions.repo} onto the in-flight request`,
             );
-            return inFlight;
+            return inFlight.promise;
         }
 
-        const request = plugin.cloneOrPull({ ...cloneOptions, token }).finally(() => {
-            this.cloneOrPullRequests.delete(key);
-        });
+        // Nothing in flight, or a shallow operation this full-history caller
+        // cannot share: it starts once that one settles (whatever its outcome),
+        // so the directory still sees one git operation at a time, and the
+        // plugin then replaces the shallow checkout with a full clone.
+        const run = () => plugin.cloneOrPull({ ...cloneOptions, token });
+        const started = inFlight ? inFlight.promise.then(run, run) : run();
+        const entry = {
+            shallow,
+            promise: started.finally(() => {
+                if (this.cloneOrPullRequests.get(key) === entry) {
+                    this.cloneOrPullRequests.delete(key);
+                }
+            }),
+        };
 
-        this.cloneOrPullRequests.set(key, request);
+        this.cloneOrPullRequests.set(key, entry);
 
-        return request;
+        return entry.promise;
     }
 
     /**

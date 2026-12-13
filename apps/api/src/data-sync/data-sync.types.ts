@@ -37,8 +37,9 @@ export type SyncSource = SyncEventSource;
 /**
  * Why a sync attempt was skipped (logged on the `data-sync.skipped`
  * activity row). The three gate ids in `runDataSync` map to the first
- * three values here. The render gate emits `data-repo-empty` (the data
- * repository has no `data/` directory yet), `data-repo-too-large` (the
+ * three values here. The render gate emits `no-data-dir` (the git provider
+ * reports no `data/` directory at the data repository's HEAD, so it is not
+ * cloned), `data-repo-empty` (the clone has no `data/` directory), `data-repo-too-large` (the
  * provider reports the data repository bigger than
  * `DATA_SYNC_MAX_DATA_REPO_SIZE_MB`, so it is not cloned) and
  * `app-not-installed-and-no-credentials` (the owner has no connected account

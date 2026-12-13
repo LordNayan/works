@@ -170,6 +170,19 @@ export interface GitCloneOptions {
 	 * is still correct for a brand-new repository we are about to populate.
 	 */
 	readonly expectExisting?: boolean;
+	/**
+	 * Shallow working copy: clone (and later refresh) only the last `depth` commits of the branch
+	 * (a positive integer; `1` = the tip alone). For a caller that only READS the files at the tip
+	 * — the data sync's render reads `data/` — a big repository then costs one snapshot instead of
+	 * its whole history, which isomorphic-git otherwise downloads and indexes in memory.
+	 *
+	 * A shallow checkout is a read-only mirror of the remote branch: a later `depth` call fetches
+	 * the new tip at that depth and moves the local branch onto it (local commits are not kept).
+	 * A call WITHOUT `depth` never gets a shallow checkout — it replaces one with a full clone —
+	 * so callers that need history (merges, force-push negotiation, template syncs) are unaffected.
+	 * Omitted: full history, as before.
+	 */
+	readonly depth?: number;
 }
 
 /**

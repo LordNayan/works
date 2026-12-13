@@ -22,6 +22,7 @@ import { cloneFreshRepository } from '../../utils/fresh-repository-clone.utils';
 import { assertCreatedRepositoryTarget } from '../../utils/git-repository.utils';
 import { throwIfGenerationCancelled } from '../../utils/generation-cancellation.utils';
 import { redactSecrets } from '../../utils/secret-scan';
+import { redactErrorText } from '../../utils/error-text-redaction';
 import { PullRequestGateService } from '../../policy/pull-request-gate.service';
 
 type InitializeOptions = {
@@ -40,6 +41,23 @@ type InitializeOptions = {
      */
     skipWhenNoData?: boolean;
     /**
+     * With `skipWhenNoData`: the data-repository commit the caller read (the
+     * data sync's HEAD). Before anything is created or cloned, the git provider
+     * is asked whether that commit has a `data/` directory (one tree read); when
+     * it answers no, `initialize` returns `{ skipped: 'no-data-dir' }`. Without
+     * it, or when the provider cannot answer, the data repository is cloned and
+     * checked on disk as before. Prod 2026-12-12: a Work whose data repository
+     * is the 233 MB platform monorepo (no `data/`) cloned it on every poll only
+     * to find no `data/`, and each clone ran the API pod out of memory.
+     */
+    dataRepoRef?: string;
+    /**
+     * Clone the data repository shallow (`depth: 1`): the render reads only
+     * the files at its tip. Only the render-only data sync sets it; generation
+     * and import, which commit to the data repository, keep full history.
+     */
+    shallowDataClone?: boolean;
+    /**
      * Size (UTF-8 bytes) above which the README is split into a category index
      * plus `categories/<category>.md` pages; also the size limit of each of
      * those files. Default {@link README_SPLIT_THRESHOLD_BYTES} (300 KB, kept
@@ -51,6 +69,16 @@ type InitializeOptions = {
 
 /** Section for items whose `category` is missing or empty. */
 const UNCATEGORIZED = 'Uncategorized';
+
+/** The directory at the root of a data repository that holds the items (`DataRepository.dataDir`). */
+const DATA_DIR_NAME = 'data';
+
+/**
+ * Entries read from the root of the data repository when checking it for
+ * {@link DATA_DIR_NAME}. A root bigger than this is cut, and a cut listing
+ * without the directory proves nothing (the repository is then cloned).
+ */
+const DATA_DIR_CHECK_MAX_ENTRIES = 1_000;
 
 /** What {@link MarkdownGeneratorService.generateReadme} produces. */
 type GeneratedReadme = {
@@ -95,13 +123,18 @@ export type SyncFromDataRepoOptions = {
     signal?: AbortSignal;
 };
 
-/** Why `initialize` / `syncFromDataRepo` returned without rendering. */
-export type MarkdownRenderSkipReason = 'no-data';
+/**
+ * Why `initialize` / `syncFromDataRepo` returned without rendering: the data
+ * repository has no `data/` directory, as the git provider reported it before
+ * anything was cloned (`no-data-dir`), or as found in the clone (`no-data`).
+ */
+export type MarkdownRenderSkipReason = 'no-data' | 'no-data-dir';
 
 export type SyncFromDataRepoResult = {
     /**
-     * Set when nothing was rendered, committed or pushed: `no-data` means the
-     * data repository has no `data/` directory. `afterSha` is then undefined.
+     * Set when nothing was rendered, committed or pushed: the data repository
+     * has no `data/` directory (see {@link MarkdownRenderSkipReason}).
+     * `afterSha` is then undefined.
      */
     skipped?: MarkdownRenderSkipReason;
     /** Data-repo HEAD SHA before this sync's clone/pull. TODO(EW-628): wire when stats helper lands. */
@@ -165,6 +198,18 @@ export class MarkdownGeneratorService {
             return { filesChanged: 0 };
         }
 
+        if (
+            options.skipWhenNoData &&
+            (await this.dataRepoLacksDataDir(work, options.dataRepoRef))
+        ) {
+            this.logger.log(
+                `Work ${work.id}: the data repository has no data/ directory at ${options.dataRepoRef} — ` +
+                    'no items to render yet; nothing cloned, written, committed or pushed.',
+            );
+            return { filesChanged: 0, skipped: 'no-data-dir' };
+        }
+        throwIfGenerationCancelled(options.signal);
+
         const workOwner = getWorkOwner(work);
         const committer = work.resolveCommitter(user);
         const description = work.description;
@@ -213,6 +258,7 @@ export class MarkdownGeneratorService {
                 owner: work.getRepoOwner(),
                 repo: work.getDataRepo(),
                 committer,
+                ...(options.shallowDataClone ? { depth: 1 } : {}),
             },
             {
                 userId: workOwner.id,
@@ -631,6 +677,8 @@ export class MarkdownGeneratorService {
         const { filesChanged, skipped, sharesOneRepo } = await this.initialize(work, user, {
             signal: options.signal,
             skipWhenNoData: true,
+            dataRepoRef: options.expectedSourceSha,
+            shallowDataClone: true,
         });
         if (skipped) {
             return { skipped, beforeSha, filesChanged, durationMs: Date.now() - startedAt };
@@ -715,6 +763,60 @@ export class MarkdownGeneratorService {
             return { sizeKb, commitError };
         }
         return { sha: commit?.sha, sizeKb };
+    }
+
+    /**
+     * `true` only when the git provider reports nothing named `data` at the
+     * root of the data repository at commit `ref` (one tree read, no clone).
+     *
+     * Anything short of that answers `false`, and the caller clones the
+     * repository and checks on disk as it always did: no `ref`, a provider
+     * without tree reads (or no such commit), a listing cut short, an entry
+     * named `data` of any kind, a failed read. The cases that lead to a clone
+     * this check could have saved are logged as warnings.
+     */
+    private async dataRepoLacksDataDir(work: Work, ref: string | undefined): Promise<boolean> {
+        if (!ref) {
+            this.logger.warn(
+                `Work ${work.id}: no data-repository commit to check for a data/ directory before cloning; cloning it as before.`,
+            );
+            return false;
+        }
+        let tree: Awaited<ReturnType<GitFacadeService['getRepositoryTree']>>;
+        try {
+            tree = await this.gitFacade.getRepositoryTree(
+                work.getRepoOwner('data'),
+                work.getDataRepo(),
+                ref,
+                { recursive: false, maxEntries: DATA_DIR_CHECK_MAX_ENTRIES },
+                { userId: getWorkOwner(work).id, providerId: work.gitProvider, workId: work.id },
+            );
+        } catch (err) {
+            // A provider error can echo the request it failed on (a URL with
+            // credentials, an Authorization header): redacted before logging.
+            this.logger.warn(
+                `Work ${work.id}: could not check the data repository for a data/ directory before cloning; cloning it as before: ${redactErrorText(
+                    err instanceof Error ? err.message : String(err),
+                )}`,
+            );
+            return false;
+        }
+        if (!tree) {
+            this.logger.warn(
+                `Work ${work.id}: the git provider could not list the data repository at ${ref} to check for a data/ directory; cloning it as before.`,
+            );
+            return false;
+        }
+        if (tree.entries.some((entry) => entry.path === DATA_DIR_NAME)) {
+            return false;
+        }
+        if (tree.truncated) {
+            this.logger.warn(
+                `Work ${work.id}: the data repository's root listing at ${ref} was cut short before a data/ directory showed; cloning it as before.`,
+            );
+            return false;
+        }
+        return true;
     }
 
     async removeItemDetail(work: Work, user: User, slug: string, branch?: string) {

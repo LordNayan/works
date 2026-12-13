@@ -67,7 +67,10 @@ function oversizedKey(workId: string): string {
  *        row per `skipNoiseWindowMs`), and skips a data repository over the
  *        clone size limit with `data-repo-too-large`. Otherwise calls
  *        {@link MarkdownGeneratorService.syncFromDataRepo} (Phase 2 entry),
- *        then UPDATEs `lastSyncedDataRepoSha`, clears
+ *        which skips a data repository without a `data/` directory
+ *        (`no-data-dir` when the git provider reports it before the clone,
+ *        `data-repo-empty` when the clone shows it; either records the HEAD
+ *        as synced), then UPDATEs `lastSyncedDataRepoSha`, clears
  *        `pendingSyncRequestedAt`, stamps `lastPolledAt`, and writes a
  *        `data_sync_success` activity row.
  *
@@ -144,7 +147,7 @@ export class DataSyncService {
      *
      * Never throws — caller gets one of:
      *   - `{ status: 'success', stats }`
-     *   - `{ status: 'skipped', reason }` (5 documented reasons)
+     *   - `{ status: 'skipped', reason }` (one of the `SyncReason` values)
      *   - `{ status: 'failed', errorClass, errorTail }`
      */
     async runDataSync(workId: string, source: SyncSource): Promise<DataSyncOutcome> {
@@ -291,10 +294,33 @@ export class DataSyncService {
             if (stats.skipped) {
                 // The data repository holds no items yet (no `data/`
                 // directory) — typical of a managed single-repo Work whose
-                // generation never wrote one. Nothing was rendered or pushed;
+                // generation never wrote one, or of a repository that is no
+                // data repository at all. Nothing was rendered or pushed;
                 // that is not a failure, and retrying will not change it
-                // until items arrive.
-                return this.skipUntilNextPoll(work.id, source, 'data-repo-empty');
+                // until items arrive. `no-data-dir`: the git provider said so
+                // before anything was cloned; `data-repo-empty`: the clone
+                // showed it.
+                //
+                // The HEAD read before is recorded as synced: there is
+                // nothing at it to render, so the next poll that reads the
+                // same HEAD stops at `no-changes`, on whichever pod it runs,
+                // instead of checking (or cloning) the repository again. A
+                // commit that adds `data/` moves HEAD and syncs as usual.
+                return stats.skipped === 'no-data-dir'
+                    ? this.skipUntilNextPoll(
+                          work.id,
+                          source,
+                          'no-data-dir',
+                          `Data sync skipped for work=${workId} (source=${source}): the data repository has no data/ directory at ${headSha}; not cloned`,
+                          headSha,
+                      )
+                    : this.skipUntilNextPoll(
+                          work.id,
+                          source,
+                          'data-repo-empty',
+                          undefined,
+                          headSha,
+                      );
             }
             const successStats: DataSyncSuccessStats = {
                 beforeSha: stats.beforeSha,
@@ -454,17 +480,23 @@ export class DataSyncService {
      * the row is written and at debug level in between, so a Work stuck on the
      * same skip (an oversized data repository, a missing git account) logs one
      * warning per window, not one per poll.
+     *
+     * `syncedSha`, when given, is recorded as `lastSyncedDataRepoSha`: the
+     * data-repo HEAD there is nothing to render at (no `data/` directory), so
+     * a poll that reads it again skips as `no-changes` before any other check.
      */
     private async skipUntilNextPoll(
         workId: string,
         source: SyncSource,
         reason: SyncReason,
         warning?: string,
+        syncedSha?: string,
     ): Promise<DataSyncOutcome> {
         // Never throws (runGates' contract): a bookkeeping failure costs at
         // most an extra skip row or an earlier retry.
         try {
             await this.workRepository.update(workId, {
+                ...(syncedSha ? { lastSyncedDataRepoSha: syncedSha } : {}),
                 pendingSyncRequestedAt: null,
                 lastPolledAt: new Date(),
             });

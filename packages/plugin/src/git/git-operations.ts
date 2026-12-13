@@ -271,8 +271,12 @@ export class GitOperations implements IGitOperations {
 			autoSwitchToMainBranch = true,
 			branch,
 			checkoutKey,
-			expectExisting
+			expectExisting,
+			depth
 		} = options;
+		if (depth !== undefined && !(Number.isInteger(depth) && depth > 0)) {
+			throw new Error(`Invalid clone depth ${String(depth)}: expected a positive integer`);
+		}
 		const dir = this.getLocalDir(owner, repo, checkoutKey);
 		const url = this.getCloneUrl(owner, repo);
 		const auth = this.getAuth(token);
@@ -293,11 +297,23 @@ export class GitOperations implements IGitOperations {
 				// be reset, the directory is dropped and cloned fresh rather than
 				// pulled from a remote nobody chose.
 				await git.setConfig({ fs, dir, path: 'remote.origin.url', value: url });
-				await this.pullFrom(dir, token, url, committer);
-				return dir;
+				if (!(await this.isShallowCheckout(dir))) {
+					// A full checkout serves a `depth` caller as well: the pull only
+					// brings what changed.
+					await this.pullFrom(dir, token, url, committer);
+					return dir;
+				}
+				if (depth !== undefined) {
+					await this.refreshShallowCheckout(dir, token, url, depth);
+					return dir;
+				}
+				// A shallow checkout (left by a `depth` caller) cannot give this
+				// caller the history it may need: it is dropped below and cloned in
+				// full, exactly as a missing checkout would be.
 			} catch {
-				await this.removeDirSafe(dir);
+				// Dropped below and cloned fresh.
 			}
+			await this.removeDirSafe(dir);
 		}
 
 		await fs.promises.mkdir(dir, { recursive: true });
@@ -312,7 +328,8 @@ export class GitOperations implements IGitOperations {
 				dir,
 				url,
 				ref: branch,
-				singleBranch: true
+				singleBranch: true,
+				...(depth !== undefined ? { depth } : {})
 			});
 		} catch (error: unknown) {
 			if (this.isMissingRemoteError(error)) {
@@ -356,6 +373,55 @@ export class GitOperations implements IGitOperations {
 			url,
 			corsProxy: NO_CORS_PROXY
 		});
+	}
+
+	/** Whether `dir` is a shallow checkout: git lists the commits whose parents it lacks in `.git/shallow`. */
+	private async isShallowCheckout(dir: string): Promise<boolean> {
+		try {
+			return (await fs.promises.stat(path.join(dir, '.git', 'shallow'))).isFile();
+		} catch {
+			return false;
+		}
+	}
+
+	/**
+	 * Bring a shallow checkout (see `GitCloneOptions.depth`) to the remote tip of its branch: fetch
+	 * that tip at `depth`, then point the local branch at it and check it out.
+	 *
+	 * Not a `pull`. Fetched without `depth`, the remote would send every commit the shallow list
+	 * hides from it — a merged branch that forked before the cut brings its whole history, the very
+	 * download the shallow clone avoids. Fetched with `depth`, the new tip's parents are missing, so
+	 * there is no merge base to merge on. Moving the branch is what a read-only mirror needs, and the
+	 * objects the checkout already holds are offered as haves, so only what changed is downloaded.
+	 *
+	 * Throws on any failure; the caller then drops the checkout and clones it again.
+	 */
+	private async refreshShallowCheckout(dir: string, token: string, url: string, depth: number): Promise<void> {
+		const branch = await git.currentBranch({ fs, dir });
+		if (!branch) {
+			throw new Error(`No branch is checked out in ${dir}`);
+		}
+		const auth = this.getAuth(token);
+		const { fetchHead } = await git.fetch({
+			onAuth: () => auth,
+			onProgress: yieldToEventLoop,
+			fs,
+			http,
+			dir,
+			// See `remoteUrl`: the checkout's config never chooses where this goes, nor which branch.
+			remote: 'origin',
+			url,
+			ref: branch,
+			remoteRef: branch,
+			singleBranch: true,
+			tags: false,
+			depth,
+			corsProxy: NO_CORS_PROXY
+		});
+		if (!fetchHead) {
+			throw new Error(`The remote has no branch ${branch} to refresh ${dir} from`);
+		}
+		await this.resetBranchTo(dir, branch, fetchHead);
 	}
 
 	/**
