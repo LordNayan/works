@@ -319,8 +319,8 @@ describe('buildSplitReadme', () => {
         hasDetails: (i: ItemData) => i.slug !== 'terraform',
     });
 
-    it('README keeps header and footer and lists every category with its count and page link', () => {
-        const { readme } = builderModule.buildSplitReadme(baseInput());
+    it('README keeps header and footer and lists every category with its count and page link', async () => {
+        const { readme } = await builderModule.buildSplitReadme(baseInput());
 
         expect(readme.startsWith('# Awesome Things\n\nIntro.\n')).toBe(true);
         expect(readme.endsWith('## License\n\nMIT')).toBe(true);
@@ -337,8 +337,8 @@ describe('buildSplitReadme', () => {
         expect(readme).not.toContain('undefined');
     });
 
-    it('README lists featured items once each, with root-relative details links', () => {
-        const { readme } = builderModule.buildSplitReadme(baseInput());
+    it('README lists featured items once each, with root-relative details links', async () => {
+        const { readme } = await builderModule.buildSplitReadme(baseInput());
 
         expect(readme).toContain('## ⭐ Featured\n\n');
         expect(readme.match(/About k8s/g)).toHaveLength(1);
@@ -347,16 +347,16 @@ describe('buildSplitReadme', () => {
         );
     });
 
-    it('omits the Featured section when no item is featured', () => {
+    it('omits the Featured section when no item is featured', async () => {
         const input = baseInput();
         input.sections = [{ id: 'x', name: 'X', items: [item('a')] }];
-        const { readme } = builderModule.buildSplitReadme(input);
+        const { readme } = await builderModule.buildSplitReadme(input);
         expect(readme).not.toContain('Featured');
         expect(readme).toContain('> **1 item in 1 category.**');
     });
 
-    it('writes one page per category with the marker, a title, back links and ../details/ links', () => {
-        const { pages } = builderModule.buildSplitReadme(baseInput());
+    it('writes one page per category with the marker, a title, back links and ../details/ links', async () => {
+        const { pages } = await builderModule.buildSplitReadme(baseInput());
 
         expect(pages.map((p) => p.fileName)).toEqual(['cloud-devops.md', 'databases.md']);
         const cloud = pages[0].content;
@@ -373,8 +373,8 @@ describe('buildSplitReadme', () => {
         expect(pages[1].content).toContain('About k8s');
     });
 
-    it('links the website from the README and every page when siteUrl is an http(s) URL', () => {
-        const { readme, pages } = builderModule.buildSplitReadme({
+    it('links the website from the README and every page when siteUrl is an http(s) URL', async () => {
+        const { readme, pages } = await builderModule.buildSplitReadme({
             ...baseInput(),
             siteUrl: 'https://mcpserver.ever.works',
         });
@@ -386,8 +386,8 @@ describe('buildSplitReadme', () => {
         }
     });
 
-    it('drops a non-http(s) siteUrl instead of linking it', () => {
-        const { readme, pages } = builderModule.buildSplitReadme({
+    it('drops a non-http(s) siteUrl instead of linking it', async () => {
+        const { readme, pages } = await builderModule.buildSplitReadme({
             ...baseInput(),
             siteUrl: 'javascript:alert(1)',
         });
@@ -396,19 +396,19 @@ describe('buildSplitReadme', () => {
         expect(pages[0].content).not.toContain('Browse on the website');
     });
 
-    it('escapes Markdown control characters of category names in the index', () => {
+    it('escapes Markdown control characters of category names in the index', async () => {
         const input = baseInput();
         input.sections = [{ id: 'evil', name: 'Evil](https://x.test) [', items: [item('a')] }];
-        const { readme } = builderModule.buildSplitReadme(input);
+        const { readme } = await builderModule.buildSplitReadme(input);
         expect(readme).toContain('- [Evil\\](https://x.test) \\[](categories/evil.md) (1)');
     });
 
-    it('splits a category that is too large for one page into --page-N files, each within the threshold', () => {
+    it('splits a category that is too large for one page into --page-N files, each within the threshold', async () => {
         const many = Array.from({ length: 60 }, (_, n) =>
             item(`item-${String(n).padStart(2, '0')}`, { description: 'x'.repeat(80) }),
         );
         const thresholdBytes = 2048;
-        const { readme, pages } = builderModule.buildSplitReadme({
+        const { readme, pages } = await builderModule.buildSplitReadme({
             header: '# H',
             footer: 'F',
             sections: [{ id: 'big', name: 'Big', items: many }],
@@ -434,12 +434,12 @@ describe('buildSplitReadme', () => {
         expect(readme).toContain('- [Big](categories/big.md) (60)');
     });
 
-    it('caps the Featured section so the README stays within the threshold', () => {
+    it('caps the Featured section so the README stays within the threshold', async () => {
         const featured = Array.from({ length: 40 }, (_, n) =>
             item(`f-${n}`, { featured: true, description: 'y'.repeat(100) }),
         );
         const thresholdBytes = 2048;
-        const { readme } = builderModule.buildSplitReadme({
+        const { readme } = await builderModule.buildSplitReadme({
             header: '# H',
             footer: 'F',
             sections: [{ id: 'a', name: 'A', items: featured }],
@@ -449,5 +449,90 @@ describe('buildSplitReadme', () => {
         expect(Buffer.byteLength(readme, 'utf8')).toBeLessThanOrEqual(thresholdBytes);
         expect(readme).toMatch(/- …and \d+ more featured items on the category pages\.\n/);
         expect(readme.endsWith('\nF')).toBe(true);
+    });
+
+    describe('event-loop slicing', () => {
+        // A directory large enough to need several pages per category, with
+        // featured items, items in two categories and non-ASCII text.
+        const largeInput = () => {
+            const sections = Array.from({ length: 12 }, (_, c) => ({
+                id: `category-${c}`,
+                name: `Category ${c} – Ünïcode & more`,
+                items: Array.from({ length: 150 + c * 20 }, (_, n) =>
+                    item(`c${c}-item-${n}`, {
+                        name: `Tool ${n} [${c}] ${'é'.repeat(n % 5)}`,
+                        description: `Does thing ${n} in category ${c}; \`code\` and [brackets]. ${'x'.repeat(n % 40)}`,
+                        featured: n % 37 === 0,
+                        tags: [
+                            { name: 'ai' },
+                            { name: `tag-${n % 7}` },
+                        ] as unknown as ItemData['tags'],
+                    }),
+                ),
+            }));
+            // the same item listed in two categories
+            sections[1].items.push(sections[0].items[0]);
+            return {
+                header: '# Big\n\nIntro.',
+                footer: '## License\n\nMIT',
+                sections,
+                hasDetails: (i: ItemData) => !i.slug.endsWith('3'),
+                thresholdBytes: 16 * 1024,
+                siteUrl: 'https://big.example.com',
+            };
+        };
+
+        /** Count event-loop turns (one `setImmediate` per turn) while `run` is in progress. */
+        const turnsDuring = async <T>(
+            run: () => Promise<T>,
+        ): Promise<{ result: T; turns: number }> => {
+            let turns = 0;
+            let handle: NodeJS.Immediate;
+            const tick = () => {
+                turns += 1;
+                handle = setImmediate(tick);
+            };
+            handle = setImmediate(tick);
+            try {
+                const result = await run();
+                return { result, turns };
+            } finally {
+                clearImmediate(handle);
+            }
+        };
+
+        it('RenderTimeSlice: a 0 ms slice is always expired, an infinite one never', () => {
+            expect(new builderModule.RenderTimeSlice(0).expired).toBe(true);
+            expect(new builderModule.RenderTimeSlice(Number.POSITIVE_INFINITY).expired).toBe(false);
+        });
+
+        it('RenderTimeSlice.yield lets already-queued event-loop work run first', async () => {
+            let ran = false;
+            setImmediate(() => {
+                ran = true;
+            });
+            await new builderModule.RenderTimeSlice(0).yield();
+            expect(ran).toBe(true);
+        });
+
+        it('writes the same README and pages whether it yields at every item or never', async () => {
+            const never = await turnsDuring(() =>
+                builderModule.buildSplitReadme(
+                    largeInput(),
+                    new builderModule.RenderTimeSlice(Number.POSITIVE_INFINITY),
+                ),
+            );
+            const always = await turnsDuring(() =>
+                builderModule.buildSplitReadme(largeInput(), new builderModule.RenderTimeSlice(0)),
+            );
+
+            expect(never.result.pages.length).toBeGreaterThan(12); // several pages per category
+            expect(always.result.readme).toBe(never.result.readme);
+            expect(always.result.pages).toEqual(never.result.pages);
+            // Without slicing the render is one block; with it, other work ran
+            // between items (one turn per item at most).
+            expect(never.turns).toBe(0);
+            expect(always.turns).toBeGreaterThan(1_000);
+        });
     });
 });

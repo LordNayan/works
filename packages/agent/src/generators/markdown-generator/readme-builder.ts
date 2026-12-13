@@ -18,6 +18,45 @@ import { CATEGORY_PAGES_DIR, CATEGORY_PAGE_MARKER } from './markdown-repository'
  */
 export const README_SPLIT_THRESHOLD_BYTES = 300 * 1024;
 
+/**
+ * Longest stretch (ms) the README render keeps the event loop before it hands
+ * it back to other work (see {@link RenderTimeSlice}).
+ */
+export const README_RENDER_SLICE_MS = 20;
+
+/**
+ * Splits a long synchronous render into short stretches.
+ *
+ * The data sync renders the README inside the API process. Formatting every
+ * item twice (single-file README, then the category pages) used to run as one
+ * block: on 28,000 items in 170 categories (a 6.9 MB README) it held the event
+ * loop for 1 to 1.7 s, so every other request on the pod waited, and in prod a
+ * 5.6 MB README made the relay bus's Valkey publisher time out. Callers check
+ * {@link RenderTimeSlice.expired} once per item and, when it is, `await`
+ * {@link RenderTimeSlice.yield}; nothing about the output changes.
+ */
+export class RenderTimeSlice {
+    private started = performance.now();
+
+    /** @param sliceMs How long one stretch may run; `0` yields at every check. */
+    constructor(private readonly sliceMs: number = README_RENDER_SLICE_MS) {}
+
+    /** True once the current stretch has held the event loop for the slice. */
+    get expired(): boolean {
+        return performance.now() - this.started >= this.sliceMs;
+    }
+
+    /**
+     * Hand the event loop back, then start a new stretch. `setImmediate` runs
+     * right after the poll phase, so pending I/O (a request, a Redis reply, a
+     * probe) is served before the render resumes.
+     */
+    async yield(): Promise<void> {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        this.started = performance.now();
+    }
+}
+
 /** "Read more" prefix from the repository root (README.md). */
 const ROOT_DETAILS_PATH = '/details/';
 /** "Read more" prefix from a page in `categories/`. */
@@ -363,8 +402,15 @@ function buildCategoryPages(
  * header and footer and lists the categories (name, item count, link to
  * `categories/<slug>.md`) and the featured items; every category gets its own
  * page with the same item lines as the single-file README.
+ *
+ * Async only so that a large directory does not hold the event loop: it hands
+ * it back whenever `timeSlice` expires (checked once per item); the output is
+ * the same as without yielding.
  */
-export function buildSplitReadme(input: SplitReadmeInput): SplitReadme {
+export async function buildSplitReadme(
+    input: SplitReadmeInput,
+    timeSlice: RenderTimeSlice = new RenderTimeSlice(),
+): Promise<SplitReadme> {
     const thresholdBytes = input.thresholdBytes ?? README_SPLIT_THRESHOLD_BYTES;
     const sanitizedSite = input.siteUrl ? sanitizeMarkdownUrl(input.siteUrl) : '#';
     const siteUrl = sanitizedSite === '#' ? undefined : sanitizedSite;
@@ -377,12 +423,18 @@ export function buildSplitReadme(input: SplitReadmeInput): SplitReadme {
 
     for (const section of input.sections) {
         const slug = slugs.get(section.id);
-        const lines = section.items.map((item) =>
-            formatReadmeItem(item, {
-                hasDetails: input.hasDetails(item),
-                detailsBasePath: CATEGORY_PAGE_DETAILS_PATH,
-            }),
-        );
+        const lines: string[] = [];
+        for (const item of section.items) {
+            if (timeSlice.expired) {
+                await timeSlice.yield();
+            }
+            lines.push(
+                formatReadmeItem(item, {
+                    hasDetails: input.hasDetails(item),
+                    detailsBasePath: CATEGORY_PAGE_DETAILS_PATH,
+                }),
+            );
+        }
         pages.push(
             ...buildCategoryPages(
                 { name: section.name, slug, itemCount: section.items.length, lines },

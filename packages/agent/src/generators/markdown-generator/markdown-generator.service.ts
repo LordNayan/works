@@ -9,6 +9,7 @@ import { DataRepository, PRUpdate } from '../data-generator/data-repository';
 import {
     README_SPLIT_THRESHOLD_BYTES,
     ReadmeBuilder,
+    RenderTimeSlice,
     buildSplitReadme,
     type CategoryPageFile,
     type ReadmeCategorySection,
@@ -98,6 +99,12 @@ type GenerateReadmeOptions = {
     allowSplit?: boolean;
     /** The directory's website (`Work.website`); falls back to `company_website`. */
     siteUrl?: string;
+    /**
+     * When the render hands the event loop back. Default: a fresh
+     * {@link RenderTimeSlice} (20 ms stretches); a test passes a 0 ms slice to
+     * yield at every check.
+     */
+    timeSlice?: RenderTimeSlice;
 };
 
 /** Anything that can look up a category by id (a `Map` or a {@link TaxonomyResolver}). */
@@ -902,6 +909,13 @@ export class MarkdownGeneratorService {
      * threshold (GitHub stops rendering long READMEs part-way), return instead
      * a category index README plus one page per category; otherwise the
      * single file, unchanged, and no pages.
+     *
+     * Formatting every item (twice when the README is split) runs inside the
+     * API process, so the work is cut into short stretches: the render hands
+     * the event loop back whenever `options.timeSlice` expires, checked before
+     * each category and each item. Nothing else touches `groups`, `markdowns`
+     * or the builder in between, so the output is the same as without
+     * yielding.
      */
     private async generateReadme(
         data: DataRepository,
@@ -913,6 +927,7 @@ export class MarkdownGeneratorService {
         const config = await data.getConfig();
         const { header, footer } = await data.readMarkdownTemplate();
         const builder = new ReadmeBuilder(header, footer);
+        const timeSlice = options.timeSlice ?? new RenderTimeSlice();
 
         if (config.content_table) {
             builder.enableToC();
@@ -923,6 +938,9 @@ export class MarkdownGeneratorService {
         const sections: ReadmeCategorySection[] = [];
 
         for (const categoryId of sortedCategoryIds) {
+            if (timeSlice.expired) {
+                await timeSlice.yield();
+            }
             const categoryDetails = categories.get(categoryId);
             const name = categoryDetails?.name ?? categoryId;
             const items = groups[categoryId];
@@ -947,6 +965,9 @@ export class MarkdownGeneratorService {
             });
 
             for (const item of items) {
+                if (timeSlice.expired) {
+                    await timeSlice.yield();
+                }
                 // TODO: consider making featured items bolder inside ReadmeBuilder.addItem
                 builder.addItem(item, { hasDetails: item.slug && markdowns.has(item.slug) });
             }
@@ -975,14 +996,17 @@ export class MarkdownGeneratorService {
             return { readme, categoryPages: [] };
         }
 
-        const split = buildSplitReadme({
-            header,
-            footer,
-            sections,
-            hasDetails: (item) => !!item.slug && markdowns.has(item.slug),
-            thresholdBytes,
-            siteUrl: options.siteUrl || config.company_website || undefined,
-        });
+        const split = await buildSplitReadme(
+            {
+                header,
+                footer,
+                sections,
+                hasDetails: (item) => !!item.slug && markdowns.has(item.slug),
+                thresholdBytes,
+                siteUrl: options.siteUrl || config.company_website || undefined,
+            },
+            timeSlice,
+        );
         this.logger.log(
             `README is ${readmeBytes} bytes (over ${thresholdBytes}): splitting it into a category index ` +
                 `(${Buffer.byteLength(split.readme, 'utf8')} bytes) and ${split.pages.length} ` +
