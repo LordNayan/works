@@ -21,13 +21,26 @@ afterEach(async () => {
 });
 
 describe('pipeline-helpers', () => {
+	// Intentional spec change (Ever Works #56 / T-02, 2026-12-13): this case pinned `OPENAI_API_KEY`, which
+	// `codex exec` never reads (rust-v0.166.0 and rust-v0.177.4 alike): exec takes an API key from `CODEX_API_KEY`
+	// only (`codex-rs/exec/src/lib.rs:878`, `codex-rs/login/src/auth/manager.rs:1659-1665`).
 	it('prefers api key auth when provided', async () => {
 		const auth = await resolveExecutionAuth({ apiKey: 'sk-test' });
 
 		expect(auth).toEqual({
 			mode: 'api-key',
-			env: { OPENAI_API_KEY: 'sk-test' }
+			env: { CODEX_API_KEY: 'sk-test' }
 		});
+	});
+
+	it('hands an api key to codex exec as CODEX_API_KEY in every api-key path, never as OPENAI_API_KEY', async () => {
+		for (const settings of [{ apiKey: 'sk-test' }, { authMode: 'api-key', apiKey: 'sk-test' }]) {
+			const auth = await resolveExecutionAuth(settings);
+			expect(auth?.mode).toBe('api-key');
+			const env = auth && 'env' in auth ? auth.env : {};
+			expect(env).toEqual({ CODEX_API_KEY: 'sk-test' });
+			expect(env).not.toHaveProperty('OPENAI_API_KEY');
+		}
 	});
 
 	it('honors explicit device-auth mode even when an api key exists', async () => {

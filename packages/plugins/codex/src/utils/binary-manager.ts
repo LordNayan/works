@@ -237,7 +237,8 @@ async function findBinary(rootDir: string, binaryName: string): Promise<string |
  * the bundled `codex-resources/bwrap` next to the executable, checked against a sha256 compiled
  * into codex (`CODEX_BWRAP_SHA256`); with neither it panics "bubblewrap is unavailable". Each
  * release publishes it as `bwrap-<target>.tar.gz`. Verified at tags rust-v0.128.0, rust-v0.129.0
- * and rust-v0.166.0 on 2026-11-06.
+ * and rust-v0.166.0 on 2026-11-06, and at rust-v0.177.4 on 2026-12-13 (`bundled_bwrap.rs:130`,
+ * `:151`, `launcher.rs:69-70`; both bwrap assets publish a sha256 digest).
  */
 const FIRST_VERSION_WITH_SEPARATE_BWRAP: readonly [number, number, number] = [0, 129, 0];
 

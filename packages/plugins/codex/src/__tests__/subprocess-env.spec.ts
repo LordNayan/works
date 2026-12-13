@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { buildSubprocessEnv } from '../utils/subprocess-env.js';
+import { buildSubprocessEnv, CODEX_AUTH_ENV_KEYS } from '../utils/subprocess-env.js';
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -34,5 +34,25 @@ describe('subprocess-env', () => {
 		expect(env.SSL_CERT_FILE).toBe('/etc/ssl/certs/custom.pem');
 		expect(env.CODEX_HOME).toBe('/tmp/codex-home');
 		expect(env.UNRELATED_ENV).toBeUndefined();
+	});
+
+	it('passes the resolved CODEX_API_KEY to codex and never a credential from the host', () => {
+		process.env.CODEX_API_KEY = 'sk-host';
+		process.env.OPENAI_API_KEY = 'sk-host-openai';
+		process.env.CODEX_ACCESS_TOKEN = 'ctk-host';
+
+		const apiKeyRun = buildSubprocessEnv({ CODEX_API_KEY: 'sk-resolved' });
+		expect(apiKeyRun.CODEX_API_KEY).toBe('sk-resolved');
+		expect(apiKeyRun.OPENAI_API_KEY).toBeUndefined();
+		expect(apiKeyRun.CODEX_ACCESS_TOKEN).toBeUndefined();
+
+		const accessTokenRun = buildSubprocessEnv({ CODEX_ACCESS_TOKEN: 'ctk-resolved' });
+		expect(accessTokenRun.CODEX_ACCESS_TOKEN).toBe('ctk-resolved');
+		expect(accessTokenRun.CODEX_API_KEY).toBeUndefined();
+		expect(accessTokenRun.OPENAI_API_KEY).toBeUndefined();
+	});
+
+	it('lists CODEX_API_KEY among the credential variables', () => {
+		expect(CODEX_AUTH_ENV_KEYS).toEqual(expect.arrayContaining(['CODEX_API_KEY', 'CODEX_ACCESS_TOKEN']));
 	});
 });
