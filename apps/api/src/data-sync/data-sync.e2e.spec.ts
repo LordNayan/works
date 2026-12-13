@@ -363,6 +363,8 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
             const second = await tick();
             await tick();
             expect(markdownGenerator.syncFromDataRepo).toHaveBeenCalledTimes(1);
+            // `second` is the tick's summary, taken when the Work is queued (Gauzy #560):
+            // `dispatched: 1` means queued, not rendered. The outcome is the skip row below.
             expect(second).toMatchObject({ dispatched: 1, skipped: 0, failed: 0 });
             expect(skipRows()).toHaveLength(1);
             expect(skipRows()[0].details).toEqual({

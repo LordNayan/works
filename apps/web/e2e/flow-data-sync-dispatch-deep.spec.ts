@@ -139,7 +139,10 @@ interface ActivityRow {
     [key: string]: unknown;
 }
 
-/** The dispatcher's accounting fold — exactly what dispatchDue() returns (minus entries). */
+/**
+ * The per-Work accounting fold: what dispatchDue() returned before Gauzy #560 (minus entries).
+ * Since #560 the tick returns claim-time counts; these outcomes come from the shared per-Work surface.
+ */
 interface DispatchSummary {
     due: number;
     dispatched: number;
