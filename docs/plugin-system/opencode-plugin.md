@@ -34,9 +34,10 @@ The settings schema is defined in `packages/plugins/opencode/src/` — see that 
 
 OpenCode has no model list of its own: it runs the work's active AI provider model (its complex-tier model, else its default), as of 2026-11-05 — see that provider plugin's page for its current list and default (for example [OpenRouter](./openrouter-plugin.md)). Availability depends on your account/plan/region; the provider's picker accepts a custom model id and keeps existing saved selections. When a provider plugin's default moves, OpenCode follows it; the 2026-11-05 refresh changes no OpenCode setting.
 
-- **CLI version:** the plugin pins OpenCode `v1.19.5` ([release](https://github.com/anomalyco/opencode/releases/tag/v1.19.5), GitHub "Latest" v1 release on 2026-10-28; was `v1.0.223`). Releases come from `anomalyco/opencode`, where the project moved from `sst/opencode`. The SHA-256 checksum check fails closed when a release publishes no checksum.
+- **CLI version:** the plugin pins OpenCode `v2.5.1` ([release](https://github.com/anomalyco/opencode/releases/tag/v2.5.1), the GitHub "Latest" release on 2026-12-09; was `v1.19.5` from 2026-11-05 and `v1.0.223` before). Releases come from `anomalyco/opencode`, where the project moved from `sst/opencode`. The SHA-256 checksum check fails closed when a release publishes no checksum. On v2 each run uses `--standalone` (a private server per run) and preselects Exa web search in the generated config.
+- **Usage and cost:** the plugin sums the tokens and cost of every `step_finish` event into the run result (`metrics.tokenUsage.total.totalTokens` and `metrics.totalCost` for a generation, `costUsd` for a code edit). If a started step never reports its `step_finish` ([anomalyco/opencode#26855](https://github.com/anomalyco/opencode/issues/26855)), the usage is marked partial and the result carries a warning.
 
-These values ship with the CLI-agents models refresh, [PR #3087](https://github.com/ever-co/works/pull/3087).
+The model rules above shipped with the CLI-agents models refresh, [PR #3087](https://github.com/ever-co/works/pull/3087).
 
 ## Related
 

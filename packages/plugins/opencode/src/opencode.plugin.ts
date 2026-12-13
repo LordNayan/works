@@ -65,6 +65,7 @@ import {
 	finalizeCompletedState
 } from './utils/pipeline-helpers.js';
 import { prepareOpenCodeSessionConfig, cleanupOpenCodeSessionConfig } from './utils/opencode-config.js';
+import { partialUsageWarning, toUsageMetricsFields, type OpenCodeRunUsage } from './utils/usage-collector.js';
 import {
 	getFormFields as formFields,
 	getFormGroups as formGroups,
@@ -86,6 +87,13 @@ interface OpenCodeLogOptions {
 	readonly message: string;
 	readonly stepId?: OpenCodeStepId;
 	readonly durationMs?: number;
+}
+
+type OpenCodeEventLog = Pick<OpenCodeLogOptions, 'level' | 'message'>;
+type JsonObject = Record<string, unknown>;
+
+function asJsonObject(value: unknown): JsonObject | undefined {
+	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as JsonObject) : undefined;
 }
 
 /**
@@ -337,7 +345,8 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 				userId,
 				workId: work.id,
 				providerConfig,
-				model: modelName
+				model: modelName,
+				cliVersion: version
 			});
 			await seedExistingItems(workspacePath, existing.items);
 			await seedMetadata(workspacePath, {
@@ -412,6 +421,7 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 					cwd: workspacePath,
 					env: sessionConfig.env,
 					model: sessionConfig.model,
+					cliVersion: version,
 					signal,
 					onStdoutLine,
 					onStderrLine
@@ -505,7 +515,12 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 			reportProgress(onProgress, 6, 100, 'Complete');
 
 			const duration = Date.now() - startTime;
-			const warnings = [...(generationWarning ? [generationWarning] : []), ...screenshotWarnings];
+			const usageWarning = partialUsageWarning(execResult.usage);
+			const warnings = [
+				...(generationWarning ? [generationWarning] : []),
+				...(usageWarning ? [usageWarning] : []),
+				...screenshotWarnings
+			];
 			this.state = finalizeCompletedState(this.state!);
 
 			return buildSuccessPipelineResult(
@@ -517,7 +532,15 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 					collections: metadata.collections || []
 				},
 				{
-					metrics: buildMetrics(startTime, duration, items.length),
+					metrics: {
+						...buildMetrics(
+							startTime,
+							duration,
+							items.length,
+							execResult.usage ? { usage: execResult.usage } : undefined
+						),
+						...toUsageMetricsFields(execResult.usage)
+					},
 					duration,
 					stepsCompleted: this.state!.completedSteps.length,
 					totalSteps: OPENCODE_STEP_IDS.length,
@@ -717,6 +740,17 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 			const event = JSON.parse(trimmedLine) as Record<string, unknown>;
 			const type = this.extractString(event.type);
 
+			// `null`: an OpenCode event with nothing worth logging (`step_start`, empty `text`), dropped here so it
+			// does not reach the generic "OpenCode event: <type>" fallback below. `undefined`: not one of OpenCode's
+			// own event shapes, so the older shapes below handle it.
+			const openCodeEvent = this.describeOpenCodeEvent(type, event);
+			if (openCodeEvent === null) {
+				return null;
+			}
+			if (openCodeEvent) {
+				return { stepId: 'generate-items', event: 'message', ...openCodeEvent };
+			}
+
 			switch (type) {
 				case 'assistant': {
 					const text = this.extractOpenCodeContentText(
@@ -802,6 +836,73 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 				message: trimmedLine
 			};
 		}
+	}
+
+	/**
+	 * Log line for one of OpenCode's own `run --format json` events, as printed at the pinned tag (anomalyco/opencode
+	 * v2.5.1 `packages/cli/src/run/noninteractive.ts`): `text` (:397-406), `tool_use` with a `tool` part printed once
+	 * the tool has settled (:414-445), `step_start` / `step_finish` (:461-464), `background_wait` (:472-474) and
+	 * `retry` (:484-491). `null` drops the line; `undefined` means "not one of these", and the caller falls back to
+	 * the older shapes (`error` keeps its shared handling there).
+	 */
+	private describeOpenCodeEvent(type: string | undefined, event: JsonObject): OpenCodeEventLog | null | undefined {
+		const part = asJsonObject(event.part);
+
+		switch (type) {
+			case 'text':
+				return this.describeOpenCodeText(part);
+			case 'tool_use':
+				// No `part`: an older `{ type: 'tool_use', tool }` line, handled by the caller.
+				return part ? this.describeOpenCodeTool(part) : undefined;
+			case 'step_start':
+				return null;
+			case 'step_finish':
+				return this.describeOpenCodeStepFinish(part);
+			case 'retry':
+				return this.describeOpenCodeRetry(event);
+			case 'background_wait':
+				return this.describeOpenCodeBackgroundWait(event);
+			default:
+				return undefined;
+		}
+	}
+
+	private describeOpenCodeText(part: JsonObject | undefined): OpenCodeEventLog | null {
+		const text = this.extractString(part?.text);
+		return text ? { level: 'info', message: text } : null;
+	}
+
+	private describeOpenCodeTool(part: JsonObject): OpenCodeEventLog {
+		const tool = this.extractString(part.tool) || 'unknown';
+		const state = asJsonObject(part.state) ?? {};
+		if (state.status === 'error') {
+			const detail = this.extractString(state.error);
+			return { level: 'warn', message: detail ? `Tool failed: ${tool} (${detail})` : `Tool failed: ${tool}` };
+		}
+		const title = this.extractString(state.title);
+		return {
+			level: 'info',
+			message: title && title !== tool ? `Tool finished: ${tool} (${title})` : `Tool finished: ${tool}`
+		};
+	}
+
+	private describeOpenCodeStepFinish(part: JsonObject | undefined): OpenCodeEventLog {
+		const reason = this.extractString(part?.reason) || 'unknown';
+		const cost = typeof part?.cost === 'number' && Number.isFinite(part.cost) ? `, cost $${part.cost}` : '';
+		return { level: 'info', message: `OpenCode step finished (${reason}${cost})` };
+	}
+
+	private describeOpenCodeRetry(event: JsonObject): OpenCodeEventLog {
+		const attempt = this.extractString(event.attempt);
+		const detail = this.extractString(asJsonObject(event.error)?.message);
+		const attemptText = attempt ? ` (attempt ${attempt})` : '';
+		const detailText = detail ? `: ${detail}` : '';
+		return { level: 'warn', message: `OpenCode retrying${attemptText}${detailText}` };
+	}
+
+	private describeOpenCodeBackgroundWait(event: JsonObject): OpenCodeEventLog {
+		const jobs = Array.isArray(event.jobs) ? event.jobs.length : 0;
+		return { level: 'info', message: `OpenCode waiting for ${jobs} background job(s)` };
 	}
 
 	private extractOpenCodeContentText(content: unknown): string | undefined {
@@ -1035,7 +1136,8 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 			userId,
 			workId: workId ?? `code-edit-${Date.now()}`,
 			providerConfig,
-			model: request.model ?? modelName
+			model: request.model ?? modelName,
+			cliVersion: version
 		});
 
 		try {
@@ -1048,6 +1150,7 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 				cwd: request.workspaceDir,
 				env: sessionConfig.env,
 				model: sessionConfig.model,
+				cliVersion: version,
 				signal: options?.signal,
 				onStdoutLine: options?.onLogLine ? (line) => options.onLogLine!('stdout', line) : undefined,
 				onStderrLine: options?.onLogLine ? (line) => options.onLogLine!('stderr', line) : undefined
@@ -1081,7 +1184,7 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 				filesChanged,
 				duration: Date.now() - startTime,
 				error: success ? undefined : `exit ${result.exitCode}`,
-				extra: { exitCode: result.exitCode }
+				...codeEditUsageFields(result.usage, result.exitCode)
 			};
 		} finally {
 			await cleanupOpenCodeSessionConfig(sessionConfig.sessionDir).catch(() => {});
@@ -1092,6 +1195,25 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 		this.killProcess?.();
 		this.killProcess = null;
 	}
+}
+
+/**
+ * The run's usage on a code edit: `costUsd`, the partial-usage warning and `extra.usage`. Same rule as the pipeline
+ * metrics: a cost nobody reported stays unset rather than a hard zero.
+ */
+function codeEditUsageFields(
+	usage: OpenCodeRunUsage | undefined,
+	exitCode: number | null
+): Pick<CodeEditResult, 'costUsd' | 'warnings' | 'extra'> {
+	if (!usage) {
+		return { extra: { exitCode } };
+	}
+	const warning = partialUsageWarning(usage);
+	return {
+		costUsd: usage.costUsd > 0 ? usage.costUsd : undefined,
+		warnings: warning ? [warning] : undefined,
+		extra: { exitCode, usage }
+	};
 }
 
 function failedCodeEditResult(startTime: number, error: string): CodeEditResult {

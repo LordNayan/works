@@ -161,7 +161,14 @@ async function fetchRelease(version: string, signal?: AbortSignal): Promise<Rele
 	return JSON.parse(buffer.toString('utf-8')) as ReleaseResponse;
 }
 
-function getArchiveName(platformString: string): string {
+/**
+ * Release asset name for a platform string from `detectPlatform()`. Exported for the asset-name spec.
+ *
+ * Linux and macOS only, like `detectPlatform()`, which refuses Windows before this runs. The release also ships
+ * `opencode-windows-{x64,arm64}.zip`, but those hold `opencode.exe` (anomalyco/opencode v2.5.1
+ * `packages/cli/script/pack.ts:116`) and the install below expects a bare `opencode`, so no Windows asset is mapped.
+ */
+export function getArchiveName(platformString: string): string {
 	switch (platformString) {
 		case 'darwin-arm64':
 			return 'opencode-darwin-arm64.zip';
@@ -175,8 +182,6 @@ function getArchiveName(platformString: string): string {
 			return 'opencode-linux-x64.tar.gz';
 		case 'linux-x64-musl':
 			return 'opencode-linux-x64-musl.tar.gz';
-		case 'windows-x64':
-			return 'opencode-windows-x64.zip';
 		default:
 			throw new Error(`Unsupported OpenCode binary platform: ${platformString}`);
 	}

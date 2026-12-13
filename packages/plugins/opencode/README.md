@@ -42,9 +42,9 @@ Instead, it resolves the active Ever Works `ai-provider` for the current `{ user
 
 ## Settings
 
-| Setting   | Type   | Scope  | Description                                          |
-| --------- | ------ | ------ | ---------------------------------------------------- |
-| `version` | string | hidden | OpenCode CLI version to install (default: `v1.19.5`) |
+| Setting   | Type   | Scope  | Description                                         |
+| --------- | ------ | ------ | --------------------------------------------------- |
+| `version` | string | hidden | OpenCode CLI version to install (default: `v2.5.1`) |
 
 ## Form Schema
 
@@ -73,9 +73,23 @@ The plugin downloads the OpenCode CLI binary from GitHub releases:
 - Binaries are cached at `{tmpdir}/opencode-generator/bin/opencode-{version}-{platform}/`
 - Platform detection: `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`
 - SHA-256 checksum verification (fails closed when the release publishes no checksum)
-- Default version: `v1.19.5` ([release](https://github.com/anomalyco/opencode/releases/tag/v1.19.5), GitHub "Latest" v1
-  release on 2026-10-28; was `v1.0.223` before 2026-11-05). Releases come from `anomalyco/opencode`, where the project
-  moved from `sst/opencode`.
+- Default version: `v2.5.1` ([release](https://github.com/anomalyco/opencode/releases/tag/v2.5.1), the GitHub "Latest"
+  release on 2026-12-09; was `v1.19.5` from 2026-11-05 and `v1.0.223` before). Releases come from `anomalyco/opencode`,
+  where the project moved from `sst/opencode`. The CLI archive names are unchanged since `v1.0.223`.
+- From v2 on, `opencode run` talks to a server. The plugin passes `--standalone` so each run starts its own private
+  server, which inherits the per-run config and provider key, instead of attaching to a shared background service.
+  v2 runs also get `websearch: { provider: "exa" }` in the generated config: without a saved choice, v2 asks for a web
+  search provider through a form that a non-interactive run cannot answer. A stored v1 `version` keeps the v1 flags and
+  config.
+
+### Usage and cost
+
+`opencode run --format json` reports tokens and cost per step in its `step_finish` events. The plugin sums them for the
+run: pipeline results carry `metrics.tokenUsage.total.totalTokens` and `metrics.totalCost` (the fields the platform
+reads) plus the breakdown in `metrics.custom.usage`; code-edit results carry `costUsd` and `extra.usage`. When a started
+step never reports its `step_finish` ([anomalyco/opencode#26855](https://github.com/anomalyco/opencode/issues/26855)),
+the usage is marked `partial: true` and the result gets a warning: the sum is a lower bound, not the run's cost. A run
+that reports no step at all records no usage, rather than zero.
 
 ### Models
 
@@ -106,7 +120,8 @@ src/
     binary-manager.ts      # CLI download from GitHub releases
     opencode-config.ts     # User-scoped OpenCode config generation and cleanup
     pipeline-helpers.ts    # State management, settings resolution, progress reporting
-    process-runner.ts      # OpenCode CLI subprocess execution
+    process-runner.ts      # OpenCode CLI subprocess execution (run arguments, per-line stdout)
+    usage-collector.ts     # Token and cost totals from step_finish events
     workspace-manager.ts   # Workspace I/O (create, seed, read, cleanup)
     screenshot-capture.ts  # Screenshot facade integration
     taxonomy-sync.ts       # Merge new categories/tags/brands into _meta files
