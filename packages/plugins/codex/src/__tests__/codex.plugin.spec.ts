@@ -1,19 +1,18 @@
-import * as fs from 'fs';
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import type { PluginContext, PluginSettings } from '@ever-works/plugin';
 
 import { CodexPlugin } from '../codex.plugin.js';
 import * as pipelineHelpers from '../utils/pipeline-helpers.js';
 import * as processRunner from '../utils/process-runner.js';
 import * as workspaceManager from '../utils/workspace-manager.js';
 import * as screenshotCapture from '../utils/screenshot-capture.js';
-import * as binaryManager from '../utils/binary-manager.js';
 import * as taxonomyWatcher from '../utils/taxonomy-watcher.js';
-import type { ExecuteResult } from '../utils/process-runner.js';
-import { CodexUsageCollector, type CodexRunUsage } from '../utils/usage-collector.js';
-import { COMPLETED_RUN, COMPLETED_RUN_TOTAL_TOKENS, FAILED_RUN, SUB_AGENT_RUN } from './fixtures/codex-exec-json.js';
+import {
+	createMockContext,
+	primeSuccessfulRunMocks,
+	TEST_EXISTING,
+	TEST_REQUEST,
+	TEST_WORK
+} from './helpers/codex-plugin-harness.js';
 
 vi.mock('../utils/pipeline-helpers.js', async () => {
 	const actual = await vi.importActual<typeof import('../utils/pipeline-helpers.js')>('../utils/pipeline-helpers.js');
@@ -60,132 +59,17 @@ vi.mock('../utils/taxonomy-watcher.js', () => ({
 	startTaxonomyWatcher: vi.fn(() => ({ stop: vi.fn() }))
 }));
 
-function createMockContext(settingsOverride?: PluginSettings): PluginContext {
-	return {
-		pluginId: 'codex',
-		logger: {
-			log: vi.fn(),
-			error: vi.fn(),
-			warn: vi.fn(),
-			debug: vi.fn()
-		},
-		cache: {
-			get: vi.fn(),
-			set: vi.fn(),
-			delete: vi.fn(),
-			has: vi.fn(),
-			clear: vi.fn()
-		},
-		http: {
-			get: vi.fn(),
-			post: vi.fn(),
-			put: vi.fn(),
-			patch: vi.fn(),
-			delete: vi.fn()
-		},
-		env: {
-			nodeEnv: 'test',
-			isDevelopment: false,
-			isProduction: false,
-			isTest: true
-		},
-		envVars: {
-			get: vi.fn(),
-			has: vi.fn(),
-			getRequired: vi.fn()
-		},
-		services: {},
-		getSettings: vi.fn().mockResolvedValue(
-			settingsOverride ?? {
-				apiKey: 'sk-test',
-				model: 'codex-mini-latest'
-			}
-		),
-		getResolvedSettings: vi.fn(),
-		updateSettings: vi.fn(),
-		onEvent: vi.fn().mockReturnValue({ unsubscribe: vi.fn() }),
-		emitEvent: vi.fn(),
-		registerCustomCapability: vi.fn(),
-		getCustomCapability: vi.fn(),
-		hasCustomCapability: vi.fn(),
-		listCustomCapabilities: vi.fn()
-	} as unknown as PluginContext;
-}
-
 describe('CodexPlugin', () => {
 	let plugin: CodexPlugin;
 
-	const work = {
-		id: 'dir1',
-		name: 'Test Work',
-		slug: 'test-work',
-		description: 'A test work',
-		user: { id: 'user1' }
-	};
-
-	const request = {
-		prompt: 'Generate items for testing tools',
-		name: 'Testing Tools'
-	};
-
-	const existing = {
-		items: [],
-		categories: [],
-		tags: []
-	};
+	const work = TEST_WORK;
+	const request = TEST_REQUEST;
+	const existing = TEST_EXISTING;
 
 	beforeEach(() => {
 		plugin = new CodexPlugin();
 		vi.clearAllMocks();
-
-		vi.mocked(pipelineHelpers.resolveSettings).mockResolvedValue({
-			apiKey: 'sk-test',
-			model: 'codex-mini-latest'
-		});
-		// `CODEX_API_KEY`: the only API-key variable `codex exec` reads (see pipeline-helpers.ts `apiKeyEnv`).
-		vi.mocked(pipelineHelpers.resolveExecutionAuth).mockResolvedValue({
-			mode: 'api-key',
-			env: { CODEX_API_KEY: 'sk-test' }
-		});
-		vi.mocked(pipelineHelpers.hasDeviceCodexAuth).mockResolvedValue(false);
-		vi.mocked(binaryManager.ensureBinary).mockResolvedValue('/tmp/codex-generator/bin/codex');
-
-		vi.mocked(workspaceManager.createWorkspace).mockResolvedValue('/tmp/codex-generator/user1/dir1');
-		vi.mocked(workspaceManager.seedExistingItems).mockResolvedValue(undefined);
-		vi.mocked(workspaceManager.seedMetadata).mockResolvedValue(undefined);
-		vi.mocked(workspaceManager.readGeneratedItems).mockResolvedValue([
-			{
-				name: 'Test Item',
-				description: 'A test item',
-				source_url: 'https://example.com',
-				category: 'Testing',
-				tags: ['test']
-			}
-		]);
-		vi.mocked(workspaceManager.collectMetadataFromItems).mockReturnValue({
-			categories: [{ id: 'testing', name: 'Testing' }],
-			tags: [{ id: 'test', name: 'test' }],
-			brands: [],
-			collections: []
-		});
-		vi.mocked(workspaceManager.writeGeneratedItems).mockResolvedValue(undefined);
-		vi.mocked(workspaceManager.cleanupWorkspace).mockResolvedValue(undefined);
-
-		vi.mocked(processRunner.executeCodex).mockReturnValue({
-			promise: Promise.resolve({
-				stdout: 'Done',
-				stderr: '',
-				exitCode: 0,
-				killed: false,
-				duration: 5000
-			}),
-			kill: vi.fn()
-		});
-
-		vi.mocked(screenshotCapture.captureScreenshots).mockResolvedValue({
-			status: 'completed',
-			errors: []
-		});
+		primeSuccessfulRunMocks();
 	});
 
 	afterEach(async () => {
@@ -603,203 +487,6 @@ describe('CodexPlugin', () => {
 			expect(result.success).toBe(true);
 			expect(screenshotCapture.captureScreenshots).toHaveBeenCalled();
 			expect(plugin.getState()?.steps.get('capture-screenshots')?.status).toBe('completed');
-		});
-	});
-
-	// Ever Works #56 / T-02: token usage read from `codex exec --json`, reported as the opencode plugin does
-	// (works#3670). Codex prints no price, so no cost is ever reported.
-	describe('usage reporting', () => {
-		type UsageMetrics = {
-			tokenUsage?: { total: { totalTokens: number } };
-			totalCost?: number;
-			custom?: { usage: CodexRunUsage };
-		};
-
-		function usageOf(lines: readonly string[]): CodexRunUsage | undefined {
-			const collector = new CodexUsageCollector();
-			for (const line of lines) {
-				collector.consume(line);
-			}
-			return collector.summary();
-		}
-
-		function codexRun(overrides: Partial<ExecuteResult>) {
-			return {
-				promise: Promise.resolve({
-					stdout: '',
-					stderr: '',
-					exitCode: 0,
-					killed: false,
-					duration: 1000,
-					...overrides
-				} satisfies ExecuteResult),
-				kill: vi.fn()
-			};
-		}
-
-		it('reports the run tokens where the platform reads them, with the breakdown in custom.usage', async () => {
-			const usage = usageOf(COMPLETED_RUN);
-			vi.mocked(processRunner.executeCodex).mockReturnValueOnce(
-				codexRun({ stdout: COMPLETED_RUN.join('\n'), usage })
-			);
-
-			await plugin.onLoad(createMockContext());
-			const result = await plugin.execute(work, request, existing);
-
-			expect(result.success).toBe(true);
-			const metrics = result.metrics as unknown as UsageMetrics;
-			expect(metrics.tokenUsage).toEqual({ total: { totalTokens: COMPLETED_RUN_TOTAL_TOKENS } });
-			expect(metrics.totalCost).toBeUndefined();
-			expect(metrics.custom?.usage).toEqual(usage);
-			expect(result.warnings).toBeUndefined();
-		});
-
-		it('records no usage when Codex printed no events', async () => {
-			await plugin.onLoad(createMockContext());
-			const result = await plugin.execute(work, request, existing);
-
-			expect(result.success).toBe(true);
-			expect(result.metrics).not.toHaveProperty('tokenUsage');
-			expect(result.metrics).not.toHaveProperty('totalCost');
-			expect(result.metrics).not.toHaveProperty('custom');
-		});
-
-		it('reports a partial total as a lower bound, with a warning', async () => {
-			const usage = usageOf(SUB_AGENT_RUN);
-			vi.mocked(processRunner.executeCodex).mockReturnValueOnce(
-				codexRun({ stdout: SUB_AGENT_RUN.join('\n'), usage })
-			);
-
-			await plugin.onLoad(createMockContext());
-			const result = await plugin.execute(work, request, existing);
-
-			const metrics = result.metrics as unknown as UsageMetrics;
-			expect(metrics.tokenUsage).toEqual({ total: { totalTokens: COMPLETED_RUN_TOTAL_TOKENS } });
-			expect(metrics.custom?.usage).toMatchObject({ subAgents: 1, partial: true });
-			expect(result.warnings).toEqual([expect.stringContaining('Codex usage is partial')]);
-		});
-
-		it('adds the structured-output recovery run to the generation run', async () => {
-			const recoveredItem = {
-				name: 'Recovered Item',
-				description: 'Recovered from structured output',
-				source_url: 'https://example.com/recovered',
-				category: 'Testing',
-				tags: ['test']
-			};
-			const writeSpy = vi.spyOn(fs.promises, 'writeFile').mockResolvedValue(undefined);
-			const readSpy = vi
-				.spyOn(fs.promises, 'readFile')
-				.mockResolvedValue(JSON.stringify({ items: [recoveredItem] }) as never);
-			vi.mocked(workspaceManager.readGeneratedItems)
-				.mockResolvedValueOnce([])
-				.mockResolvedValueOnce([recoveredItem] as never);
-			vi.mocked(processRunner.executeCodex)
-				.mockReturnValueOnce(codexRun({ stdout: FAILED_RUN.join('\n'), usage: usageOf(FAILED_RUN) }))
-				.mockReturnValueOnce(codexRun({ stdout: COMPLETED_RUN.join('\n'), usage: usageOf(COMPLETED_RUN) }));
-
-			try {
-				await plugin.onLoad(createMockContext());
-				const result = await plugin.execute(work, request, existing);
-
-				expect(result.success).toBe(true);
-				expect(processRunner.executeCodex).toHaveBeenCalledTimes(2);
-				expect(processRunner.executeCodex).toHaveBeenLastCalledWith(
-					expect.objectContaining({
-						outputSchemaPath: expect.stringContaining('_meta'),
-						outputLastMessagePath: expect.stringContaining('_meta')
-					})
-				);
-				const metrics = result.metrics as unknown as UsageMetrics;
-				expect(metrics.custom?.usage).toMatchObject({
-					totalTokens: COMPLETED_RUN_TOTAL_TOKENS,
-					turns: 2,
-					turnsCompleted: 1,
-					partial: true
-				});
-				expect(metrics.tokenUsage).toEqual({ total: { totalTokens: COMPLETED_RUN_TOTAL_TOKENS } });
-			} finally {
-				writeSpy.mockRestore();
-				readSpy.mockRestore();
-			}
-		});
-
-		it("names the failed turn's own error, not exec's routine stderr notices", async () => {
-			vi.mocked(processRunner.executeCodex).mockReturnValueOnce(
-				codexRun({
-					exitCode: 1,
-					stdout: FAILED_RUN.join('\n'),
-					stderr: [
-						'Reading additional input from stdin...',
-						'WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.',
-						'- To review requests yourself, run this turn from the TUI.'
-					].join('\n'),
-					usage: usageOf(FAILED_RUN)
-				})
-			);
-
-			await plugin.onLoad(createMockContext());
-			const result = await plugin.execute(work, request, existing);
-
-			expect(result.success).toBe(true);
-			expect(result.warnings).toContain(
-				'Codex finished with an error (unexpected status 401 Unauthorized: Incorrect API key provided).'
-			);
-		});
-
-		it('names the first stderr line that is not a routine exec notice when the run printed no event', async () => {
-			vi.mocked(processRunner.executeCodex).mockReturnValueOnce(
-				codexRun({
-					exitCode: 1,
-					stderr: ['Reading additional input from stdin...', 'Error: failed to load the model catalog'].join(
-						'\n'
-					)
-				})
-			);
-
-			await plugin.onLoad(createMockContext());
-			const result = await plugin.execute(work, request, existing);
-
-			expect(result.warnings).toContain(
-				'Codex finished with an error (Error: failed to load the model catalog).'
-			);
-		});
-
-		it('logs readable lines for the JSONL events, never the raw JSON', async () => {
-			vi.mocked(processRunner.executeCodex).mockImplementationOnce((options) => {
-				for (const line of COMPLETED_RUN) {
-					options.onStdoutLine?.(line);
-				}
-				return codexRun({ stdout: COMPLETED_RUN.join('\n'), usage: usageOf(COMPLETED_RUN) });
-			});
-			const onLogEntry = vi.fn();
-
-			await plugin.onLoad(createMockContext());
-			await plugin.execute(work, request, existing, { onLogEntry } as never);
-
-			const messages = onLogEntry.mock.calls.map(([entry]) => String(entry.message));
-			expect(messages).toContain('Wrote 2 item files to the workspace root.');
-			expect(messages).toContain(
-				'Turn completed: 24763 input tokens (24448 cached), 1122 output tokens (640 reasoning)'
-			);
-			expect(messages.some((message) => message.startsWith('{"type"'))).toBe(false);
-		});
-
-		it('reports a code edit usage in extra.usage, with no cost', async () => {
-			const usage = usageOf(COMPLETED_RUN);
-			vi.mocked(processRunner.executeCodex).mockReturnValueOnce(
-				codexRun({ stdout: COMPLETED_RUN.join('\n'), usage })
-			);
-
-			await plugin.onLoad(createMockContext());
-			const result = await plugin.executeCodeEdit(
-				{ workspaceDir: '/nonexistent/codex-code-edit', prompt: 'Rename the title' },
-				{ execContext: { settings: { apiKey: 'sk-test' } } }
-			);
-
-			expect(result.extra).toEqual({ exitCode: 0, usage });
-			expect(result.costUsd).toBeUndefined();
-			expect(result.warnings).toBeUndefined();
 		});
 	});
 });

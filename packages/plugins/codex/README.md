@@ -72,7 +72,7 @@ also accepts a custom model id and keeps existing saved selections.
 | Model id        | Notes                                                                      |
 | --------------- | -------------------------------------------------------------------------- |
 | `gpt-6-astra`   | Flagship                                                                   |
-| `gpt-6.1-sol`   | **Default** (Codex's own default since CLI 0.161.0)                        |
+| `gpt-6.1-sol`   | **Default** (the pinned 0.177.4 ranks `gpt-6.3-astra` first)               |
 | `gpt-6.1-terra` | Lower cost                                                                 |
 | `gpt-6-luna`    | Cost-sensitive, high volume                                                |
 | `gpt-5.4`       | Legacy: still served by the API, not offered with ChatGPT sign-in any more |
