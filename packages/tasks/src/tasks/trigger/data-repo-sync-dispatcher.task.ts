@@ -24,6 +24,13 @@ import { createTriggerLogger } from '../../trigger/worker/trigger-logger';
  * (G3 body) which acquires the per-Work `data-sync:<workId>` lock and
  * runs the three gates (retry-backoff / generation-in-progress / render).
  *
+ * The API answers this call as soon as it has claimed and queued the due
+ * Works; the renders run after the response, one at a time on that API
+ * pod. So a large render no longer outlasts the internal client's 45 s
+ * request budget and fails the run (Gauzy Ever Works #560). `dispatched`
+ * counts the Works queued, `skipped` those the pod already had queued; each
+ * sync's outcome lands on the Work's activity feed and in the API log.
+ *
  * Flag gating: `subscriptions.dataSync.dispatcherEnabled = false` makes
  * the dispatcher service return an empty summary so the cron stays
  * registered (Trigger.dev requires a stable schedule list) but does
