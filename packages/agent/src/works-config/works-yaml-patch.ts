@@ -50,6 +50,9 @@ function clean(value: unknown): unknown {
     if (Array.isArray(value)) {
         return value.map(clean);
     }
+    if (value instanceof Date) {
+        return value;
+    }
     if (isPlainObject(value)) {
         const out: Record<string, unknown> = {};
         for (const [key, inner] of Object.entries(value)) {
@@ -66,14 +69,15 @@ function canonical(value: unknown): string {
     if (Array.isArray(value)) {
         return `[${value.map(canonical).join(',')}]`;
     }
+    // Before the object case: a Date is an object with no own keys.
+    if (value instanceof Date) {
+        return JSON.stringify(value.toISOString());
+    }
     if (isPlainObject(value)) {
         return `{${Object.keys(value)
             .sort()
             .map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`)
             .join(',')}}`;
-    }
-    if (value instanceof Date) {
-        return JSON.stringify(value.toISOString());
     }
     return value === undefined ? 'undefined' : (JSON.stringify(value) ?? String(value));
 }
