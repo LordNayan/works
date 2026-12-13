@@ -51,6 +51,9 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+  # License page: the repository's own file (path relative to `buildResources`). Silent installs and
+  # updates skip the page.
+  license: ../../../LICENSE
 
 mac:
   target:
