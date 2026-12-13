@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'child_process';
 import * as os from 'os';
-import { MAX_BUFFER_SIZE, KILL_TIMEOUT_MS } from '../types.js';
+import { MAX_BUFFER_SIZE, KILL_TIMEOUT_MS, isOpenCodeV2OrLater } from '../types.js';
+import { OpenCodeUsageCollector, type OpenCodeRunUsage } from './usage-collector.js';
 
 export interface ExecuteOptions {
 	readonly binaryPath: string;
@@ -8,6 +9,8 @@ export interface ExecuteOptions {
 	readonly cwd: string;
 	readonly env: Record<string, string>;
 	readonly model?: string;
+	/** The CLI version the binary was resolved for; selects the v2-only `--standalone` flag. */
+	readonly cliVersion?: string;
 	readonly signal?: AbortSignal;
 	readonly onStdoutLine?: (line: string) => void;
 	readonly onStderrLine?: (line: string) => void;
@@ -19,6 +22,39 @@ export interface ExecuteResult {
 	readonly exitCode: number | null;
 	readonly killed: boolean;
 	readonly duration: number;
+	/**
+	 * Tokens and cost summed from the run's `step_finish` events (see `usage-collector.ts`); `undefined` when the
+	 * run printed no step event. Collected from every stdout line, independent of `onStdoutLine` and of the
+	 * `stdout` buffer cap.
+	 */
+	readonly usage?: OpenCodeRunUsage;
+}
+
+/**
+ * `opencode run` arguments. Checked against the pinned tag, anomalyco/opencode v2.5.1:
+ * `packages/cli/src/commands/commands.ts:420-471` (`run`: variadic `message`, `--model/-m provider/model#variant`,
+ * `--format default|json`) and `:15-20` (`--standalone`, one of the server flags `run` takes at `:422`).
+ *
+ * From v2 on, `run` without `--standalone` attaches to the user's shared background service when one is up
+ * (`packages/cli/src/services/server-connection.ts:51-60`), and that server keeps its own config and provider
+ * credentials. `--standalone` starts a private server that inherits this process's environment
+ * (`packages/cli/src/services/standalone.ts:17-31`, `extendEnv: true`), so the per-run
+ * `OPENCODE_CONFIG_CONTENT` and provider key are the ones in force; upstream's own CI example uses it for the same
+ * reason (`services/site/src/docs/content/cli/commands.mdx:18-30`). v1 has no such flag, so it is only sent to v2+.
+ */
+export function buildRunArgs(options: Pick<ExecuteOptions, 'prompt' | 'model' | 'cliVersion'>): string[] {
+	const args: string[] = ['run'];
+	if (isOpenCodeV2OrLater(options.cliVersion)) {
+		args.push('--standalone');
+	}
+	args.push('--format', 'json');
+
+	if (options.model) {
+		args.push('--model', options.model);
+	}
+
+	args.push(options.prompt);
+	return args;
 }
 
 export function executeOpenCode(options: ExecuteOptions): {
@@ -44,13 +80,12 @@ export function executeOpenCode(options: ExecuteOptions): {
 
 	const promise = new Promise<ExecuteResult>((resolve, reject) => {
 		const startTime = Date.now();
-		const args: string[] = ['run', '--format', 'json'];
-
-		if (options.model) {
-			args.push('--model', options.model);
-		}
-
-		args.push(options.prompt);
+		const args = buildRunArgs(options);
+		const usage = new OpenCodeUsageCollector();
+		const onStdoutLine = (line: string) => {
+			usage.consume(line);
+			options.onStdoutLine?.(line);
+		};
 
 		const passthroughEnvKeys = [
 			'HTTP_PROXY',
@@ -103,14 +138,14 @@ export function executeOpenCode(options: ExecuteOptions): {
 			stdoutRemainder = lines.pop() ?? '';
 			for (const line of lines) {
 				if (line.trim()) {
-					options.onStdoutLine?.(line);
+					onStdoutLine(line);
 				}
 			}
 			if (stdoutRemainder.length > MAX_REMAINDER_BYTES) {
 				options.onStdoutLine?.(
 					`[opencode: stdout line exceeded ${MAX_REMAINDER_BYTES} bytes without a newline; flushed]`
 				);
-				options.onStdoutLine?.(stdoutRemainder);
+				onStdoutLine(stdoutRemainder);
 				stdoutRemainder = '';
 			}
 		});
@@ -144,7 +179,7 @@ export function executeOpenCode(options: ExecuteOptions): {
 		childProcess.on('error', reject);
 		childProcess.on('exit', (code) => {
 			if (stdoutRemainder?.trim()) {
-				options.onStdoutLine?.(stdoutRemainder);
+				onStdoutLine(stdoutRemainder);
 			}
 			if (stderrRemainder?.trim()) {
 				options.onStderrLine?.(stderrRemainder);
@@ -155,7 +190,8 @@ export function executeOpenCode(options: ExecuteOptions): {
 				stderr,
 				exitCode: code,
 				killed,
-				duration: Date.now() - startTime
+				duration: Date.now() - startTime,
+				usage: usage.summary()
 			});
 		});
 

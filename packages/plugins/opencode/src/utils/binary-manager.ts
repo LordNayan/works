@@ -161,7 +161,8 @@ async function fetchRelease(version: string, signal?: AbortSignal): Promise<Rele
 	return JSON.parse(buffer.toString('utf-8')) as ReleaseResponse;
 }
 
-function getArchiveName(platformString: string): string {
+/** Release asset name for a platform string from `detectPlatform()`. Exported for the asset-name spec. */
+export function getArchiveName(platformString: string): string {
 	switch (platformString) {
 		case 'darwin-arm64':
 			return 'opencode-darwin-arm64.zip';

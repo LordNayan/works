@@ -65,6 +65,7 @@ import {
 	finalizeCompletedState
 } from './utils/pipeline-helpers.js';
 import { prepareOpenCodeSessionConfig, cleanupOpenCodeSessionConfig } from './utils/opencode-config.js';
+import { partialUsageWarning, toUsageMetricsFields } from './utils/usage-collector.js';
 import {
 	getFormFields as formFields,
 	getFormGroups as formGroups,
@@ -337,7 +338,8 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 				userId,
 				workId: work.id,
 				providerConfig,
-				model: modelName
+				model: modelName,
+				cliVersion: version
 			});
 			await seedExistingItems(workspacePath, existing.items);
 			await seedMetadata(workspacePath, {
@@ -412,6 +414,7 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 					cwd: workspacePath,
 					env: sessionConfig.env,
 					model: sessionConfig.model,
+					cliVersion: version,
 					signal,
 					onStdoutLine,
 					onStderrLine
@@ -505,7 +508,12 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 			reportProgress(onProgress, 6, 100, 'Complete');
 
 			const duration = Date.now() - startTime;
-			const warnings = [...(generationWarning ? [generationWarning] : []), ...screenshotWarnings];
+			const usageWarning = partialUsageWarning(execResult.usage);
+			const warnings = [
+				...(generationWarning ? [generationWarning] : []),
+				...(usageWarning ? [usageWarning] : []),
+				...screenshotWarnings
+			];
 			this.state = finalizeCompletedState(this.state!);
 
 			return buildSuccessPipelineResult(
@@ -517,7 +525,15 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 					collections: metadata.collections || []
 				},
 				{
-					metrics: buildMetrics(startTime, duration, items.length),
+					metrics: {
+						...buildMetrics(
+							startTime,
+							duration,
+							items.length,
+							execResult.usage ? { usage: execResult.usage } : undefined
+						),
+						...toUsageMetricsFields(execResult.usage)
+					},
 					duration,
 					stepsCompleted: this.state!.completedSteps.length,
 					totalSteps: OPENCODE_STEP_IDS.length,
@@ -717,6 +733,11 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 			const event = JSON.parse(trimmedLine) as Record<string, unknown>;
 			const type = this.extractString(event.type);
 
+			const openCodeEvent = this.describeOpenCodeEvent(type, event);
+			if (openCodeEvent !== undefined) {
+				return openCodeEvent && { stepId: 'generate-items', event: 'message', ...openCodeEvent };
+			}
+
 			switch (type) {
 				case 'assistant': {
 					const text = this.extractOpenCodeContentText(
@@ -801,6 +822,71 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 				level: 'info',
 				message: trimmedLine
 			};
+		}
+	}
+
+	/**
+	 * Log line for one of OpenCode's own `run --format json` events, as printed at the pinned tag (anomalyco/opencode
+	 * v2.5.1 `packages/cli/src/run/noninteractive.ts`): `text` (:397-406), `tool_use` with a `tool` part printed once
+	 * the tool has settled (:414-445), `step_start` / `step_finish` (:461-464), `background_wait` (:472-474) and
+	 * `retry` (:484-491). `null` drops the line; `undefined` means "not one of these", and the caller falls back to
+	 * the older shapes (`error` keeps its shared handling there).
+	 */
+	private describeOpenCodeEvent(
+		type: string | undefined,
+		event: Record<string, unknown>
+	): Pick<OpenCodeLogOptions, 'level' | 'message'> | null | undefined {
+		const part =
+			typeof event.part === 'object' && event.part !== null ? (event.part as Record<string, unknown>) : undefined;
+
+		switch (type) {
+			case 'text': {
+				const text = this.extractString(part?.text);
+				return text ? { level: 'info', message: text } : null;
+			}
+			case 'tool_use': {
+				if (!part) {
+					return undefined;
+				}
+				const tool = this.extractString(part.tool) || 'unknown';
+				const state = (typeof part.state === 'object' && part.state !== null ? part.state : {}) as Record<
+					string,
+					unknown
+				>;
+				if (state.status === 'error') {
+					const detail = this.extractString(state.error);
+					return {
+						level: 'warn',
+						message: detail ? `Tool failed: ${tool} (${detail})` : `Tool failed: ${tool}`
+					};
+				}
+				const title = this.extractString(state.title);
+				return {
+					level: 'info',
+					message: title && title !== tool ? `Tool finished: ${tool} (${title})` : `Tool finished: ${tool}`
+				};
+			}
+			case 'step_start':
+				return null;
+			case 'step_finish': {
+				const reason = this.extractString(part?.reason) || 'unknown';
+				const cost = typeof part?.cost === 'number' && Number.isFinite(part.cost) ? `, cost $${part.cost}` : '';
+				return { level: 'info', message: `OpenCode step finished (${reason}${cost})` };
+			}
+			case 'retry': {
+				const attempt = this.extractString(event.attempt);
+				const detail = this.extractString((event.error as { message?: unknown } | undefined)?.message);
+				return {
+					level: 'warn',
+					message: `OpenCode retrying${attempt ? ` (attempt ${attempt})` : ''}${detail ? `: ${detail}` : ''}`
+				};
+			}
+			case 'background_wait': {
+				const jobs = Array.isArray(event.jobs) ? event.jobs.length : 0;
+				return { level: 'info', message: `OpenCode waiting for ${jobs} background job(s)` };
+			}
+			default:
+				return undefined;
 		}
 	}
 
@@ -1035,7 +1121,8 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 			userId,
 			workId: workId ?? `code-edit-${Date.now()}`,
 			providerConfig,
-			model: request.model ?? modelName
+			model: request.model ?? modelName,
+			cliVersion: version
 		});
 
 		try {
@@ -1048,6 +1135,7 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 				cwd: request.workspaceDir,
 				env: sessionConfig.env,
 				model: sessionConfig.model,
+				cliVersion: version,
 				signal: options?.signal,
 				onStdoutLine: options?.onLogLine ? (line) => options.onLogLine!('stdout', line) : undefined,
 				onStderrLine: options?.onLogLine ? (line) => options.onLogLine!('stderr', line) : undefined
@@ -1075,13 +1163,18 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 					? 'OpenCode ran but produced no changes'
 					: `OpenCode exited with code ${result.exitCode}`;
 
+			const usage = result.usage;
+			const usageWarning = partialUsageWarning(usage);
 			return {
 				success,
 				summary,
 				filesChanged,
+				// Same rule as the pipeline metrics: a cost nobody reported stays unset rather than a hard zero.
+				costUsd: usage && usage.costUsd > 0 ? usage.costUsd : undefined,
 				duration: Date.now() - startTime,
 				error: success ? undefined : `exit ${result.exitCode}`,
-				extra: { exitCode: result.exitCode }
+				warnings: usageWarning ? [usageWarning] : undefined,
+				extra: usage ? { exitCode: result.exitCode, usage } : { exitCode: result.exitCode }
 			};
 		} finally {
 			await cleanupOpenCodeSessionConfig(sessionConfig.sessionDir).catch(() => {});

@@ -1238,7 +1238,7 @@ Pipeline plugin that delegates the full generation to OpenCode, an open-source c
 
 See [OpenCode Plugin](./opencode-plugin.md) for setup. Refer to `packages/plugins/opencode/src/` for the current settings schema.
 
-OpenCode runs the work's active AI provider model (no model list of its own) and is pinned to CLI `v1.19.5` from [`anomalyco/opencode`](https://github.com/anomalyco/opencode) (was `v1.0.223` from `sst/opencode`), as of 2026-11-05. These values ship with the CLI-agents models refresh, [PR #3087](https://github.com/ever-co/works/pull/3087).
+OpenCode runs the work's active AI provider model (no model list of its own) and is pinned to CLI `v2.5.1` from [`anomalyco/opencode`](https://github.com/anomalyco/opencode), as of 2026-12-13 (was `v1.19.5` from 2026-11-05, set by the CLI-agents models refresh, [PR #3087](https://github.com/ever-co/works/pull/3087), and `v1.0.223` from `sst/opencode` before). It reports the run's summed tokens and cost, marked partial when a step's usage is missing.
 
 ### Make.com Workflows
 

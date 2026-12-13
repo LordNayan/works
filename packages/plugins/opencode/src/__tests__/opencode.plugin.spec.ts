@@ -2,13 +2,32 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { OpenCodePlugin } from '../opencode.plugin';
 import type { PluginContext, PluginSettings } from '@ever-works/plugin';
 import type { TaxonomyWatcherOptions } from '../utils/taxonomy-watcher';
+import { OpenCodeUsageCollector, type OpenCodeRunUsage } from '../utils/usage-collector';
+import { COMPLETE_RUN, MISSING_FINAL_STEP_FINISH, RETRY } from './fixtures/opencode-run-json';
+
+vi.mock('@ever-works/plugin/code-edit', () => ({
+	computeWorkspaceFileChanges: vi.fn().mockResolvedValue([{ path: 'src/index.ts', status: 'modified' }])
+}));
+
+function usageOf(lines: readonly string[]): OpenCodeRunUsage | undefined {
+	const collector = new OpenCodeUsageCollector();
+	lines.forEach((line) => collector.consume(line));
+	return collector.summary();
+}
+
+function runResult(usage: OpenCodeRunUsage | undefined) {
+	return {
+		promise: Promise.resolve({ stdout: '', stderr: '', exitCode: 0, killed: false, duration: 5000, usage }),
+		kill: vi.fn()
+	};
+}
 
 // Capture the onNewItem callback passed to startTaxonomyWatcher
 let capturedWatcherOptions: TaxonomyWatcherOptions | null = null;
 
 // Mock all utility modules
 vi.mock('../utils/binary-manager', () => ({
-	ensureBinary: vi.fn().mockResolvedValue('/tmp/opencode-generator/bin/opencode-v1.19.5-linux-x64')
+	ensureBinary: vi.fn().mockResolvedValue('/tmp/opencode-generator/bin/opencode-v2.5.1-linux-x64')
 }));
 
 vi.mock('../utils/workspace-manager', () => ({
@@ -116,7 +135,7 @@ function createMockContext(settingsOverride?: PluginSettings): PluginContext {
 		services: {},
 		getSettings: vi.fn().mockResolvedValue(
 			settingsOverride ?? {
-				version: 'v1.19.5'
+				version: 'v2.5.1'
 			}
 		),
 		getResolvedSettings: vi.fn(),
@@ -180,9 +199,9 @@ describe('OpenCodePlugin', () => {
 	it('should define only hidden CLI version settings and use selectable ai-provider category', () => {
 		const props = plugin.settingsSchema.properties!;
 		expect(Object.keys(props)).toEqual(['version']);
-		// Intentional spec change (models refresh 2026-11-05): the pin moved from v1.0.223 to
-		// v1.19.5, the GitHub "Latest" v1 release of anomalyco/opencode (2026-10-28).
-		expect(props.version.default).toBe('v1.19.5');
+		// Intentional spec change (T-04, 2026-12-13): the pin moved from v1.19.5 to v2.5.1, the GitHub
+		// "Latest" release of anomalyco/opencode (2026-12-09). Was v1.0.223 before 2026-11-05.
+		expect(props.version.default).toBe('v2.5.1');
 		const manifest = plugin.getManifest();
 		expect(manifest.selectableProviderCategories).toContain('ai-provider');
 		expect(manifest.selectableProviderCategories).toContain('screenshot');
@@ -261,6 +280,131 @@ describe('OpenCodePlugin', () => {
 					model: 'everworks/test-complex-model'
 				})
 			);
+		});
+
+		it('passes the resolved CLI version to the session config and the runner', async () => {
+			await plugin.onLoad(createMockContext());
+			const { executeOpenCode } = await import('../utils/process-runner');
+			const { prepareOpenCodeSessionConfig } = await import('../utils/opencode-config');
+
+			await plugin.execute(work, request, existing, { execContext: createExecContext() });
+
+			expect(vi.mocked(prepareOpenCodeSessionConfig)).toHaveBeenCalledWith(
+				expect.objectContaining({ cliVersion: 'v2.5.1' })
+			);
+			expect(vi.mocked(executeOpenCode)).toHaveBeenCalledWith(expect.objectContaining({ cliVersion: 'v2.5.1' }));
+		});
+
+		it('keeps a stored v1 pin, so the runner and config stay on the v1 flags', async () => {
+			await plugin.onLoad(createMockContext({ version: 'v1.19.5' }));
+			const { executeOpenCode } = await import('../utils/process-runner');
+			const { prepareOpenCodeSessionConfig } = await import('../utils/opencode-config');
+
+			await plugin.execute(work, request, existing, { execContext: createExecContext() });
+
+			expect(vi.mocked(prepareOpenCodeSessionConfig)).toHaveBeenCalledWith(
+				expect.objectContaining({ cliVersion: 'v1.19.5' })
+			);
+			expect(vi.mocked(executeOpenCode)).toHaveBeenCalledWith(expect.objectContaining({ cliVersion: 'v1.19.5' }));
+		});
+
+		it('reports the summed step_finish tokens and cost in the fields the platform reads', async () => {
+			const { executeOpenCode } = await import('../utils/process-runner');
+			vi.mocked(executeOpenCode).mockReturnValueOnce(runResult(usageOf(COMPLETE_RUN)));
+			await plugin.onLoad(createMockContext());
+
+			const result = await plugin.execute(work, request, existing, { execContext: createExecContext() });
+			const metrics = result.metrics as unknown as {
+				tokenUsage?: { total: { totalTokens: number } };
+				totalCost?: number;
+				custom?: { usage: OpenCodeRunUsage };
+			};
+
+			expect(result.success).toBe(true);
+			expect(metrics.tokenUsage).toEqual({ total: { totalTokens: 11800 } });
+			expect(metrics.totalCost).toBe(0.02);
+			expect(metrics.custom?.usage).toMatchObject({ inputTokens: 2000, cacheReadTokens: 9200, partial: false });
+			expect(result.warnings).toBeUndefined();
+		});
+
+		it('marks the cost partial, not zero, when the final step_finish is missing', async () => {
+			const { executeOpenCode } = await import('../utils/process-runner');
+			vi.mocked(executeOpenCode).mockReturnValueOnce(runResult(usageOf(MISSING_FINAL_STEP_FINISH)));
+			await plugin.onLoad(createMockContext());
+
+			const result = await plugin.execute(work, request, existing, { execContext: createExecContext() });
+			const metrics = result.metrics as unknown as { totalCost?: number; custom?: { usage: OpenCodeRunUsage } };
+
+			expect(metrics.totalCost).toBe(0.0123);
+			expect(metrics.custom?.usage).toMatchObject({ steps: 2, stepsFinished: 1, partial: true });
+			expect(result.warnings).toEqual([expect.stringContaining('OpenCode usage is partial')]);
+		});
+
+		it('claims no usage when the run printed no step event', async () => {
+			await plugin.onLoad(createMockContext());
+
+			const result = await plugin.execute(work, request, existing, { execContext: createExecContext() });
+
+			expect(result.metrics).not.toHaveProperty('tokenUsage');
+			expect(result.metrics).not.toHaveProperty('totalCost');
+			expect(result.metrics).not.toHaveProperty('custom');
+		});
+
+		it("maps OpenCode's own run events to log lines", async () => {
+			const { executeOpenCode } = await import('../utils/process-runner');
+			vi.mocked(executeOpenCode).mockImplementationOnce((options) => {
+				[...COMPLETE_RUN, RETRY].forEach((line) => options.onStdoutLine?.(line));
+				return runResult(usageOf(COMPLETE_RUN));
+			});
+			await plugin.onLoad(createMockContext());
+			const logs: Array<{ event: string; message: string; level: string }> = [];
+
+			await plugin.execute(work, request, existing, {
+				execContext: createExecContext(),
+				onLogEntry: (log) => logs.push(log)
+			});
+
+			const messages = logs.filter((log) => log.event === 'message');
+			expect(messages).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ level: 'info', message: 'Searching for sources' }),
+					expect.objectContaining({ level: 'info', message: 'Tool finished: websearch' }),
+					expect.objectContaining({
+						level: 'warn',
+						message: 'Tool failed: shell (Permission denied: shell)'
+					}),
+					expect.objectContaining({
+						level: 'info',
+						message: 'OpenCode step finished (tool-calls, cost $0.0123)'
+					}),
+					expect.objectContaining({ level: 'warn', message: 'OpenCode retrying (attempt 2): Rate limited' })
+				])
+			);
+			// step_start lines are dropped rather than logged as an unknown event.
+			expect(messages.some((log) => log.message.includes('step_start'))).toBe(false);
+		});
+
+		it('reports the run cost on a code edit', async () => {
+			const { executeOpenCode } = await import('../utils/process-runner');
+			vi.mocked(executeOpenCode).mockReturnValueOnce(runResult(usageOf(MISSING_FINAL_STEP_FINISH)));
+			await plugin.onLoad(createMockContext());
+
+			const edit = await plugin.executeCodeEdit(
+				{ prompt: 'Rename the helper', workspaceDir: '/tmp/opencode-generator/user1/repo' } as never,
+				{
+					execContext: {
+						aiFacade: (createExecContext() as { aiFacade: unknown }).aiFacade,
+						userId: 'user1',
+						workId: 'dir1'
+					}
+				} as never
+			);
+
+			expect(edit.success).toBe(true);
+			expect(edit.costUsd).toBe(0.0123);
+			expect(edit.extra).toMatchObject({ exitCode: 0, usage: { totalTokens: 5650, partial: true } });
+			expect(edit.warnings).toEqual([expect.stringContaining('anomalyco/opencode#26855')]);
+			expect(vi.mocked(executeOpenCode)).toHaveBeenCalledWith(expect.objectContaining({ cliVersion: 'v2.5.1' }));
 		});
 
 		it('should report progress ending at 100%', async () => {
