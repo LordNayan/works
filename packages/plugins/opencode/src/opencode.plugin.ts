@@ -740,9 +740,15 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 			const event = JSON.parse(trimmedLine) as Record<string, unknown>;
 			const type = this.extractString(event.type);
 
+			// `null`: an OpenCode event with nothing worth logging (`step_start`, empty `text`), dropped here so it
+			// does not reach the generic "OpenCode event: <type>" fallback below. `undefined`: not one of OpenCode's
+			// own event shapes, so the older shapes below handle it.
 			const openCodeEvent = this.describeOpenCodeEvent(type, event);
-			if (openCodeEvent !== undefined) {
-				return openCodeEvent && { stepId: 'generate-items', event: 'message', ...openCodeEvent };
+			if (openCodeEvent === null) {
+				return null;
+			}
+			if (openCodeEvent) {
+				return { stepId: 'generate-items', event: 'message', ...openCodeEvent };
 			}
 
 			switch (type) {
