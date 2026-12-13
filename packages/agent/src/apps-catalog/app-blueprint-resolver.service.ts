@@ -386,6 +386,21 @@ interface BlueprintIndexAnswer {
 export function templateMetadataUpstreams(
     text: string,
 ): { repo: string; aliases: string[] } | null {
+    const document = readTemplateMetadata(text);
+    const source = document && isPlainObject(document.source) ? document.source : null;
+    const repo = source ? upstreamName(source.repo) : null;
+    if (!source || !repo) {
+        return null;
+    }
+    const aliases = (Array.isArray(source.aliases) ? source.aliases : [])
+        .map(upstreamName)
+        .filter((alias): alias is string => alias !== null)
+        .slice(0, TEMPLATE_METADATA_MAX_ALIASES);
+    return { repo, aliases: [...new Set(aliases)].filter((alias) => alias !== repo) };
+}
+
+/** A `.works/template.yml` within the size cap that parses and says `kind: app`, else `null`. */
+function readTemplateMetadata(text: string): Record<string, unknown> | null {
     if (
         typeof text !== 'string' ||
         text.trim() === '' ||
@@ -393,37 +408,63 @@ export function templateMetadataUpstreams(
     ) {
         return null;
     }
-    let document: unknown;
     try {
-        document = parseWorksYaml(text, APP_BLUEPRINT_TEMPLATE_METADATA_PATH);
+        const document = parseWorksYaml(text, APP_BLUEPRINT_TEMPLATE_METADATA_PATH);
+        return isPlainObject(document) && document.kind === 'app' ? document : null;
     } catch {
         return null;
     }
-    if (!isPlainObject(document) || document.kind !== 'app') {
-        return null;
+}
+
+/** An `owner/name` upstream, lower-cased, or `null` for anything else. */
+function upstreamName(value: unknown): string | null {
+    return typeof value === 'string' && UPSTREAM_REPO_PATTERN.test(value.trim())
+        ? value.trim().toLowerCase()
+        : null;
+}
+
+/**
+ * The index entry for `owner/repo`: a repository that names it as its `source.repo` wins
+ * over one that lists it as a former name; ties go to the alphabetical first (the build
+ * order).
+ */
+function scanEntryFor(
+    index: BlueprintIndex,
+    owner: string,
+    repo: string,
+): BlueprintIndexEntry | undefined {
+    const entries = index.byUpstream.get(`${owner}/${repo}`.toLowerCase()) ?? [];
+    return entries.find((candidate) => candidate.via === 'source') ?? entries[0];
+}
+
+/**
+ * A listed repository's lower-cased name when it may be a Blueprint: `*-template`, a
+ * valid candidate name, really under `ever-works`, and — when the provider reports topics
+ * — carrying the Blueprint topic (one that reports none leaves it to the later checks).
+ */
+function blueprintCandidateName(repository: GitRepositoryWithPermissions | null): string | null {
+    const name = typeof repository?.name === 'string' ? repository.name.toLowerCase() : '';
+    const fullName =
+        typeof repository?.fullName === 'string' ? repository.fullName.toLowerCase() : '';
+    const inOrg = fullName === '' || fullName === `${APP_BLUEPRINT_OWNER}/${name}`;
+    const tagged =
+        !Array.isArray(repository?.topics) || repository.topics.includes(APP_BLUEPRINT_TOPIC);
+    return name.endsWith('-template') && CANDIDATE_NAME_PATTERN.test(name) && inOrg && tagged
+        ? name
+        : null;
+}
+
+/** Add one index entry under `upstream`, once per Blueprint repository. */
+function addIndexEntry(
+    byUpstream: Map<string, BlueprintIndexEntry[]>,
+    upstream: string,
+    entry: BlueprintIndexEntry,
+): void {
+    const entries = byUpstream.get(upstream) ?? [];
+    if (!entries.some((existing) => existing.name === entry.name)) {
+        entries.push(entry);
     }
-    const source = document.source;
-    if (!isPlainObject(source)) {
-        return null;
-    }
-    const repo = source.repo;
-    if (typeof repo !== 'string' || !UPSTREAM_REPO_PATTERN.test(repo.trim())) {
-        return null;
-    }
-    const aliases = Array.isArray(source.aliases)
-        ? source.aliases
-              .filter(
-                  (alias): alias is string =>
-                      typeof alias === 'string' && UPSTREAM_REPO_PATTERN.test(alias.trim()),
-              )
-              .map((alias) => alias.trim().toLowerCase())
-              .slice(0, TEMPLATE_METADATA_MAX_ALIASES)
-        : [];
-    const canonical = repo.trim().toLowerCase();
-    return {
-        repo: canonical,
-        aliases: [...new Set(aliases)].filter((alias) => alias !== canonical),
-    };
+    byUpstream.set(upstream, entries);
 }
 
 @Injectable()
@@ -810,14 +851,26 @@ export class AppBlueprintResolverService {
                 reads: answer.reads,
             };
         }
-        // A repository that names this upstream as its `source.repo` wins over one that
-        // lists it as a former name; ties go to the alphabetical first (the build order).
-        const entries = answer.index.byUpstream.get(`${owner}/${repo}`.toLowerCase()) ?? [];
-        const entry = entries.find((candidate) => candidate.via === 'source') ?? entries[0];
+        const entry = scanEntryFor(answer.index, owner, repo);
         if (!entry) {
             return { result: null, reads: answer.reads };
         }
+        const validated = await this.validateScanEntry(facade, token, entry, owner, repo);
+        return { result: validated.result, reads: answer.reads + validated.reads };
+    }
 
+    /**
+     * The one repository the scan found, checked exactly like a probe hit (every rule of
+     * the class docstring) within {@link APP_BLUEPRINT_SCAN_MAX_READS} reads. A miss keeps
+     * the probe's answer (`null`); a provider error is `lookupFailed` (FR-44).
+     */
+    private async validateScanEntry(
+        facade: GitFacadeService,
+        token: string,
+        entry: BlueprintIndexEntry,
+        owner: string,
+        repo: string,
+    ): Promise<{ result: AppBlueprintResolution | null; reads: number }> {
         const budget = new ReadBudget(APP_BLUEPRINT_SCAN_MAX_READS);
         try {
             const repository = await this.readRepository(
@@ -830,30 +883,21 @@ export class AppBlueprintResolverService {
             const read = repository
                 ? await this.readBlueprintSpec(facade, token, repository, budget)
                 : null;
+            const source = entry.via === 'alias' ? 'alias' : 'probe';
             return {
-                result:
-                    repository && read
-                        ? this.toHit(
-                              entry.via === 'alias' ? 'alias' : 'probe',
-                              repository,
-                              read.spec,
-                          )
-                        : null,
-                reads: answer.reads + budget.reads,
+                result: repository && read ? this.toHit(source, repository, read.spec) : null,
+                reads: budget.reads,
             };
         } catch (error) {
             if (error instanceof ReadBudgetExhausted) {
-                return { result: null, reads: answer.reads + budget.reads };
+                return { result: null, reads: budget.reads };
             }
             this.logger.warn(
                 `Blueprint scan match ${entry.name} for ${owner}/${repo} failed (${
                     error instanceof Error ? error.message : String(error)
                 }).`,
             );
-            return {
-                result: { status: 'none', reason: 'lookupFailed' },
-                reads: answer.reads + budget.reads,
-            };
+            return { result: { status: 'none', reason: 'lookupFailed' }, reads: budget.reads };
         }
     }
 
@@ -922,8 +966,40 @@ export class AppBlueprintResolverService {
      * the build.
      */
     private async buildIndex(facade: GitFacadeService, token: string): Promise<BlueprintIndex> {
+        const listing = await this.listBlueprintCandidates(facade, token);
+        let reads = listing.reads;
+        const byUpstream = new Map<string, BlueprintIndexEntry[]>();
+        const names = [...listing.candidates.keys()]
+            .sort()
+            .slice(0, APP_BLUEPRINT_INDEX_MAX_CANDIDATES);
+        for (const name of names) {
+            reads += 1;
+            const declared = await this.readDeclaredUpstreams(
+                facade,
+                token,
+                name,
+                listing.candidates.get(name),
+            );
+            if (declared) {
+                addIndexEntry(byUpstream, declared.repo, { name, via: 'source' });
+                for (const alias of declared.aliases) {
+                    addIndexEntry(byUpstream, alias, { name, via: 'alias' });
+                }
+            }
+        }
+        return { byUpstream, builtAt: Date.now(), reads };
+    }
+
+    /**
+     * The `ever-works` listing, paged up to {@link APP_BLUEPRINT_INDEX_MAX_PAGES}, kept to
+     * the Blueprint candidates (name → default branch). A failed page fails the build.
+     */
+    private async listBlueprintCandidates(
+        facade: GitFacadeService,
+        token: string,
+    ): Promise<{ candidates: Map<string, string | undefined>; reads: number }> {
         let reads = 0;
-        const listed: GitRepositoryWithPermissions[] = [];
+        const candidates = new Map<string, string | undefined>();
         for (let page = 1; page <= APP_BLUEPRINT_INDEX_MAX_PAGES; page += 1) {
             reads += 1;
             const rows = await facade.listRepositories(
@@ -933,70 +1009,44 @@ export class AppBlueprintResolverService {
                 { owner: APP_BLUEPRINT_OWNER, type: 'org' },
             );
             const pageRows = Array.isArray(rows) ? rows : [];
-            listed.push(...pageRows);
+            for (const repository of pageRows) {
+                const name = blueprintCandidateName(repository);
+                if (name) {
+                    candidates.set(name, repository.defaultBranch || undefined);
+                }
+            }
             if (pageRows.length < APP_BLUEPRINT_INDEX_PAGE_SIZE) {
                 break;
             }
         }
+        return { candidates, reads };
+    }
 
-        const candidates = new Map<string, string | undefined>();
-        for (const repository of listed) {
-            const name = typeof repository?.name === 'string' ? repository.name.toLowerCase() : '';
-            const fullName =
-                typeof repository?.fullName === 'string' ? repository.fullName.toLowerCase() : '';
-            if (
-                !name.endsWith('-template') ||
-                !CANDIDATE_NAME_PATTERN.test(name) ||
-                (fullName !== '' && fullName !== `${APP_BLUEPRINT_OWNER}/${name}`) ||
-                // A provider that reports topics must report the Blueprint topic; one that
-                // reports none leaves the name rule and the later validation to decide.
-                (Array.isArray(repository.topics) &&
-                    !repository.topics.includes(APP_BLUEPRINT_TOPIC))
-            ) {
-                continue;
-            }
-            candidates.set(name, repository.defaultBranch || undefined);
+    /** One candidate's `template.yml` declarations; `null` when absent, unreadable or empty. */
+    private async readDeclaredUpstreams(
+        facade: GitFacadeService,
+        token: string,
+        name: string,
+        ref: string | undefined,
+    ): Promise<{ repo: string; aliases: string[] } | null> {
+        try {
+            const file = await facade.getFileContent(
+                APP_BLUEPRINT_OWNER,
+                name,
+                APP_BLUEPRINT_TEMPLATE_METADATA_PATH,
+                { token, providerId: 'github' },
+                ref,
+            );
+            return typeof file?.content === 'string'
+                ? templateMetadataUpstreams(file.content)
+                : null;
+        } catch (error) {
+            this.logger.warn(
+                `Reading ${APP_BLUEPRINT_TEMPLATE_METADATA_PATH} of ${APP_BLUEPRINT_OWNER}/${name} ` +
+                    `failed (${error instanceof Error ? error.message : String(error)}); it is left out of the scan index.`,
+            );
+            return null;
         }
-
-        const byUpstream = new Map<string, BlueprintIndexEntry[]>();
-        const names = [...candidates.keys()].sort().slice(0, APP_BLUEPRINT_INDEX_MAX_CANDIDATES);
-        for (const name of names) {
-            reads += 1;
-            let text: string | undefined;
-            try {
-                const file = await facade.getFileContent(
-                    APP_BLUEPRINT_OWNER,
-                    name,
-                    APP_BLUEPRINT_TEMPLATE_METADATA_PATH,
-                    { token, providerId: 'github' },
-                    candidates.get(name),
-                );
-                text = file?.content;
-            } catch (error) {
-                this.logger.warn(
-                    `Reading ${APP_BLUEPRINT_TEMPLATE_METADATA_PATH} of ${APP_BLUEPRINT_OWNER}/${name} ` +
-                        `failed (${error instanceof Error ? error.message : String(error)}); it is left out of the scan index.`,
-                );
-                continue;
-            }
-            const declared = typeof text === 'string' ? templateMetadataUpstreams(text) : null;
-            if (!declared) {
-                continue;
-            }
-            const add = (key: string, via: BlueprintIndexEntry['via']) => {
-                const entries = byUpstream.get(key) ?? [];
-                if (!entries.some((entry) => entry.name === name)) {
-                    entries.push({ name, via });
-                }
-                byUpstream.set(key, entries);
-            };
-            add(declared.repo, 'source');
-            for (const alias of declared.aliases) {
-                add(alias, 'alias');
-            }
-        }
-
-        return { byUpstream, builtAt: Date.now(), reads };
     }
 
     /**

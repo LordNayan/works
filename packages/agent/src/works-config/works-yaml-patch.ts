@@ -260,12 +260,13 @@ function deletePair(text: string, map: YAMLMap, pair: Pair): string {
 /** Replace a pair's whole value (a block collection, or a scalar by something else). */
 function replacePairValue(text: string, map: YAMLMap, pair: Pair, value: unknown): string {
     const node = pair.value as { range?: [number, number, number]; flow?: boolean } | null;
-    const isCollectionValue = Array.isArray(value) || isPlainObject(value);
-    if (node?.range && (node.flow === true || isScalar(node)) && isCollectionValue) {
-        return splice(text, node.range[0], node.range[1], renderFlow(value));
-    }
-    if (node?.range && !isCollectionValue && (node.flow === true || isScalar(node))) {
-        return splice(text, node.range[0], node.range[1], renderScalar(value, undefined));
+    if (node?.range && (node.flow === true || isScalar(node))) {
+        // An inline value (a scalar or a flow collection) is replaced where it stands.
+        const inline =
+            Array.isArray(value) || isPlainObject(value)
+                ? renderFlow(value)
+                : renderScalar(value, undefined);
+        return splice(text, node.range[0], node.range[1], inline);
     }
     if (map.flow) {
         throw new UnsupportedYamlEdit('block value inside a flow mapping');
@@ -292,57 +293,74 @@ function setAt(text: string, path: readonly string[], rawValue: unknown): string
         throw new UnsupportedYamlEdit('empty path');
     }
     const value = clean(rawValue);
+    const parent = parentMapOf(text, path, value);
+    return typeof parent === 'string' ? parent : setLeaf(text, parent, path, value);
+}
+
+/**
+ * The mapping that holds `path`'s last key. A step that is missing, or is not a mapping,
+ * is settled here — the whole remaining value added or put in its place (nothing to do
+ * for a deletion) — and the new TEXT is answered instead.
+ */
+function parentMapOf(text: string, path: readonly string[], value: unknown): YAMLMap | string {
     const doc = parseStrict(text);
     if (!isMap(doc.contents)) {
         throw new UnsupportedYamlEdit('the document is not a mapping');
     }
-
     let map: YAMLMap = doc.contents;
     for (let index = 0; index < path.length - 1; index += 1) {
         const pair = findPair(map, path[index]);
-        if (!pair) {
-            return value === undefined
-                ? text
-                : addPair(text, map, path[index], nest(path.slice(index + 1), value));
+        if (pair && isMap(pair.value)) {
+            map = pair.value;
+            continue;
         }
-        if (!isMap(pair.value)) {
-            return value === undefined
-                ? text
-                : replacePairValue(text, map, pair, nest(path.slice(index + 1), value));
+        if (value === undefined) {
+            return text;
         }
-        map = pair.value;
+        const nested = nest(path.slice(index + 1), value);
+        return pair
+            ? replacePairValue(text, map, pair, nested)
+            : addPair(text, map, path[index], nested);
     }
+    return map;
+}
 
-    const key = path[path.length - 1];
-    const pair = findPair(map, key);
-    if (value === undefined) {
-        return pair ? deletePair(text, map, pair) : text;
-    }
+/** Set (or, for `undefined`, delete) `path`'s last key inside `map`. */
+function setLeaf(text: string, map: YAMLMap, path: readonly string[], value: unknown): string {
+    const pair = findPair(map, path[path.length - 1]);
     if (!pair) {
-        return addPair(text, map, key, value);
+        return value === undefined ? text : addPair(text, map, path[path.length - 1], value);
+    }
+    if (value === undefined) {
+        return deletePair(text, map, pair);
     }
     if (sameValue(valueAt(text, path), value)) {
         return text;
     }
     const current = pair.value;
     if (isPlainObject(value) && isMap(current) && !current.flow) {
-        // Field by field, so comments on the fields that stay are kept.
-        let next = text;
-        for (const [field, inner] of Object.entries(value)) {
-            next = setAt(next, [...path, field], inner);
-        }
-        const now = valueAt(next, path);
-        for (const field of isPlainObject(now) ? Object.keys(now) : []) {
-            if (!Object.prototype.hasOwnProperty.call(value, field)) {
-                next = setAt(next, [...path, field], undefined);
-            }
-        }
-        return next;
+        return setFields(text, path, value);
     }
     if (!isPlainObject(value) && !Array.isArray(value) && isScalar(current) && current.range) {
         return splice(text, current.range[0], current.range[1], renderScalar(value, current.type));
     }
     return replacePairValue(text, map, pair, value);
+}
+
+/** A block mapping set field by field, so comments on the fields that stay are kept. */
+function setFields(text: string, path: readonly string[], value: Record<string, unknown>): string {
+    let next = text;
+    for (const [field, inner] of Object.entries(value)) {
+        next = setAt(next, [...path, field], inner);
+    }
+    const now = valueAt(next, path);
+    const stale = isPlainObject(now)
+        ? Object.keys(now).filter((field) => !Object.prototype.hasOwnProperty.call(value, field))
+        : [];
+    for (const field of stale) {
+        next = setAt(next, [...path, field], undefined);
+    }
+    return next;
 }
 
 /** The Document fallback: comments kept, layout re-rendered by `yaml`. */
