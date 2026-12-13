@@ -496,6 +496,9 @@ describe('App spec telemetry (APW-03 T49) and app.blueprint.matched (T53)', () =
                     },
                     text: BLUEPRINT_YAML,
                     defaultBranch: 'main',
+                    // The commit the release was read at (`catalog.md` §1.3).
+                    ref: 'v0.1.0',
+                    sha: '55de074b7f0000000000000000000000000000aa',
                 })),
             };
             const activity = { log: jest.fn(async (_entry: unknown) => ({ id: 'a' })) };

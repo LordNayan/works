@@ -12,6 +12,7 @@ import {
 import { GitProviderRequestError } from '@ever-works/plugin';
 import * as yaml from 'yaml';
 import { parseWorksYaml } from '../works-config/works-yaml';
+import { patchWorksYamlText } from '../works-config/works-yaml-patch';
 import { APP_LICENSE_SERVICE } from '../app-runtime/app-license-gate';
 import { AppSpecService } from '../app-spec/app-spec.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
@@ -371,6 +372,8 @@ interface InitializerContext {
     gitOptions: GitFacadeOptions;
     createdByThisWork: boolean;
     blueprintId: string | null;
+    /** The Blueprint version the member was shown at create time (`null` on older Works). */
+    blueprintVersion: string | null;
     blueprintMatchSource: string | null;
     /** `false` only when the member explicitly declined FR-29a's automatic start. */
     autoProvision: boolean;
@@ -488,23 +491,40 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
         // repository this Work created) or ONE setup pull request (anything else) —
         // the file still has exactly one writer per run. A service without `compose`
         // keeps the original "request and wait" contract.
+        //
+        // A file already on the default branch is never replaced (APW-01 FR-29: "Any
+        // other content already in that file MUST be preserved"): another kind, or a file
+        // that cannot be read, is refused before anything is composed — the minimal path's
+        // own refusals — and an App spec already there is merged with the Blueprint and
+        // proposed as a pull request, never committed over (APW-03 FR-46).
         let base = current.value;
         let blueprintApplied = false;
+        let forcePullRequest = false;
         if (context.blueprintId && !recordsBlueprint(current.value, context.blueprintId)) {
             const inline = inlineApplyOf(this.blueprintApply);
             if (!inline) {
                 return this.requestBlueprint(context);
             }
-            const composed = await this.composeBlueprint(context, inline);
+            const refusal = await this.refuseExistingFile(context, current.value);
+            if (refusal) {
+                return this.fail(context, refusal);
+            }
+            const composed = await this.composeBlueprint(context, inline, current.value);
             if (composed.status !== 'ok') {
                 return this.fail(context, composed.reason);
             }
-            base = composed.value;
+            base = composed.value.text;
+            forcePullRequest = composed.value.review;
             blueprintApplied = true;
         }
 
         // ── steps 3–6: the minimal path ───────────────────────────────────────
-        const minimal = await this.initializeSource(context, base, head.value);
+        const minimal = await this.initializeSource(context, base, head.value, {
+            // The composed Blueprint is not what is on the branch, whatever its
+            // `spec.source` says: only the file read at head can be `unchanged`.
+            baseIsCurrent: !blueprintApplied,
+            forcePullRequest,
+        });
 
         if (blueprintApplied) {
             await this.reportBlueprintLanding(context, minimal);
@@ -618,6 +638,7 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             },
             createdByThisWork: record.createdByThisWork === true,
             blueprintId: firstNonEmpty(record.blueprintId) ?? null,
+            blueprintVersion: firstNonEmpty(record.blueprintVersion) ?? null,
             blueprintMatchSource: firstNonEmpty(record.blueprintMatchSource) ?? null,
             // Absent means ON (APW-01 plan §3.3); only an explicit `false` skips step 8's
             // `start`. The flag is read from the Work row on EVERY invocation, so the
@@ -721,11 +742,35 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
      * Step 2a — the Blueprint path (plan §6 step 2, ACC-01-19)
      * ---------------------------------------------------------------------- */
 
-    /** APW-03 T28's inline compose: the Blueprint document, or the named refusal. */
+    /**
+     * Before a Blueprint is composed over the file already on the default branch: that
+     * file must be readable and must declare `kind: app` (or nothing) — the two refusals
+     * the minimal path has (plan §9's failure table), which the Blueprint path used to
+     * skip by composing over the file instead of reading it. `null` when it may proceed.
+     */
+    private async refuseExistingFile(
+        context: InitializerContext,
+        current: string,
+    ): Promise<string | null> {
+        if (!current.trim()) {
+            return null;
+        }
+        const parsed = await this.parseExisting(context, current);
+        if (typeof parsed === 'string') {
+            return parsed;
+        }
+        const declared = declaredKind(parsed);
+        return declared && declared !== APP_SOURCE_SPEC_KIND
+            ? APP_SOURCE_INITIALIZER_FAILURES.worksYmlOtherKind
+            : null;
+    }
+
+    /** APW-03 T28's inline compose: the document to land, or the named refusal. */
     private async composeBlueprint(
         context: InitializerContext,
         inline: InlineBlueprintApply,
-    ): Promise<ReadResult<string>> {
+        current: string,
+    ): Promise<ReadResult<{ text: string; review: boolean }>> {
         const blueprintId = context.blueprintId as string;
         try {
             const composed = await inline.compose({
@@ -740,6 +785,9 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
                     context.relation === 'link'
                         ? context.owner
                         : (context.record.upstream?.owner ?? null),
+                // The release the member was shown (APW-01 FR-29), and the file it lands on.
+                blueprintVersion: context.blueprintVersion,
+                currentText: current,
             });
             if (composed?.status === 'composed' && typeof composed.text === 'string') {
                 if (composed.dropped && composed.dropped.length > 0) {
@@ -748,7 +796,10 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
                             `was adapted for relation ${context.relation} (dropped ${composed.dropped.join(', ')}).`,
                     );
                 }
-                return { status: 'ok', value: composed.text };
+                return {
+                    status: 'ok',
+                    value: { text: composed.text, review: composed.review === true },
+                };
             }
             const code = firstNonEmpty(composed?.code) ?? 'unavailable';
             await this.safe(() =>
@@ -915,13 +966,17 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
         context: InitializerContext,
         current: string,
         head: string,
+        options: { baseIsCurrent: boolean; forcePullRequest: boolean } = {
+            baseIsCurrent: true,
+            forcePullRequest: false,
+        },
     ): Promise<MinimalPathResult> {
         const composed = await this.composeDocument(context, current);
         if (typeof composed === 'string') {
             return { outcome: 'failed', reason: composed, sha: null };
         }
 
-        if (composed.unchanged) {
+        if (composed.unchanged && options.baseIsCurrent) {
             // The source is already exactly what this handler would write — which is what
             // the `setup_merged` re-invocation of a link returns, and what a file that
             // already holds the Blueprint plus `spec.source` returns.
@@ -937,7 +992,9 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             };
         }
 
-        if (context.createdByThisWork) {
+        // FR-45 / FR-46: one commit only on a repository this Work created AND only when
+        // nothing of the member's own is being merged; every other case is reviewed.
+        if (context.createdByThisWork && !options.forcePullRequest) {
             return this.commitOnDefaultBranch(context, composed.text, head, capability);
         }
 
@@ -1002,7 +1059,7 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             return { text: current, unchanged: true };
         }
 
-        return { text: serializeDocument(parsed, source), unchanged: false };
+        return { text: writeSourceBlock(current, parsed, source), unchanged: false };
     }
 
     /**
@@ -1571,7 +1628,16 @@ interface InlineBlueprintApply {
         matchSource?: string | null;
         userId?: string;
         sourceOwner?: string | null;
-    }): Promise<{ status: string; text?: string; dropped?: readonly string[]; code?: string }>;
+        blueprintVersion?: string | null;
+        currentText?: string | null;
+    }): Promise<{
+        status: string;
+        text?: string;
+        dropped?: readonly string[];
+        code?: string;
+        /** The text merges into an existing App spec: land it as a pull request (FR-46). */
+        review?: boolean;
+    }>;
     recordOutcome(workId: string, landing: InlineBlueprintLanding, userId?: string): Promise<void>;
 }
 
@@ -1660,14 +1726,44 @@ export function serializeDocument(
     existing: Record<string, unknown>,
     source: AppSourceBlock,
 ): string {
+    return yaml.stringify(documentWithSource(existing, source));
+}
+
+/** The document {@link serializeDocument} writes, as data. */
+function documentWithSource(
+    existing: Record<string, unknown>,
+    source: AppSourceBlock,
+): Record<string, unknown> {
     const spec = isRecord(existing.spec) ? existing.spec : {};
-    const next: Record<string, unknown> = {
+    return {
         ...existing,
         version: APP_SOURCE_SPEC_VERSION,
         kind: APP_SOURCE_SPEC_KIND,
         spec: { ...spec, source },
     };
-    return yaml.stringify(next);
+}
+
+/**
+ * {@link serializeDocument}'s document, written into the file's own TEXT: `version`,
+ * `kind` and `spec.source` are set field by field where they stand, and every other byte
+ * — comments, key order, layout — stays as it was (APW-01 FR-29: "Any other content
+ * already in that file MUST be preserved"; the Blueprint's `# verified:` notes are part of
+ * that content). The result always parses to exactly that document (`patchWorksYamlText`).
+ */
+export function writeSourceBlock(
+    text: string,
+    existing: Record<string, unknown>,
+    source: AppSourceBlock,
+): string {
+    return patchWorksYamlText(
+        text,
+        [
+            { path: ['version'], value: APP_SOURCE_SPEC_VERSION },
+            { path: ['kind'], value: APP_SOURCE_SPEC_KIND },
+            { path: ['spec', 'source'], value: source },
+        ],
+        documentWithSource(existing, source),
+    );
 }
 
 /** The kind a document declares — `spec.kind` first, then the root (the loader's rule). */
@@ -1707,8 +1803,11 @@ export function recordsBlueprint(current: string, blueprintId: string): boolean 
  *
  * The setup path's idempotency key: a retry that finds its document on
  * `ever-works/app-setup` commits nothing, so a link lands exactly one commit however many
- * times the readiness job is re-dispatched. Compared semantically (the source block, not
- * the bytes) because a YAML round trip is free to reorder keys.
+ * times the readiness job is re-dispatched. Compared semantically (the whole document, not
+ * the bytes — comments and key order do not count). The WHOLE document, not only the
+ * source block: a branch an earlier run left with the source alone must still receive the
+ * Blueprint spec a later run composed, or the pull request would propose less than the
+ * apply recorded.
  */
 export function branchCarries(current: string, composed: string): boolean {
     if (!current.trim()) {
@@ -1720,12 +1819,27 @@ export function branchCarries(current: string, composed: string): boolean {
         if (!isRecord(left) || !isRecord(right)) {
             return false;
         }
-        const leftSpec = isRecord(left.spec) ? left.spec : {};
-        const rightSpec = isRecord(right.spec) ? right.spec : {};
-        return sameSourceBlock(leftSpec.source, rightSpec.source);
+        return canonicalJson(left) === canonicalJson(right);
     } catch {
         return false;
     }
+}
+
+/** JSON with sorted keys — structural, key-order-insensitive equality. */
+function canonicalJson(value: unknown): string {
+    if (Array.isArray(value)) {
+        return `[${value.map(canonicalJson).join(',')}]`;
+    }
+    if (isRecord(value) && !(value instanceof Date)) {
+        return `{${Object.keys(value)
+            .sort()
+            .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
+            .join(',')}}`;
+    }
+    if (value instanceof Date) {
+        return JSON.stringify(value.toISOString());
+    }
+    return value === undefined ? 'undefined' : (JSON.stringify(value) ?? String(value));
 }
 
 /** Structural (key-order-insensitive) equality of two source blocks. */

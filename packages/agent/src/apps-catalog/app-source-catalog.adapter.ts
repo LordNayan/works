@@ -8,9 +8,11 @@
  * module's docstring). What it answers:
  *
  *  - `matchBlueprint` — through {@link AppBlueprintResolverService}, which today
- *    implements the **explicit** (FR-81) and **probe** (FR-43) paths only; the
- *    manifest, alias and fork-network paths are still open (T24/T26), so a
- *    repository only a manifest names answers `null` ("no match") for now.
+ *    implements the **explicit** (FR-81) and **probe** (FR-43) paths plus the scan of
+ *    the Blueprint repositories' own `.works/template.yml` (`source.repo` and former
+ *    names in `source.aliases`, answered as `probe` / `alias`); the manifest and
+ *    fork-network paths are still open (T24/T26), so a repository only a manifest
+ *    names answers `null` ("no match") for now.
  *  - `classifyLicense` — the pure registry classifier on the bundled seed
  *    snapshot; it never throws and never guesses (`null` ⇒ `unknown`,
  *    `NOASSERTION` ⇒ `red`).
@@ -20,9 +22,9 @@
  * A match is not a preview decoration: the create path persists `blueprintId`
  * from it, and APW-01's ready handler then REQUESTS an apply for every Work that
  * has one, answering `failed/blueprint_unavailable` when
- * `APP_BLUEPRINT_APPLY_SERVICE` is unbound — which it is on this branch (APW-03
- * T28 is open; APW-03 tasks.md T55 planned the catalog and apply seams to merge
- * together, before APW-01 P1). Offering a match now would therefore turn today's
+ * `APP_BLUEPRINT_APPLY_SERVICE` is unbound (APW-03 tasks.md T55 planned the
+ * catalog and apply seams to merge together; T28 now binds it in
+ * `app-works/app-works.module.ts`). Offering a match without it would turn a
  * working outcome (no match ⇒ no `blueprintId` ⇒ a minimal-path App Work) into a
  * readiness FAILURE for every matched repository and every explicit id.
  *
@@ -127,7 +129,7 @@ export class AppSourceCatalogAdapter implements AppSourceCatalogPort {
         return {
             id: resolution.id,
             version: resolution.version,
-            // Explicit and probe matches are never verified (FR-43, FR-81).
+            // Explicit, probe and scan (alias) matches are never verified (FR-43, FR-81).
             verified: false,
             name: resolution.name,
             ...(resolution.displayName ? { displayName: resolution.displayName } : {}),

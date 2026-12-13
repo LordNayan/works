@@ -120,6 +120,10 @@ function gitFake() {
     const pulls: PullRequestRow[] = [];
     let seq = 0;
     const key = (owner: string, repo: string) => `${owner}/${repo}`;
+    // A release tag is a name for a commit: the resolver asks which commit (as GitHub
+    // answers `GET /repos/{o}/{r}/commits/{tag}`) and reads AT it. A file keyed by a tag
+    // name here is that commit's content.
+    const tagCommits = new Map<string, string>();
     const fake = {
         repositories,
         heads,
@@ -133,9 +137,16 @@ function gitFake() {
             const sha = heads[`${key(owner, repo)}#${branch}`];
             return sha ? { sha } : null;
         }),
+        getCommitShaForRef: jest.fn(async (owner: string, repo: string, ref: string) => {
+            if (files[`${key(owner, repo)}@${ref}:${SPEC}`] === undefined) return null;
+            const sha = Buffer.from(ref).toString('hex').padEnd(40, '0').slice(0, 40);
+            tagCommits.set(sha, ref);
+            return sha;
+        }),
         getFileContent: jest.fn(
             async (owner: string, repo: string, path: string, _o: unknown, ref?: string) => {
-                const content = files[`${key(owner, repo)}@${ref}:${path}`];
+                const at = (ref && tagCommits.get(ref)) ?? ref;
+                const content = files[`${key(owner, repo)}@${at}:${path}`];
                 return content === undefined ? null : { content, encoding: 'utf-8' };
             },
         ),
@@ -587,6 +598,8 @@ describe('APW-03 T28 — run (the job)', () => {
             branch: TRACKED,
         });
         expect(proposed.spec.blueprint.version).toBe('0.2.0');
+        // The commit 0.2.0 was read at, never the Blueprint repository's placeholder.
+        expect(proposed.spec.blueprint.sha).toBe(BP_HEAD);
         expect(proposed.spec.env).toEqual([
             { name: 'MARKER', prompt: { description: 'Any text' } },
             { name: 'LOG_LEVEL', value: 'debug' },
@@ -754,7 +767,11 @@ describe('APW-03 T28 — run (the job)', () => {
 
     it('records nothing to propose when the file already matches the new version', async () => {
         const { service, git, states } = build();
-        git.files[`${WORK_OWNER}/${WORK_REPO}@${WORK_HEAD}:${SPEC}`] = oursYaml('warn', '0.2.0');
+        // "Matches" includes the commit: the file carries the sha 0.2.0 was read at.
+        git.files[`${WORK_OWNER}/${WORK_REPO}@${WORK_HEAD}:${SPEC}`] = oursYaml(
+            'warn',
+            '0.2.0',
+        ).replace('0'.repeat(40), BP_HEAD);
         const result = await service.run({
             workId: WORK_ID,
             mode: 'upgrade',

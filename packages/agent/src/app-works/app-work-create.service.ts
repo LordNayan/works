@@ -1427,6 +1427,9 @@ export class AppWorkCreateService {
             },
             ...(relation.upstream ? { upstream: relation.upstream } : {}),
             ...(blueprint.id ? { blueprintId: blueprint.id } : {}),
+            // The version the member was shown: the apply reads THAT release, pinned to
+            // the commit its tag points to (APW-03 `catalog.md` §1.3, APW-01 FR-29).
+            ...(blueprint.id && blueprint.version ? { blueprintVersion: blueprint.version } : {}),
             ...(blueprint.id && blueprint.matchSource
                 ? { blueprintMatchSource: blueprint.matchSource }
                 : {}),
@@ -1644,6 +1647,7 @@ export class AppWorkCreateService {
                 ? {
                       blueprint: {
                           id: record.blueprintId,
+                          ...(record.blueprintVersion ? { version: record.blueprintVersion } : {}),
                           matchSource: record.blueprintMatchSource,
                       },
                   }

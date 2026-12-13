@@ -59,6 +59,8 @@ function facade(files: Record<string, string>, repo = repository()) {
     return {
         getRepository,
         getFileContent,
+        // The apply reads a Blueprint at a commit (`catalog.md` §1.3): the head's sha.
+        getLatestCommit: jest.fn(async () => ({ sha: 'a'.repeat(40) })),
         getInstallationTokenForOwner: jest.fn(async () => 'installation-token'),
     };
 }

@@ -1496,8 +1496,12 @@ describe('AppWorkCreateService', () => {
             const [workData] = h.workRepository.create.mock.calls[0];
             expect(workData.sourceRepository.blueprintId).toBe('cal-diy');
             expect(workData.sourceRepository.blueprintMatchSource).toBe('manifest');
+            // The version the member was shown: the apply reads THAT release, pinned to
+            // its tag's commit (APW-01 FR-29, APW-03 `catalog.md` §1.3).
+            expect(workData.sourceRepository.blueprintVersion).toBe('1.0.0');
             expect(result.appSource.blueprint).toMatchObject({
                 id: 'cal-diy',
+                version: '1.0.0',
                 matchSource: 'manifest',
             });
         });
