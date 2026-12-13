@@ -125,6 +125,8 @@ LIMIT :batch_size;
 
 For each row, the dispatcher invokes `dataRepoSyncTask.trigger({ workId, source })`. For Path B the HEAD comparison of §5.2 runs as the first step of the render gate, inside the lock, so a concurrent manual sync cannot race the SHA it compares against.
 
+**As built.** There is no per-Work `dataRepoSyncTask`: the cron calls `DataSyncDispatcherService.dispatchDue` in the API over the internal RPC channel, and the API runs `DataSyncService.runDataSync` itself. The call answers as soon as the due Works are claimed: each Path B Work gets its `last_polled_at` stamped, and every Work is queued on that API pod, at most once per pod. A single runner per pod then syncs the queue one Work at a time, after the response, so a render longer than the internal client's 45 s request budget no longer fails the tick or holds up the Works behind it (Gauzy Ever Works #560). A queued Path A Work whose `pending_sync_requested_at` another pod's sync has cleared meanwhile is dropped rather than rendered twice. A pod that stops loses its queue: Path A Works are still pending and the next tick picks them again; Path B Works wait for their next interval, as after a failed poll.
+
 ### 5.4 The render task — `dataRepoSyncTask`
 
 A Trigger.dev `task` invoked by the dispatcher:

@@ -92,12 +92,26 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
     let activityRows: any[];
     let markdownGenerator: { syncFromDataRepo: jest.Mock; readDataRepoHead: jest.Mock };
     let lockResultOverride: 'acquired' | 'contended' | null;
+    /** A second API pod: its own dispatcher (own queue) over the same services. */
+    let otherPod: DataSyncDispatcherService;
+
+    /**
+     * One dispatcher cron tick, then the syncs it queued: the tick answers
+     * before they run (Gauzy Ever Works #560), so the outcomes are read off the
+     * activity rows and the work store once this pod's queue is empty.
+     */
+    const tick = async (pod: DataSyncDispatcherService = dispatcher) => {
+        const summary = await pod.dispatchDue();
+        await pod.whenIdle();
+        return summary;
+    };
 
     beforeEach(async () => {
         workStore = new Map();
         cache = new Map();
         activityRows = [];
         lockResultOverride = null;
+        const heldLocks = new Set<string>();
 
         markdownGenerator = {
             syncFromDataRepo: jest.fn().mockResolvedValue({
@@ -145,12 +159,17 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
         const taskLockService = {
             runExclusive: jest
                 .fn()
-                .mockImplementation(async (_key: string, fn: () => Promise<any>, options: any) => {
-                    if (lockResultOverride === 'contended') {
+                .mockImplementation(async (key: string, fn: () => Promise<any>, options: any) => {
+                    if (lockResultOverride === 'contended' || heldLocks.has(key)) {
                         options?.onLocked?.();
                         return { acquired: false };
                     }
-                    return { acquired: true, result: await fn() };
+                    heldLocks.add(key);
+                    try {
+                        return { acquired: true, result: await fn() };
+                    } finally {
+                        heldLocks.delete(key);
+                    }
                 }),
         };
 
@@ -206,6 +225,10 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
 
         controller = module.get(DataSyncController);
         dispatcher = module.get(DataSyncDispatcherService);
+        otherPod = new DataSyncDispatcherService(
+            workRepository as unknown as WorkRepository,
+            module.get(DataSyncService),
+        );
     });
 
     const seedWork = (id: string, patch: Partial<Record<string, unknown>> = {}) => {
@@ -239,7 +262,7 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
                 pendingSyncRequestedAt: new Date(Date.now() - 60_000),
             });
 
-            const summary = await dispatcher.dispatchDue();
+            const summary = await tick();
 
             expect(summary.dueCount).toBe(1);
             expect(summary.dispatched).toBe(1);
@@ -257,6 +280,53 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
         });
     });
 
+    describe('a slow render on one pod (Gauzy Ever Works #560)', () => {
+        it('answers the tick at once, and another pod syncs the Works queued behind it exactly once', async () => {
+            const due = {
+                githubAppInstalled: true,
+                pendingSyncRequestedAt: new Date(Date.now() - 60_000),
+            };
+            seedWork('w-huge', due);
+            seedWork('w-next', due);
+            let finishHugeRender: ((stats: unknown) => void) | undefined;
+            markdownGenerator.syncFromDataRepo.mockImplementation((work: { id: string }) =>
+                work.id === 'w-huge'
+                    ? new Promise((resolve) => {
+                          finishHugeRender = resolve;
+                      })
+                    : Promise.resolve({ afterSha: 'sha-after', filesChanged: 1, durationMs: 5 }),
+            );
+
+            // Pod A: the tick answers while w-huge is still rendering; w-next waits behind it.
+            const summary = await dispatcher.dispatchDue();
+            expect(summary).toMatchObject({ dueCount: 2, dispatched: 2, skipped: 0, failed: 0 });
+            for (let i = 0; i < 500 && !finishHugeRender; i++) {
+                await new Promise((r) => setImmediate(r));
+            }
+            expect(markdownGenerator.syncFromDataRepo).toHaveBeenCalledTimes(1);
+
+            // Pod B, a minute later: w-huge is locked (sync-in-progress), w-next is synced here.
+            await tick(otherPod);
+            expect(workStore.get('w-next').pendingSyncRequestedAt).toBeNull();
+            expect(
+                activityRows.filter((r) => r.actionType === ActivityActionType.DATA_SYNC_SKIPPED)[0]
+                    .details,
+            ).toMatchObject({ reason: 'sync-in-progress' });
+
+            // Pod A finishes w-huge, then drops w-next: it was flushed while queued.
+            finishHugeRender?.({ afterSha: 'sha-after', filesChanged: 170, durationMs: 300_000 });
+            await dispatcher.whenIdle();
+
+            const rendered = markdownGenerator.syncFromDataRepo.mock.calls.map(([work]) => work.id);
+            expect(rendered.sort()).toEqual(['w-huge', 'w-next']);
+            const successRows = activityRows.filter(
+                (r) => r.actionType === ActivityActionType.DATA_SYNC_SUCCESS,
+            );
+            expect(successRows).toHaveLength(2);
+            expect(workStore.get('w-huge').pendingSyncRequestedAt).toBeNull();
+        });
+    });
+
     describe('AC-2 — poller flush dispatched via the cron', () => {
         it('stamps lastPolledAt, runs syncFromDataRepo, emits source=poll success', async () => {
             seedWork('w-poll', {
@@ -265,7 +335,7 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
                 lastPolledAt: null,
             });
 
-            const summary = await dispatcher.dispatchDue();
+            const summary = await tick();
 
             expect(summary.dueCount).toBe(1);
             expect(summary.dispatched).toBe(1);
@@ -284,17 +354,16 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
                 activityRows.filter((r) => r.actionType === ActivityActionType.DATA_SYNC_SKIPPED);
 
             // Poll 1: nothing recorded yet → render, record the HEAD.
-            await dispatcher.dispatchDue();
+            await tick();
             expect(markdownGenerator.syncFromDataRepo).toHaveBeenCalledTimes(1);
             expect(workStore.get('w-steady').lastSyncedDataRepoSha).toBe('sha-after');
 
             // Polls 2 and 3: HEAD unchanged → no render; one skip row only.
             const firstPoll = workStore.get('w-steady').lastPolledAt;
-            const second = await dispatcher.dispatchDue();
-            await dispatcher.dispatchDue();
+            const second = await tick();
+            await tick();
             expect(markdownGenerator.syncFromDataRepo).toHaveBeenCalledTimes(1);
-            expect(second).toMatchObject({ dispatched: 0, skipped: 1, failed: 0 });
-            expect(second.entries[0]).toMatchObject({ outcome: 'skipped', message: 'no-changes' });
+            expect(second).toMatchObject({ dispatched: 1, skipped: 0, failed: 0 });
             expect(skipRows()).toHaveLength(1);
             expect(skipRows()[0].details).toEqual({
                 kind: 'skipped',
@@ -313,7 +382,7 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
                 filesChanged: 1,
                 durationMs: 9,
             });
-            await dispatcher.dispatchDue();
+            await tick();
             expect(markdownGenerator.syncFromDataRepo).toHaveBeenCalledTimes(2);
             expect(markdownGenerator.syncFromDataRepo).toHaveBeenLastCalledWith(
                 expect.objectContaining({ id: 'w-steady' }),
@@ -340,9 +409,8 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
                 generateStatus: { status: GenerateStatusType.GENERATING },
             });
 
-            const summary = await dispatcher.dispatchDue();
+            await tick();
 
-            expect(summary.skipped).toBe(1);
             expect(markdownGenerator.syncFromDataRepo).not.toHaveBeenCalled();
             const skippedRows = activityRows.filter(
                 (r) => r.actionType === ActivityActionType.DATA_SYNC_SKIPPED,
@@ -360,8 +428,7 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
             });
             lockResultOverride = 'contended';
 
-            const summary = await dispatcher.dispatchDue();
-            expect(summary.skipped).toBe(1);
+            await tick();
             expect(markdownGenerator.syncFromDataRepo).not.toHaveBeenCalled();
             const skippedRows = activityRows.filter(
                 (r) => r.actionType === ActivityActionType.DATA_SYNC_SKIPPED,
@@ -383,9 +450,8 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
                 }),
             );
 
-            const summary = await dispatcher.dispatchDue();
+            await tick();
 
-            expect(summary.failed).toBe(1);
             const failedRows = activityRows.filter(
                 (r) => r.actionType === ActivityActionType.DATA_SYNC_FAILED,
             );
