@@ -958,6 +958,8 @@ describe('AppPublicSmokeService (APW-06 T23)', () => {
             expect(result.outcome).toBe('warnings');
             expect(result.checks[0].classification).toBe('dns_not_pointing');
             expect(result.checks[0].failedExpectation).toContain('no ingress address was supplied');
+            // The edge message belongs to `servedThroughEdge` alone.
+            expect(result.checks[0].failedExpectation).not.toContain('edge');
         });
 
         it('answers at once for a host behind an edge, and says that is why', async () => {

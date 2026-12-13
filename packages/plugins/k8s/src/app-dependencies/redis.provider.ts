@@ -1125,23 +1125,33 @@ function waitFailure(
 	diagnosis: RedisWaitDiagnosis = { claimBound: null, waiting: null }
 ): AppDependencyProvisionOutcome {
 	const persisted = input.persistence && !input.ephemeral;
-	const detail: Record<string, string> = {
-		kind: REDIS_PROVIDER_KIND,
-		aborted: outcome === 'aborted' ? 'true' : 'false',
-		persistence: input.persistence ? 'true' : 'false'
-	};
-	if (persisted && diagnosis.claimBound !== null) detail.claimBound = diagnosis.claimBound ? 'true' : 'false';
-	if (diagnosis.waiting) {
-		detail.containerWaiting = diagnosis.waiting.reason;
-		if (diagnosis.waiting.message) detail.containerMessage = diagnosis.waiting.message;
-	}
 
 	return {
 		state: 'failed',
 		reason: persisted && diagnosis.claimBound !== true ? 'volumeNotReady' : 'deadlineExceeded',
 		transient: false,
-		detail
+		detail: {
+			kind: REDIS_PROVIDER_KIND,
+			aborted: String(outcome === 'aborted'),
+			persistence: String(Boolean(input.persistence)),
+			...waitDiagnosisDetail(persisted, diagnosis)
+		}
 	};
+}
+
+/** What {@link RedisDependencyProvider.diagnoseWait} saw, as the detail fields of a failed wait. */
+function waitDiagnosisDetail(persisted: boolean, diagnosis: RedisWaitDiagnosis): Record<string, string> {
+	const detail: Record<string, string> = {};
+	if (persisted && diagnosis.claimBound !== null) {
+		detail.claimBound = String(diagnosis.claimBound);
+	}
+	if (diagnosis.waiting) {
+		detail.containerWaiting = diagnosis.waiting.reason;
+	}
+	if (diagnosis.waiting?.message) {
+		detail.containerMessage = diagnosis.waiting.message;
+	}
+	return detail;
 }
 
 /** A cluster-side error on an apply: a refusal is definite, anything else is worth retrying (FR-43). */
