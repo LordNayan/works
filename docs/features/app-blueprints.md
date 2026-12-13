@@ -16,7 +16,7 @@ The Create-Work **Template** picker finds website templates among the `ever-work
 :::
 
 :::warning Preview — off by default
-App Works are a **preview**, switched off on every installation until an operator turns them on. **In this preview no Blueprint is applied to an App Work** — see [Status](#status-no-blueprint-is-applied-yet).
+App Works are a **preview**, switched off on every installation until an operator turns them on. A matched Blueprint is applied to the App Work's repository — see [Applying a Blueprint](#applying-a-blueprint); without one, the App spec is yours to write.
 
 | Switch                            | Read by                                                             | Default          | What it does                                                                                                        |
 | --------------------------------- | ------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- |

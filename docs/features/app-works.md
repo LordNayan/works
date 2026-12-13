@@ -183,7 +183,7 @@ The inspect preview classifies the repository's license into one of four classes
 - **Green**, **amber** and **red** come from a license registry; anything the registry does not list is **unknown**. The built-in registry is a small, not yet legal-reviewed seed: `MIT`, `Apache-2.0` and `AGPL-3.0-only` are green, `BUSL-1.1` is amber, and `PolyForm-Noncommercial-1.0.0` is red. Every other license is unknown for now.
 - An SPDX expression takes the **best** class of an `OR` and the **worst** of an `AND`, on the order green, amber, unknown, red.
 - **`NOASSERTION` is red.** That is what GitHub reports when it finds a license file it cannot name — terms nobody has identified — so it is treated as the strictest class rather than as unknown. A repository with **no** license file is unknown.
-- When the Apps catalog cannot answer — including, today, whenever a Blueprint would match (see [App Blueprints](./app-blueprints.md#status-no-blueprint-is-applied-yet)) — the preview says the license is unknown rather than guessing.
+- When a [Blueprint](./app-blueprints.md) matches, the preview shows the class of the license the Blueprint declares. When the Apps catalog cannot answer, the preview says the license is unknown rather than guessing.
 
 What each class will allow, per [deploy target](./app-runtime.md#deploy-targets):
 
