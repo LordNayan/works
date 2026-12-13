@@ -32,7 +32,7 @@ import { Logger } from '@nestjs/common';
 import { GenerationMethod } from '@ever-works/contracts/api';
 import { MarkdownGeneratorService } from './markdown-generator.service';
 import { CATEGORY_PAGE_MARKER, MarkdownRepository } from './markdown-repository';
-import { ReadmeBuilder } from './readme-builder';
+import { ReadmeBuilder, RenderTimeSlice } from './readme-builder';
 import { TaxonomyResolver, normalizeTaxonomyKey } from './taxonomy-resolver';
 import { DataRepository } from '../data-generator/data-repository';
 import { cloneFreshRepository } from '../../utils/fresh-repository-clone.utils';
@@ -1595,6 +1595,131 @@ describe('MarkdownGeneratorService', () => {
             const yCall = calls.find((c) => (c[0] as any).slug === 'y');
             expect(xCall![1]).toEqual({ hasDetails: true });
             expect(yCall![1]).toEqual({ hasDetails: false });
+        });
+
+        describe('event-loop slicing (large directory)', () => {
+            const CATEGORY_COUNT = 30;
+            const ITEM_COUNT = 4_000;
+
+            // Fresh input per render: generateReadme sorts each group in place.
+            const largeDirectory = () => {
+                const groups: Record<string, any[]> = {};
+                const categories = new Map<string, any>();
+                for (let c = 0; c < CATEGORY_COUNT; c++) {
+                    groups[`cat-${c}`] = [];
+                    categories.set(`cat-${c}`, {
+                        id: `cat-${c}`,
+                        name: `Category ${c} – Ünïcode`,
+                        ...(c % 4 === 0 ? { priority: c } : {}),
+                    });
+                }
+                const markdowns = new Set<string>();
+                for (let n = 0; n < ITEM_COUNT; n++) {
+                    const item = {
+                        slug: `item-${n}`,
+                        name: `Tool ${(n * 7919) % ITEM_COUNT} ${'é'.repeat(n % 4)}`,
+                        description: `Does thing ${n}; \`code\` and [brackets]. ${'x'.repeat(n % 50)}`,
+                        source_url: `https://tool-${n}.example.com`,
+                        featured: n % 53 === 0,
+                        ...(n % 9 === 0 ? { order: n % 5 } : {}),
+                        tags: [{ name: 'ai' }, { name: `tag-${n % 11}` }],
+                    };
+                    // Categories of uneven size; every 10th item is in two.
+                    groups[`cat-${Math.floor(Math.sqrt(n * 7) % CATEGORY_COUNT)}`].push(item);
+                    if (n % 10 === 0) {
+                        groups[`cat-${(n / 10) % CATEGORY_COUNT}`].push(item);
+                    }
+                    if (n % 2 === 0) {
+                        markdowns.add(item.slug);
+                    }
+                }
+                const data = {
+                    getConfig: jest.fn().mockResolvedValue({
+                        content_table: true,
+                        company_website: 'https://site.example.com',
+                    }),
+                    readMarkdownTemplate: jest.fn().mockResolvedValue({
+                        header: '# Big Directory\n\nIntro.',
+                        footer: '## License\n\nMIT',
+                    }),
+                };
+                return { data, markdowns, groups, categories };
+            };
+
+            /** Count event-loop turns (one `setImmediate` per turn) while `run` is in progress. */
+            const turnsDuring = async <T>(
+                run: () => Promise<T>,
+            ): Promise<{ result: T; turns: number }> => {
+                let turns = 0;
+                let handle: NodeJS.Immediate;
+                const tick = () => {
+                    turns += 1;
+                    handle = setImmediate(tick);
+                };
+                handle = setImmediate(tick);
+                try {
+                    const result = await run();
+                    return { result, turns };
+                } finally {
+                    clearImmediate(handle);
+                }
+            };
+
+            const render = (options: Record<string, unknown>) => {
+                const service = new MarkdownGeneratorService(
+                    createGitFacadeMock(),
+                    createWorkOpsMock(),
+                );
+                const { data, markdowns, groups, categories } = largeDirectory();
+                return turnsDuring(
+                    () =>
+                        callPrivate(
+                            service,
+                            'generateReadme',
+                            data,
+                            markdowns,
+                            groups,
+                            categories,
+                            options,
+                        ) as Promise<{
+                            readme: string;
+                            categoryPages: Array<{ fileName: string; content: string }>;
+                        }>,
+                );
+            };
+
+            const cases: Array<[string, { thresholdBytes: number; allowSplit?: boolean }]> = [
+                // 8 KB pages: most categories need several.
+                ['split into category pages', { thresholdBytes: 8 * 1024 }],
+                ['kept as one file', { thresholdBytes: 8 * 1024, allowSplit: false }],
+            ];
+
+            it.each(cases)(
+                'renders the same README (%s) whether it yields at every item or never',
+                async (_label, options) => {
+                    const never = await render({
+                        ...options,
+                        timeSlice: new RenderTimeSlice(Number.POSITIVE_INFINITY),
+                    });
+                    const always = await render({ ...options, timeSlice: new RenderTimeSlice(0) });
+
+                    expect(Buffer.byteLength(never.result.readme, 'utf8')).toBeGreaterThan(0);
+                    expect(always.result.readme).toBe(never.result.readme);
+                    expect(always.result.categoryPages).toEqual(never.result.categoryPages);
+                    if (options.allowSplit === false) {
+                        expect(never.result.categoryPages).toEqual([]);
+                        expect(Buffer.byteLength(never.result.readme, 'utf8')).toBeGreaterThan(
+                            options.thresholdBytes,
+                        );
+                    } else {
+                        expect(never.result.categoryPages.length).toBeGreaterThan(CATEGORY_COUNT);
+                    }
+                    // Unsliced, the whole render is one block; sliced, other
+                    // work ran between items.
+                    expect(never.turns).toBe(0);
+                    expect(always.turns).toBeGreaterThan(ITEM_COUNT);
+                },
+            );
         });
     });
 

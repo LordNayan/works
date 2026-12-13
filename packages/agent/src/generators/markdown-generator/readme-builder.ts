@@ -18,6 +18,45 @@ import { CATEGORY_PAGES_DIR, CATEGORY_PAGE_MARKER } from './markdown-repository'
  */
 export const README_SPLIT_THRESHOLD_BYTES = 300 * 1024;
 
+/**
+ * Longest stretch (ms) the README render keeps the event loop before it hands
+ * it back to other work (see {@link RenderTimeSlice}).
+ */
+export const README_RENDER_SLICE_MS = 20;
+
+/**
+ * Splits a long synchronous render into short stretches.
+ *
+ * The data sync renders the README inside the API process. Formatting every
+ * item twice (single-file README, then the category pages) used to run as one
+ * block: on 28,000 items in 170 categories (a 6.9 MB README) it held the event
+ * loop for 1 to 1.7 s, so every other request on the pod waited, and in prod a
+ * 5.6 MB README made the relay bus's Valkey publisher time out. Callers check
+ * {@link RenderTimeSlice.expired} once per item and, when it is, `await`
+ * {@link RenderTimeSlice.yield}; nothing about the output changes.
+ */
+export class RenderTimeSlice {
+    private started = performance.now();
+
+    /** @param sliceMs How long one stretch may run; `0` yields at every check. */
+    constructor(private readonly sliceMs: number = README_RENDER_SLICE_MS) {}
+
+    /** True once the current stretch has held the event loop for the slice. */
+    get expired(): boolean {
+        return performance.now() - this.started >= this.sliceMs;
+    }
+
+    /**
+     * Hand the event loop back, then start a new stretch. `setImmediate` runs
+     * right after the poll phase, so pending I/O (a request, a Redis reply, a
+     * probe) is served before the render resumes.
+     */
+    async yield(): Promise<void> {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        this.started = performance.now();
+    }
+}
+
 /** "Read more" prefix from the repository root (README.md). */
 const ROOT_DETAILS_PATH = '/details/';
 /** "Read more" prefix from a page in `categories/`. */
@@ -358,42 +397,38 @@ function buildCategoryPages(
     }));
 }
 
-/**
- * Lay out a directory that is too large for one README: the README keeps the
- * header and footer and lists the categories (name, item count, link to
- * `categories/<slug>.md`) and the featured items; every category gets its own
- * page with the same item lines as the single-file README.
- */
-export function buildSplitReadme(input: SplitReadmeInput): SplitReadme {
-    const thresholdBytes = input.thresholdBytes ?? README_SPLIT_THRESHOLD_BYTES;
-    const sanitizedSite = input.siteUrl ? sanitizeMarkdownUrl(input.siteUrl) : '#';
-    const siteUrl = sanitizedSite === '#' ? undefined : sanitizedSite;
-    const slugs = assignCategoryFileSlugs(input.sections.map((section) => section.id));
-
-    const pages: CategoryPageFile[] = [];
-    const indexLines: string[] = [];
-    const uniqueItems = new Set<unknown>();
-    const featured: ItemData[] = [];
-
-    for (const section of input.sections) {
-        const slug = slugs.get(section.id);
-        const lines = section.items.map((item) =>
+/** The category-page line of every item in `items`, handing the event loop back whenever `timeSlice` expires. */
+async function formatCategoryLines(
+    items: readonly ItemData[],
+    hasDetails: (item: ItemData) => boolean,
+    timeSlice: RenderTimeSlice,
+): Promise<string[]> {
+    const lines: string[] = [];
+    for (const item of items) {
+        if (timeSlice.expired) {
+            await timeSlice.yield();
+        }
+        lines.push(
             formatReadmeItem(item, {
-                hasDetails: input.hasDetails(item),
+                hasDetails: hasDetails(item),
                 detailsBasePath: CATEGORY_PAGE_DETAILS_PATH,
             }),
         );
-        pages.push(
-            ...buildCategoryPages(
-                { name: section.name, slug, itemCount: section.items.length, lines },
-                thresholdBytes,
-                siteUrl,
-            ),
-        );
-        indexLines.push(
-            `- [${escapeMarkdownInline(oneLine(section.name))}](${CATEGORY_PAGES_DIR}/${categoryPageFileName(slug)}) (${formatCount(section.items.length)})`,
-        );
+    }
+    return lines;
+}
 
+/**
+ * The items of every section, each counted once (by slug; an item without one
+ * by identity), and the featured ones among them in display order.
+ */
+function collectUniqueItems(sections: readonly ReadmeCategorySection[]): {
+    total: number;
+    featured: ItemData[];
+} {
+    const uniqueItems = new Set<unknown>();
+    const featured: ItemData[] = [];
+    for (const section of sections) {
         for (const item of section.items) {
             const key = item.slug ?? item;
             if (uniqueItems.has(key)) {
@@ -405,9 +440,15 @@ export function buildSplitReadme(input: SplitReadmeInput): SplitReadme {
             }
         }
     }
+    return { total: uniqueItems.size, featured };
+}
 
-    const total = uniqueItems.size;
-    const categoryCount = input.sections.length;
+/** The split README's summary line, with a link to `siteUrl` when there is one. */
+function renderSplitIntro(
+    total: number,
+    categoryCount: number,
+    siteUrl: string | undefined,
+): string {
     let intro =
         `> **${formatCount(total)} ${plural(total, 'item', 'items')} in ` +
         `${formatCount(categoryCount)} ${plural(categoryCount, 'category', 'categories')}.** ` +
@@ -416,42 +457,99 @@ export function buildSplitReadme(input: SplitReadmeInput): SplitReadme {
         const host = escapeMarkdownInline(new URL(siteUrl).host);
         intro += `. You can also browse and search everything on [${host}](${siteUrl})`;
     }
-    intro += '.';
+    return `${intro}.`;
+}
 
-    let readme = `${input.header}\n\n${intro}\n\n## 📑 Categories\n\n${indexLines.join('\n')}\n\n`;
-    const tail = `\n${input.footer}`;
+/**
+ * The split README's "Featured" section: the featured items that fit in
+ * `budget` bytes (what the README's size limit leaves for this section), then
+ * an "…and N more" line for the rest. Empty when there are none or none fits.
+ */
+function renderFeaturedSection(
+    featured: readonly ItemData[],
+    hasDetails: (item: ItemData) => boolean,
+    budget: number,
+): string {
+    if (featured.length === 0) {
+        return '';
+    }
+    const heading = '## ⭐ Featured\n\n';
+    const more = (count: number) =>
+        `- …and ${formatCount(count)} more featured ${plural(count, 'item', 'items')} on the category pages.\n`;
+    // Add featured items while they fit, leaving room for the heading, the
+    // section's closing newline and the "…and N more" line.
+    let left = budget - byteLength(heading) - 1 - byteLength(more(featured.length));
+    let body = '';
+    let shown = 0;
+    for (const item of featured) {
+        const line = `${formatReadmeItem(item, {
+            hasDetails: hasDetails(item),
+            detailsBasePath: ROOT_DETAILS_PATH,
+        })}\n`;
+        const size = byteLength(line);
+        if (size > left) {
+            break;
+        }
+        body += line;
+        left -= size;
+        shown += 1;
+    }
+    if (shown === 0) {
+        return '';
+    }
+    if (shown < featured.length) {
+        body += more(featured.length - shown);
+    }
+    return `${heading}${body}\n`;
+}
 
-    if (featured.length > 0) {
-        const heading = '## ⭐ Featured\n\n';
-        const more = (count: number) =>
-            `- …and ${formatCount(count)} more featured ${plural(count, 'item', 'items')} on the category pages.\n`;
-        // Keep the README itself under the threshold: add featured items
-        // while they fit, leaving room for the "…and N more" line.
-        let budget =
-            thresholdBytes - byteLength(readme) - byteLength(tail) - byteLength(heading) - 1;
-        budget -= byteLength(more(featured.length));
-        let body = '';
-        let shown = 0;
-        for (const item of featured) {
-            const line = `${formatReadmeItem(item, {
-                hasDetails: input.hasDetails(item),
-                detailsBasePath: ROOT_DETAILS_PATH,
-            })}\n`;
-            const size = byteLength(line);
-            if (size > budget) {
-                break;
-            }
-            body += line;
-            budget -= size;
-            shown += 1;
-        }
-        if (shown > 0) {
-            if (shown < featured.length) {
-                body += more(featured.length - shown);
-            }
-            readme += `${heading}${body}\n`;
-        }
+/**
+ * Lay out a directory that is too large for one README: the README keeps the
+ * header and footer and lists the categories (name, item count, link to
+ * `categories/<slug>.md`) and the featured items; every category gets its own
+ * page with the same item lines as the single-file README.
+ *
+ * Async only so that a large directory does not hold the event loop: it hands
+ * it back whenever `timeSlice` expires (checked once per item); the output is
+ * the same as without yielding.
+ */
+export async function buildSplitReadme(
+    input: SplitReadmeInput,
+    timeSlice: RenderTimeSlice = new RenderTimeSlice(),
+): Promise<SplitReadme> {
+    const thresholdBytes = input.thresholdBytes ?? README_SPLIT_THRESHOLD_BYTES;
+    const sanitizedSite = input.siteUrl ? sanitizeMarkdownUrl(input.siteUrl) : '#';
+    const siteUrl = sanitizedSite === '#' ? undefined : sanitizedSite;
+    const slugs = assignCategoryFileSlugs(input.sections.map((section) => section.id));
+    const hasDetails = (item: ItemData) => input.hasDetails(item);
+
+    const pages: CategoryPageFile[] = [];
+    const indexLines: string[] = [];
+    for (const section of input.sections) {
+        const slug = slugs.get(section.id);
+        const lines = await formatCategoryLines(section.items, hasDetails, timeSlice);
+        pages.push(
+            ...buildCategoryPages(
+                { name: section.name, slug, itemCount: section.items.length, lines },
+                thresholdBytes,
+                siteUrl,
+            ),
+        );
+        indexLines.push(
+            `- [${escapeMarkdownInline(oneLine(section.name))}](${CATEGORY_PAGES_DIR}/${categoryPageFileName(slug)}) (${formatCount(section.items.length)})`,
+        );
     }
 
-    return { readme: readme + tail, pages };
+    const { total, featured } = collectUniqueItems(input.sections);
+    const intro = renderSplitIntro(total, input.sections.length, siteUrl);
+    const readme = `${input.header}\n\n${intro}\n\n## 📑 Categories\n\n${indexLines.join('\n')}\n\n`;
+    const tail = `\n${input.footer}`;
+    // Keep the README itself under the threshold.
+    const featuredSection = renderFeaturedSection(
+        featured,
+        hasDetails,
+        thresholdBytes - byteLength(readme) - byteLength(tail),
+    );
+
+    return { readme: readme + featuredSection + tail, pages };
 }
