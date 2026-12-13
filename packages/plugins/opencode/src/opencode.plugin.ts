@@ -65,7 +65,7 @@ import {
 	finalizeCompletedState
 } from './utils/pipeline-helpers.js';
 import { prepareOpenCodeSessionConfig, cleanupOpenCodeSessionConfig } from './utils/opencode-config.js';
-import { partialUsageWarning, toUsageMetricsFields } from './utils/usage-collector.js';
+import { partialUsageWarning, toUsageMetricsFields, type OpenCodeRunUsage } from './utils/usage-collector.js';
 import {
 	getFormFields as formFields,
 	getFormGroups as formGroups,
@@ -87,6 +87,13 @@ interface OpenCodeLogOptions {
 	readonly message: string;
 	readonly stepId?: OpenCodeStepId;
 	readonly durationMs?: number;
+}
+
+type OpenCodeEventLog = Pick<OpenCodeLogOptions, 'level' | 'message'>;
+type JsonObject = Record<string, unknown>;
+
+function asJsonObject(value: unknown): JsonObject | undefined {
+	return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as JsonObject) : undefined;
 }
 
 /**
@@ -832,62 +839,64 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 	 * `retry` (:484-491). `null` drops the line; `undefined` means "not one of these", and the caller falls back to
 	 * the older shapes (`error` keeps its shared handling there).
 	 */
-	private describeOpenCodeEvent(
-		type: string | undefined,
-		event: Record<string, unknown>
-	): Pick<OpenCodeLogOptions, 'level' | 'message'> | null | undefined {
-		const part =
-			typeof event.part === 'object' && event.part !== null ? (event.part as Record<string, unknown>) : undefined;
+	private describeOpenCodeEvent(type: string | undefined, event: JsonObject): OpenCodeEventLog | null | undefined {
+		const part = asJsonObject(event.part);
 
 		switch (type) {
-			case 'text': {
-				const text = this.extractString(part?.text);
-				return text ? { level: 'info', message: text } : null;
-			}
-			case 'tool_use': {
-				if (!part) {
-					return undefined;
-				}
-				const tool = this.extractString(part.tool) || 'unknown';
-				const state = (typeof part.state === 'object' && part.state !== null ? part.state : {}) as Record<
-					string,
-					unknown
-				>;
-				if (state.status === 'error') {
-					const detail = this.extractString(state.error);
-					return {
-						level: 'warn',
-						message: detail ? `Tool failed: ${tool} (${detail})` : `Tool failed: ${tool}`
-					};
-				}
-				const title = this.extractString(state.title);
-				return {
-					level: 'info',
-					message: title && title !== tool ? `Tool finished: ${tool} (${title})` : `Tool finished: ${tool}`
-				};
-			}
+			case 'text':
+				return this.describeOpenCodeText(part);
+			case 'tool_use':
+				// No `part`: an older `{ type: 'tool_use', tool }` line, handled by the caller.
+				return part ? this.describeOpenCodeTool(part) : undefined;
 			case 'step_start':
 				return null;
-			case 'step_finish': {
-				const reason = this.extractString(part?.reason) || 'unknown';
-				const cost = typeof part?.cost === 'number' && Number.isFinite(part.cost) ? `, cost $${part.cost}` : '';
-				return { level: 'info', message: `OpenCode step finished (${reason}${cost})` };
-			}
-			case 'retry': {
-				const attempt = this.extractString(event.attempt);
-				const detail = this.extractString((event.error as { message?: unknown } | undefined)?.message);
-				return {
-					level: 'warn',
-					message: `OpenCode retrying${attempt ? ` (attempt ${attempt})` : ''}${detail ? `: ${detail}` : ''}`
-				};
-			}
-			case 'background_wait': {
-				const jobs = Array.isArray(event.jobs) ? event.jobs.length : 0;
-				return { level: 'info', message: `OpenCode waiting for ${jobs} background job(s)` };
-			}
+			case 'step_finish':
+				return this.describeOpenCodeStepFinish(part);
+			case 'retry':
+				return this.describeOpenCodeRetry(event);
+			case 'background_wait':
+				return this.describeOpenCodeBackgroundWait(event);
 			default:
 				return undefined;
 		}
+	}
+
+	private describeOpenCodeText(part: JsonObject | undefined): OpenCodeEventLog | null {
+		const text = this.extractString(part?.text);
+		return text ? { level: 'info', message: text } : null;
+	}
+
+	private describeOpenCodeTool(part: JsonObject): OpenCodeEventLog {
+		const tool = this.extractString(part.tool) || 'unknown';
+		const state = asJsonObject(part.state) ?? {};
+		if (state.status === 'error') {
+			const detail = this.extractString(state.error);
+			return { level: 'warn', message: detail ? `Tool failed: ${tool} (${detail})` : `Tool failed: ${tool}` };
+		}
+		const title = this.extractString(state.title);
+		return {
+			level: 'info',
+			message: title && title !== tool ? `Tool finished: ${tool} (${title})` : `Tool finished: ${tool}`
+		};
+	}
+
+	private describeOpenCodeStepFinish(part: JsonObject | undefined): OpenCodeEventLog {
+		const reason = this.extractString(part?.reason) || 'unknown';
+		const cost = typeof part?.cost === 'number' && Number.isFinite(part.cost) ? `, cost $${part.cost}` : '';
+		return { level: 'info', message: `OpenCode step finished (${reason}${cost})` };
+	}
+
+	private describeOpenCodeRetry(event: JsonObject): OpenCodeEventLog {
+		const attempt = this.extractString(event.attempt);
+		const detail = this.extractString(asJsonObject(event.error)?.message);
+		const attemptText = attempt ? ` (attempt ${attempt})` : '';
+		const detailText = detail ? `: ${detail}` : '';
+		return { level: 'warn', message: `OpenCode retrying${attemptText}${detailText}` };
+	}
+
+	private describeOpenCodeBackgroundWait(event: JsonObject): OpenCodeEventLog {
+		const jobs = Array.isArray(event.jobs) ? event.jobs.length : 0;
+		return { level: 'info', message: `OpenCode waiting for ${jobs} background job(s)` };
 	}
 
 	private extractOpenCodeContentText(content: unknown): string | undefined {
@@ -1163,18 +1172,13 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 					? 'OpenCode ran but produced no changes'
 					: `OpenCode exited with code ${result.exitCode}`;
 
-			const usage = result.usage;
-			const usageWarning = partialUsageWarning(usage);
 			return {
 				success,
 				summary,
 				filesChanged,
-				// Same rule as the pipeline metrics: a cost nobody reported stays unset rather than a hard zero.
-				costUsd: usage && usage.costUsd > 0 ? usage.costUsd : undefined,
 				duration: Date.now() - startTime,
 				error: success ? undefined : `exit ${result.exitCode}`,
-				warnings: usageWarning ? [usageWarning] : undefined,
-				extra: usage ? { exitCode: result.exitCode, usage } : { exitCode: result.exitCode }
+				...codeEditUsageFields(result.usage, result.exitCode)
 			};
 		} finally {
 			await cleanupOpenCodeSessionConfig(sessionConfig.sessionDir).catch(() => {});
@@ -1185,6 +1189,25 @@ export class OpenCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaProv
 		this.killProcess?.();
 		this.killProcess = null;
 	}
+}
+
+/**
+ * The run's usage on a code edit: `costUsd`, the partial-usage warning and `extra.usage`. Same rule as the pipeline
+ * metrics: a cost nobody reported stays unset rather than a hard zero.
+ */
+function codeEditUsageFields(
+	usage: OpenCodeRunUsage | undefined,
+	exitCode: number | null
+): Pick<CodeEditResult, 'costUsd' | 'warnings' | 'extra'> {
+	if (!usage) {
+		return { extra: { exitCode } };
+	}
+	const warning = partialUsageWarning(usage);
+	return {
+		costUsd: usage.costUsd > 0 ? usage.costUsd : undefined,
+		warnings: warning ? [warning] : undefined,
+		extra: { exitCode, usage }
+	};
 }
 
 function failedCodeEditResult(startTime: number, error: string): CodeEditResult {

@@ -59,6 +59,36 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 		: undefined;
 }
 
+function readId(value: unknown): string | undefined {
+	return typeof value === 'string' && value ? value : undefined;
+}
+
+interface StepEvent {
+	readonly type: 'step_start' | 'step_finish';
+	readonly part: StepEventPart;
+}
+
+/** The `step_start` / `step_finish` event on `line`, or `undefined` for any other line (other events, non-JSON). */
+function parseStepEvent(line: string): StepEvent | undefined {
+	const trimmed = line.trim();
+	// Cheap pre-filter: the collector sees every stdout line, most of them text and tool events.
+	if (!trimmed.startsWith('{') || !trimmed.includes('"step_')) {
+		return undefined;
+	}
+
+	let event: Record<string, unknown> | undefined;
+	try {
+		event = asRecord(JSON.parse(trimmed));
+	} catch {
+		return undefined;
+	}
+	const type = event?.type;
+	if (type !== 'step_start' && type !== 'step_finish') {
+		return undefined;
+	}
+	return { type, part: (asRecord(event?.part) ?? {}) as StepEventPart };
+}
+
 /**
  * Folds `opencode run --format json` stdout lines into one {@link OpenCodeRunUsage}. Feed it every complete
  * stdout line; lines that are not step events (or not JSON) are ignored.
@@ -76,63 +106,68 @@ export class OpenCodeUsageCollector {
 	private costMissing = false;
 
 	consume(line: string): void {
-		const trimmed = line.trim();
-		// Cheap pre-filter: the collector sees every stdout line, most of them text and tool events.
-		if (!trimmed.startsWith('{') || !trimmed.includes('"step_')) {
+		const event = parseStepEvent(line);
+		if (!event) {
 			return;
 		}
 
-		let event: Record<string, unknown> | undefined;
-		try {
-			event = asRecord(JSON.parse(trimmed));
-		} catch {
-			return;
-		}
-		if (!event || (event.type !== 'step_start' && event.type !== 'step_finish')) {
-			return;
-		}
-
-		const part = (asRecord(event.part) ?? {}) as StepEventPart;
-		const stepId = typeof part.messageID === 'string' && part.messageID ? part.messageID : undefined;
-
+		const stepId = readId(event.part.messageID);
 		if (event.type === 'step_start') {
 			if (stepId) {
 				this.startedSteps.add(stepId);
 			}
 			return;
 		}
+		this.addStepFinish(event.part, stepId);
+	}
 
-		// The same part printed twice (the live stream and the settle-time replay use different part ids, and the
-		// replay only runs for steps the live stream never ended, so this only guards against an exact repeat).
-		const partId = typeof part.id === 'string' && part.id ? part.id : undefined;
-		if (partId) {
-			if (this.countedParts.has(partId)) {
-				return;
-			}
-			this.countedParts.add(partId);
+	private addStepFinish(part: StepEventPart, stepId: string | undefined): void {
+		if (this.isRepeatedPart(readId(part.id))) {
+			return;
 		}
-
 		if (stepId) {
 			this.startedSteps.add(stepId);
 			this.finishedSteps.add(stepId);
 		}
+		this.addCost(part.cost);
+		this.addTokens(part.tokens);
+	}
 
-		const cost = readNumber(part.cost);
+	/**
+	 * The same part printed twice (the live stream and the settle-time replay use different part ids, and the replay
+	 * only runs for steps the live stream never ended, so this only guards against an exact repeat).
+	 */
+	private isRepeatedPart(partId: string | undefined): boolean {
+		if (!partId) {
+			return false;
+		}
+		if (this.countedParts.has(partId)) {
+			return true;
+		}
+		this.countedParts.add(partId);
+		return false;
+	}
+
+	private addCost(value: unknown): void {
+		const cost = readNumber(value);
 		if (cost === undefined) {
 			this.costMissing = true;
-		} else {
-			this.costUsd += cost;
+			return;
 		}
+		this.costUsd += cost;
+	}
 
-		const tokens = asRecord(part.tokens);
-		if (tokens) {
-			const cache = asRecord(tokens.cache);
-			this.inputTokens += readCount(tokens.input);
-			this.outputTokens += readCount(tokens.output);
-			this.reasoningTokens += readCount(tokens.reasoning);
-			this.cacheReadTokens += readCount(cache?.read);
-			this.cacheWriteTokens += readCount(cache?.write);
+	private addTokens(value: unknown): void {
+		const tokens = asRecord(value);
+		if (!tokens) {
+			return;
 		}
+		const cache = asRecord(tokens.cache) ?? {};
+		this.inputTokens += readCount(tokens.input);
+		this.outputTokens += readCount(tokens.output);
+		this.reasoningTokens += readCount(tokens.reasoning);
+		this.cacheReadTokens += readCount(cache.read);
+		this.cacheWriteTokens += readCount(cache.write);
 	}
 
 	/** `undefined` when the run printed no step event at all, so no usage is claimed (not even zero). */
