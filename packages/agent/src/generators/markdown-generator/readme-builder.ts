@@ -397,6 +397,112 @@ function buildCategoryPages(
     }));
 }
 
+/** The category-page line of every item in `items`, handing the event loop back whenever `timeSlice` expires. */
+async function formatCategoryLines(
+    items: readonly ItemData[],
+    hasDetails: (item: ItemData) => boolean,
+    timeSlice: RenderTimeSlice,
+): Promise<string[]> {
+    const lines: string[] = [];
+    for (const item of items) {
+        if (timeSlice.expired) {
+            await timeSlice.yield();
+        }
+        lines.push(
+            formatReadmeItem(item, {
+                hasDetails: hasDetails(item),
+                detailsBasePath: CATEGORY_PAGE_DETAILS_PATH,
+            }),
+        );
+    }
+    return lines;
+}
+
+/**
+ * The items of every section, each counted once (by slug; an item without one
+ * by identity), and the featured ones among them in display order.
+ */
+function collectUniqueItems(sections: readonly ReadmeCategorySection[]): {
+    total: number;
+    featured: ItemData[];
+} {
+    const uniqueItems = new Set<unknown>();
+    const featured: ItemData[] = [];
+    for (const section of sections) {
+        for (const item of section.items) {
+            const key = item.slug ?? item;
+            if (uniqueItems.has(key)) {
+                continue;
+            }
+            uniqueItems.add(key);
+            if (item.featured) {
+                featured.push(item);
+            }
+        }
+    }
+    return { total: uniqueItems.size, featured };
+}
+
+/** The split README's summary line, with a link to `siteUrl` when there is one. */
+function renderSplitIntro(
+    total: number,
+    categoryCount: number,
+    siteUrl: string | undefined,
+): string {
+    let intro =
+        `> **${formatCount(total)} ${plural(total, 'item', 'items')} in ` +
+        `${formatCount(categoryCount)} ${plural(categoryCount, 'category', 'categories')}.** ` +
+        'The full list is too large for one GitHub page, so each category has its own page';
+    if (siteUrl) {
+        const host = escapeMarkdownInline(new URL(siteUrl).host);
+        intro += `. You can also browse and search everything on [${host}](${siteUrl})`;
+    }
+    return `${intro}.`;
+}
+
+/**
+ * The split README's "Featured" section: the featured items that fit in
+ * `budget` bytes (what the README's size limit leaves for this section), then
+ * an "…and N more" line for the rest. Empty when there are none or none fits.
+ */
+function renderFeaturedSection(
+    featured: readonly ItemData[],
+    hasDetails: (item: ItemData) => boolean,
+    budget: number,
+): string {
+    if (featured.length === 0) {
+        return '';
+    }
+    const heading = '## ⭐ Featured\n\n';
+    const more = (count: number) =>
+        `- …and ${formatCount(count)} more featured ${plural(count, 'item', 'items')} on the category pages.\n`;
+    // Add featured items while they fit, leaving room for the heading, the
+    // section's closing newline and the "…and N more" line.
+    let left = budget - byteLength(heading) - 1 - byteLength(more(featured.length));
+    let body = '';
+    let shown = 0;
+    for (const item of featured) {
+        const line = `${formatReadmeItem(item, {
+            hasDetails: hasDetails(item),
+            detailsBasePath: ROOT_DETAILS_PATH,
+        })}\n`;
+        const size = byteLength(line);
+        if (size > left) {
+            break;
+        }
+        body += line;
+        left -= size;
+        shown += 1;
+    }
+    if (shown === 0) {
+        return '';
+    }
+    if (shown < featured.length) {
+        body += more(featured.length - shown);
+    }
+    return `${heading}${body}\n`;
+}
+
 /**
  * Lay out a directory that is too large for one README: the README keeps the
  * header and footer and lists the categories (name, item count, link to
@@ -415,26 +521,13 @@ export async function buildSplitReadme(
     const sanitizedSite = input.siteUrl ? sanitizeMarkdownUrl(input.siteUrl) : '#';
     const siteUrl = sanitizedSite === '#' ? undefined : sanitizedSite;
     const slugs = assignCategoryFileSlugs(input.sections.map((section) => section.id));
+    const hasDetails = (item: ItemData) => input.hasDetails(item);
 
     const pages: CategoryPageFile[] = [];
     const indexLines: string[] = [];
-    const uniqueItems = new Set<unknown>();
-    const featured: ItemData[] = [];
-
     for (const section of input.sections) {
         const slug = slugs.get(section.id);
-        const lines: string[] = [];
-        for (const item of section.items) {
-            if (timeSlice.expired) {
-                await timeSlice.yield();
-            }
-            lines.push(
-                formatReadmeItem(item, {
-                    hasDetails: input.hasDetails(item),
-                    detailsBasePath: CATEGORY_PAGE_DETAILS_PATH,
-                }),
-            );
-        }
+        const lines = await formatCategoryLines(section.items, hasDetails, timeSlice);
         pages.push(
             ...buildCategoryPages(
                 { name: section.name, slug, itemCount: section.items.length, lines },
@@ -445,65 +538,18 @@ export async function buildSplitReadme(
         indexLines.push(
             `- [${escapeMarkdownInline(oneLine(section.name))}](${CATEGORY_PAGES_DIR}/${categoryPageFileName(slug)}) (${formatCount(section.items.length)})`,
         );
-
-        for (const item of section.items) {
-            const key = item.slug ?? item;
-            if (uniqueItems.has(key)) {
-                continue;
-            }
-            uniqueItems.add(key);
-            if (item.featured) {
-                featured.push(item);
-            }
-        }
     }
 
-    const total = uniqueItems.size;
-    const categoryCount = input.sections.length;
-    let intro =
-        `> **${formatCount(total)} ${plural(total, 'item', 'items')} in ` +
-        `${formatCount(categoryCount)} ${plural(categoryCount, 'category', 'categories')}.** ` +
-        'The full list is too large for one GitHub page, so each category has its own page';
-    if (siteUrl) {
-        const host = escapeMarkdownInline(new URL(siteUrl).host);
-        intro += `. You can also browse and search everything on [${host}](${siteUrl})`;
-    }
-    intro += '.';
-
-    let readme = `${input.header}\n\n${intro}\n\n## 📑 Categories\n\n${indexLines.join('\n')}\n\n`;
+    const { total, featured } = collectUniqueItems(input.sections);
+    const intro = renderSplitIntro(total, input.sections.length, siteUrl);
+    const readme = `${input.header}\n\n${intro}\n\n## 📑 Categories\n\n${indexLines.join('\n')}\n\n`;
     const tail = `\n${input.footer}`;
+    // Keep the README itself under the threshold.
+    const featuredSection = renderFeaturedSection(
+        featured,
+        hasDetails,
+        thresholdBytes - byteLength(readme) - byteLength(tail),
+    );
 
-    if (featured.length > 0) {
-        const heading = '## ⭐ Featured\n\n';
-        const more = (count: number) =>
-            `- …and ${formatCount(count)} more featured ${plural(count, 'item', 'items')} on the category pages.\n`;
-        // Keep the README itself under the threshold: add featured items
-        // while they fit, leaving room for the "…and N more" line.
-        let budget =
-            thresholdBytes - byteLength(readme) - byteLength(tail) - byteLength(heading) - 1;
-        budget -= byteLength(more(featured.length));
-        let body = '';
-        let shown = 0;
-        for (const item of featured) {
-            const line = `${formatReadmeItem(item, {
-                hasDetails: input.hasDetails(item),
-                detailsBasePath: ROOT_DETAILS_PATH,
-            })}\n`;
-            const size = byteLength(line);
-            if (size > budget) {
-                break;
-            }
-            body += line;
-            budget -= size;
-            shown += 1;
-        }
-        if (shown > 0) {
-            if (shown < featured.length) {
-                body += more(featured.length - shown);
-            }
-            readme += `${heading}${body}\n`;
-        }
-    }
-
-    return { readme: readme + tail, pages };
+    return { readme: readme + featuredSection + tail, pages };
 }
