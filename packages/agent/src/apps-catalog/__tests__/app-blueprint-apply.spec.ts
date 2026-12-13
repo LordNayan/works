@@ -448,6 +448,8 @@ describe('AppBlueprintApplyService (APW-03 T28)', () => {
                 currentText: existing,
             });
             expect(composed).toEqual({ status: 'refused', code });
+            // Refused before the catalog is read.
+            expect(h.resolver.readBlueprintDocument).not.toHaveBeenCalled();
         });
 
         it('holdsAppSpec: anything beyond what the minimal path writes is the member’s to keep', () => {

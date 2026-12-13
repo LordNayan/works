@@ -436,6 +436,14 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
         if (!this.resolver) {
             return { status: 'refused', code: APP_BLUEPRINT_APPLY_CODES.catalogUnavailable };
         }
+        // A file of another kind, or one that cannot be read, is never written over — checked
+        // before the catalog is read (the ready handler checks it first too; a direct caller
+        // is held to it here).
+        const current = typeof input.currentText === 'string' ? input.currentText : '';
+        const existing = refuseCurrentFile(current);
+        if ('code' in existing) {
+            return { status: 'refused', code: existing.code };
+        }
 
         let read: Awaited<ReturnType<AppBlueprintResolverService['readBlueprintDocument']>>;
         try {
@@ -481,13 +489,6 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
         let text = composed.text;
         let review = false;
         let conflictCount = 0;
-        // A file of another kind, or one that cannot be read, is never written over (the
-        // ready handler checks this first; a direct caller is held to it here).
-        const current = typeof input.currentText === 'string' ? input.currentText : '';
-        const existing = refuseCurrentFile(current);
-        if ('code' in existing) {
-            return { status: 'refused', code: existing.code };
-        }
         if (holdsAppSpec(existing.document)) {
             const merge = mergeAppSpecDocuments(
                 {},
