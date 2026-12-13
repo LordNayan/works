@@ -135,6 +135,14 @@ export class DataSyncDispatcherService implements OnApplicationShutdown {
             return summary;
         }
 
+        // A stopping pod syncs nothing more, so it claims nothing either: a
+        // claim here would stamp `lastPolledAt` (delaying the poll by a whole
+        // interval) and report Works as dispatched that no runner will sync.
+        if (this.stopping) {
+            this.logger.debug('Data-sync dispatcher shutting down; skipping tick');
+            return summary;
+        }
+
         const debounceMs = config.subscriptions.dataSync.getDebounceMs();
         const [webhookDue, pollerDue] = await Promise.all([
             this.workRepository.findWebhookFlushDueWorks(debounceMs, summary.limit),

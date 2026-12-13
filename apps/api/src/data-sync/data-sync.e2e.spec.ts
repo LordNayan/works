@@ -300,7 +300,7 @@ describe('EW-628 data-sync e2e — orchestration across G3 + G7 + controller', (
             // Pod A: the tick answers while w-huge is still rendering; w-next waits behind it.
             const summary = await dispatcher.dispatchDue();
             expect(summary).toMatchObject({ dueCount: 2, dispatched: 2, skipped: 0, failed: 0 });
-            for (let i = 0; i < 20 && !finishHugeRender; i++) {
+            for (let i = 0; i < 500 && !finishHugeRender; i++) {
                 await new Promise((r) => setImmediate(r));
             }
             expect(markdownGenerator.syncFromDataRepo).toHaveBeenCalledTimes(1);

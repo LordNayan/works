@@ -312,9 +312,14 @@ describe('DataSyncDispatcherService (EW-628 G7)', () => {
             await service.dispatchDue();
             await flushPromises();
             service.onApplicationShutdown();
+            workRepository.findPollerDueWorks.mockResolvedValue([{ id: 'p-late' }]);
+            // A tick that lands after shutdown claims nothing: no stamp, nothing reported.
+            const lateTick = await service.dispatchDue();
             render.resolve(successOutcome());
             await service.whenIdle();
 
+            expect(lateTick).toMatchObject({ dueCount: 0, dispatched: 0, skipped: 0, entries: [] });
+            expect(workRepository.update).not.toHaveBeenCalled();
             expect(dataSyncService.runDataSync).toHaveBeenCalledTimes(1);
             expect(dataSyncService.runDataSync).toHaveBeenCalledWith('w-running', 'webhook');
         });
