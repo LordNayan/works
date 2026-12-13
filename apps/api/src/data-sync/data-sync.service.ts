@@ -147,7 +147,7 @@ export class DataSyncService {
      *
      * Never throws — caller gets one of:
      *   - `{ status: 'success', stats }`
-     *   - `{ status: 'skipped', reason }` (5 documented reasons)
+     *   - `{ status: 'skipped', reason }` (one of the `SyncReason` values)
      *   - `{ status: 'failed', errorClass, errorTail }`
      */
     async runDataSync(workId: string, source: SyncSource): Promise<DataSyncOutcome> {

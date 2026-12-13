@@ -22,6 +22,7 @@ import { cloneFreshRepository } from '../../utils/fresh-repository-clone.utils';
 import { assertCreatedRepositoryTarget } from '../../utils/git-repository.utils';
 import { throwIfGenerationCancelled } from '../../utils/generation-cancellation.utils';
 import { redactSecrets } from '../../utils/secret-scan';
+import { redactErrorText } from '../../utils/error-text-redaction';
 import { PullRequestGateService } from '../../policy/pull-request-gate.service';
 
 type InitializeOptions = {
@@ -791,10 +792,12 @@ export class MarkdownGeneratorService {
                 { userId: getWorkOwner(work).id, providerId: work.gitProvider, workId: work.id },
             );
         } catch (err) {
+            // A provider error can echo the request it failed on (a URL with
+            // credentials, an Authorization header): redacted before logging.
             this.logger.warn(
-                `Work ${work.id}: could not check the data repository for a data/ directory before cloning; cloning it as before: ${
-                    err instanceof Error ? err.message : String(err)
-                }`,
+                `Work ${work.id}: could not check the data repository for a data/ directory before cloning; cloning it as before: ${redactErrorText(
+                    err instanceof Error ? err.message : String(err),
+                )}`,
             );
             return false;
         }

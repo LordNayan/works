@@ -2165,6 +2165,33 @@ describe('MarkdownGeneratorService', () => {
                 );
             });
 
+            it('a failed tree read that echoes credentials: the warning carries them redacted', async () => {
+                const warnSpy = jest
+                    .spyOn(Logger.prototype, 'warn')
+                    .mockImplementation(() => undefined);
+                const gitFacade = createGitFacadeMock();
+                const credential = 'ghs_' + 'Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2';
+                (gitFacade.getRepositoryTree as jest.Mock).mockRejectedValue(
+                    new Error(
+                        `GET https://x-access-token:${credential}@api.github.com/repos/acme/test-work-data/git/trees/sha-head failed (Authorization: Bearer ${credential})`,
+                    ),
+                );
+                fsMock.readdir.mockResolvedValueOnce([]);
+                mountDataRepoMock();
+                const service = new MarkdownGeneratorService(gitFacade, createWorkOpsMock());
+
+                await service.syncFromDataRepo(createWork(), createUser(), {
+                    expectedSourceSha: 'sha-head',
+                });
+
+                const warning = warnSpy.mock.calls
+                    .map(([message]) => String(message))
+                    .find((message) => message.includes('could not check the data repository'));
+                expect(warning).toBeDefined();
+                expect(warning).not.toContain(credential);
+                expect(warning).toContain('api.github.com/repos/acme/test-work-data');
+            });
+
             it('no HEAD from the caller (its read failed): logs a warning, no tree read, clones as before', async () => {
                 const warnSpy = jest
                     .spyOn(Logger.prototype, 'warn')
