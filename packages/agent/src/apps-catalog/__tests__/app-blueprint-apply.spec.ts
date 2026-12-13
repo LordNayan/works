@@ -434,6 +434,22 @@ describe('AppBlueprintApplyService (APW-03 T28)', () => {
             expect(doc.spec.blueprint).toMatchObject({ id: 'cal', sha: PINNED_SHA });
         });
 
+        it.each([
+            ['another kind at the root', 'version: 2\nkind: directory\n', 'worksYmlOtherKind'],
+            ['another kind under spec', 'spec:\n  kind: directory\n', 'worksYmlOtherKind'],
+            ['a file that is not YAML', 'spec: [unclosed\n', 'worksYmlUnparseable'],
+            ['a file that is not a mapping', '- a\n- b\n', 'worksYmlUnparseable'],
+        ])('never composes over %s, whoever calls it', async (_label, existing, code) => {
+            const h = build('fork');
+            const composed = await h.apply.compose({
+                workId: WORK_ID,
+                blueprintId: 'cal',
+                relation: 'fork',
+                currentText: existing,
+            });
+            expect(composed).toEqual({ status: 'refused', code });
+        });
+
         it('holdsAppSpec: anything beyond what the minimal path writes is the member’s to keep', () => {
             expect(holdsAppSpec({ version: 2, kind: 'app', spec: { source: {} } })).toBe(false);
             expect(holdsAppSpec({ spec: { kind: 'app', appSpecVersion: 1 } })).toBe(false);

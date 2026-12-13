@@ -59,6 +59,7 @@ import type {
     AppSourceRecord,
     BlueprintMatchSource,
 } from '@ever-works/contracts';
+import { APP_SOURCE_SPEC_KIND } from '@ever-works/contracts';
 import { parseWorksYaml } from '../works-config/works-yaml';
 import { patchWorksYamlText, type WorksYamlChange } from '../works-config/works-yaml-patch';
 import { mergeAppSpecDocuments, renderMergedAppSpecText } from './app-spec-merge';
@@ -67,6 +68,7 @@ import { ActivityStatus, type ActivityActionType } from '../entities/activity-lo
 import { WorkRepository } from '../database/repositories/work.repository';
 import { WorkAppSpecStateRepository } from '../database/repositories/work-app-spec-state.repository';
 import {
+    declaredKind,
     relationOf,
     type AppBlueprintApplyCapability,
     type AppBlueprintApplyOutcome,
@@ -104,7 +106,33 @@ export const APP_BLUEPRINT_APPLY_CODES = {
     blueprintShaMissing: 'blueprintShaMissing',
     /** The Work Repository's own `.works/works.yml` cannot be read, so it cannot be kept. */
     worksYmlUnparseable: 'worksYmlUnparseable',
+    /** The Work Repository's `.works/works.yml` declares another kind: it is left as it is. */
+    worksYmlOtherKind: 'worksYmlOtherKind',
 } as const;
+
+/**
+ * Why the Work Repository's current `.works/works.yml` cannot take a Blueprint, or `null`:
+ * unreadable (not YAML, or not a mapping) or of another kind ({@link declaredKind}, as the
+ * ready handler reads it). An absent or empty file takes it.
+ */
+function refuseCurrentFile(current: string): { code: string } | { document: unknown } {
+    if (current.trim() === '') {
+        return { document: null };
+    }
+    let document: unknown;
+    try {
+        document = parseWorksYaml(current);
+    } catch {
+        return { code: APP_BLUEPRINT_APPLY_CODES.worksYmlUnparseable };
+    }
+    if (!isRecord(document)) {
+        return { code: APP_BLUEPRINT_APPLY_CODES.worksYmlUnparseable };
+    }
+    const kind = declaredKind(document);
+    return kind && kind !== APP_SOURCE_SPEC_KIND
+        ? { code: APP_BLUEPRINT_APPLY_CODES.worksYmlOtherKind }
+        : { document };
+}
 
 /**
  * The `spec` keys a file may hold and still count as holding NO App spec of its own
@@ -453,27 +481,25 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
         let text = composed.text;
         let review = false;
         let conflictCount = 0;
+        // A file of another kind, or one that cannot be read, is never written over (the
+        // ready handler checks this first; a direct caller is held to it here).
         const current = typeof input.currentText === 'string' ? input.currentText : '';
-        if (current.trim() !== '') {
-            let ours: unknown;
-            try {
-                ours = parseWorksYaml(current);
-            } catch {
-                return { status: 'refused', code: APP_BLUEPRINT_APPLY_CODES.worksYmlUnparseable };
-            }
-            if (holdsAppSpec(ours)) {
-                const merge = mergeAppSpecDocuments(
-                    {},
-                    stripDangerous(ours) as Record<string, unknown>,
-                    composed.document,
-                );
-                text = renderMergedAppSpecText(current, merge.merged, {
-                    conflicts: merge.conflicts,
-                    blueprintVersion: resolution.version,
-                });
-                review = true;
-                conflictCount = merge.conflictCount;
-            }
+        const existing = refuseCurrentFile(current);
+        if ('code' in existing) {
+            return { status: 'refused', code: existing.code };
+        }
+        if (holdsAppSpec(existing.document)) {
+            const merge = mergeAppSpecDocuments(
+                {},
+                stripDangerous(existing.document) as Record<string, unknown>,
+                composed.document,
+            );
+            text = renderMergedAppSpecText(current, merge.merged, {
+                conflicts: merge.conflicts,
+                blueprintVersion: resolution.version,
+            });
+            review = true;
+            conflictCount = merge.conflictCount;
         }
 
         await this.recordMatch(
