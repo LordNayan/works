@@ -78,14 +78,15 @@ describe('describeExecLine', () => {
 		expect(describeExecLine('   ')).toBeUndefined();
 	});
 
-	it('logs an event type this version does not know as raw JSON', () => {
-		const line = '{"type":"thread.renamed","name":"x"}';
-		expect(describeExecLine(line)).toEqual({ level: 'info', message: line });
+	// Intentional (AI review of c87f4b2): an unknown event's fields are not logged, only its type.
+	it('logs only the type of an event this version does not know, never its fields', () => {
+		const line = '{"type":"thread.renamed","name":"secret-looking value"}';
+		expect(describeExecLine(line)).toEqual({ level: 'info', message: 'Codex event: thread.renamed' });
 	});
 
 	it('does not resolve an event type through the object prototype', () => {
 		const line = '{"type":"constructor"}';
-		expect(describeExecLine(line)).toEqual({ level: 'info', message: line });
+		expect(describeExecLine(line)).toEqual({ level: 'info', message: 'Codex event: constructor' });
 	});
 });
 

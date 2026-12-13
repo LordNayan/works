@@ -186,7 +186,8 @@ const EVENT_DESCRIBERS = new Map<string, (event: CodexExecEvent) => CodexLogLine
 
 /**
  * The readable log line for one `codex exec --json` stdout line, or `undefined` for a line not worth logging (blank, or
- * a progress update whose completion is logged instead). An event type this version does not know is logged raw.
+ * a progress update whose completion is logged instead). An event type this version does not know is logged by its type
+ * only; a stdout line that is not an event is logged as its text.
  */
 export function describeExecLine(line: string): CodexLogLine | undefined {
 	const event = parseExecEvent(line);
@@ -195,7 +196,8 @@ export function describeExecLine(line: string): CodexLogLine | undefined {
 		return text ? info(text) : undefined;
 	}
 	const describe = EVENT_DESCRIBERS.get(event.type);
-	return describe ? describe(event) : info(line.trim());
+	// An event type a later CLI adds: name it, but do not log fields whose meaning this version cannot know.
+	return describe ? describe(event) : info(`Codex event: ${event.type}`);
 }
 
 /** What a finished run's stdout says about how it ended. */

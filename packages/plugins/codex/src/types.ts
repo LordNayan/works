@@ -39,9 +39,11 @@ export const CODEX_AUTH_MODE_LABELS: Record<CodexAuthMode, string> = {
 
 export const BASE_TEMP_DIR = '/tmp/codex-generator';
 /**
- * Default Codex model. GPT-6.1 Sol has been Codex's own default since CLI 0.161.0
+ * Default Codex model. GPT-6.1 Sol became Codex's own default in CLI 0.161.0
  * ("GPT-6.1 Sol is now the default model"; https://github.com/openai/codex/releases,
- * https://learn.chatgpt.com/docs/models, checked 2026-11-05).
+ * https://learn.chatgpt.com/docs/models, checked 2026-11-05). The pinned CLI 0.177.4 ranks
+ * gpt-6.3-astra first in its bundled catalog (`codex-rs/models-manager/models.json`, checked
+ * 2026-12-13); this default stays until that move is decided separately.
  *
  * Changing this moves every config that never saved a model onto the new default (models
  * refresh decision B, 2026-11-05: no backfill, because Ever Works has no real users yet).
