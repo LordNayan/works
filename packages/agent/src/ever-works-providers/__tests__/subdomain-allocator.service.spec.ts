@@ -170,6 +170,117 @@ describe('SubdomainAllocator', () => {
         },
     );
 
+    describe('shared-zone stems (one, one-…)', () => {
+        it('drops the hyphen after the stem from a one-… base (one-pager → onepager)', async () => {
+            const repo = makeRepo();
+            const probe = makeProbe(async () => false);
+            const alloc = new SubdomainAllocator(repo, makeDnsService(probe));
+
+            const work = makeWork({
+                slug: 'one-pager',
+                id: 'cafebabe-0000-0000-0000-000000000000',
+            });
+            const result = await alloc.allocate(work, probe);
+
+            expect(result.subdomain).toBe('onepager');
+            expect(result.fqdn).toBe('onepager.ever.works');
+            expect(repo.update).toHaveBeenCalledWith(work.id, { managedSubdomain: 'onepager' });
+            // No reserved candidate is ever probed or persisted.
+            expect(probe.recordExists).toHaveBeenCalledTimes(1);
+            expect(probe.recordExists).toHaveBeenCalledWith('onepager.ever.works');
+        });
+
+        it('applies the same rule to options.baseLabel (One-Stage-Acme → onestage-acme)', async () => {
+            const repo = makeRepo();
+            const probe = makeProbe(async () => false);
+            const alloc = new SubdomainAllocator(repo, makeDnsService(probe));
+
+            const result = await alloc.allocate(makeWork({ slug: 'awesome-x' }), probe, {
+                baseLabel: 'One-Stage-Acme',
+            });
+
+            expect(result.subdomain).toBe('onestage-acme');
+        });
+
+        it('keeps the onepager suffix rules on collision (onepager-<shortId>)', async () => {
+            const otherWork = { id: 'other-id', managedSubdomain: 'onepager' } as Work;
+            const repo = makeRepo({
+                findByManagedSubdomainReturns: (label) => (label === 'onepager' ? otherWork : null),
+            });
+            const probe = makeProbe(async () => false);
+            const alloc = new SubdomainAllocator(repo, makeDnsService(probe));
+
+            const work = makeWork({
+                slug: 'one-pager',
+                id: 'cafebabe-0000-0000-0000-000000000000',
+            });
+            const result = await alloc.allocate(work, probe);
+
+            expect(result.subdomain).toBe('onepager-cafe');
+        });
+
+        it('refuses the bare stem and joins its suffix without the hyphen (one → one<shortId>)', async () => {
+            const repo = makeRepo();
+            const probe = makeProbe(async () => false);
+            const alloc = new SubdomainAllocator(repo, makeDnsService(probe));
+
+            const work = makeWork({ slug: 'one', id: 'cafebabe-0000-0000-0000-000000000000' });
+            const result = await alloc.allocate(work, probe);
+
+            expect(result.subdomain).toBe('onecafe');
+            expect(repo.update).toHaveBeenCalledTimes(1);
+            expect(repo.update).toHaveBeenCalledWith(work.id, { managedSubdomain: 'onecafe' });
+            // `one` and `one-cafe` are refused before any probe.
+            expect(probe.recordExists).toHaveBeenCalledTimes(1);
+            expect(probe.recordExists).toHaveBeenCalledWith('onecafe.ever.works');
+        });
+
+        it('joins the later suffixed candidates of the stem without the hyphen too (one<shortId>-1)', async () => {
+            const otherWork = { id: 'other-id' } as Work;
+            const repo = makeRepo({
+                findByManagedSubdomainReturns: (label) => (label === 'onecafe' ? otherWork : null),
+            });
+            const probe = makeProbe(async () => false);
+            const alloc = new SubdomainAllocator(repo, makeDnsService(probe));
+
+            const work = makeWork({ slug: 'one', id: 'cafebabe-0000-0000-0000-000000000000' });
+            const result = await alloc.allocate(work, probe);
+
+            expect(result.subdomain).toBe('onecafe-1');
+        });
+
+        it.each(['api', 'www', 'my-site'])(
+            'leaves other bases as before (%s keeps the -<shortId> suffix)',
+            async (slug) => {
+                const otherWork = { id: 'other-id' } as Work;
+                const repo = makeRepo({
+                    findByManagedSubdomainReturns: (label) => (label === slug ? otherWork : null),
+                });
+                const probe = makeProbe(async () => false);
+                const alloc = new SubdomainAllocator(repo, makeDnsService(probe));
+
+                const work = makeWork({ slug, id: 'cafebabe-0000-0000-0000-000000000000' });
+                const result = await alloc.allocate(work, probe);
+
+                expect(result.subdomain).toBe(`${slug}-cafe`);
+            },
+        );
+
+        it('reuses a persisted one-… label as-is (the routing paths refuse it, not the allocator)', async () => {
+            const repo = makeRepo();
+            const probe = makeProbe(async () => false);
+            const alloc = new SubdomainAllocator(repo, makeDnsService(probe));
+
+            const result = await alloc.allocate(
+                makeWork({ managedSubdomain: 'one-legacy' }),
+                probe,
+            );
+
+            expect(result).toMatchObject({ subdomain: 'one-legacy', allocated: false });
+            expect(repo.update).not.toHaveBeenCalled();
+        });
+    });
+
     it('fails closed when the zone probe errors: no claim is persisted', async () => {
         const repo = makeRepo();
         const probe = makeProbe(async () => {

@@ -27,7 +27,7 @@ import type { IDnsOperations } from '@ever-works/plugin';
 import { config } from '../config';
 import { WorkRepository } from '../database/repositories/work.repository';
 import { CloudflareDnsProvider } from './cloudflare-dns.provider';
-import { DnsRecordConflictError } from './managed-subdomain-guard';
+import { DnsRecordConflictError, isReservedSubdomainLabel } from './managed-subdomain-guard';
 import { SubdomainAllocator } from './subdomain-allocator.service';
 
 /** §8.3 — the shortest label a managed App subdomain may have. */
@@ -124,7 +124,12 @@ export class AppsDomainDnsServiceImpl {
                 work,
                 probe,
             );
-            return result.subdomain.length >= APPS_DOMAIN_MIN_LABEL_LENGTH ? result.fqdn : null;
+            // The allocator never picks a reserved label, but it reuses a persisted
+            // one as-is: never answer it as this Work's host.
+            return result.subdomain.length >= APPS_DOMAIN_MIN_LABEL_LENGTH &&
+                !isReservedSubdomainLabel(result.subdomain)
+                ? result.fqdn
+                : null;
         } catch (error) {
             this.logger.warn(
                 `Allocating the managed App subdomain of ${workId} failed: ${
@@ -135,7 +140,12 @@ export class AppsDomainDnsServiceImpl {
         }
     }
 
-    /** The managed host of a Work, or `null` when it has no allocated label or no apex. */
+    /**
+     * The managed host of a Work, or `null` when it has no allocated label or no apex. A reserved
+     * label (a platform name, or a shape another product owns in the shared apps zone, such as
+     * `one-…`) is `null` too, so no record is ever written or removed for it, even when a claim
+     * from before the rule was persisted.
+     */
     async hostOf(workId: string): Promise<string | null> {
         const root = this.rootDomain();
         if (!root || !this.works?.findById) return null;
@@ -144,6 +154,12 @@ export class AppsDomainDnsServiceImpl {
             typeof work?.managedSubdomain === 'string'
                 ? work.managedSubdomain.trim().toLowerCase()
                 : '';
+        if (label && isReservedSubdomainLabel(label)) {
+            this.logger.warn(
+                `Managed App subdomain ${label} of ${workId} is a reserved label; no DNS record is managed for it.`,
+            );
+            return null;
+        }
         return label.length >= APPS_DOMAIN_MIN_LABEL_LENGTH ? `${label}.${root}` : null;
     }
 

@@ -24,6 +24,7 @@ export {
 export {
     DnsRecordConflictError,
     RESERVED_SUBDOMAIN_LABELS,
+    SHARED_ZONE_RESERVED_STEMS,
     isReservedSubdomainLabel,
     sameDnsContent,
 } from './managed-subdomain-guard';

@@ -1,6 +1,7 @@
 import {
     DnsRecordConflictError,
     RESERVED_SUBDOMAIN_LABELS,
+    SHARED_ZONE_RESERVED_STEMS,
     isReservedSubdomainLabel,
     sameDnsContent,
 } from '../managed-subdomain-guard';
@@ -113,6 +114,42 @@ describe('managed-subdomain-guard', () => {
         expect(isReservedSubdomainLabel('Api-Dev')).toBe(true);
         expect(isReservedSubdomainLabel('my-site')).toBe(false);
         expect(isReservedSubdomainLabel(undefined)).toBe(false);
+    });
+
+    describe('shared-zone stems (Ever One on the shared apps zone)', () => {
+        it('reserves the one stem', () => {
+            expect(SHARED_ZONE_RESERVED_STEMS).toEqual(['one']);
+        });
+
+        it.each([
+            'one',
+            'one-pager',
+            'one-acme',
+            'one-stage-acme',
+            'one-dev-acme',
+            'one-1',
+            ' ONE ',
+            'One-Pager',
+            '  one-stage-x  ',
+        ])('reserves %p', (label) => {
+            expect(isReservedSubdomainLabel(label)).toBe(true);
+        });
+
+        it.each([
+            'onepager',
+            'one1',
+            'ones',
+            'someone-x',
+            'someone',
+            'my-one',
+            'x-one-y',
+            'dev-tools',
+            'dev-one',
+            'stage-site',
+            '',
+        ])('does not reserve %p', (label) => {
+            expect(isReservedSubdomainLabel(label)).toBe(false);
+        });
     });
 
     it('sameDnsContent compares like DNS does', () => {

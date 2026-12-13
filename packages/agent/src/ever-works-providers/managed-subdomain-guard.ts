@@ -1,9 +1,11 @@
 /**
- * Shared rules for the managed subdomains under the platform's root domain (`<label>.ever.works`).
+ * Shared rules for the managed subdomains under the platform's root domain (`<label>.ever.works`)
+ * and the apps zone (`<label>.ever.app`).
  *
  * Dependency-free on purpose: `SubdomainAllocator` (automatic allocation), the Cloudflare DNS
- * provider and `ManagedSubdomainService` (explicit rename in the API) all read the same list, and
- * API unit tests can load this file without the rest of the providers barrel.
+ * provider, `ManagedSubdomainService` (explicit rename in the API), the App hosts service and the
+ * apps-domain DNS service all read the same list, and API unit tests can load this file without
+ * the rest of the providers barrel.
  */
 
 /**
@@ -81,6 +83,9 @@ const ACCOUNT_LABELS = [
  * `PUT /api/deploy/works/:id/subdomain`. The zone probe (`recordExists`) already refuses any
  * hostname that exists; this list also keeps the platform's names while no record exists for
  * them (a host being moved, an environment not created yet).
+ *
+ * Exact names only: the label shapes another product owns ({@link SHARED_ZONE_RESERVED_STEMS})
+ * are matched by {@link isReservedSubdomainLabel}, which every caller uses.
  */
 export const RESERVED_SUBDOMAIN_LABELS: ReadonlySet<string> = new Set<string>([
     ...PLATFORM_SERVICE_LABELS,
@@ -91,9 +96,31 @@ export const RESERVED_SUBDOMAIN_LABELS: ReadonlySet<string> = new Set<string>([
     ...ACCOUNT_LABELS,
 ]);
 
-/** `true` iff `label` (any case, surrounding spaces ignored) is reserved for the platform. */
+/**
+ * Label stems another product owns in a zone it shares with Ever Works. Ever One's hosted sites
+ * live on the shared apps zone (`ever.app`) and every one of their labels starts with `one-`
+ * (`one-<project>`, `one-stage-<project>`, `one-dev-<project>`). The cluster passes every name
+ * that has no exact Ingress on to those sites, and an exact host wins, so a Works App holding
+ * such a label would silently take a site's hostname and traffic.
+ *
+ * The stem itself and every `<stem>-…` label are reserved; a label that merely contains the
+ * stem's letters (`onepager`, `someone-x`, `my-one`) is not.
+ */
+export const SHARED_ZONE_RESERVED_STEMS = ['one'] as const;
+
+/**
+ * `true` iff `label` (any case, surrounding spaces ignored) is reserved: a platform name from
+ * {@link RESERVED_SUBDOMAIN_LABELS}, or a stem from {@link SHARED_ZONE_RESERVED_STEMS} alone or
+ * followed by `-`.
+ */
 export function isReservedSubdomainLabel(label: string | null | undefined): boolean {
-    return RESERVED_SUBDOMAIN_LABELS.has((label ?? '').trim().toLowerCase());
+    const normalized = (label ?? '').trim().toLowerCase();
+    return (
+        RESERVED_SUBDOMAIN_LABELS.has(normalized) ||
+        SHARED_ZONE_RESERVED_STEMS.some(
+            (stem) => normalized === stem || normalized.startsWith(`${stem}-`),
+        )
+    );
 }
 
 /**

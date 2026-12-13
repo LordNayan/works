@@ -98,6 +98,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { APP_DOMAIN_RECONCILE_S } from '@ever-works/contracts';
 
 import { WORK_APP_RUNTIME_STATES } from '../app-launcher/app-launcher.service';
+import { isReservedSubdomainLabel } from '../ever-works-providers/managed-subdomain-guard';
 import { trimEdgeChars } from '../utils/text.utils';
 import {
     APP_DEPLOY_SPEC_SOURCE,
@@ -657,7 +658,9 @@ export class AppHostsService implements AppRenderHostSource {
      * an allocated label on the Work, and `targetSettings.managedSubdomain` not switched off. A Work
      * with no allocated label gets `null` rather than a synthesised `<slug>`: §8.3 allocates through
      * `SubdomainAllocator` and persists the claim (EW-734), so a label invented here would publish a
-     * host nobody allocated.
+     * host nobody allocated. A reserved label (`isReservedSubdomainLabel`: a platform name, or a
+     * shape another product owns in the shared apps zone, such as `one-…`) is never published,
+     * even when a claim from before the rule was persisted.
      */
     private managedHost(
         work: AppHostsWorkView,
@@ -668,6 +671,13 @@ export class AppHostsService implements AppRenderHostSource {
 
         const label = text(work.managedSubdomain);
         if (!label) return null;
+        if (isReservedSubdomainLabel(label)) {
+            this.logger.warn(
+                `Managed subdomain ${label} of Work ${work.id} is a reserved label; not publishing it.`,
+            );
+
+            return null;
+        }
 
         const apex =
             (target === 'ever-works-apps' ? this.resolveManagedDomain() : null) ??

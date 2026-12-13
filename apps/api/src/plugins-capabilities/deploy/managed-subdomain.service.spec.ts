@@ -432,17 +432,42 @@ describe('ManagedSubdomainService', () => {
             expect(workRepository.update).not.toHaveBeenCalled();
         });
 
-        it.each(['mcp', 'lb', 'api-dev', 'appstage', 'docs-stage'])(
-            'rejects the reserved name %s with 400 before touching the zone',
-            async (reserved) => {
-                workRepository.findById.mockResolvedValue(buildWork());
+        it.each([
+            'mcp',
+            'lb',
+            'api-dev',
+            'appstage',
+            'docs-stage',
+            // Ever One's label shape on the shared apps zone.
+            'one',
+            'one-foo',
+            'one-stage-foo',
+            'One-Foo',
+        ])('rejects the reserved name %s with 400 before touching the zone', async (reserved) => {
+            workRepository.findById.mockResolvedValue(buildWork());
 
-                await expect(service.update('work-1', reserved)).rejects.toBeInstanceOf(
-                    BadRequestException,
-                );
-                expect(provider.recordExists).not.toHaveBeenCalled();
-                expect(provider.ensureRecord).not.toHaveBeenCalled();
-                expect(workRepository.update).not.toHaveBeenCalled();
+            await expect(service.update('work-1', reserved)).rejects.toBeInstanceOf(
+                BadRequestException,
+            );
+            expect(provider.recordExists).not.toHaveBeenCalled();
+            expect(provider.ensureRecord).not.toHaveBeenCalled();
+            expect(workRepository.update).not.toHaveBeenCalled();
+        });
+
+        it.each(['onefoo', 'someone-foo', 'dev-tools'])(
+            'accepts %s: only one and one-… are reserved, not names that merely contain one or start with dev-',
+            async (label) => {
+                const workBefore = buildWork({ managedSubdomain: null });
+                workRepository.findById
+                    .mockResolvedValueOnce(workBefore)
+                    .mockResolvedValueOnce({ ...workBefore, managedSubdomain: label });
+
+                const result = await service.update('work-1', label);
+
+                expect(workRepository.update).toHaveBeenCalledWith(workBefore.id, {
+                    managedSubdomain: label,
+                });
+                expect(result.subdomain).toBe(label);
             },
         );
 

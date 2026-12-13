@@ -140,6 +140,37 @@ describe('AppsDomainDnsServiceImpl', () => {
         expect(removeRecord).toHaveBeenCalledWith({ host: 'acme.apps.example.com' });
     });
 
+    it.each(['one', 'one-acme', 'One-Stage-Acme', 'api'])(
+        'never writes or removes a record for the reserved label %p, even when it was persisted',
+        async (label) => {
+            const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+            const { dns, ensureRecord, removeRecord } = service(ENV, label);
+
+            await expect(dns.hostOf('w-1')).resolves.toBeNull();
+            await expect(dns.ensureFor('w-1', { ip: '203.0.113.10' })).resolves.toEqual({
+                status: 'skipped',
+                reason: 'no_managed_subdomain',
+            });
+            await expect(dns.removeRecord('w-1')).resolves.toBe(false);
+            expect(ensureRecord).not.toHaveBeenCalled();
+            expect(removeRecord).not.toHaveBeenCalled();
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('reserved label'));
+            warn.mockRestore();
+        },
+    );
+
+    it('still manages a label that merely contains the stem’s letters (onepager)', async () => {
+        const { dns } = service(ENV, 'onepager');
+        await expect(dns.hostOf('w-1')).resolves.toBe('onepager.apps.example.com');
+    });
+
+    it('allocate never answers a persisted reserved label as the host', async () => {
+        await expect(service(ENV, 'one-acme').dns.allocate('w-1')).resolves.toBeNull();
+        await expect(service(ENV, 'acme').dns.allocate('w-1')).resolves.toBe(
+            'acme.apps.example.com',
+        );
+    });
+
     it('classifies IPv4 addresses', () => {
         expect(isPublicIPv4('203.0.113.10')).toBe(true);
         for (const ip of [

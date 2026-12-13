@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Work } from '../entities/work.entity';
 import { WorkRepository } from '../database/repositories/work.repository';
 import { EverWorksDnsService } from './cloudflare-dns.provider';
-import { isReservedSubdomainLabel } from './managed-subdomain-guard';
+import { isReservedSubdomainLabel, SHARED_ZONE_RESERVED_STEMS } from './managed-subdomain-guard';
 import type { IDnsOperations } from '@ever-works/plugin';
 
 /**
@@ -33,6 +33,10 @@ import type { IDnsOperations } from '@ever-works/plugin';
  *  3. On collision, append `-${shortId}` where `shortId` is the first 4
  *     hex chars of `work.id` (deterministic across retries — mirrors
  *     `EverWorksGitProvider.buildRepoName(work, true)`). Re-probe.
+ *     Labels another product owns in a shared zone (`one`, `one-…`, see
+ *     `SHARED_ZONE_RESERVED_STEMS`) lose that hyphen instead, so a slug in
+ *     that shape still gets a label: base `one-pager` → `onepager`, and the
+ *     suffixed candidate of base `one` → `one${shortId}`.
  *  4. Retry up to `MAX_TRIES`. Persist the winner on `work.managedSubdomain`
  *     in a single repository `update()`. The partial unique index
  *     `UQ_works_managedSubdomain_notnull` is the DB-level race backstop.
@@ -101,7 +105,9 @@ export class SubdomainAllocator {
             };
         }
 
-        const base = this.slugifyLabel(options?.baseLabel) || this.slugifyLabel(work.slug);
+        const base = this.outsideReservedStems(
+            this.slugifyLabel(options?.baseLabel) || this.slugifyLabel(work.slug),
+        );
         if (!base) {
             throw new Error(
                 `SubdomainAllocator: work ${work.id} has no usable slug (got: ${JSON.stringify(work.slug)})`,
@@ -121,8 +127,8 @@ export class SubdomainAllocator {
                 attempt === 0
                     ? base
                     : attempt === 1
-                      ? `${base}-${shortId}`
-                      : `${base}-${shortId}-${(attempt - 1).toString(36)}`;
+                      ? this.withSuffix(base, shortId)
+                      : this.withSuffix(base, `${shortId}-${(attempt - 1).toString(36)}`);
             if (!(await this.isCandidateFree(candidate, work.id, rootDomain, probe))) {
                 continue;
             }
@@ -240,6 +246,30 @@ export class SubdomainAllocator {
             .replace(/^-+|(?<!-)-+$/g, '')
             .slice(0, 63);
         return slug;
+    }
+
+    /**
+     * A base in a shared-zone stem's shape (`one-pager`) drops the hyphen after
+     * the stem (`onepager`): every candidate built on `one-…` is reserved, and
+     * the Work should still get a label close to its slug. Any other base is
+     * returned unchanged.
+     */
+    private outsideReservedStems(base: string): string {
+        for (const stem of SHARED_ZONE_RESERVED_STEMS) {
+            if (base.startsWith(`${stem}-`)) {
+                return `${stem}${base.slice(stem.length + 1)}`;
+            }
+        }
+        return base;
+    }
+
+    /**
+     * `<base>-<suffix>`, or `<base><suffix>` when the hyphenated form is
+     * reserved (base `one` → `one-<shortId>`, a shared-zone stem's shape).
+     */
+    private withSuffix(base: string, suffix: string): string {
+        const hyphenated = `${base}-${suffix}`;
+        return isReservedSubdomainLabel(hyphenated) ? `${base}${suffix}` : hyphenated;
     }
 
     private assertLabel(label: string): void {

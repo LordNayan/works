@@ -193,7 +193,9 @@ interface Harness {
     specs: FakeSpecSource;
 }
 
-function harness(overrides: { appsDomain?: string | null } = {}): Harness {
+function harness(
+    overrides: { appsDomain?: string | null; managedDomain?: string | null } = {},
+): Harness {
     const states = new FakeStateStore();
     const domains = new FakeDomainStore();
     const works = new FakeWorkStore();
@@ -220,6 +222,7 @@ function harness(overrides: { appsDomain?: string | null } = {}): Harness {
         {
             getDomain: () =>
                 overrides.appsDomain === undefined ? 'ever.works' : overrides.appsDomain,
+            getManagedDomain: () => overrides.managedDomain ?? null,
         },
         specs,
     );
@@ -411,6 +414,49 @@ describe('AppHostsService.resolveHosts (APW-06 T26, plan §8.1:1097-1104)', () =
             },
         };
         expect((await h.service.resolveHosts('work-1'))?.primary).toBe('custom.example.com');
+    });
+
+    it.each(['one', 'one-acme', 'One-Stage-Acme', 'api'])(
+        'never publishes the reserved label %p, even when it was persisted',
+        async (label) => {
+            const h = harness({ appsDomain: 'ever.app' });
+            h.works.work = { id: 'work-1', kind: 'app', slug: 'acme', managedSubdomain: label };
+            h.domains.rows = [{ domain: 'custom.example.com', verified: true }];
+
+            const hosts = await h.service.resolveHosts('work-1');
+
+            expect(hosts?.primary).toBeNull();
+            expect(hosts?.primaryUrl).toBeNull();
+            // Verified custom domains are still published; the reserved host is in no list.
+            expect(hosts?.extra).toEqual(['custom.example.com']);
+            expect(await h.service.primary('work-1')).toBeNull();
+            expect(Logger.prototype.warn).toHaveBeenCalledWith(
+                expect.stringContaining('reserved label'),
+            );
+        },
+    );
+
+    it('never publishes a reserved label under the managed target’s own apex either', async () => {
+        const h = harness({ appsDomain: 'apps.example.com', managedDomain: 'ever.app' });
+        h.states.row = {
+            target: 'ever-works-apps',
+            targetSettings: { tls: 'edge', managedSubdomain: true, primaryDomain: null },
+        };
+
+        h.works.work = { id: 'work-1', kind: 'app', slug: 'acme', managedSubdomain: 'acme' };
+        expect((await h.service.resolveHosts('work-1'))?.primary).toBe('acme.ever.app');
+
+        h.works.work = { id: 'work-1', kind: 'app', slug: 'acme', managedSubdomain: 'one-acme' };
+        expect((await h.service.resolveHosts('work-1'))?.primary).toBeNull();
+    });
+
+    it('still publishes a label that merely contains the stem’s letters (onepager, dev-tools)', async () => {
+        const h = harness({ appsDomain: 'ever.app' });
+        h.works.work = { id: 'work-1', kind: 'app', slug: 'x', managedSubdomain: 'onepager' };
+        expect((await h.service.resolveHosts('work-1'))?.primary).toBe('onepager.ever.app');
+
+        h.works.work = { id: 'work-1', kind: 'app', slug: 'x', managedSubdomain: 'dev-tools' };
+        expect((await h.service.resolveHosts('work-1'))?.primary).toBe('dev-tools.ever.app');
     });
 
     it('omits the managed subdomain when the target setting switched it off', async () => {
