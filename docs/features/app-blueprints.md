@@ -16,7 +16,7 @@ The Create-Work **Template** picker finds website templates among the `ever-work
 :::
 
 :::warning Preview — off by default
-App Works are a **preview**, switched off on every installation until an operator turns them on. **In this preview no Blueprint is applied to an App Work** — see [Status](#status-no-blueprint-is-applied-yet).
+App Works are a **preview**, switched off on every installation until an operator turns them on. A matched Blueprint is applied to the App Work's repository — see [Applying a Blueprint](#applying-a-blueprint); without one, the App spec is yours to write.
 
 | Switch                            | Read by                                                             | Default          | What it does                                                                                                        |
 | --------------------------------- | ------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -64,22 +64,26 @@ A repository is accepted as a Blueprint only when **all** of these hold:
 4. its `.works/works.yml`, on the default branch, validates as a Blueprint with no errors, has root `kind: app`, and its `spec.blueprint.repo` names that very repository;
 5. the license it declares does not classify **red**.
 
-Two ways of finding one are implemented:
+Three ways of finding one are implemented:
 
 - **By id.** A `blueprintId` names `ever-works/<id>-template`, whose `spec.blueprint.id` must equal that id.
-- **By probe.** For a pasted `owner/repo`, the platform tries `ever-works/<repo>-template`, then `ever-works/<owner>-<repo>-template` — names lower-cased, with every run of other characters turned into `-` — in at most three reads and never by searching. So `umami-software/umami` finds `ever-works/umami-template`, while `calcom/cal.diy` is looked up as `ever-works/cal-diy-template`, the Cal Blueprint's former name; its id, `cal`, names it directly.
+- **By probe.** For a pasted `owner/repo`, the platform tries `ever-works/<repo>-template`, then `ever-works/<owner>-<repo>-template` — names lower-cased, with every run of other characters turned into `-` — in at most three reads and never by searching. So `umami-software/umami` finds `ever-works/umami-template`, and Gauzy's former name `ever-co/ever-gauzy` finds `ever-works/ever-gauzy-template`.
+- **By what a Blueprint declares.** When no repository is named after the project, the platform matches it against the `source.repo` and `source.aliases` (former names) that each Blueprint repository declares in its `.works/template.yml`. So `ever-co/gauzy` finds `ever-works/ever-gauzy-template` (its `source.repo`), and `calcom/cal.com` finds `ever-works/cal-template` (one of its `source.aliases`). The platform reads those files from the `ever-works` repositories that carry the topic, keeps the result for an hour (a failed read is retried after five minutes, and waited for at most eight seconds), and checks the one Blueprint it found against every rule above before offering it.
 
-Looking a repository up through the listing's manifest, through a project's former names, or through its fork network is **not implemented yet**. A match found by id or by probe is never marked verified.
+Looking a repository up through the listing's manifest, or through its fork network, is **not implemented yet**. A match is never marked verified.
 
 The lookups use a **platform** credential, never yours: the Ever Works GitHub App's installation on `ever-works`, else `EVER_WORKS_APPS_CATALOG_TOKEN`, else `GITHUB_TOKEN`. With none of them, the preview reports the catalog as unavailable. A found Blueprint is remembered for an hour and a miss for ten minutes.
 
-## Status: no Blueprint is applied yet
+## Applying a Blueprint
 
-Applying a Blueprint — adding its App spec to your repository — is the step that has not been built. Until it is, the platform **holds every match back** rather than record a Blueprint it cannot apply:
+When a Blueprint matches, the inspect preview shows it with its version, and the App Work records the Blueprint and that version when it is created. You can also name one yourself with `blueprintId`. Once the repository is ready, the platform adds the Blueprint's App spec to `.works/works.yml`:
 
-- The inspect preview reports the catalog as **unavailable** for a repository that has a Blueprint, and its license as **unknown**. A repository with no Blueprint previews `none`, with its detected license classified as usual.
-- A create request that names a `blueprintId` is refused with `400 blueprint_mismatch`, and nothing is written.
-- Every App Work is therefore created without a Blueprint: the platform records only where the repository came from in `.works/works.yml`, and the rest of the App spec is yours to write. The **App Provisioner**, the agent meant to write it for you when no Blueprint exists, is not built either.
+- **The version you were shown, pinned to a commit.** The platform reads the Blueprint at the commit its `v<version>` tag points to (a Blueprint that has not tagged that version yet is read at its default branch's head, if that head declares the same version). It writes that commit into `spec.blueprint.sha` and records it on the App Work, so a later upgrade knows exactly what it started from. If no commit can be named, nothing is written.
+- **The Blueprint's own text.** Comments, notes and key order reach your repository as the Blueprint wrote them. The platform changes only the fields it owns: `spec.source` (where your repository came from) and `spec.blueprint.sha`. A linked App Work also drops `upstreamSync` and turns `upstreamPullRequests` off, because it has no upstream.
+- **Your file is never overwritten.** A `.works/works.yml` of another kind, or one that cannot be read, stops the apply and is left as it is. If the file already holds an App spec, the Blueprint is merged into it — your values win every conflict, and each conflict is marked with a comment — and the result is proposed as a pull request from `ever-works/app-setup`, even on a repository the platform created.
+- **One commit or one pull request.** A repository the platform created for this App Work, with no App spec of its own yet, gets one commit on its default branch. Every other repository gets the pull request.
+
+The **App Provisioner**, the agent meant to write an App spec for you when no Blueprint exists, is not built yet: without a Blueprint, the platform records only where the repository came from, and the rest of the App spec is yours to write.
 
 ## Licenses in a Blueprint
 

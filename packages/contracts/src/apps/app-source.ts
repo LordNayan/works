@@ -157,6 +157,14 @@ export interface AppSourceRecord<TImportedAt = string> extends Omit<SourceReposi
 	upstream?: AppUpstreamRef;
 	/** The Blueprint resolved server-side at create time (APW-01 FR-29b). */
 	blueprintId?: string;
+	/**
+	 * The version of that Blueprint the member was shown at create time. The apply reads
+	 * that release — the commit its `v<version>` tag points to (APW-03 `catalog.md` §1.3) —
+	 * because "the Blueprint applied MUST be the one the member saw in the preview"
+	 * (APW-01 FR-29). Absent on Works created before it was recorded: those apply the
+	 * Blueprint's default-branch head, pinned to its sha.
+	 */
+	blueprintVersion?: string;
 	/** How that Blueprint was matched, so every caller sees the same decision. */
 	blueprintMatchSource?: AppSourceBlueprintMatchSource;
 	/** True only when THIS creation issued the fork request or made the copy (R-4). */

@@ -1045,7 +1045,14 @@ export class AppBlueprintUpgradeService {
             throw new RunFailure(APP_BLUEPRINT_RUN_CODES.blueprintUnparseable);
         }
         if (!isRecord(parsed)) throw new RunFailure(APP_BLUEPRINT_RUN_CODES.blueprintUnparseable);
-        return adaptBlueprintForRelation(parsed, relation).document;
+        const document = adaptBlueprintForRelation(parsed, relation).document;
+        // `catalog.md` §3.1 — `spec.blueprint.sha` is the commit the release was read at,
+        // never the placeholder a Blueprint repository commits before its release stamps it.
+        const spec = isRecord(document.spec) ? document.spec : null;
+        if (release.sha && spec && isRecord(spec.blueprint)) {
+            document.spec = { ...spec, blueprint: { ...spec.blueprint, sha: release.sha } };
+        }
+        return document;
     }
 
     private async readOurs(

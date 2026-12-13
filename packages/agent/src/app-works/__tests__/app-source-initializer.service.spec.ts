@@ -60,7 +60,9 @@ import {
     sameSourceBlock,
     serializeDocument,
     stripDangerousKeys,
+    writeSourceBlock,
 } from '../app-source-initializer.service';
+import * as yaml from 'yaml';
 
 /**
  * APW-01 T15 — `AppSourceInitializerService`, clause by clause.
@@ -1561,6 +1563,57 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
             expect(branchCarries(composed, composed)).toBe(true);
             expect(branchCarries('', composed)).toBe(false);
             expect(branchCarries('version: 2\nkind: app\n', composed)).toBe(false);
+        });
+
+        it('compares the whole document: a branch holding only the source does not carry a Blueprint spec', () => {
+            const sourceOnly = serializeDocument({}, { relation: 'link', branch: 'main' });
+            const withBlueprint = serializeDocument(
+                { spec: { display: { name: 'Cal' }, blueprint: { id: 'cal' } } },
+                { relation: 'link', branch: 'main' },
+            );
+            expect(branchCarries(sourceOnly, withBlueprint)).toBe(false);
+            // Comments and key order do not count.
+            const reordered = [
+                '# a comment',
+                'kind: app',
+                'spec:',
+                '  source: { branch: main, relation: link }',
+                '  blueprint: { id: cal }',
+                '  display: { name: Cal }',
+                'version: 2',
+                '',
+            ].join('\n');
+            expect(branchCarries(reordered, withBlueprint)).toBe(true);
+        });
+
+        it('writes spec.source into the existing text, keeping every comment and the key order (FR-29)', () => {
+            const current = [
+                '# Our app, described by hand.',
+                'version: 2',
+                'kind: app',
+                'name: Ours',
+                'spec:',
+                '  # How it is shown.',
+                '  display:',
+                '    name: Ours   # keep this note',
+                '',
+            ].join('\n');
+            const source = { relation: 'link' as const, branch: 'main' };
+
+            const written = writeSourceBlock(
+                current,
+                yaml.parse(current) as Record<string, unknown>,
+                source,
+            );
+
+            // Every original line is still there, in order, and only the source was added.
+            expect(written.startsWith(current.trimEnd())).toBe(true);
+            expect(yaml.parse(written)).toEqual({
+                version: 2,
+                kind: 'app',
+                name: 'Ours',
+                spec: { display: { name: 'Ours' }, source },
+            });
         });
     });
 });

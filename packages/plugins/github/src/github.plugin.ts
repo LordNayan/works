@@ -521,6 +521,11 @@ export class GitHubPlugin implements IPlugin, IGitProviderPlugin, IOAuthPlugin, 
 		return this.apiService.getLatestCommit(owner, repo, branch, token, settings.apiBaseUrl);
 	}
 
+	async getCommitShaForRef(owner: string, repo: string, ref: string, token: string): Promise<string | null> {
+		const settings = await this.getSettings();
+		return this.apiService.getCommitShaForRef(owner, repo, ref, token, settings.apiBaseUrl);
+	}
+
 	// IGitProviderPlugin - Pull Request operations
 
 	async createPullRequest(options: CreatePROptions, token: string): Promise<GitPullRequest> {
