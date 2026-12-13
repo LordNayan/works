@@ -1,18 +1,26 @@
 # yaml-language-server: $schema=https://api.ever.works/api/schema/works.yml.schema.json
 #
-# DRAFT App Blueprint — seed content of the Blueprint repository `ever-works/ever-gauzy-template`.
-# Shape: docs/specs/features/app-works/CONTRACTS.md §1. Validated in blueprint mode by
-# packages/agent/src/works-config/schema/__tests__/product-blueprints.spec.ts (zero errors, as the
-# Blueprint resolver requires before it lists a repository).
+# App Blueprint — content of the Blueprint repository `ever-works/ever-gauzy-template`.
+# Shape: docs/specs/features/app-works/CONTRACTS.md §1 in ever-co/works, where a copy of this file is
+# validated in blueprint mode by packages/agent/src/works-config/schema/__tests__/
+# product-blueprints.spec.ts (zero errors, as the Blueprint resolver requires before it lists a
+# repository).
 #
-# Ever Gauzy, the business management platform, as an App: the upstream's two published images —
-# the API (`gauzy-api`) and the Angular web app (`gauzy-webapp`) — as two components, each running
-# its own image (`components[].image`), and a managed Postgres. The App has one public address,
-# served by the web app's nginx, which also forwards the API's paths (/api, /graphql, /public, the
-# Swagger pages) to the API inside the App: the routing of the upstream's own single-domain setups
-# (.deploy/caddy/Caddyfile, .do/deploy.template.yaml). Facts were read on 2026-11-26 from
-# ever-co/ever-gauzy (branch `develop`) and from the images' registry metadata; sources are cited in
-# ../README.md. "Verified" means read in source or registry metadata, not yet run.
+# Ever Gauzy, the business management platform, as ONE company's own installation: the upstream's
+# three published images — the API (`gauzy-api`), the Angular web app (`gauzy-webapp`) and the
+# worker (`gauzy-worker`) — as three components, each on its own image (`components[].image`), with a
+# managed Postgres and a managed Redis that belong to this App alone. Public sign-up is closed: the
+# first start creates one workspace (tenant) and its Super Admin, and everyone else is invited.
+#
+# The App has one public address, served by the web app's nginx, which also forwards the API's paths
+# (/api, /graphql, /public, the Swagger pages) to the API inside the App: the routing of the
+# upstream's own single-domain setups (.deploy/caddy/Caddyfile, docker-compose.caddy.yml).
+#
+# Facts were read on 2026-12-12 from ever-co/gauzy at commit e05a5cba39a2d8e6bc81dface84f8c4ea1198c74
+# (release v111.332.2, the commit the pinned images were built from) and from the images' registry
+# metadata; sources are cited in ../README.md. "verified" means read in source or registry metadata;
+# "ran locally" means the pinned images were started with these commands, users and environment in
+# Docker on 2026-12-12 (README, "Ran locally"). Nothing here has run on a cluster yet.
 
 version: 2
 kind: app
@@ -21,7 +29,8 @@ name: Ever Gauzy
 spec:
   source:
     relation: fork
-    upstream: { repo: ever-co/ever-gauzy, defaultBranch: develop } # verified: default branch
+    # verified: the repository's name and default branch (`ever-co/ever-gauzy` is its former name).
+    upstream: { repo: ever-co/gauzy, defaultBranch: develop }
     branch: develop
 
   blueprint:
@@ -42,8 +51,9 @@ spec:
   build:
     strategy: image
     # The API's image, and the image of every component that names none. verified: the `latest`
-    # tag pointed at this index digest on 2026-11-26 (linux/amd64). Pin by digest; a tag can move.
-    image: ghcr.io/ever-co/gauzy-api@sha256:ffa2be9beae4171fb2f954b053d6b256cd10bd612b446b72032495052e1c3d8e
+    # tag pointed at this index digest on 2026-12-12 (linux/amd64, built 2026-12-11 from
+    # v111.332.2). Pin by digest; a tag can move.
+    image: ghcr.io/ever-co/gauzy-api@sha256:26895318940426ba3ffc6b86d82098fe6345700717e221785182c6d8bd638d9f
 
   components:
     # The NestJS API: REST under /api, GraphQL under /graphql, uploaded files under /public.
@@ -54,23 +64,27 @@ spec:
       # verified: the image's USER is `node:node`, a name; `node` is uid 1000 in node:alpine.
       runAsUser: 1000
       replicas: 1 # the uploads volume has one writer
-      writableRootFilesystem: true # TODO(verify): the API writes ormlogs.log beside main.js
+      # ran locally: the first start's seed writes a 4 MB query log to /srv/gauzy/ormlogs.log.
+      writableRootFilesystem: true
       # The volume hides what the image ships in apps/api/public (the seed images and the task
       # icons, copied there from apps/api/src/assets/seed): put them back without overwriting
       # uploads, then start as the image does (entrypoint.prod.sh, then `node main.js`).
-      command: ['/bin/sh', '-c']
-      args:
+      # The whole start is in `command`, with no `args`: a job on this component (`migrate` below)
+      # replaces the command and keeps the component's args, so args here would reach the job.
+      command:
+        - /bin/sh
+        - -c
         - >-
           cp -Rn /srv/gauzy/apps/api/src/assets/seed/. /srv/gauzy/apps/api/public/ &&
           mkdir -p /srv/gauzy/apps/api/public/uploads /srv/gauzy/apps/api/public/import
           /srv/gauzy/apps/api/public/export &&
           exec ./entrypoint.prod.sh node main.js
       probes:
-        # The first start migrates and seeds the database: "a few minutes" upstream.
+        # The first start seeds the workspace before it listens: "a few minutes" upstream.
         startup: { http: /api/health/live, periodSeconds: 10, failureThreshold: 120 }
         readiness: { http: /api/health, periodSeconds: 10, timeoutSeconds: 9 } # checks the database
         liveness: { http: /api/health/live, periodSeconds: 15, failureThreshold: 6 } # no dependency
-      resources: { cpu: 300m, memory: 1Gi, memoryLimit: 2Gi } # TODO(verify): measure
+      resources: { cpu: 300m, memory: 1Gi, memoryLimit: 2Gi }
       # verified: the API stores uploads under /srv/gauzy/apps/api/public (FILE_PROVIDER=LOCAL)
       # and serves them at <API_BASE_URL>/public/….
       volumes: [{ name: public, path: /srv/gauzy/apps/api/public, size: 5Gi, backup: true }]
@@ -78,42 +92,91 @@ spec:
     # The Angular web app on nginx, the App's public address.
     - name: web
       role: web
-      # verified: the `latest` tag pointed at this index digest on 2026-11-26 (linux/amd64).
-      image: ghcr.io/ever-co/gauzy-webapp@sha256:9757fbe2a198e8289ef00a384179bf0239aa5ca002a2db1feda850ae733d02e0
+      # verified: the `latest` tag pointed at this digest on 2026-12-12 (linux/amd64, built 2026-12-10).
+      image: ghcr.io/ever-co/gauzy-webapp@sha256:e0f70a0ad066199185d6d7c0a07a70e0f22da3afd904946d9bad4446de6506e6
       port: 4200 # verified: WEB_PORT=4200, `listen 4200` in the image's nginx configuration
       # verified: the image sets no USER (root) and its nginx switches to `nginx` (uid 101 in
       # nginx:alpine), which a pod without capabilities cannot do. So it runs as 101 from the
       # start, with its own nginx configuration (GAUZY_WEB_NGINX_CONF below) whose pid and
-      # temporary files live in /tmp. The script does what the image's entrypoint does: substitute
-      # the environment into the bundles (replacements.sed), then start nginx.
+      # temporary files live in /tmp. The script does what the image's entrypoint does
+      # (.deploy/webapp/entrypoint.prod.sh): substitute the environment into the bundles
+      # (replacements.sed), list the bundles that changed so browsers revalidate exactly those,
+      # then start nginx.
       runAsUser: 101
       replicas: 1
       writableRootFilesystem: true # the bundles are rewritten in place at every start
-      command: ['/bin/sh', '-c']
-      args:
+      # In `command` with no `args`, as the API's start: a job that names no component runs on
+      # the primary one, this one, and would be handed its args.
+      command:
+        - /bin/sh
+        - -c
+        # Only the bundles that hold a placeholder are rewritten: one of 298 in this image. Rewriting
+        # them all put nginx 88 s after the start locally; this way the web app answered after 15 s,
+        # with bundles byte-identical to the image's own entrypoint's. The placeholders are read
+        # from the image's own rules; if a rule ever has another form, every bundle is rewritten.
         - >-
           set -e;
           cd /srv/gauzy;
-          export EVER_APP_LINKS_SED=;
           envsubst < replacements.sed > /tmp/values.sed;
-          for f in *.js; do sed -f /tmp/values.sed "$f" > /tmp/bundle.js; cat /tmp/bundle.js > "$f"; done;
+          sed -n 's/^s.\([A-Za-z0-9_][A-Za-z0-9_]*\).*/\1/p' replacements.sed > /tmp/keys;
+          if [ "$(grep -c . /tmp/keys)" = "$(grep -c '^s' replacements.sed)" ];
+          then bundles=$(grep -lF -f /tmp/keys *.js || true);
+          else bundles=$(ls *.js);
+          fi;
+          : > /tmp/before.md5;
+          for f in $bundles; do
+          md5sum "$f" >> /tmp/before.md5;
+          sed -f /tmp/values.sed "$f" > /tmp/bundle.js;
+          cat /tmp/bundle.js > "$f";
+          done;
+          {
+          echo 'map $uri $bundle_cache_control {';
+          echo ' default "public, max-age=31536000, immutable";';
+          md5sum -c /tmp/before.md5 2>/dev/null | sed -n 's|^\(.*\): FAILED.*$| "/\1" "public, no-cache";|p';
+          echo '}';
+          } > /tmp/runtime-config-bundles.conf;
+          rm -f /tmp/before.md5 /tmp/bundle.js /tmp/keys /tmp/values.sed;
           printf '%s\n' "$GAUZY_WEB_NGINX_CONF" | envsubst '${GAUZY_API_INTERNAL_URL}' > /tmp/nginx.conf;
           exec nginx -c /tmp/nginx.conf -g 'daemon off;'
       probes:
+        # nginx listens only after the rewrite above; without this the liveness probe could
+        # restart a slow start (a busy node, or every bundle rewritten) before it ends.
+        startup: { http: /, periodSeconds: 5, failureThreshold: 60 }
         readiness: { http: / }
         liveness: { http: /, periodSeconds: 20 }
-      resources: { cpu: 100m, memory: 128Mi, memoryLimit: 512Mi } # TODO(verify): measure
+      resources: { cpu: 100m, memory: 128Mi, memoryLimit: 512Mi }
+
+    # The worker: it fires every scheduled job (the per-minute event dispatch, webhook retries,
+    # sweeps) onto the Redis queues the API consumes. Without it and Redis, events only pile up:
+    # no outbound webhooks, no search index updates, no GraphQL subscriptions.
+    - name: worker
+      role: worker
+      # verified: the `latest` tag pointed at this index digest on 2026-12-12 (linux/amd64, built
+      # 2026-12-10 from v111.332.2, the API's commit).
+      image: ghcr.io/ever-co/gauzy-worker@sha256:ea4f1b77ca4e13b7a11d104a0a68606361325378e88204a003853c0120d136cb
+      runAsUser: 1000 # verified: USER node:node, as the API
+      replicas: 1 # one scheduler
+      writableRootFilesystem: true # as the API, whose code it runs
+      # The environment is the App's, shared by every component, so the two values that must
+      # differ from the API's are set here: uploads live on the API's volume, so the API alone
+      # processes documents (docker-compose.caddy.yml sets the same switch on its worker), and
+      # the worker's heap stays inside its own, smaller memory limit.
+      command:
+        - /bin/sh
+        - -c
+        - >-
+          export GAUZY_DOCS_QUEUE_WORKER_ENABLED=false NODE_OPTIONS=--max-old-space-size=768;
+          exec ./entrypoint.prod.sh node main.js
+      resources: { cpu: 100m, memory: 640Mi, memoryLimit: 1280Mi } # ran locally: 520 MiB idle
 
   dependencies:
-    postgres: { version: '16' }
-    # Optional, off: Redis and the worker (`ghcr.io/ever-co/gauzy-worker`) deliver events —
-    # outbound webhooks, the search index, GraphQL subscriptions. To turn them on, add
-    #   redis: {}
-    # here, a third component
-    #   - { name: worker, role: worker, runAsUser: 1000,
-    #       image: 'ghcr.io/ever-co/gauzy-worker@sha256:e4d2c6a0d383989b5e1e8d8ac74d61c35f29fe7660aa34a991ee7fb9de759697',
-    #       resources: { cpu: 200m, memory: 768Mi } }
-    # and set REDIS_ENABLED to 'true' with REDIS_URL from deps.redis.url (secret: true).
+    # verified: the upstream's own stack runs postgres:17 (docker-compose.caddy.yml).
+    postgres: { version: '17' }
+    # This App's own Redis: sessions, the job queues between the worker and the API, and the
+    # pub/sub of GraphQL subscriptions. Its keys carry no prefix, so it is never shared with
+    # another installation. Kept across restarts (sessions and queued jobs); never evicting, as
+    # the queues require (`noeviction`, the default).
+    redis: { persistence: true }
 
   env:
     - { name: NODE_ENV, value: production }
@@ -127,8 +190,13 @@ spec:
     - { name: ALLOWED_ORIGINS, from: domains.primary.url }
     # Two proxies in front of the API: the cluster's ingress, then the web app's nginx.
     - { name: TRUST_PROXY, value: '2' } # TODO(verify): req.ip is the client's address
-    # The image's heap ceiling is 12 GiB; keep it inside the container's memory limit.
+    # The image's heap ceiling is 12 GiB; keep it inside the API's memory limit.
     - { name: NODE_OPTIONS, value: '--max-old-space-size=1536' }
+
+    # One company's installation: nobody signs up, and no second workspace is created. The first
+    # workspace of an empty database, invitations and users an administrator adds keep working.
+    - { name: APP_USER_REGISTRATION, value: 'false' }
+    - { name: ALLOW_TENANTS_REGISTRATION, value: 'false' }
 
     # verified: the database settings the image reads (its default engine is SQLite).
     - { name: DB_TYPE, value: postgres }
@@ -137,8 +205,23 @@ spec:
     - { name: DB_NAME, from: deps.postgres.database }
     - { name: DB_USER, from: deps.postgres.user }
     - { name: DB_PASS, secret: true, from: deps.postgres.password }
-    - { name: DB_SSL_MODE, value: 'false' } # TODO(verify): the operator-backed Postgres speaks TLS
-    - { name: REDIS_ENABLED, value: 'false' }
+    # verified: the App's in-namespace Postgres is addressed without TLS (`sslmode=disable` in the
+    # dependency's own URL). TODO(verify): the operator-backed provider.
+    - { name: DB_SSL_MODE, value: 'false' }
+    # The API and the worker each open up to DB_POOL_SIZE + DB_POOL_SIZE_KNEX connections: 40 + 10
+    # by default, so the two together could take all 100 of a stock Postgres. The managed tier's
+    # contract gives the App's role 20, so both processes and the migration job must fit in that:
+    # 2 × (6 + 2) = 16.
+    - { name: DB_POOL_SIZE, value: '6' }
+    - { name: DB_POOL_SIZE_KNEX, value: '2' }
+    # The `migrate` job below applies the migrations once per Deployment; the API and the worker
+    # do not migrate when they start, they wait until the database holds every migration they know.
+    - { name: DB_MIGRATIONS_RUN, value: 'false' }
+
+    - { name: REDIS_ENABLED, value: 'true' }
+    - { name: REDIS_URL, secret: true, from: deps.redis.url }
+    # verified: uploads go to the API's own disk (the `public` volume above).
+    - { name: FILE_PROVIDER, value: LOCAL }
 
     # verified: the API refuses to start in production without these four, set to unique values.
     - name: JWT_SECRET
@@ -153,10 +236,25 @@ spec:
     - name: EXPRESS_SESSION_SECRET
       secret: true
       generate: { kind: hex, bytes: 64, rotate: never }
+    # verified: 32 bytes, base64. It encrypts what people store in the App (provider keys,
+    # two-factor secrets, signing secrets); unset, each process invents one and loses it at the
+    # next restart. Rotating it makes what was stored unreadable.
+    - name: ENCRYPTION_KEY
+      secret: true
+      generate: { kind: base64, bytes: 32, rotate: never }
+      validate: { length: 44 }
+    # verified: the password given to users that the Hubstaff and Upwork imports create; the
+    # image's default is a published one.
+    - name: INTEGRATED_USER_DEFAULT_PASS
+      secret: true
+      generate: { kind: chars, length: 32, alphabet: alnum, rotate: never }
 
-    # verified: the first start against an empty database creates a Super Admin, an Admin and an
-    # Employee, and refuses to while their passwords are unset or the published defaults. The
-    # owner's own sign-in is asked; the other two accounts get passwords nobody is shown.
+    # verified: the first start against an empty database creates a workspace with a Super Admin,
+    # an Admin and an Employee, and refuses to while their passwords are unset or the published
+    # defaults. The owner's own sign-in is asked. The other two accounts cannot be skipped, so
+    # they get passwords nobody is shown and addresses that receive no mail (`.invalid` never
+    # resolves): the image's defaults are addresses at ever.co, where a password-reset message
+    # for this installation would otherwise go. The owner can delete both after signing in.
     - name: DEMO_SUPER_ADMIN_EMAIL
       prompt:
         required: true
@@ -169,9 +267,11 @@ spec:
         required: true
         description: The Super Admin's password (12 to 50 characters; the sign-in form takes at most 50).
       validate: { minLength: 12, maxLength: 50 }
+    - { name: DEMO_ADMIN_EMAIL, value: seed-admin@gauzy.invalid }
     - name: DEMO_ADMIN_PASSWORD
       secret: true
       generate: { kind: chars, length: 24, alphabet: alnum, rotate: never }
+    - { name: DEMO_EMPLOYEE_EMAIL, value: seed-employee@gauzy.invalid }
     - name: DEMO_EMPLOYEE_PASSWORD
       secret: true
       generate: { kind: chars, length: 24, alphabet: alnum, rotate: never }
@@ -180,7 +280,8 @@ spec:
     - { name: EVER_STATS_ENABLED, value: 'false' }
 
     # The web component's nginx: the API's paths to the API inside the App (the upstream's
-    # Caddyfile routes), the rest to the Angular app. GAUZY_API_INTERNAL_URL is substituted at start.
+    # Caddyfile routes), the rest to the Angular app as the image's own configuration serves it
+    # (.deploy/webapp/nginx.prod.conf). GAUZY_API_INTERNAL_URL is substituted at start.
     - { name: GAUZY_API_INTERNAL_URL, from: components.api.internalUrl }
     - name: GAUZY_WEB_NGINX_CONF
       value: |
@@ -197,11 +298,13 @@ spec:
           uwsgi_temp_path /tmp/uwsgi_temp;
           scgi_temp_path /tmp/scgi_temp;
           client_max_body_size 50m;
+          include /tmp/runtime-config-bundles.conf;
           gzip on;
           gzip_vary on;
           gzip_proxied any;
+          gzip_comp_level 5;
           gzip_min_length 1024;
-          gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
+          gzip_types text/plain text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml font/ttf font/otf application/vnd.ms-fontobject;
           map $http_upgrade $connection_upgrade { default upgrade; '' close; }
           server {
             listen 4200;
@@ -217,10 +320,27 @@ spec:
               proxy_set_header CF-Connecting-IP "";
               proxy_read_timeout 300s;
             }
+            location ^~ /assets/ { try_files $uri =404; }
+            location ~* "^/[^/]+[.-][0-9a-z]{8,}\.(js|css)$" {
+              try_files $uri =404;
+              add_header Cache-Control $bundle_cache_control;
+            }
             location = /index.html { add_header Cache-Control "no-cache, must-revalidate" always; }
             location / { try_files $uri $uri/ /index.html; }
           }
         }
+
+  jobs:
+    # verified: the image ships the migration CLI beside main.js (`node migration.js
+    # migration:run`), which ends with 0 once every migration is applied — also when none was
+    # pending — and with 1 on a failure. It builds the whole schema on an empty database. A failed
+    # migration stops the Deployment before any new pod starts, and the API and the worker never
+    # migrate at the same time (they do when both migrate at start).
+    - name: migrate
+      when: pre-deploy
+      component: api # its image and environment; without this the job would run the web image
+      command: ['node', 'migration.js', 'migration:run']
+      timeoutSeconds: 1800
 
   domains:
     primaryComponent: web

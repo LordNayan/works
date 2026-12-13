@@ -16,6 +16,7 @@ kind: app
 shape: metadata-only
 
 source:
-    repo: ever-co/ever-gauzy # owner/name of the upstream project; never this repository
+    repo: ever-co/gauzy # owner/name of the upstream project; never this repository
     defaultBranch: develop
+    aliases: [ever-co/ever-gauzy] # its name until 2026-12-05; GitHub still redirects it
     refs: { branches: [develop] } # the images' `latest` tag is the upstream's production build

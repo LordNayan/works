@@ -102,12 +102,43 @@ describe("the Ever products' App Blueprint drafts", () => {
         const component = (name: string) =>
             (spec?.components ?? []).find((entry) => entry.name === name);
 
-        it('runs the API and the web app on their own images, the web app as the public address', () => {
+        it('runs the API, the web app and the worker on their own images, the web app as the public address', () => {
             expect(spec?.build?.image).toMatch(/^ghcr\.io\/ever-co\/gauzy-api@sha256:/);
             expect(component('api')?.image).toBeUndefined(); // build.image
             expect(component('web')?.image).toMatch(/^ghcr\.io\/ever-co\/gauzy-webapp@sha256:/);
+            expect(component('worker')?.role).toBe('worker');
+            expect(component('worker')?.image).toMatch(/^ghcr\.io\/ever-co\/gauzy-worker@sha256:/);
             expect(spec?.domains?.primaryComponent).toBe('web');
             expect(spec?.dependencies?.postgres).toBeDefined();
+        });
+
+        it('gives the installation its own Redis, which the worker needs and no other installation shares', () => {
+            expect(spec?.dependencies?.redis).toBeDefined();
+            expect(env('REDIS_ENABLED')?.value).toBe('true');
+            expect(env('REDIS_URL')?.from).toBe('deps.redis.url');
+            expect(env('REDIS_URL')?.secret).toBe(true); // the address carries the password
+        });
+
+        it('migrates in one pre-deploy job on the API image, never at the start of the API or the worker', () => {
+            const migrate = (spec?.jobs ?? []).find((job) => job.name === 'migrate');
+            expect(migrate?.when).toBe('pre-deploy');
+            // Unnamed, a job runs on the primary component: the web app's nginx image.
+            expect(migrate?.component).toBe('api');
+            expect(migrate?.command).toEqual(['node', 'migration.js', 'migration:run']);
+            expect(env('DB_MIGRATIONS_RUN')?.value).toBe('false');
+            // A job replaces its component's command and keeps the component's args
+            // (app-jobs.renderer.ts), so no component here may start through args.
+            for (const entry of spec?.components ?? []) {
+                expect({ name: entry.name, args: entry.args }).toEqual({
+                    name: entry.name,
+                    args: undefined,
+                });
+            }
+        });
+
+        it("is one company's installation: no sign-up, no second workspace", () => {
+            expect(env('APP_USER_REGISTRATION')?.value).toBe('false');
+            expect(env('ALLOW_TENANTS_REGISTRATION')?.value).toBe('false');
         });
 
         it("forwards the upstream Caddyfile's API paths to the api component, and nothing else", () => {
@@ -140,7 +171,7 @@ describe("the Ever products' App Blueprint drafts", () => {
                 expect({ path, api: api.test(path) }).toEqual({ path, api: false });
             }
             // The web component substitutes only that one variable into the configuration.
-            expect(component('web')?.args?.join(' ')).toContain(
+            expect(component('web')?.command?.join(' ')).toContain(
                 "envsubst '${GAUZY_API_INTERNAL_URL}'",
             );
         });
@@ -165,6 +196,14 @@ describe("the Ever products' App Blueprint drafts", () => {
             }
         });
 
+        it('generates the key that encrypts stored secrets, and the password imported users get', () => {
+            // 32 bytes in base64: what the API's AES-256-GCM key reader takes.
+            expect(env('ENCRYPTION_KEY')?.secret).toBe(true);
+            expect(env('ENCRYPTION_KEY')?.generate).toMatchObject({ kind: 'base64', bytes: 32 });
+            expect(env('INTEGRATED_USER_DEFAULT_PASS')?.secret).toBe(true);
+            expect(env('INTEGRATED_USER_DEFAULT_PASS')?.generate).toBeDefined();
+        });
+
         it("asks the Super Admin's sign-in, and never seeds a published default password", () => {
             expect(env('DEMO_SUPER_ADMIN_EMAIL')?.prompt).toBeDefined();
             expect(env('DEMO_SUPER_ADMIN_PASSWORD')?.secret).toBe(true);
@@ -175,6 +214,14 @@ describe("the Ever products' App Blueprint drafts", () => {
             });
             for (const name of ['DEMO_ADMIN_PASSWORD', 'DEMO_EMPLOYEE_PASSWORD']) {
                 expect(env(name)?.generate).toBeDefined();
+            }
+        });
+
+        it('seeds the two accounts it cannot skip at addresses that receive no mail', () => {
+            // The image's defaults are mailboxes at ever.co: a reset link for a customer's
+            // installation would go there.
+            for (const name of ['DEMO_ADMIN_EMAIL', 'DEMO_EMPLOYEE_EMAIL']) {
+                expect(env(name)?.value).toMatch(/@[a-z0-9-]+\.invalid$/);
             }
         });
     });
