@@ -1167,6 +1167,25 @@ export class GitFacadeService implements IGitFacade {
         return null;
     }
 
+    /**
+     * APW-03 — the commit sha a ref names (a tag, a branch or a sha), so an App Blueprint
+     * release is read and recorded AT the commit its `v<version>` tag points to
+     * (`catalog.md` §1.3). `null` when the provider does not know the ref, INCLUDING a
+     * provider without the method: the caller then has no tag pin and falls back to a
+     * branch head it can name with {@link getLatestCommit}.
+     */
+    async getCommitShaForRef(
+        owner: string,
+        repo: string,
+        ref: string,
+        options: GitFacadeOptions,
+    ): Promise<string | null> {
+        const { plugin, token } = await this.resolvePluginAndToken(options);
+        const impl = plugin.getCommitShaForRef;
+        if (typeof impl !== 'function') return null;
+        return impl.call(plugin, owner, repo, ref, token);
+    }
+
     async getFileContent(
         owner: string,
         repo: string,

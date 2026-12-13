@@ -2081,6 +2081,32 @@ export class GitHubApiService {
 	}
 
 	/**
+	 * The commit sha a ref names (a tag, a branch or a sha), through
+	 * `repos.getCommit` — which peels an annotated tag to its commit, unlike
+	 * `git.getRef`. `per_page: 1` because only the commit's own `sha` is read, never
+	 * its file list. A 404 (no such repository or ref) and a 422 (GitHub's "No commit
+	 * found for SHA" for a ref it cannot resolve) are `null`; anything else throws.
+	 */
+	async getCommitShaForRef(
+		owner: string,
+		repo: string,
+		ref: string,
+		token: string,
+		baseUrl?: string
+	): Promise<string | null> {
+		const octokit = this.createOctokit(token, baseUrl);
+		try {
+			const { data } = await octokit.rest.repos.getCommit({ owner, repo, ref, per_page: 1 });
+			return typeof data?.sha === 'string' && /^[0-9a-f]{40}$/i.test(data.sha) ? data.sha.toLowerCase() : null;
+		} catch (err) {
+			if (err instanceof RequestError && (err.status === 404 || err.status === 422)) {
+				return null;
+			}
+			throw err;
+		}
+	}
+
+	/**
 	 * Open a pull request (APW-09 T1 — cross-repository head).
 	 *
 	 * Three additive options ride this call and NOTHING else changes about it:
