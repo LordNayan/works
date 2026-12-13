@@ -38,6 +38,13 @@ import { countCommitRange } from './commit-range.js';
  */
 const GIT_HTTP_TIMEOUT_MS = Number(process.env.GIT_HTTP_TIMEOUT_MS ?? 300_000);
 
+/**
+ * Most paths one `git.add` call in {@link GitOperations.addAll} stages. isomorphic-git reads every
+ * path of one call at once, so this bounds the files open at the same time on a sync that adds a
+ * whole checkout, while a usual sync (a few hundred changed pages) still costs one index write.
+ */
+export const ADD_ALL_BATCH_SIZE = 500;
+
 const gitHttpAgent = new HttpAgent({ keepAlive: true, timeout: GIT_HTTP_TIMEOUT_MS });
 const gitHttpsAgent = new HttpsAgent({ keepAlive: true, timeout: GIT_HTTP_TIMEOUT_MS });
 
@@ -459,15 +466,31 @@ export class GitOperations implements IGitOperations {
 		});
 	}
 
+	/**
+	 * Stage every change in the working tree: deleted files are removed from the index, new and
+	 * modified files are added.
+	 *
+	 * Each isomorphic-git index call reads, parses and rewrites the whole `.git/index`, which on a
+	 * large checkout blocks the event loop for hundreds of milliseconds. So the changed files are
+	 * staged with one `git.add` per {@link ADD_ALL_BATCH_SIZE} paths rather than one per file, and
+	 * every call shares one cache, which keeps the index `statusMatrix` parsed instead of reading
+	 * it again.
+	 */
 	async addAll(dir: string): Promise<void> {
-		const statusMatrix = await git.statusMatrix({ fs, dir });
+		const cache = {};
+		const statusMatrix = await git.statusMatrix({ fs, dir, cache });
+		const changed: string[] = [];
 
 		for (const [filepath, headStatus, workdirStatus, stageStatus] of statusMatrix) {
 			if (headStatus === 1 && workdirStatus === 0) {
-				await git.remove({ fs, dir, filepath });
+				await git.remove({ fs, dir, filepath, cache });
 			} else if (workdirStatus !== 0 && (headStatus !== workdirStatus || stageStatus !== workdirStatus)) {
-				await git.add({ fs, dir, filepath });
+				changed.push(filepath);
 			}
+		}
+
+		for (let start = 0; start < changed.length; start += ADD_ALL_BATCH_SIZE) {
+			await git.add({ fs, dir, filepath: changed.slice(start, start + ADD_ALL_BATCH_SIZE), cache });
 		}
 	}
 

@@ -89,8 +89,9 @@ export class MarkdownRepository {
 
     async writeReadme(content: string) {
         const filename = path.join(this.dir, 'README.md');
-        await fs.writeFile(filename, content, 'utf-8');
-        this.writeCount += 1;
+        if (await this.writeIfChanged(filename, content)) {
+            this.writeCount += 1;
+        }
     }
 
     /**
@@ -122,8 +123,37 @@ export class MarkdownRepository {
 
     async writeDetails(slug: string, content: string) {
         const filename = this.detailFilePath(slug);
+        if (await this.writeIfChanged(filename, content)) {
+            this.writeCount += 1;
+        }
+    }
+
+    /**
+     * Write `content` to `filename` unless the file already holds exactly
+     * those bytes. Returns whether it wrote.
+     *
+     * Every sync regenerates every page, but most pages come out the same.
+     * Rewriting an unchanged page still gives it a new mtime, so
+     * isomorphic-git's `statusMatrix` (the first step of `addAll` after the
+     * render) no longer trusts its stat cache and re-reads and re-hashes it.
+     * On a checkout with 14,000 detail pages that was 14,000 extra file reads
+     * and some 20 s of event-loop CPU per sync.
+     *
+     * Only a plain file of the same size is read: a missing file, a link or
+     * any other kind of entry is written as before, so a link can never make
+     * this read something unbounded.
+     */
+    private async writeIfChanged(filename: string, content: string): Promise<boolean> {
+        const wanted = Buffer.from(content, 'utf-8');
+        const stat = await fs.lstat(filename).catch(() => null);
+        if (stat?.isFile() && stat.size === wanted.length) {
+            const existing = await fs.readFile(filename).catch(() => null);
+            if (Buffer.isBuffer(existing) && existing.equals(wanted)) {
+                return false;
+            }
+        }
         await fs.writeFile(filename, content, 'utf-8');
-        this.writeCount += 1;
+        return true;
     }
 
     async removeDetails(slug: string) {
@@ -134,8 +164,9 @@ export class MarkdownRepository {
 
     async writeLicense(content: string) {
         const filepath = path.join(this.dir, 'LICENSE.md');
-        await fs.writeFile(filepath, content, 'utf-8');
-        this.writeCount += 1;
+        if (await this.writeIfChanged(filepath, content)) {
+            this.writeCount += 1;
+        }
     }
 
     /**
@@ -191,8 +222,9 @@ export class MarkdownRepository {
             await fs.rm(filename, { force: true });
         }
 
-        await fs.writeFile(filename, content, 'utf-8');
-        this.writeCount += 1;
+        if (await this.writeIfChanged(filename, content)) {
+            this.writeCount += 1;
+        }
     }
 
     /**

@@ -516,4 +516,149 @@ describe('MarkdownRepository', () => {
             expect(repo.getWriteCount()).toBe(3);
         });
     });
+
+    // Every sync regenerates every page. A page whose bytes already match is
+    // left alone, so its mtime stays and isomorphic-git's `statusMatrix` keeps
+    // trusting its stat cache instead of re-hashing every page (and rewriting
+    // `.git/index`) after each sync.
+    describe('unchanged content is not rewritten', () => {
+        const categoriesDir = path.join(dir, 'categories');
+        const detail = path.join(detailsDir, 'item.md');
+
+        /** The listed paths are plain files with this content; `categories/` is a folder. */
+        const mount = (files: Record<string, string | Buffer>) => {
+            fsMock.lstat.mockImplementation(async (target: string) => {
+                if (target === categoriesDir) {
+                    return statOf('dir');
+                }
+                const content = files[target];
+                if (content === undefined) {
+                    throw enoent();
+                }
+                return { ...statOf('file'), size: Buffer.byteLength(content) };
+            });
+            fsMock.readFile.mockImplementation(async (target: string) => {
+                const content = files[target];
+                if (content === undefined) {
+                    throw enoent();
+                }
+                return Buffer.from(content);
+            });
+        };
+
+        it('skips writeDetails when the page already holds the same bytes, and does not count it', async () => {
+            mount({ [detail]: '# Item\n' });
+            const repo = new MarkdownRepository(dir);
+
+            await repo.writeDetails('item', '# Item\n');
+
+            expect(fsMock.readFile).toHaveBeenCalledWith(detail);
+            expect(fsMock.writeFile).not.toHaveBeenCalled();
+            expect(repo.getWriteCount()).toBe(0);
+        });
+
+        it('rewrites a page of the same size whose bytes differ, and counts it', async () => {
+            mount({ [detail]: '# Item A\n' });
+            const repo = new MarkdownRepository(dir);
+
+            await repo.writeDetails('item', '# Item B\n');
+
+            expect(fsMock.writeFile).toHaveBeenCalledWith(detail, '# Item B\n', 'utf-8');
+            expect(repo.getWriteCount()).toBe(1);
+        });
+
+        it('rewrites without reading the page when its size differs', async () => {
+            mount({ [detail]: '# Item\n' });
+
+            await new MarkdownRepository(dir).writeDetails('item', '# Item, longer now\n');
+
+            expect(fsMock.readFile).not.toHaveBeenCalled();
+            expect(fsMock.writeFile).toHaveBeenCalledWith(detail, '# Item, longer now\n', 'utf-8');
+        });
+
+        it('compares bytes, not decoded text', async () => {
+            // A truncated 4-byte sequence: three bytes that decode to one U+FFFD,
+            // whose UTF-8 is three other bytes. Same size, same text, new bytes.
+            mount({ [detail]: Buffer.from([0xf0, 0x9f, 0x98]) });
+
+            await new MarkdownRepository(dir).writeDetails('item', '�');
+
+            expect(fsMock.writeFile).toHaveBeenCalledWith(detail, '�', 'utf-8');
+        });
+
+        it('never reads through an entry that is not a plain file', async () => {
+            // A link could point at something unbounded (a device, a FIFO).
+            // What is then written is the same as before this check existed.
+            fsMock.lstat.mockResolvedValue({ ...statOf('link'), size: 7 });
+
+            await new MarkdownRepository(dir).writeDetails('item', '# Item\n');
+
+            expect(fsMock.readFile).not.toHaveBeenCalled();
+            expect(fsMock.writeFile).toHaveBeenCalledTimes(1);
+        });
+
+        it('writes when the existing page cannot be read', async () => {
+            mount({ [detail]: '# Item\n' });
+            fsMock.readFile.mockRejectedValue(new Error('EACCES'));
+
+            await new MarkdownRepository(dir).writeDetails('item', '# Item\n');
+
+            expect(fsMock.writeFile).toHaveBeenCalledWith(detail, '# Item\n', 'utf-8');
+        });
+
+        it('rejects a hostile slug before looking at the filesystem', async () => {
+            await expect(
+                new MarkdownRepository(dir).writeDetails('../../evil', 'x'),
+            ).rejects.toThrow(/Invalid slug/);
+            expect(fsMock.lstat).not.toHaveBeenCalled();
+            expect(fsMock.readFile).not.toHaveBeenCalled();
+            expect(fsMock.writeFile).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['writeReadme', path.join(dir, 'README.md')],
+            ['writeLicense', path.join(dir, 'LICENSE.md')],
+        ] as const)('skips %s when the file already holds the same bytes', async (method, file) => {
+            mount({ [file]: 'same' });
+            const repo = new MarkdownRepository(dir);
+
+            await repo[method]('same');
+
+            expect(fsMock.writeFile).not.toHaveBeenCalled();
+            expect(repo.getWriteCount()).toBe(0);
+        });
+
+        it('skips writeCategoryPage when the page already holds the same bytes', async () => {
+            const page = `${CATEGORY_PAGE_MARKER}\n# Tools\n`;
+            mount({ [path.join(categoriesDir, 'tools.md')]: page });
+            const repo = new MarkdownRepository(dir);
+
+            await repo.writeCategoryPage('tools.md', page);
+
+            expect(fsMock.rm).not.toHaveBeenCalled();
+            expect(fsMock.writeFile).not.toHaveBeenCalled();
+            expect(repo.getWriteCount()).toBe(0);
+        });
+
+        it('counts only the pages a sync actually changed', async () => {
+            mount({
+                [path.join(dir, 'README.md')]: '# Readme v1',
+                [path.join(detailsDir, 'a.md')]: 'a',
+                [path.join(detailsDir, 'b.md')]: 'b',
+            });
+            const repo = new MarkdownRepository(dir);
+
+            await repo.writeReadme('# Readme v2'); // changed
+            await repo.writeDetails('a', 'a'); // unchanged
+            await repo.writeDetails('b', 'b2'); // changed
+            await repo.writeDetails('c', 'c'); // new
+
+            expect(fsMock.writeFile.mock.calls.map((c) => path.basename(c[0]))).toEqual([
+                'README.md',
+                'b.md',
+                'c.md',
+            ]);
+            expect(repo.getWriteCount()).toBe(3);
+        });
+    });
 });
