@@ -42,10 +42,12 @@ Model list as of 2026-11-05 — source: [Codex models](https://learn.chatgpt.com
 | Model id        | Notes                                                                      |
 | --------------- | -------------------------------------------------------------------------- |
 | `gpt-6-astra`   | Flagship                                                                   |
-| `gpt-6.1-sol`   | **Default** (the pinned 0.177.4 ranks `gpt-6.3-astra` first)               |
+| `gpt-6.1-sol`   | **Default**                                                                |
 | `gpt-6.1-terra` | Lower cost                                                                 |
 | `gpt-6-luna`    | Cost-sensitive, high volume                                                |
 | `gpt-5.4`       | Legacy: still served by the API, not offered with ChatGPT sign-in any more |
+
+Codex CLI 0.177.4, the pinned version, ranks `gpt-6.3-astra` first in its bundled catalog. It is not in this list; enter it as a custom model id to use it.
 
 `codex-mini-latest` (retired 2026-02-12) and `gpt-5.2-codex` (retired 2026-07-23) are no longer listed; a config that saved one keeps it as a custom id.
 

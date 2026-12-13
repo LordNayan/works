@@ -72,7 +72,7 @@ also accepts a custom model id and keeps existing saved selections.
 | Model id        | Notes                                                                      |
 | --------------- | -------------------------------------------------------------------------- |
 | `gpt-6-astra`   | Flagship                                                                   |
-| `gpt-6.1-sol`   | **Default** (the pinned 0.177.4 ranks `gpt-6.3-astra` first)               |
+| `gpt-6.1-sol`   | **Default**                                                                |
 | `gpt-6.1-terra` | Lower cost                                                                 |
 | `gpt-6-luna`    | Cost-sensitive, high volume                                                |
 | `gpt-5.4`       | Legacy: still served by the API, not offered with ChatGPT sign-in any more |
@@ -80,6 +80,9 @@ also accepts a custom model id and keeps existing saved selections.
 All of them have a 1,050,000-token context and 128,000 output tokens. `codex-mini-latest` (retired 2026-02-12) and
 `gpt-5.2-codex` (retired 2026-07-23) are no longer listed. A config that saved one is still accepted and the id is
 passed through unchanged; OpenAI rejects retired ids at run time.
+
+Codex CLI 0.177.4, the pinned version, ranks `gpt-6.3-astra` first in its bundled catalog. It is not in this list;
+enter it as a custom model id to use it.
 
 **Default change (2026-11-05):** the default moved from `gpt-5.4` to `gpt-6.1-sol`. A config that never saved a model
 now runs on `gpt-6.1-sol`; there is no backfill, because Ever Works has no real users yet. Saved models are not

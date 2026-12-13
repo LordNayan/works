@@ -1068,11 +1068,12 @@ export class CodexPlugin
 				});
 			},
 			onStderrLine: (line) => {
+				// Exec prints the stdin and approval notices on every sandboxed run: keep them, but not as warnings.
 				this.emitCodexLog({
 					onLogEntry,
 					stepId,
 					event: 'message',
-					level: 'warn',
+					level: isExecNotice(line) ? 'debug' : 'warn',
 					message: `${logPrefix}${line}`
 				});
 			}

@@ -31,7 +31,11 @@ function runCommand(command, args, options = {}) {
 	});
 }
 
-/** The `usage` of the last `turn.completed` event in `codex exec --json` stdout, or null when none was printed. */
+/**
+ * The `usage` of the last `turn.completed` event in `codex exec --json` stdout, or null when none was printed. Each
+ * `turn.completed` carries the thread's running total, not the turn's own tokens, so the last one is the run's total
+ * (as in src/utils/usage-collector.ts).
+ */
 function lastTurnUsage(stdout) {
 	let usage = null;
 	for (const line of stdout.split('\n')) {

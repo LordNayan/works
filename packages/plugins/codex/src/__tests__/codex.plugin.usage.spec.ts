@@ -251,6 +251,31 @@ describe('CodexPlugin usage reporting', () => {
 		expect(messages.some((message) => message.startsWith('{"type"'))).toBe(false);
 	});
 
+	it("logs exec's routine stderr notices at debug and any other stderr line as a warning", async () => {
+		const notices = [
+			'Reading additional input from stdin...',
+			'WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.',
+			'- To review requests yourself, run this turn from the TUI.'
+		];
+		vi.mocked(processRunner.executeCodex).mockImplementationOnce((options) => {
+			for (const line of [...notices, 'Error: failed to load the model catalog']) {
+				options.onStderrLine?.(line);
+			}
+			return codexRun({ stdout: COMPLETED_RUN.join('\n'), usage: usageOf(COMPLETED_RUN) });
+		});
+		const onLogEntry = vi.fn();
+
+		await plugin.onLoad(createMockContext());
+		await plugin.execute(work, request, existing, { onLogEntry } as never);
+
+		const levelOf = (message: string) =>
+			onLogEntry.mock.calls.find(([entry]) => entry.message === message)?.[0].level;
+		for (const notice of notices) {
+			expect(levelOf(notice)).toBe('debug');
+		}
+		expect(levelOf('Error: failed to load the model catalog')).toBe('warn');
+	});
+
 	it('reports a code edit usage in extra.usage, with no cost', async () => {
 		const usage = usageOf(COMPLETED_RUN);
 		vi.mocked(processRunner.executeCodex).mockReturnValueOnce(
