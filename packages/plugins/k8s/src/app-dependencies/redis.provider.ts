@@ -73,7 +73,8 @@ import {
 	planDependencyNetworkPolicy,
 	type AppDependencyApi,
 	type AppDependencyObjectRef,
-	type AppDependencyRenderedObject
+	type AppDependencyRenderedObject,
+	type DependencyPodSecurityContext
 } from './common.js';
 import { REDIS_DEFAULT_VERSION, redisImageFor } from './images.js';
 
@@ -129,6 +130,26 @@ export const REDIS_DATA_PATH = '/data';
 
 /** The volume name of the persisted data directory. */
 export const REDIS_VOLUME_NAME = 'data';
+
+/**
+ * The uid the pinned Redis image's own `redis` user has.
+ *
+ * The official image declares no `USER`: its entrypoint starts as root and drops to `redis` itself. Under
+ * the `runAsNonRoot: true` every dependency pod carries (plan §4.9:578-579) the kubelet refuses such a
+ * container before it starts (`CreateContainerConfigError: container has runAsNonRoot and image will run
+ * as root`), so the pod must name the user. `999` is what the pinned digest in `images.ts` creates
+ * (`groupadd -r -g 999 redis; useradd -r -g redis -u 999 redis`, read from the image config of the
+ * `amd64` and `arm64` manifests of that index on 2026-12-13), and what owns its `/data`. Started as that
+ * uid the entrypoint skips its own `chown` and user switch, so no capability is needed.
+ *
+ * An admin image override (`appDependencyImages.redis`) must be an image that can run as this uid: only
+ * the pinned digest was read. An image whose `redis` group has another gid still runs, because the uid
+ * owns the image's `/data` and `fsGroup` owns a mounted volume.
+ */
+export const REDIS_UID = 999;
+
+/** The gid of the same user in the pinned image; also the `fsGroup` that makes the data volume writable. */
+export const REDIS_GID = 999;
 
 /** The object names, all `dep-<kind>…` per plan §4.9:573 / §4.9:617. */
 export const REDIS_OBJECT_NAMES = {
@@ -363,7 +384,7 @@ export class RedisDependencyProvider {
 			return live?.status?.readyReplicas === 1;
 		});
 		if (outcome === 'exhausted') return exhaustedOutcome(this.pollIntervalMs(), this.maxPolls());
-		if (outcome !== 'ready') return waitFailure(input, outcome);
+		if (outcome !== 'ready') return waitFailure(input, outcome, await this.diagnoseWait(cluster, input));
 
 		const objects: AppDependencyObjectRef[] = [
 			{ kind: 'NetworkPolicy', name: dependencyName(REDIS_OBJECT_KIND) },
@@ -585,6 +606,56 @@ export class RedisDependencyProvider {
 		return found;
 	}
 
+	/**
+	 * What the cluster shows once a readiness wait has ended without a ready replica: whether the data
+	 * claim is bound, and what the container is waiting on.
+	 *
+	 * Read once, after the wait, and never a verdict of its own: either read may fail (a credential that
+	 * may not list pods, a cluster that stopped answering) and then that half stays `null`, which
+	 * {@link waitFailure} treats as "nothing better is known".
+	 */
+	private async diagnoseWait(
+		cluster: RedisDependencyCluster,
+		input: RedisProvisionInput
+	): Promise<RedisWaitDiagnosis> {
+		const selector = `${APP_DEPENDENCY_POLICY_LABEL}=${REDIS_OBJECT_KIND}`;
+		const diagnosis: RedisWaitDiagnosis = { claimBound: null, waiting: null };
+
+		if (input.persistence && !input.ephemeral) {
+			try {
+				const claims = await this.api.listObjects<{ status?: { phase?: string } }>(
+					cluster.kubeconfig,
+					'v1',
+					'PersistentVolumeClaim',
+					cluster.namespace,
+					selector,
+					cluster.context
+				);
+				// No claim at all is "not bound": the controller has not created it, so the volume is
+				// still what the pod is waiting for.
+				diagnosis.claimBound = claims.length > 0 && claims.every((claim) => claim?.status?.phase === 'Bound');
+			} catch {
+				diagnosis.claimBound = null;
+			}
+		}
+
+		try {
+			const pods = await this.api.listObjects<RedisObservedPod>(
+				cluster.kubeconfig,
+				'v1',
+				'Pod',
+				cluster.namespace,
+				selector,
+				cluster.context
+			);
+			diagnosis.waiting = firstWaitingContainer(pods);
+		} catch {
+			diagnosis.waiting = null;
+		}
+
+		return diagnosis;
+	}
+
 	/* --------------------------------------------------------------------- *
 	 * Waiting
 	 * --------------------------------------------------------------------- */
@@ -740,6 +811,18 @@ export function redisContainerEnv(): Record<string, unknown>[] {
 	return [fromSecret('REDIS_PASSWORD'), fromSecret('REDISCLI_AUTH')];
 }
 
+/**
+ * The pod-level security context both shapes share: the image's own non-root user and group, and the
+ * same group on the data volume ({@link REDIS_UID}).
+ *
+ * Without the numeric user the kubelet cannot prove the image does not run as root and never starts the
+ * container; without `fsGroup` a freshly provisioned claim is owned by root and `--appendonly yes`
+ * cannot write to it.
+ */
+export function redisPodSecurityContext(): DependencyPodSecurityContext {
+	return dependencyPodSecurityContext({ runAsUser: REDIS_UID, runAsGroup: REDIS_GID, fsGroup: REDIS_GID });
+}
+
 /** The single container both shapes run. */
 function redisContainer(ctx: AppDependencyContext, input: RedisProvisionInput): Record<string, unknown> {
 	return {
@@ -796,7 +879,7 @@ export function deploymentManifest(
 			template: {
 				metadata: { labels: { ...labels, ...dependencyPodSelector(REDIS_OBJECT_KIND) } },
 				spec: {
-					securityContext: dependencyPodSecurityContext({}),
+					securityContext: redisPodSecurityContext(),
 					containers: [redisContainer(ctx, input)]
 				}
 			}
@@ -835,7 +918,7 @@ export function statefulSetManifest(
 			template: {
 				metadata: { labels: { ...labels, ...dependencyPodSelector(REDIS_OBJECT_KIND) } },
 				spec: {
-					securityContext: dependencyPodSecurityContext({}),
+					securityContext: redisPodSecurityContext(),
 					containers: [
 						{
 							...redisContainer(ctx, input),
@@ -991,25 +1074,84 @@ function exhaustedOutcome(
 	};
 }
 
+/** The pod fields {@link RedisDependencyProvider.diagnoseWait} reads. */
+interface RedisObservedPod {
+	status?: {
+		containerStatuses?: Array<{ state?: { waiting?: { reason?: string; message?: string } | null } | null }> | null;
+	} | null;
+}
+
+/** What the cluster showed after a readiness wait that did not end `ready`. */
+export interface RedisWaitDiagnosis {
+	/** `true`/`false` for a persisted Redis whose claims could be read; `null` when there is no answer. */
+	claimBound: boolean | null;
+	/** The first container that is waiting, with the kubelet's own reason and message. */
+	waiting: { reason: string; message: string } | null;
+}
+
+/** The longest kubelet message carried in a failure's detail. */
+const REDIS_WAITING_MESSAGE_MAX = 200;
+
+function firstWaitingContainer(pods: readonly RedisObservedPod[]): RedisWaitDiagnosis['waiting'] {
+	for (const pod of pods ?? []) {
+		for (const container of pod?.status?.containerStatuses ?? []) {
+			const waiting = container?.state?.waiting;
+			if (waiting?.reason) {
+				return {
+					reason: String(waiting.reason),
+					message: String(waiting.message ?? '').slice(0, REDIS_WAITING_MESSAGE_MAX)
+				};
+			}
+		}
+	}
+	return null;
+}
+
 /**
  * The failure a readiness wait ends in — the kind's deadline, or the caller's own abort (FR-41).
  *
- * A persistent Redis whose pod never became ready is reported as `volumeNotReady` (the contract's member
- * for the card line "The volume didn't become ready within {minutes} minutes"), because the claim is the
- * one thing that could keep the pod unschedulable; the non-persistent shape has no such excuse and reads
- * `deadlineExceeded`.
+ * `volumeNotReady` (the contract's member for the card line "The volume didn't become ready within
+ * {minutes} minutes") is the answer for a persisted Redis **unless the cluster showed its claim bound**:
+ * a bound volume is not what kept the pod back, so the card must not name it. That case — a container
+ * the kubelet would not start, an image that never arrived — and the non-persistent shape read
+ * `deadlineExceeded`. When the claim could not be read the volume stays the reported reason, as before.
+ *
+ * What the container was waiting on travels in the detail (`containerWaiting`, `containerMessage`), so
+ * the row records why the pod never became ready and not only that it did not.
  */
-function waitFailure(input: RedisProvisionInput, outcome: 'deadline' | 'aborted'): AppDependencyProvisionOutcome {
+function waitFailure(
+	input: RedisProvisionInput,
+	outcome: 'deadline' | 'aborted',
+	diagnosis: RedisWaitDiagnosis = { claimBound: null, waiting: null }
+): AppDependencyProvisionOutcome {
+	const persisted = input.persistence && !input.ephemeral;
+
 	return {
 		state: 'failed',
-		reason: input.persistence && !input.ephemeral ? 'volumeNotReady' : 'deadlineExceeded',
+		reason: persisted && diagnosis.claimBound !== true ? 'volumeNotReady' : 'deadlineExceeded',
 		transient: false,
 		detail: {
 			kind: REDIS_PROVIDER_KIND,
-			aborted: outcome === 'aborted' ? 'true' : 'false',
-			persistence: input.persistence ? 'true' : 'false'
+			aborted: String(outcome === 'aborted'),
+			persistence: String(Boolean(input.persistence)),
+			...waitDiagnosisDetail(persisted, diagnosis)
 		}
 	};
+}
+
+/** What {@link RedisDependencyProvider.diagnoseWait} saw, as the detail fields of a failed wait. */
+function waitDiagnosisDetail(persisted: boolean, diagnosis: RedisWaitDiagnosis): Record<string, string> {
+	const detail: Record<string, string> = {};
+	if (persisted && diagnosis.claimBound !== null) {
+		detail.claimBound = String(diagnosis.claimBound);
+	}
+	if (diagnosis.waiting) {
+		detail.containerWaiting = diagnosis.waiting.reason;
+	}
+	if (diagnosis.waiting?.message) {
+		detail.containerMessage = diagnosis.waiting.message;
+	}
+	return detail;
 }
 
 /** A cluster-side error on an apply: a refusal is definite, anything else is worth retrying (FR-43). */

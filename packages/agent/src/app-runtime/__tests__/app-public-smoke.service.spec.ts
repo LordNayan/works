@@ -938,6 +938,77 @@ describe('AppPublicSmokeService (APW-06 T23)', () => {
             expect(result.attempts).toBe(3);
             expect(smoke.tick).toBe(20_000);
         });
+
+        it('does not wait out the window for a refusal that cannot change (stage 2026-12-13)', async () => {
+            // The orchestrator passed no ingress address, so every first Deployment sat through
+            // the whole 600 s window repeating the same refusal: the expectation is the
+            // request's own and does not change between attempts.
+            const { smoke, run } = clocked([true]);
+            const result = await run({
+                windowSeconds: undefined,
+                isFirstDeploymentOnCluster: true,
+                ingressAddresses: [],
+            });
+
+            expect(result.windowSeconds).toBe(600);
+            expect(result.attempts).toBe(1);
+            expect(smoke.sleeps).toEqual([]);
+            expect(smoke.fetches).toEqual([]);
+            expect(result.passed).toBe(false);
+            expect(result.outcome).toBe('warnings');
+            expect(result.checks[0].classification).toBe('dns_not_pointing');
+            expect(result.checks[0].failedExpectation).toContain('no ingress address was supplied');
+            // The edge message belongs to `servedThroughEdge` alone.
+            expect(result.checks[0].failedExpectation).not.toContain('edge');
+        });
+
+        it('answers at once for a host behind an edge, and says that is why', async () => {
+            // The managed tier: wildcard DNS points at the tier's edge, so the host can never
+            // resolve to the Ingress address — comparing would fail for the whole window.
+            const { smoke, run } = clocked([true]);
+            smoke.addresses = ['198.51.100.77'];
+            const result = await run({
+                windowSeconds: undefined,
+                isFirstDeploymentOnCluster: true,
+                // Supplied, and deliberately not used as the expectation.
+                ingressAddresses: [CLOCKED_INGRESS_IP],
+                servedThroughEdge: true,
+            });
+
+            expect(result.attempts).toBe(1);
+            expect(smoke.sleeps).toEqual([]);
+            // Still a refusal: nothing is resolved and nothing is dialled unverified.
+            expect(smoke.resolved).toEqual([]);
+            expect(smoke.fetches).toEqual([]);
+            expect(result.passed).toBe(false);
+            expect(result.outcome).toBe('warnings');
+            expect(result.healthRelevant).toBe(false);
+            expect(result.dns).toMatchObject({ pointing: false, expected: [] });
+            expect(result.checks[0].classification).toBe('dns_not_pointing');
+            expect(result.checks[0].failedExpectation).toContain(
+                'app.example.com is served through the Ever Works Apps edge',
+            );
+            expect(result.checks[0].failedExpectation).not.toContain(
+                'no ingress address was supplied',
+            );
+        });
+
+        it('still waits for a record that may yet be created when there IS an address to compare with', async () => {
+            const { smoke, run } = clocked([true]);
+            smoke.addresses = ['203.0.113.99'];
+            const result = await run({
+                windowSeconds: undefined,
+                isFirstDeploymentOnCluster: false,
+            });
+
+            expect(result.attempts).toBe(18);
+            expect(smoke.tick).toBe(170_000);
+            expect(smoke.fetches).toEqual([]);
+            expect(result.checks[0].classification).toBe('dns_not_pointing');
+            expect(result.checks[0].failedExpectation).toContain(
+                `must resolve to the cluster's ingress address (${CLOCKED_INGRESS_IP})`,
+            );
+        });
     });
 
     /* ---------------------------------------------------------------------- *

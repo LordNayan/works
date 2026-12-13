@@ -226,7 +226,7 @@ const PLAN_10_3_FAILURE_LEAVES: readonly string[] = [
 ];
 
 /**
- * Every numeric constant of plan §5.3 (plan.md:698-752, 51 of them) plus the
+ * Every numeric constant of plan §5.3 (plan.md:698-752, 52 of them) plus the
  * lock-stale derivation of plan §7.2:1039, each with the line its value comes
  * from. The spec line is in the test NAME, so a failure names its own source.
  */
@@ -269,6 +269,12 @@ const NUMBERS: Array<{ name: string; value: number; source: string; actual: numb
 		value: 180,
 		source: 'FR-27 spec.md:385',
 		actual: runtime.APP_ROLLOUT_STUCK_POD_S
+	},
+	{
+		name: 'APP_ROLLOUT_IMAGE_PULL_S',
+		value: 900,
+		source: 'FR-27 spec.md:387',
+		actual: runtime.APP_ROLLOUT_IMAGE_PULL_S
 	},
 	{ name: 'APP_WORKER_STABLE_S', value: 30, source: 'FR-28 spec.md:387', actual: runtime.APP_WORKER_STABLE_S },
 	{
@@ -532,9 +538,9 @@ describe('app-runtime — numbers (plan §5.3, plan.md:698-752)', () => {
 		expect(APP_DEPLOY_LOCK_STALE_S).toBe(APP_DEPLOY_MAX_DURATION_S + 60);
 	});
 
-	it('keeps the §5.3 list whole — 51 constants, no fewer', () => {
+	it('keeps the §5.3 list whole — 52 constants, no fewer', () => {
 		const fromSection53 = NUMBERS.filter(({ name }) => name !== 'APP_DEPLOY_LOCK_STALE_S');
-		expect(fromSection53).toHaveLength(51);
+		expect(fromSection53).toHaveLength(52);
 	});
 
 	it('orders every window and ceiling the way FR-26 states it', () => {

@@ -44,6 +44,10 @@ export class FakeDependencyCluster implements AppDependencyApi {
 	jobStatus: Json = { succeeded: 1 };
 	/** What one `SelfSubjectAccessReview` answers. */
 	accessReviewAllowed = false;
+	/** The `status.phase` a claim created from a StatefulSet's template reports (`Pending` = never bound). */
+	claimPhase = 'Bound';
+	/** `Kind` → the error a list of that kind throws instead of answering. */
+	readonly listFails = new Map<string, Error>();
 
 	private readonly store: Json[] = [];
 
@@ -160,6 +164,9 @@ export class FakeDependencyCluster implements AppDependencyApi {
 	): Promise<T[]> {
 		this.calls.push({ op: 'list', apiVersion, kind, namespace, labelSelector });
 
+		const failure = this.listFails.get(kind);
+		if (failure) throw failure;
+
 		return this.store.filter(
 			(object) =>
 				object.kind === kind &&
@@ -262,7 +269,7 @@ export class FakeDependencyCluster implements AppDependencyApi {
 						namespace: merged.metadata?.namespace,
 						labels: claim.metadata?.labels ?? {}
 					},
-					status: { phase: 'Bound' }
+					status: { phase: this.claimPhase }
 				});
 			}
 		}

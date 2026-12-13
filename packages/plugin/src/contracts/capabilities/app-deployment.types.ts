@@ -429,6 +429,14 @@ export interface AppDeployHooks {
 		readonly urls: readonly string[];
 		readonly checks: readonly AppSmokeInput[];
 		readonly windowSeconds: number;
+		/**
+		 * The address the Ingress this run published reports (`status.loadBalancer.ingress[0]`), or
+		 * `null` when the controller had not reported one by the end of the publish phase. The
+		 * platform's public smoke compares the host's DNS answer with it before it dials (plan §5.5);
+		 * without it that comparison, and so every public check, is refused. Optional: a plugin that
+		 * has no such address may leave it out.
+		 */
+		readonly ingressAddress?: { readonly ip?: string; readonly hostname?: string } | null;
 	}): Promise<AppSmokeRun>;
 	/** Checked between phases and on every rollout poll. */
 	isCancelled(): Promise<boolean>;

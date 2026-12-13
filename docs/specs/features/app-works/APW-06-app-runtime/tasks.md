@@ -168,8 +168,9 @@ workId)`, `previewNamespaceName(ns, pr)`, `verificationNamespaceName(ns, provisi
       `classifyPodFailure`, `workerStable`). Do **not** change `packages/plugins/k8s/src/status.mapper.ts`.
       **Test**: `packages/plugins/k8s/src/app/__tests__/app-rollout.spec.ts` — `metadata.generation` vs
       `observedGeneration`; old ReplicaSet with ready pods blocks success; 3 restarts; `ImagePullBackOff` for 179 s vs
-      180 s; `OOMKilled`; the two root-user kubelet messages classify `image_runs_as_root` /
-      `image_user_unverifiable` within 180 s (ACC-06-08).
+      180 s for a pull the registry refused, and 900 s for one still being retried (plan §5.4, added 2026-12-13);
+      `OOMKilled`; the two root-user kubelet messages classify `image_runs_as_root` / `image_user_unverifiable`
+      within 180 s (ACC-06-08).
       **Done when**: `pnpm --filter @ever-works/k8s-plugin test -- app-rollout` is green and each `AppFailureCode` in plan
       §5.4 has at least one test.
 

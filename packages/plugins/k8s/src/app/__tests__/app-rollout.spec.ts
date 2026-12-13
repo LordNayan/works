@@ -30,6 +30,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppFailureCode } from '@ever-works/plugin';
 
 import {
+	APP_ROLLOUT_IMAGE_PULL_S,
 	APP_ROLLOUT_RESTARTS_FAIL,
 	APP_ROLLOUT_STUCK_POD_S,
 	APP_WORKER_STABLE_S,
@@ -38,7 +39,9 @@ import {
 	classifyPodFailure,
 	classifyPodFailures,
 	currentRolloutPods,
+	isAwaitingImage,
 	isComponentRolledOut,
+	isPullRefusal,
 	podFailureAdvice,
 	requiresWorkerStability,
 	workerStable,
@@ -169,6 +172,17 @@ const worker: AppRolloutComponent = { name: 'worker', role: 'worker', probes: {}
 const web: AppRolloutComponent = { name: 'web', role: 'web', probes: {} };
 
 const opts = (over: AppRolloutOptions = {}): AppRolloutOptions => ({ now: at(600), startedAt: STARTED, ...over });
+
+/** A pull the registry refuses on every retry — containerd's wording for a tag that does not exist. */
+const PULL_NOT_FOUND =
+	'failed to pull and unpack image "ghcr.io/acme/web:missing": failed to resolve reference "ghcr.io/acme/web:missing": ghcr.io/acme/web:missing: not found';
+/** The pull error the managed tier hit on 2026-12-13 — one the kubelet's own retry cured. */
+const PULL_UNREACHABLE =
+	'failed to pull and unpack image "ghcr.io/acme/web@sha256:2689": failed to copy: httpReadSeeker: failed open: failed to do request: dial tcp [2001:db8::154]:443: connect: network is unreachable';
+/** The back-off message a kubelet before 1.32 shows while it waits to retry: no cause in it. */
+const BACK_OFF = 'Back-off pulling image "ghcr.io/acme/web:missing"';
+/** The same back-off as Kubernetes 1.32+ writes it: the last pull error appended. */
+const backOffWith = (error: string): string => `${BACK_OFF}: ErrImagePull: ${error}`;
 
 const ROOT_MESSAGE = 'container has runAsNonRoot and image will run as root';
 const NON_NUMERIC_MESSAGE = 'image has non-numeric user (nextjs), cannot verify user is non-root';
@@ -578,11 +592,11 @@ describe('classifyPodFailure — OOMKilled (plan §5.4: "counted as a restart an
 });
 
 describe('classifyPodFailure — stuck waiting reasons (plan §5.4: "for ≥ 180 s")', () => {
-	it('classifies ImagePullBackOff at 180 s and not a second earlier', () => {
+	it('classifies a refused pull (ImagePullBackOff) at 180 s and not a second earlier', () => {
 		const args: [AppRolloutDeployment, AppRolloutReplicaSet[], AppRolloutPod[]] = [
 			deployment(),
 			[replicaSet()],
-			[stuckPod('ImagePullBackOff')]
+			[stuckPod('ImagePullBackOff', {}, backOffWith(PULL_NOT_FOUND))]
 		];
 
 		expect(classifyPodFailure(...args, opts({ component: web, stuckSeconds: 179 }))).toBeNull();
@@ -601,7 +615,7 @@ describe('classifyPodFailure — stuck waiting reasons (plan §5.4: "for ≥ 180
 		const args: [AppRolloutDeployment, AppRolloutReplicaSet[], AppRolloutPod[]] = [
 			deployment(),
 			[replicaSet()],
-			[stuckPod('ErrImagePull')]
+			[stuckPod('ErrImagePull', {}, PULL_NOT_FOUND)]
 		];
 
 		expect(
@@ -619,7 +633,11 @@ describe('classifyPodFailure — stuck waiting reasons (plan §5.4: "for ≥ 180
 	});
 
 	it("falls back to the pod's own age when the caller has no observation yet", () => {
-		const pending = stuckPod('ImagePullBackOff', { metadata: { creationTimestamp: at(-181) } });
+		const pending = stuckPod(
+			'ImagePullBackOff',
+			{ metadata: { creationTimestamp: at(-181) } },
+			backOffWith(PULL_NOT_FOUND)
+		);
 
 		expect(
 			classifyPodFailure(deployment(), [replicaSet()], [pending], opts({ component: web, now: at(0) }))
@@ -632,7 +650,8 @@ describe('classifyPodFailure — stuck waiting reasons (plan §5.4: "for ≥ 180
 				deployment(),
 				[replicaSet()],
 				[stuckPod(reason, over)],
-				opts({ component: web, stuckSeconds: 300 })
+				// Long enough for every window: a pull whose cause is unknown has the image-pull one.
+				opts({ component: web, stuckSeconds: APP_ROLLOUT_IMAGE_PULL_S })
 			)?.code;
 
 		expect(classify('ImagePullBackOff')).toBe('image_pull');
@@ -654,6 +673,172 @@ describe('classifyPodFailure — stuck waiting reasons (plan §5.4: "for ≥ 180
 		expect(
 			classifyPodFailure(deployment(), [replicaSet()], [reasonless], opts({ component: web, stuckSeconds: 600 }))
 		).toBeNull();
+	});
+});
+
+describe('classifyPodFailure — a pull the kubelet is still retrying (plan §5.4, stage 2026-12-13)', () => {
+	const classifyAt = (stuck: AppRolloutPod, seconds: number, over: AppRolloutOptions = {}): AppPodFailure | null =>
+		classifyPodFailure(
+			deployment(),
+			[replicaSet()],
+			[stuck],
+			opts({ component: web, stuckSeconds: seconds, ...over })
+		);
+
+	it('gives a pull that failed for a curable reason the image-pull window, not the stuck one', () => {
+		// One "network is unreachable" in front of a 3 GB image: the container shows
+		// ImagePullBackOff while the retry downloads, and the image arrived after 5.4 minutes.
+		for (const stuck of [
+			stuckPod('ImagePullBackOff', {}, backOffWith(PULL_UNREACHABLE)),
+			stuckPod('ErrImagePull', {}, PULL_UNREACHABLE)
+		]) {
+			expect(classifyAt(stuck, 180)).toBeNull();
+			expect(classifyAt(stuck, 324)).toBeNull();
+			expect(classifyAt(stuck, APP_ROLLOUT_IMAGE_PULL_S - 1)).toBeNull();
+			expect(classifyAt(stuck, APP_ROLLOUT_IMAGE_PULL_S)).toMatchObject({
+				code: 'image_pull',
+				signal: 'stuck_waiting',
+				seconds: APP_ROLLOUT_IMAGE_PULL_S
+			});
+		}
+		expect(APP_ROLLOUT_IMAGE_PULL_S).toBe(900);
+	});
+
+	it('treats a back-off whose cause was never seen as still retrying', () => {
+		// Before Kubernetes 1.32 the back-off message names no cause, and a 5 s poll can miss the
+		// `ErrImagePull` that carried it: failing a pull that would have arrived is the worse error.
+		for (const stuck of [stuckPod('ImagePullBackOff', {}, BACK_OFF), stuckPod('ImagePullBackOff')]) {
+			expect(classifyAt(stuck, 180)).toBeNull();
+			expect(classifyAt(stuck, APP_ROLLOUT_IMAGE_PULL_S)?.code).toBe('image_pull');
+		}
+	});
+
+	it("reads the caller's record of the last pull error when the back-off message has none", () => {
+		const stuck = stuckPod('ImagePullBackOff', {}, BACK_OFF);
+		const key = 'web-7c9f-abcde/web';
+
+		expect(classifyAt(stuck, 179, { podPullErrors: { [key]: PULL_NOT_FOUND } })).toBeNull();
+		expect(classifyAt(stuck, 180, { podPullErrors: { [key]: PULL_NOT_FOUND } })?.code).toBe('image_pull');
+		expect(classifyAt(stuck, 180, { podPullErrors: { [key]: PULL_UNREACHABLE } })).toBeNull();
+		// A record of another container is not this one's.
+		expect(classifyAt(stuck, 180, { podPullErrors: { 'web-7c9f-abcde/sidecar': PULL_NOT_FOUND } })).toBeNull();
+	});
+
+	it('tells a registry refusal from an error a retry can cure', () => {
+		for (const refused of [
+			PULL_NOT_FOUND,
+			'rpc error: code = Unknown desc = reading manifest sha256:1f in ghcr.io/acme/web: manifest unknown',
+			'failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token: 401 Unauthorized',
+			'pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed',
+			'unexpected status from HEAD request to https://registry.example.com/v2/acme/web/manifests/1: 403 Forbidden',
+			'unauthorized: authentication required',
+			'no match for platform in manifest: not found'
+		]) {
+			expect(isPullRefusal(refused), refused).toBe(true);
+		}
+		for (const curable of [
+			PULL_UNREACHABLE,
+			BACK_OFF,
+			'failed to do request: Head "https://ghcr.io/v2/acme/web/manifests/1": dial tcp: lookup ghcr.io: i/o timeout',
+			'net/http: TLS handshake timeout',
+			'unexpected status from GET request to https://ghcr.io/v2/acme/web/blobs/sha256:1f: 429 Too Many Requests',
+			'received unexpected HTTP status: 503 Service Unavailable',
+			'context deadline exceeded',
+			''
+		]) {
+			expect(isPullRefusal(curable), curable).toBe(false);
+		}
+		expect(isPullRefusal(null)).toBe(false);
+		expect(isPullRefusal(undefined)).toBe(false);
+	});
+
+	it('honours `imagePullSeconds`, and never lets it fall below the stuck window', () => {
+		const stuck = stuckPod('ImagePullBackOff', {}, backOffWith(PULL_UNREACHABLE));
+
+		expect(classifyAt(stuck, 299, { imagePullSeconds: 300 })).toBeNull();
+		expect(classifyAt(stuck, 300, { imagePullSeconds: 300 })?.code).toBe('image_pull');
+		// A caller that shortens the pull window below the stuck one gets the stuck one.
+		expect(classifyAt(stuck, 179, { imagePullSeconds: 60 })).toBeNull();
+		expect(classifyAt(stuck, 180, { imagePullSeconds: 60 })?.code).toBe('image_pull');
+	});
+
+	it('keeps the stuck window for every waiting reason that is not a retried pull', () => {
+		for (const [reason, code] of [
+			['InvalidImageName', 'image_pull'],
+			['CreateContainerConfigError', 'create_container_config'],
+			['CreateContainerError', 'create_container_config']
+		] as const) {
+			expect(classifyAt(stuckPod(reason, {}, PULL_UNREACHABLE), 179), reason).toBeNull();
+			expect(classifyAt(stuckPod(reason, {}, PULL_UNREACHABLE), 180)?.code, reason).toBe(code);
+		}
+	});
+
+	it("applies the same two windows to a Job's pod", () => {
+		const jobOptions = (seconds: number): AppRolloutOptions => ({
+			now: at(0),
+			stuckSeconds: seconds,
+			userMessageSeconds: 0
+		});
+		const retrying = [stuckPod('ImagePullBackOff', {}, backOffWith(PULL_UNREACHABLE))];
+		const refused = [stuckPod('ImagePullBackOff', {}, backOffWith(PULL_NOT_FOUND))];
+
+		// Deployment 4ddae1fa: "Job 'migrate' could not start its container (image_pull)" at 180 s,
+		// although the pull succeeded 2 min 44 s later.
+		expect(classifyJobPodFailure(retrying, jobOptions(180))).toBeNull();
+		expect(classifyJobPodFailure(retrying, jobOptions(APP_ROLLOUT_IMAGE_PULL_S))?.code).toBe('image_pull');
+		expect(classifyJobPodFailure(refused, jobOptions(180))?.code).toBe('image_pull');
+	});
+});
+
+describe('isAwaitingImage — is a pod of the current rollout still waiting for its image?', () => {
+	const awaiting = (pods: AppRolloutPod[], sets: AppRolloutReplicaSet[] = [replicaSet()]): boolean =>
+		isAwaitingImage(deployment(), sets, pods, opts({ component: web }));
+
+	it('is true for a first pull and for a failed one the kubelet retries', () => {
+		expect(awaiting([stuckPod('ContainerCreating')])).toBe(true);
+		expect(awaiting([stuckPod('ErrImagePull', {}, PULL_UNREACHABLE)])).toBe(true);
+		expect(awaiting([stuckPod('ImagePullBackOff', {}, BACK_OFF)])).toBe(true);
+		// One replica still pulling is enough.
+		expect(awaiting([pod({ metadata: { name: 'web-7c9f-zzzzz' } }), stuckPod('ContainerCreating')])).toBe(true);
+	});
+
+	it('is false once the container exists, and for a wait that is not about the image', () => {
+		expect(awaiting([pod()])).toBe(false);
+		expect(awaiting([stuckPod('CrashLoopBackOff')])).toBe(false);
+		expect(awaiting([stuckPod('CreateContainerConfigError')])).toBe(false);
+		expect(awaiting([stuckPod('PodInitializing')])).toBe(false);
+		expect(awaiting([])).toBe(false);
+	});
+
+	it('does not count a pod that is not scheduled yet', () => {
+		const unscheduled = pod({ status: { phase: 'Pending', containerStatuses: [] } });
+		expect(awaiting([unscheduled])).toBe(false);
+	});
+
+	it('reads an init container too', () => {
+		const initPulling = pod({
+			status: {
+				phase: 'Pending',
+				containerStatuses: [{ name: 'web', state: { waiting: { reason: 'PodInitializing' } } }],
+				initContainerStatuses: [{ name: 'init', state: { waiting: { reason: 'ImagePullBackOff' } } }]
+			}
+		});
+		expect(awaiting([initPulling])).toBe(true);
+	});
+
+	it('counts only the pods of the current rollout', () => {
+		// A pod of the previous ReplicaSet stuck on its image says nothing about this rollout.
+		const previous = stuckPod('ImagePullBackOff', {
+			metadata: {
+				name: 'web-5d6e-old',
+				labels: { 'pod-template-hash': '5d6e' },
+				ownerReferences: [{ apiVersion: 'apps/v1', kind: 'ReplicaSet', name: 'web-5d6e' }]
+			}
+		});
+		const older = replicaSet({
+			metadata: { name: 'web-5d6e', creationTimestamp: at(-3_600), labels: { 'pod-template-hash': '5d6e' } }
+		});
+		expect(awaiting([previous, pod()], [older, replicaSet()])).toBe(false);
 	});
 });
 
@@ -750,9 +935,32 @@ describe('classifyPodFailure — ProgressDeadlineExceeded (plan §5.4)', () => {
 				both,
 				[replicaSet()],
 				[stuckPod('ImagePullBackOff')],
-				opts({ component: web, stuckSeconds: 600 })
+				opts({ component: web, stuckSeconds: APP_ROLLOUT_IMAGE_PULL_S })
 			)?.code
 		).toBe('image_pull');
+	});
+
+	it('leaves the condition out when the caller keeps the deadline itself (`ignoreProgressDeadline`)', () => {
+		const exceeded = deployment({
+			status: { conditions: [{ type: 'Progressing', status: 'False', reason: 'ProgressDeadlineExceeded' }] }
+		});
+		const args: [AppRolloutDeployment, AppRolloutReplicaSet[], AppRolloutPod[]] = [
+			exceeded,
+			[replicaSet()],
+			[stuckPod('ContainerCreating')]
+		];
+
+		expect(classifyPodFailure(...args, opts({ component: web }))?.code).toBe('rollout_timeout');
+		expect(classifyPodFailure(...args, opts({ component: web, ignoreProgressDeadline: true }))).toBeNull();
+		// Only the condition is left out: a pod failure the observation proves is still reported.
+		expect(
+			classifyPodFailure(
+				exceeded,
+				[replicaSet()],
+				[stuckPod('CreateContainerConfigError')],
+				opts({ component: web, stuckSeconds: 180, ignoreProgressDeadline: true })
+			)?.code
+		).toBe('create_container_config');
 	});
 });
 
@@ -775,12 +983,17 @@ describe('classifyPodFailures — the whole picture, in precedence order', () =>
 			deployment(),
 			[replicaSet()],
 			[messy],
-			opts({ component: web, stuckSeconds: 600 })
+			opts({ component: web, stuckSeconds: APP_ROLLOUT_IMAGE_PULL_S })
 		);
 
 		expect(failures.map((failure) => failure.code)).toEqual(['oom_killed', 'crash_loop', 'image_pull']);
 		expect(
-			classifyPodFailure(deployment(), [replicaSet()], [messy], opts({ component: web, stuckSeconds: 600 }))?.code
+			classifyPodFailure(
+				deployment(),
+				[replicaSet()],
+				[messy],
+				opts({ component: web, stuckSeconds: APP_ROLLOUT_IMAGE_PULL_S })
+			)?.code
 		).toBe('oom_killed');
 	});
 
@@ -870,7 +1083,7 @@ describe('T9 `**Done when**`: each `AppFailureCode` in plan §5.4 has a test', (
 				classifyPodFailure(
 					deployment(),
 					[replicaSet()],
-					[stuckPod('ImagePullBackOff')],
+					[stuckPod('ImagePullBackOff', {}, backOffWith(PULL_NOT_FOUND))],
 					opts({ component: web, stuckSeconds: 180 })
 				)
 		},
@@ -1018,13 +1231,13 @@ describe('classifyJobPodFailure — a Job pod that can never start (plan §4.4, 
 	});
 
 	it('keeps the 180 s window for a waiting reason, which can be transient', () => {
-		for (const [reason, code] of [
-			['ImagePullBackOff', 'image_pull'],
-			['ErrImagePull', 'image_pull'],
-			['InvalidImageName', 'image_pull'],
-			['CreateContainerConfigError', 'create_container_config']
+		for (const [reason, code, message] of [
+			['ImagePullBackOff', 'image_pull', backOffWith(PULL_NOT_FOUND)],
+			['ErrImagePull', 'image_pull', PULL_NOT_FOUND],
+			['InvalidImageName', 'image_pull', undefined],
+			['CreateContainerConfigError', 'create_container_config', undefined]
 		] as const) {
-			const pods = [jobPod(reason)];
+			const pods = [jobPod(reason, message)];
 			expect(
 				classifyJobPodFailure(pods, { now: at(0), stuckSeconds: 179, userMessageSeconds: 0 }),
 				reason

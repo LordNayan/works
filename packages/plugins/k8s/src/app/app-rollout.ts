@@ -35,6 +35,13 @@
  * `image_user_unverifiable`. Both are reported once the container has been stuck for the 180 s
  * window of §5.4 — which is what ACC-06-08's "rollout fails ≤ 180 s" measures.
  *
+ * **A failed pull is not always a pull that cannot succeed.** The kubelet retries, and the
+ * container keeps `ImagePullBackOff` while the retry downloads — so one network error in front of a
+ * 3 GB image used to fail the Deployment at 180 s although the image arrived at 5.4 minutes (stage,
+ * 2026-12-13). `ErrImagePull` / `ImagePullBackOff` are therefore held to the stuck window only when
+ * the pull error is a registry refusal ({@link isPullRefusal}: not found, unauthorized, denied);
+ * any other pull error, and one whose cause was never seen, gets {@link APP_ROLLOUT_IMAGE_PULL_S}.
+ *
  * A Job's pods (pre-deploy, first-deploy, post-deploy) go through the same classifier, restricted to
  * the "never started" signals: {@link classifyJobPodFailures}. The deployer passes
  * `userMessageSeconds: 0` there, because a Job that cannot start otherwise waits out its own
@@ -64,6 +71,13 @@ import type { AppFailureCode } from '@ever-works/plugin';
 export const APP_ROLLOUT_RESTARTS_FAIL = 3;
 /** A container stuck in one waiting reason for this long has failed (plan §5.3). */
 export const APP_ROLLOUT_STUCK_POD_S = 180;
+/**
+ * How long a container may wait for its image (plan §5.3): the stuck window of a pull the kubelet
+ * is still retrying, and the most a component's deadline is extended by while its image is on the
+ * way. A 3 GB image took 5.4–6 minutes on the managed tier (stage, 2026-12-13); 900 s leaves room
+ * for one failed attempt and its back-off before that.
+ */
+export const APP_ROLLOUT_IMAGE_PULL_S = 900;
 /** A worker pod without probes must hold `restartCount = 0` for this long (plan §5.3). */
 export const APP_WORKER_STABLE_S = 30;
 /** The pod label the Deployment controller stamps, and the only pod→ReplicaSet link besides owners. */
@@ -200,6 +214,24 @@ export interface AppRolloutOptions {
 	restartsToFail?: number | null;
 	/** §5.4's stuck-container window; default {@link APP_ROLLOUT_STUCK_POD_S}. */
 	stuckPodSeconds?: number | null;
+	/**
+	 * §5.4's window for a pull the kubelet is still retrying (`ErrImagePull` / `ImagePullBackOff`
+	 * whose error is not a registry refusal); default {@link APP_ROLLOUT_IMAGE_PULL_S}, and never
+	 * shorter than the stuck window.
+	 */
+	imagePullSeconds?: number | null;
+	/**
+	 * The last pull error seen per `<pod>/<container>` — the caller's own polling record. The kubelet
+	 * shows the error on `ErrImagePull` and replaces it with "Back-off pulling image" while it waits
+	 * to retry (before Kubernetes 1.32), so the back-off alone does not say why the pull failed.
+	 */
+	podPullErrors?: Record<string, string> | null;
+	/**
+	 * Leave the Deployment's own `ProgressDeadlineExceeded` condition out of the verdict. Set by a
+	 * caller that keeps the component's deadline itself and has extended it past the rendered
+	 * `progressDeadlineSeconds` (the image-pull allowance, §5.4).
+	 */
+	ignoreProgressDeadline?: boolean | null;
 	/** §5.4's worker stability window; default {@link APP_WORKER_STABLE_S}. */
 	workerStableSeconds?: number | null;
 	/** First-observed instants per `<pod>/<container>` — the caller's own polling record. */
@@ -555,6 +587,18 @@ const STUCK_WAITING_CODES: Record<string, AppFailureCode> = {
 	CreateContainerError: 'create_container_config'
 };
 
+/** A failed pull: the error itself, then the kubelet's back-off before it tries again. */
+const PULL_RETRY_REASONS: ReadonlySet<string> = new Set(['ErrImagePull', 'ImagePullBackOff']);
+/** What a container shows while its image is not on the node yet (a first pull is `ContainerCreating`). */
+const AWAITING_IMAGE_REASONS: ReadonlySet<string> = new Set(['ContainerCreating', ...PULL_RETRY_REASONS]);
+/**
+ * A pull error the registry repeats on every retry: the image, or the right to read it, is missing.
+ * Anything else (a timeout, a refused or unroutable connection, a 429 or 5xx) is one the kubelet's
+ * own retry can cure, and a large image is often still downloading behind it.
+ */
+const PULL_REFUSED_MESSAGE =
+	/\b(?:not found|manifest unknown|name unknown|repository does not exist|unauthori[sz]ed|authentication required|denied|forbidden|no match for platform|invalid reference)\b/i;
+
 /** §4.4: the kubelet's "this image runs as root" message → `managed_root_forbidden`. */
 const ROOT_USER_MESSAGE = /runAsNonRoot and image will run as root/i;
 /** §4.4: the kubelet's "this image's user is a name" message → `image_user_unverifiable`. */
@@ -649,6 +693,8 @@ interface ContainerFacts {
 	fields: { pod: string; container?: string; reason?: string; seconds: number | null };
 	reason: string;
 	message: string;
+	/** The caller's record of this container's last pull error (`options.podPullErrors`), or `''`. */
+	pullError: string;
 	seconds: number | null;
 }
 
@@ -660,7 +706,9 @@ function containerFacts(
 	const containerName = container?.name;
 	const waiting = container?.state?.waiting ?? null;
 	const seconds = containerStuckSeconds(pod, container, options);
+	const recorded = options?.podPullErrors?.[`${String(pod?.metadata?.name ?? '')}/${String(containerName ?? '')}`];
 	return {
+		pullError: typeof recorded === 'string' ? recorded : '',
 		fields: {
 			pod: String(pod?.metadata?.name ?? ''),
 			...(containerName ? { container: containerName } : {}),
@@ -687,13 +735,65 @@ function userMessageFailure(facts: ContainerFacts, threshold: number): AppPodFai
 	return null;
 }
 
-/** §5.4: a waiting reason it names, held for the whole stuck window. */
-function stuckWaitingFailure(facts: ContainerFacts, threshold: number, restarts: number): AppPodFailure | null {
+/** §5.4's two windows: the stuck one, and the longer one of a pull the kubelet is still retrying. */
+interface StuckWindows {
+	stuck: number;
+	imagePull: number;
+}
+
+function stuckWindows(options: AppRolloutOptions): StuckWindows {
+	const stuck = positive(options?.stuckPodSeconds, APP_ROLLOUT_STUCK_POD_S);
+	return { stuck, imagePull: Math.max(stuck, positive(options?.imagePullSeconds, APP_ROLLOUT_IMAGE_PULL_S)) };
+}
+
+/**
+ * Whether a waiting message is a pull error the registry will repeat (the image or the right to
+ * read it is missing), as opposed to one the kubelet's retry can cure. Exported for the caller that
+ * keeps `options.podPullErrors`.
+ */
+export function isPullRefusal(message: string | null | undefined): boolean {
+	return typeof message === 'string' && PULL_REFUSED_MESSAGE.test(message);
+}
+
+/**
+ * The window one container's waiting reason is held to. A pull that failed is retried by the
+ * kubelet, and `ImagePullBackOff` stays on the container while the retry downloads, so only a pull
+ * the registry refused is judged on the stuck window; every other one gets the image-pull window.
+ */
+function stuckWindowFor(facts: ContainerFacts, windows: StuckWindows): number {
+	if (!PULL_RETRY_REASONS.has(facts.reason)) {
+		return windows.stuck;
+	}
+	return isPullRefusal(facts.message) || isPullRefusal(facts.pullError) ? windows.stuck : windows.imagePull;
+}
+
+/** §5.4: a waiting reason it names, held for the whole of its window. */
+function stuckWaitingFailure(facts: ContainerFacts, windows: StuckWindows, restarts: number): AppPodFailure | null {
 	const code = STUCK_WAITING_CODES[facts.reason];
-	if (!code || facts.seconds === null || facts.seconds < threshold) {
+	if (!code || facts.seconds === null || facts.seconds < stuckWindowFor(facts, windows)) {
 		return null;
 	}
 	return { code, signal: 'stuck_waiting', ...facts.fields, restarts };
+}
+
+/**
+ * Whether a pod of the current rollout is still waiting for its image: a container in
+ * `ContainerCreating` (how the kubelet reports a first pull), `ErrImagePull` or `ImagePullBackOff`.
+ *
+ * `ContainerCreating` also covers the pod's volumes and sandbox being set up — pod status cannot
+ * tell them apart, and the caller's allowance for this wait is bounded
+ * ({@link APP_ROLLOUT_IMAGE_PULL_S}). A pod that is not scheduled yet has no container status and
+ * does not count.
+ */
+export function isAwaitingImage(
+	deployment: AppRolloutDeployment | null | undefined,
+	replicaSets: readonly AppRolloutReplicaSet[] = [],
+	pods: readonly AppRolloutPod[] = [],
+	options: AppRolloutOptions = {}
+): boolean {
+	return currentRolloutPods(deployment, replicaSets, pods, options).some((pod) =>
+		containersOf(pod).some((container) => AWAITING_IMAGE_REASONS.has(container?.state?.waiting?.reason ?? ''))
+	);
 }
 
 /**
@@ -711,8 +811,8 @@ export function classifyPodFailures(
 	const failures: AppPodFailure[] = [];
 	const current = byPodName(currentRolloutPods(deployment, replicaSets, pods, options));
 	const restartsToFail = positive(options?.restartsToFail, APP_ROLLOUT_RESTARTS_FAIL);
-	const stuckThreshold = positive(options?.stuckPodSeconds, APP_ROLLOUT_STUCK_POD_S);
-	const userThreshold = nonNegative(options?.userMessageSeconds, stuckThreshold);
+	const windows = stuckWindows(options);
+	const userThreshold = nonNegative(options?.userMessageSeconds, windows.stuck);
 
 	for (const pod of current) {
 		for (const container of containersOf(pod)) {
@@ -756,16 +856,17 @@ export function classifyPodFailures(
 				});
 			}
 
-			// 4. §5.4: a waiting reason held for the whole window.
-			const waited = stuckWaitingFailure(facts, stuckThreshold, restarts);
+			// 4. §5.4: a waiting reason held for the whole of its window.
+			const waited = stuckWaitingFailure(facts, windows, restarts);
 			if (waited) {
 				failures.push(waited);
 			}
 		}
 	}
 
-	// 5. §5.4: the Deployment's own deadline condition, least specific of all.
-	if (hasProgressDeadlineExceeded(deployment)) {
+	// 5. §5.4: the Deployment's own deadline condition, least specific of all — unless the caller
+	// keeps the deadline itself and has extended it (the image-pull allowance).
+	if (options?.ignoreProgressDeadline !== true && hasProgressDeadlineExceeded(deployment)) {
 		failures.push({
 			code: 'rollout_timeout',
 			signal: 'progress_deadline',
@@ -813,15 +914,15 @@ export function classifyJobPodFailures(
 	options: AppRolloutOptions = {}
 ): AppPodFailure[] {
 	const failures: AppPodFailure[] = [];
-	const stuckThreshold = positive(options?.stuckPodSeconds, APP_ROLLOUT_STUCK_POD_S);
-	const userThreshold = nonNegative(options?.userMessageSeconds, stuckThreshold);
+	const windows = stuckWindows(options);
+	const userThreshold = nonNegative(options?.userMessageSeconds, windows.stuck);
 
 	for (const pod of byPodName(pods)) {
 		for (const container of containersOf(pod)) {
 			const facts = containerFacts(pod, container, options);
 			const failure =
 				userMessageFailure(facts, userThreshold) ??
-				stuckWaitingFailure(facts, stuckThreshold, count(container?.restartCount));
+				stuckWaitingFailure(facts, windows, count(container?.restartCount));
 			if (failure) {
 				failures.push(failure);
 			}

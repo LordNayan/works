@@ -60,6 +60,14 @@
  * phases **and on every poll**, and it ends the Deployment wherever it is reached (FR-29: "reaching
  * it after components changed triggers a rollback").
  *
+ * **The component deadline measures the app starting, not the image arriving.** While a pod of the
+ * rollout is seen waiting for its image (`isAwaitingImage`), that time is added to the component's
+ * deadline, up to {@link APP_ROLLOUT_IMAGE_PULL_S} — a `worker` without probes has the 300 s floor,
+ * and its 3.04 GB image took about six minutes to pull (stage, 2026-12-13), so the Deployment failed
+ * and its healthy `api` and `web` were removed with it. The rendered `progressDeadlineSeconds` is
+ * unchanged, so once an allowance is granted the Deployment's `ProgressDeadlineExceeded` condition is
+ * left out of the verdict and this module's own clock decides.
+ *
  * ## Where the clock comes from
  *
  * Every instant is either cluster data or `options.now()`; every wait is `options.sleep(ms)`. The
@@ -117,8 +125,10 @@ import {
 	type AppRunnerJobKind
 } from './app-jobs.renderer.js';
 import {
+	APP_ROLLOUT_IMAGE_PULL_S,
 	classifyJobPodFailure,
 	classifyPodFailure,
+	isAwaitingImage,
 	isComponentRolledOut,
 	podFailureAdvice,
 	type AppPodFailure,
@@ -254,6 +264,12 @@ export interface AppDeployerOptions {
 	restartsToFail?: number;
 	/** §5.4's stuck-container window, forwarded to the classifier. */
 	stuckPodSeconds?: number;
+	/**
+	 * §5.4's image-pull allowance: the window of a pull the kubelet is still retrying, and the most a
+	 * component's deadline is extended by while its image is on the way. Defaults to
+	 * {@link APP_ROLLOUT_IMAGE_PULL_S}.
+	 */
+	imagePullSeconds?: number;
 	/** §5.4's worker stability window, forwarded to the classifier. */
 	workerStableSeconds?: number;
 	/** §3.1: recorded beside a cancel — the hook says *that* it was cancelled, not *why*. */
@@ -332,6 +348,8 @@ interface RunState {
 	appliedDeployments: AppRenderedObject[];
 	/** First observation of each `<pod>/<container>` waiting reason (plan §5.4's 180 s window). */
 	podWaitingSince: Record<string, Instant>;
+	/** The last pull error seen per `<pod>/<container>` — what tells a refused pull from a retried one. */
+	podPullErrors: Record<string, string>;
 	/** The last observation of every component, for `components[]` in the result. */
 	lastObservation: Observation[];
 	/** The GC's outcome, reported in `done`'s detail. */
@@ -488,6 +506,30 @@ function recordWaitingSince(pods: readonly AppRolloutPod[], since: Record<string
 			if (since[key] === undefined) {
 				since[key] = now;
 			}
+		}
+	}
+}
+
+/** A pull error is kept to tell a refusal from a retry, not to be shown: this much of it is enough. */
+const PULL_ERROR_KEPT_CHARS = 500;
+
+/**
+ * Keep each container's newest pull error. The kubelet shows it while the container is in
+ * `ErrImagePull` and (before Kubernetes 1.32) replaces it with a bare "Back-off pulling image" while
+ * it waits to retry, so without this record the back-off cannot be told from a refused pull.
+ */
+function recordPullErrors(pods: readonly AppRolloutPod[], errors: Record<string, string>): void {
+	for (const pod of pods) {
+		const podName = String(pod?.metadata?.name ?? '');
+		for (const container of [
+			...(pod?.status?.containerStatuses ?? []),
+			...(pod?.status?.initContainerStatuses ?? [])
+		]) {
+			const waiting = container?.state?.waiting;
+			if (waiting?.reason !== 'ErrImagePull' || typeof waiting.message !== 'string' || !waiting.message) {
+				continue;
+			}
+			errors[`${podName}/${String(container.name ?? '')}`] = waiting.message.slice(0, PULL_ERROR_KEPT_CHARS);
 		}
 	}
 }
@@ -740,6 +782,7 @@ export class AppDeployer {
 			publishedIngress: null,
 			appliedDeployments: [],
 			podWaitingSince: {},
+			podPullErrors: {},
 			lastObservation: [],
 			gc: null
 		};
@@ -1312,11 +1355,14 @@ export class AppDeployer {
 
 		const own = pods.filter((pod) => podBelongsToJob(pod, entry.objectName));
 		recordWaitingSince(own, state.podWaitingSince, this.now());
+		recordPullErrors(own, state.podPullErrors);
 		const failure = classifyJobPodFailure(own, {
 			now: this.now(),
 			podWaitingSince: state.podWaitingSince,
+			podPullErrors: state.podPullErrors,
 			userMessageSeconds: 0,
-			...(this.options.stuckPodSeconds !== undefined ? { stuckPodSeconds: this.options.stuckPodSeconds } : {})
+			...(this.options.stuckPodSeconds !== undefined ? { stuckPodSeconds: this.options.stuckPodSeconds } : {}),
+			...(this.options.imagePullSeconds !== undefined ? { imagePullSeconds: this.options.imagePullSeconds } : {})
 		});
 		// The same classifier with an (effectively) zero window: what the pod is stuck on RIGHT NOW.
 		// Never a verdict on its own; used only if the Job then ends without one (see waitForJob).
@@ -1326,7 +1372,8 @@ export class AppDeployer {
 					now: this.now(),
 					podWaitingSince: state.podWaitingSince,
 					userMessageSeconds: 0,
-					stuckPodSeconds: JOB_STUCK_NOW_SECONDS
+					stuckPodSeconds: JOB_STUCK_NOW_SECONDS,
+					imagePullSeconds: JOB_STUCK_NOW_SECONDS
 				});
 		return { failure, stuckNow, observed: own.length > 0 };
 	}
@@ -1379,18 +1426,47 @@ export class AppDeployer {
 		const cancellable = options.cancellable !== false;
 		const waitStartedAt = this.now();
 		const pending = new Map(descriptors.map((descriptor) => [descriptor.objectName, descriptor]));
+		// §5.4's image-pull allowance, per component: how long it has been seen waiting for its image,
+		// and when it was last looked at. The deadline measures the app starting, not the download.
+		const imageWait = new Map(
+			descriptors.map((descriptor) => [descriptor.objectName, { ms: 0, seenAt: waitStartedAt }])
+		);
+		const allowanceCapMs = this.imagePullAllowanceMs();
 
 		while (pending.size > 0) {
 			for (const descriptor of [...pending.values()]) {
 				const observation = await this.readComponent(state, descriptor);
 				recordWaitingSince(observation.pods, state.podWaitingSince, this.now());
+				recordPullErrors(observation.pods, state.podPullErrors);
+
+				const waited = imageWait.get(descriptor.objectName) ?? { ms: 0, seenAt: waitStartedAt };
+				const seenAt = this.now();
+				if (
+					isAwaitingImage(
+						observation.deployment,
+						observation.replicaSets,
+						observation.pods,
+						this.rolloutOptions(state, descriptor, waitStartedAt)
+					)
+				) {
+					waited.ms += Math.max(0, seenAt - waited.seenAt);
+				}
+				waited.seenAt = seenAt;
+				imageWait.set(descriptor.objectName, waited);
+				const allowanceMs = Math.min(waited.ms, allowanceCapMs);
+				// The applied Deployment's own `progressDeadlineSeconds` is the deadline without the
+				// allowance, so once one is granted its condition is no longer the verdict.
+				const rolloutOptions = {
+					...this.rolloutOptions(state, descriptor, waitStartedAt),
+					...(allowanceMs > 0 ? { ignoreProgressDeadline: true } : {})
+				};
 
 				if (
 					isComponentRolledOut(
 						observation.deployment,
 						observation.replicaSets,
 						observation.pods,
-						this.rolloutOptions(state, descriptor, waitStartedAt)
+						rolloutOptions
 					)
 				) {
 					pending.delete(descriptor.objectName);
@@ -1401,7 +1477,7 @@ export class AppDeployer {
 					observation.deployment,
 					observation.replicaSets,
 					observation.pods,
-					this.rolloutOptions(state, descriptor, waitStartedAt)
+					rolloutOptions
 				);
 				if (failure) {
 					return {
@@ -1412,13 +1488,17 @@ export class AppDeployer {
 				}
 
 				const deadline = progressDeadlineSeconds(descriptor.component ?? {}) * 1_000;
-				if (this.now() - waitStartedAt >= deadline) {
+				if (this.now() - waitStartedAt >= deadline + allowanceMs) {
+					const allowance =
+						allowanceMs > 0
+							? `, after ${Math.round(allowanceMs / 1_000)} s more for its image to be pulled`
+							: '';
 					return {
 						phase: state.phase,
 						code: 'rollout_timeout',
 						message: `Component '${descriptor.objectName}' did not become ready within its ${Math.round(
 							deadline / 1_000
-						)} s deadline (FR-26 #3, plan §5.3).`
+						)} s deadline${allowance} (FR-26 #3, plan §5.3${allowance ? ', §5.4' : ''}).`
 					};
 				}
 			}
@@ -1451,12 +1531,24 @@ export class AppDeployer {
 			startedAt,
 			component,
 			podWaitingSince: state.podWaitingSince,
+			podPullErrors: state.podPullErrors,
 			...(this.options.restartsToFail !== undefined ? { restartsToFail: this.options.restartsToFail } : {}),
 			...(this.options.stuckPodSeconds !== undefined ? { stuckPodSeconds: this.options.stuckPodSeconds } : {}),
+			...(this.options.imagePullSeconds !== undefined ? { imagePullSeconds: this.options.imagePullSeconds } : {}),
 			...(this.options.workerStableSeconds !== undefined
 				? { workerStableSeconds: this.options.workerStableSeconds }
 				: {})
 		};
+	}
+
+	/** The most a component's deadline is extended by while its image is being pulled (§5.4). */
+	private imagePullAllowanceMs(): number {
+		const seconds = this.options.imagePullSeconds;
+		return (
+			(typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0
+				? seconds
+				: APP_ROLLOUT_IMAGE_PULL_S) * 1_000
+		);
 	}
 
 	private descriptorFor(state: RunState, objectName: string): ComponentDescriptor {
@@ -1790,7 +1882,10 @@ export class AppDeployer {
 				windowSeconds:
 					state.input?.isFirstDeploymentOnCluster === true
 						? APP_PUBLIC_SMOKE_WINDOW_S
-						: APP_PUBLIC_SMOKE_WINDOW_LATER_S
+						: APP_PUBLIC_SMOKE_WINDOW_LATER_S,
+				// The address `publish` waited for. Without it the platform has nothing to compare the
+				// host's DNS answer with and refuses every public check (stage, 2026-12-13).
+				ingressAddress: state.ingressAddress
 			});
 		} catch (err) {
 			this.warn(state, 'unreachable', `The public smoke run could not be completed: ${messageOf(err)}`);

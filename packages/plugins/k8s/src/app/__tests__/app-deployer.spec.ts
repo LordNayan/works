@@ -38,6 +38,7 @@ import {
 	type AppDeployerApi,
 	type AppDeployerOptions
 } from '../app-deployer';
+import { APP_ROLLOUT_IMAGE_PULL_S } from '../app-rollout';
 import {
 	APP_LABEL_COMPONENT,
 	APP_LABEL_JOB,
@@ -580,7 +581,12 @@ class TestClock {
 interface Recorded {
 	phases: string[];
 	details: (Record<string, unknown> | undefined)[];
-	verify: { urls: readonly string[]; checks: readonly unknown[]; windowSeconds: number }[];
+	verify: {
+		urls: readonly string[];
+		checks: readonly unknown[];
+		windowSeconds: number;
+		ingressAddress?: { ip?: string; hostname?: string } | null;
+	}[];
 	cancelChecks: number;
 }
 
@@ -670,6 +676,13 @@ function harness(options: HarnessOptions = {}): Harness {
 			}).deployApp(input, KUBECONFIG, hooks)
 	};
 }
+
+/** A pull the registry refuses on every retry — containerd's wording for a tag that does not exist. */
+const PULL_NOT_FOUND =
+	'failed to pull and unpack image "ghcr.io/acme/web:missing": failed to resolve reference "ghcr.io/acme/web:missing": ghcr.io/acme/web:missing: not found';
+/** The pull error the managed tier hit on 2026-12-13 — one the kubelet's own retry cured. */
+const PULL_UNREACHABLE =
+	'failed to pull and unpack image "ghcr.io/acme/web@sha256:2689": failed to copy: httpReadSeeker: failed open: failed to do request: dial tcp [2001:db8::154]:443: connect: network is unreachable';
 
 /** A live version to roll back to: a previous image and a previous env copy (ACC-06-10/15). */
 const OLD_IMAGE = `registry.example.com/example-org/analytics@sha256:${'a'.repeat(64)}`;
@@ -1531,6 +1544,23 @@ describe('FR-26 — the phase table', () => {
 		expect(later.record.verify[0].windowSeconds).toBe(APP_PUBLIC_SMOKE_WINDOW_LATER_S);
 	});
 
+	it('7 · hands the platform the address the Ingress reported, which its DNS check compares with (stage 2026-12-13)', async () => {
+		// The address was read in `publish` and returned in the result, but never given to
+		// `verifyPublic`: the platform refused every public check for want of it and the first
+		// Deployment waited out the whole 600 s window.
+		const reported = harness();
+		const result = await reported.deploy();
+		expect(reported.record.verify[0].ingressAddress).toEqual({ ip: '203.0.113.10' });
+		expect(reported.record.verify[0].ingressAddress).toEqual(result.ingressAddress);
+
+		// A controller that never reports one: `null`, never a guessed or stale address.
+		const silent = harness();
+		silent.cluster.ingressAddress = null;
+		await silent.deploy();
+		expect(silent.record.verify).toHaveLength(1);
+		expect(silent.record.verify[0].ingressAddress).toBeNull();
+	});
+
 	it('8 · Post-deploy jobs — each job’s timeout; a failure is Live with warnings', async () => {
 		const h = harness({ change: (draft) => void draft.jobs.push(postDeployJob()) });
 		h.cluster.jobStatus.set(`job-seed-${DEPLOYMENT_SHORT}`, 'failed');
@@ -1613,6 +1643,197 @@ function jobObject(name: string, label: string, creationTimestamp: string): Json
 }
 
 /* ------------------------------------------------------------------------- *
+ * The image-pull allowance (plan §5.4; stage, 2026-12-13)
+ * ------------------------------------------------------------------------- */
+
+describe('a component’s deadline does not count its image download (plan §5.4, stage 2026-12-13)', () => {
+	/** What the cluster shows for one component at `elapsedMs`; `null` means "as the fake stored it". */
+	type Shown = { waiting?: Json; conditions?: Json[] } | null;
+
+	/**
+	 * Rewrite what the cluster answers for `component` while `shown(elapsed)` is not `null`: the
+	 * Deployment is not available yet, and its pod's container is waiting (or, without `waiting`,
+	 * running but not ready).
+	 */
+	function showing(h: Harness, component: string, shown: (elapsedMs: number) => Shown): void {
+		const startedAt = h.clock.millis;
+		const read = h.cluster.readObject.bind(h.cluster);
+		const list = h.cluster.listObjects.bind(h.cluster);
+
+		h.cluster.readObject = (async (...args: unknown[]) => {
+			const object = await (read as (...a: unknown[]) => Promise<Json | null>)(...args);
+			const state = shown(h.clock.millis - startedAt);
+			if (!object || !state || args[2] !== 'Deployment' || args[4] !== component || !object.status) {
+				return object;
+			}
+			const replicas = Number(object.spec?.replicas ?? 1);
+			return {
+				...object,
+				status: {
+					...object.status,
+					readyReplicas: 0,
+					availableReplicas: 0,
+					unavailableReplicas: replicas,
+					conditions: state.conditions ?? []
+				}
+			};
+		}) as typeof h.cluster.readObject;
+
+		h.cluster.listObjects = (async (...args: unknown[]) => {
+			const objects = await (list as (...a: unknown[]) => Promise<Json[]>)(...args);
+			const state = shown(h.clock.millis - startedAt);
+			if (!state || args[2] !== 'Pod' || args[4] !== `${APP_LABEL_COMPONENT}=${component}`) {
+				return objects;
+			}
+			return objects.map((pod) => ({
+				...pod,
+				status: {
+					phase: state.waiting ? 'Pending' : 'Running',
+					containerStatuses: [
+						{
+							name: component,
+							ready: false,
+							started: !state.waiting,
+							restartCount: 0,
+							state: state.waiting
+								? { waiting: state.waiting }
+								: { running: { startedAt: '2026-09-17T10:06:00.000Z' } }
+						}
+					]
+				}
+			}));
+		}) as typeof h.cluster.listObjects;
+	}
+
+	const CREATING = { reason: 'ContainerCreating' };
+	const EXCEEDED = [{ type: 'Progressing', status: 'False', reason: 'ProgressDeadlineExceeded' }];
+
+	it('lets a component whose image took six minutes to pull roll out, on a 300 s deadline', async () => {
+		// Deployment 25e07f62: `worker` (no probes, the 300 s floor) sat in ContainerCreating while
+		// 3.04 GB came down, the Deployment failed at 300 s and the healthy components went with it.
+		const h = harness({ fixtureName: TWO_WEB_FIXTURE });
+		const startedAt = h.clock.millis;
+		showing(h, 'admin', (elapsed) => (elapsed < 360_000 ? { waiting: CREATING } : null));
+
+		const result = await h.deploy();
+
+		expect(result.failure).toBeUndefined();
+		expect(['succeeded', 'succeeded-with-warnings']).toContain(result.outcome);
+		expect(h.clock.millis - startedAt).toBeGreaterThanOrEqual(360_000);
+	});
+
+	it('leaves the app its whole deadline to start once the image has arrived', async () => {
+		const h = harness({ fixtureName: TWO_WEB_FIXTURE });
+		const startedAt = h.clock.millis;
+		// 360 s of pulling, then a container that runs and never becomes ready.
+		showing(h, 'admin', (elapsed) => (elapsed < 360_000 ? { waiting: CREATING } : {}));
+
+		const result = await h.deploy();
+		const elapsed = h.clock.millis - startedAt;
+
+		expect(result.failure).toMatchObject({ phase: 'rollout', code: 'rollout_timeout' });
+		expect(result.failure?.message).toContain("Component 'admin'");
+		expect(result.failure?.message).toMatch(/its 300 s deadline, after 3[56]\d s more for its image to be pulled/);
+		expect(elapsed).toBeGreaterThanOrEqual(650_000);
+		expect(elapsed).toBeLessThan(680_000);
+	});
+
+	it('extends the deadline by no more than the allowance when the image never arrives', async () => {
+		const h = harness({ fixtureName: TWO_WEB_FIXTURE });
+		const startedAt = h.clock.millis;
+		showing(h, 'admin', () => ({ waiting: CREATING }));
+
+		const result = await h.deploy();
+		const elapsed = h.clock.millis - startedAt;
+
+		expect(result.failure).toMatchObject({ phase: 'rollout', code: 'rollout_timeout' });
+		expect(result.failure?.message).toContain(
+			`after ${APP_ROLLOUT_IMAGE_PULL_S} s more for its image to be pulled`
+		);
+		expect(elapsed).toBeGreaterThanOrEqual((300 + APP_ROLLOUT_IMAGE_PULL_S) * 1_000);
+		expect(elapsed).toBeLessThan((300 + APP_ROLLOUT_IMAGE_PULL_S) * 1_000 + 30_000);
+	});
+
+	it('honours `imagePullSeconds`', async () => {
+		const h = harness({ fixtureName: TWO_WEB_FIXTURE, options: { imagePullSeconds: 60 } });
+		const startedAt = h.clock.millis;
+		showing(h, 'admin', () => ({ waiting: CREATING }));
+
+		const result = await h.deploy();
+		const elapsed = h.clock.millis - startedAt;
+
+		expect(result.failure).toMatchObject({ phase: 'rollout', code: 'rollout_timeout' });
+		expect(elapsed).toBeGreaterThanOrEqual(360_000);
+		expect(elapsed).toBeLessThan(390_000);
+	});
+
+	it('does not take the Deployment’s own ProgressDeadlineExceeded as the verdict while the allowance applies', async () => {
+		// The rendered `progressDeadlineSeconds` is the deadline without the allowance, so the
+		// Deployment controller reports the condition at 300 s while the image is still coming.
+		const h = harness({ fixtureName: TWO_WEB_FIXTURE });
+		showing(h, 'admin', (elapsed) =>
+			elapsed < 360_000 ? { waiting: CREATING, conditions: elapsed >= 300_000 ? EXCEEDED : [] } : null
+		);
+
+		const result = await h.deploy();
+
+		expect(result.failure).toBeUndefined();
+	});
+
+	it('still takes that condition as the verdict for a component that never waited for an image', async () => {
+		const h = harness({ fixtureName: TWO_WEB_FIXTURE });
+		const startedAt = h.clock.millis;
+		showing(h, 'admin', (elapsed) => ({ conditions: elapsed >= 100_000 ? EXCEEDED : [] }));
+
+		const result = await h.deploy();
+
+		expect(result.failure).toMatchObject({ phase: 'rollout', code: 'rollout_timeout' });
+		expect(h.clock.millis - startedAt).toBeLessThan(120_000);
+	});
+
+	it('keeps a component that is not waiting for an image on its own deadline', async () => {
+		const h = harness({ fixtureName: TWO_WEB_FIXTURE });
+		const startedAt = h.clock.millis;
+		showing(h, 'admin', () => ({}));
+
+		const result = await h.deploy();
+		const elapsed = h.clock.millis - startedAt;
+
+		expect(result.failure).toMatchObject({ phase: 'rollout', code: 'rollout_timeout' });
+		expect(result.failure?.message).toContain('within its 300 s deadline (FR-26 #3');
+		expect(elapsed).toBeGreaterThanOrEqual(300_000);
+		expect(elapsed).toBeLessThan(330_000);
+	});
+
+	it('fails a pull the registry refused at 180 s, and one the kubelet retries only at the allowance', async () => {
+		const refused = harness({ fixtureName: TWO_WEB_FIXTURE });
+		const refusedAt = refused.clock.millis;
+		showing(refused, 'admin', () => ({ waiting: { reason: 'ErrImagePull', message: PULL_NOT_FOUND } }));
+
+		const first = await refused.deploy();
+
+		expect(first.failure).toMatchObject({ phase: 'rollout', code: 'image_pull' });
+		expect(refused.clock.millis - refusedAt).toBeGreaterThanOrEqual(180_000);
+		expect(refused.clock.millis - refusedAt).toBeLessThan(210_000);
+
+		const retried = harness({ fixtureName: TWO_WEB_FIXTURE });
+		const retriedAt = retried.clock.millis;
+		showing(retried, 'admin', (elapsed) => ({
+			waiting:
+				elapsed < 10_000
+					? { reason: 'ErrImagePull', message: PULL_UNREACHABLE }
+					: { reason: 'ImagePullBackOff', message: 'Back-off pulling image' }
+		}));
+
+		const second = await retried.deploy();
+
+		expect(second.failure).toMatchObject({ phase: 'rollout', code: 'image_pull' });
+		expect(retried.clock.millis - retriedAt).toBeGreaterThanOrEqual(APP_ROLLOUT_IMAGE_PULL_S * 1_000);
+		expect(retried.clock.millis - retriedAt).toBeLessThan(APP_ROLLOUT_IMAGE_PULL_S * 1_000 + 30_000);
+	});
+});
+
+/* ------------------------------------------------------------------------- *
  * A Job whose pod can never start fails fast (prod `cal-e2e`, 2026-10-18)
  * ------------------------------------------------------------------------- */
 
@@ -1653,6 +1874,25 @@ describe('a Job whose pod can never start fails with the rollout’s own code (2
 		return h;
 	}
 
+	/** From `afterMs` on, the Job's pod shows `waiting` instead of what it was seeded with. */
+	function waitingAfter(h: Harness, afterMs: number, waiting: Json): void {
+		const startedAt = h.clock.millis;
+		const list = h.cluster.listObjects.bind(h.cluster);
+		h.cluster.listObjects = (async (...args: unknown[]) => {
+			const objects = await (list as (...a: unknown[]) => Promise<Json[]>)(...args);
+			if (args[2] !== 'Pod' || h.clock.millis - startedAt < afterMs) {
+				return objects;
+			}
+			return objects.map((pod) => ({
+				...pod,
+				status: {
+					phase: 'Pending',
+					containerStatuses: [{ name: 'migrate', ready: false, restartCount: 0, state: { waiting } }]
+				}
+			}));
+		}) as typeof h.cluster.listObjects;
+	}
+
 	it('ends `managed_root_forbidden` on the first poll — not after the 1800 s job timeout — and says how to fix it', async () => {
 		const h = stuckMigrate({ reason: 'CreateContainerConfigError', message: ROOT_KUBELET_MESSAGE });
 		const startedAt = h.clock.millis;
@@ -1688,8 +1928,11 @@ describe('a Job whose pod can never start fails with the rollout’s own code (2
 		expect(result.failure?.message).toContain('numeric');
 	});
 
-	it('ends `image_pull` after §5.4’s 180 s window, long before the job timeout', async () => {
-		const h = stuckMigrate({ reason: 'ImagePullBackOff', message: 'Back-off pulling image' });
+	it('ends `image_pull` after §5.4’s 180 s window for a pull the registry refused, long before the job timeout', async () => {
+		const h = stuckMigrate({
+			reason: 'ImagePullBackOff',
+			message: `Back-off pulling image "ghcr.io/acme/web:missing": ErrImagePull: ${PULL_NOT_FOUND}`
+		});
 		const startedAt = h.clock.millis;
 
 		const result = await h.deploy();
@@ -1698,6 +1941,55 @@ describe('a Job whose pod can never start fails with the rollout’s own code (2
 		const elapsed = h.clock.millis - startedAt;
 		expect(elapsed).toBeGreaterThanOrEqual(180_000);
 		expect(elapsed).toBeLessThan(300_000);
+	});
+
+	it('remembers a refusal seen as `ErrImagePull` once the kubelet shows only its back-off', async () => {
+		// Before Kubernetes 1.32 the back-off message names no cause; the deployer keeps the last one.
+		const h = stuckMigrate({ reason: 'ErrImagePull', message: PULL_NOT_FOUND });
+		const startedAt = h.clock.millis;
+		waitingAfter(h, 10_000, { reason: 'ImagePullBackOff', message: 'Back-off pulling image' });
+
+		const result = await h.deploy();
+
+		expect(result.failure).toMatchObject({ phase: 'pre-deploy-jobs', code: 'image_pull' });
+		const elapsed = h.clock.millis - startedAt;
+		expect(elapsed).toBeGreaterThanOrEqual(180_000);
+		expect(elapsed).toBeLessThan(300_000);
+	});
+
+	it('gives a pull the kubelet is still retrying the image-pull window, then ends `image_pull`', async () => {
+		const h = stuckMigrate({ reason: 'ImagePullBackOff', message: 'Back-off pulling image' });
+		const startedAt = h.clock.millis;
+
+		const result = await h.deploy();
+
+		expect(result.failure).toMatchObject({ phase: 'pre-deploy-jobs', code: 'image_pull' });
+		const elapsed = h.clock.millis - startedAt;
+		expect(elapsed).toBeGreaterThanOrEqual(APP_ROLLOUT_IMAGE_PULL_S * 1_000);
+		expect(elapsed).toBeLessThan(APP_ROLLOUT_IMAGE_PULL_S * 1_000 + 60_000);
+	});
+
+	it('does not fail a Job at 180 s for one pull error in front of a large image (stage 2026-12-13)', async () => {
+		// Deployment 4ddae1fa: the first pull of a 3.08 GB image failed with "network is unreachable",
+		// the kubelet's retry delivered it after 5.4 minutes, and the platform had already failed the
+		// Deployment at 180 s with `image_pull`.
+		const h = stuckMigrate({ reason: 'ErrImagePull', message: PULL_UNREACHABLE });
+		const startedAt = h.clock.millis;
+		waitingAfter(h, 10_000, { reason: 'ImagePullBackOff', message: 'Back-off pulling image' });
+		const readJob = h.cluster.readObject.bind(h.cluster);
+		h.cluster.readObject = (async (...args: unknown[]) => {
+			const object = await (readJob as (...a: unknown[]) => Promise<Json | null>)(...args);
+			if (!object || args[2] !== 'Job' || args[4] !== MIGRATE_JOB || h.clock.millis - startedAt < 324_000) {
+				return object;
+			}
+			return { ...object, status: { succeeded: 1, conditions: [{ type: 'Complete', status: 'True' }] } };
+		}) as typeof h.cluster.readObject;
+
+		const result = await h.deploy();
+
+		expect(result.jobs[0]).toMatchObject({ name: 'migrate', status: 'succeeded' });
+		expect(result.failure?.phase).not.toBe('pre-deploy-jobs');
+		expect(h.clock.millis - startedAt).toBeGreaterThanOrEqual(324_000);
 	});
 
 	it('names the pull failure when the Job’s own deadline is SHORTER than the 180 s window (prod 2026-10-18)', async () => {
