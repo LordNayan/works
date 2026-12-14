@@ -116,7 +116,7 @@ export class TriggerRunStatusSubscriber {
             const errorMessage = extractErrorMessage(event.payload);
             await this.history.updateEntry(record.id, {
                 status: terminalStatus,
-                finishedAt: new Date(event.createdAt) || new Date(),
+                finishedAt: toFinishedAt(event.createdAt),
                 ...(terminalStatus === GenerateStatusType.ERROR && errorMessage
                     ? { errorMessage }
                     : {}),
@@ -165,6 +165,17 @@ function extractRunId(payload: Readonly<Record<string, unknown>>): string | null
     if (!run || typeof run !== 'object') return null;
     const id = (run as { id?: unknown }).id;
     return typeof id === 'string' && id.length > 0 ? id : null;
+}
+
+/**
+ * The run's finish time from the envelope's `created_at`. The envelope guard
+ * only proves a non-empty string, and `new Date(<unparseable>)` is an Invalid
+ * Date (truthy, so an `|| new Date()` fallback never runs); writing it would
+ * throw and leave the row in `generating`. An unparseable value reads as now.
+ */
+function toFinishedAt(createdAt: string): Date {
+    const at = new Date(createdAt);
+    return Number.isNaN(at.getTime()) ? new Date() : at;
 }
 
 /**
