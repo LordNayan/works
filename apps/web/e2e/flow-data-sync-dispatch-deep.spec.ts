@@ -139,7 +139,11 @@ interface ActivityRow {
     [key: string]: unknown;
 }
 
-/** The dispatcher's accounting fold — exactly what dispatchDue() returns (minus entries). */
+/**
+ * The per-Work accounting fold: what dispatchDue() returned before Gauzy #560 (minus entries).
+ * Since #560 the tick returns claim-time counts; these outcomes come from `POST /api/works/:id/sync`,
+ * which calls the same `runDataSync` as the runner, and from its activity-log rows.
+ */
 interface DispatchSummary {
     due: number;
     dispatched: number;
