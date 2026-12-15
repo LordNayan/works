@@ -1,3 +1,4 @@
+import { deduplicateGeneratedItems, collectProcessUrlFailures } from '../utils/generation-results.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AgentPipelinePlugin } from '../agent-pipeline.plugin';
 import type {
@@ -344,7 +345,7 @@ describe('AgentPipelinePlugin', () => {
 				}
 			] as unknown as MutableItemData[];
 
-			const deduped = (plugin as any).deduplicateGeneratedItems(items, logger);
+			const deduped = deduplicateGeneratedItems(items, logger);
 			expect(deduped).toHaveLength(1);
 			expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('Deduplicated generated items'));
 		});
@@ -356,7 +357,7 @@ describe('AgentPipelinePlugin', () => {
 				{ name: 'tool b', description: 'B', category: 'Cat' }
 			] as unknown as MutableItemData[];
 
-			const deduped = (plugin as any).deduplicateGeneratedItems(items, logger);
+			const deduped = deduplicateGeneratedItems(items, logger);
 			expect(deduped).toHaveLength(1);
 		});
 
@@ -372,7 +373,7 @@ describe('AgentPipelinePlugin', () => {
 				}
 			];
 
-			const summary = (plugin as any).collectProcessUrlFailures(steps);
+			const summary = collectProcessUrlFailures(steps);
 			expect(summary.totalUrls).toBe(1);
 			expect(summary.failedUrls).toBe(1);
 			expect(summary.sampleErrors).toContain('timeout');
@@ -407,7 +408,7 @@ describe('AgentPipelinePlugin', () => {
 				}
 			];
 
-			const summary = (plugin as any).collectProcessUrlFailures(steps);
+			const summary = collectProcessUrlFailures(steps);
 			expect(summary.totalUrls).toBe(2);
 			expect(summary.failedUrls).toBe(2);
 			expect(summary.failureCauses).toEqual(['1 processing failure', '1 processed page with no items']);

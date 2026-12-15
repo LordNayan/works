@@ -66,18 +66,11 @@ import {
 	finalizeCompletedState
 } from './utils/pipeline-helpers.js';
 import { queryDataSources } from './utils/data-source-helpers.js';
+import { deduplicateGeneratedItems, collectProcessUrlFailures } from './utils/generation-results.js';
 import { createToolCallRepairFn, withToolCallingRetry } from './utils/tool-call-resilience.js';
 import { createPrepareStep } from './utils/context-compaction.js';
 import { getExecutionModelNames, resolveAiProvider, wrapReasoningFilteredModel } from './utils/model-wrapper.js';
 import { consumeStreamWithLogging } from './utils/stream-text-logging.js';
-
-interface ProcessUrlExecutionResult {
-	url: string;
-	files: string[];
-	count: number;
-	error?: string;
-	errorKind?: 'extraction' | 'empty' | 'worker' | 'aborted';
-}
 
 export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipelineStepId>, IFormSchemaProvider {
 	readonly id = 'agent-pipeline';
@@ -621,7 +614,7 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 			return `${info.label} was unavailable during generation (${t.reason}). ${info.impact}`;
 		});
 
-		const processUrlFailures = this.collectProcessUrlFailures(steps as unknown[]);
+		const processUrlFailures = collectProcessUrlFailures(steps as unknown[]);
 		if (processUrlFailures.failedUrls > 0) {
 			const samples =
 				processUrlFailures.sampleErrors.length > 0
@@ -700,7 +693,7 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 		logger: PluginLogger
 	): Promise<MutableItemData[]> {
 		const collectedAgentItems = await collectItemsFromWorkspace(workspacePath, logger);
-		const agentItems = this.deduplicateGeneratedItems(collectedAgentItems as MutableItemData[], logger);
+		const agentItems = deduplicateGeneratedItems(collectedAgentItems as MutableItemData[], logger);
 		const agentLookup = createItemLookupIndex(agentItems);
 		const uniqueDsItems = dataSourceItems.filter((item) => !isItemDuplicate(item, agentLookup));
 		const total = agentItems.length + uniqueDsItems.length;
@@ -708,123 +701,6 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 			`Collected ${total} items (${agentItems.length} from agent, ${uniqueDsItems.length} from data sources)`
 		);
 		return [...agentItems, ...uniqueDsItems];
-	}
-
-	private deduplicateGeneratedItems(items: MutableItemData[], logger: PluginLogger): MutableItemData[] {
-		const seenUrls = new Set<string>();
-		const seenNames = new Set<string>();
-		const unique: MutableItemData[] = [];
-		let dropped = 0;
-
-		for (const item of items) {
-			const urlKey = this.normalizeUrl(item.source_url);
-			const nameKey = this.normalizeName(item.name);
-
-			const isDuplicate = urlKey ? seenUrls.has(urlKey) : !!nameKey && seenNames.has(nameKey);
-			if (isDuplicate) {
-				dropped++;
-				continue;
-			}
-
-			unique.push(item);
-			if (urlKey) {
-				seenUrls.add(urlKey);
-			} else if (nameKey) {
-				seenNames.add(nameKey);
-			}
-		}
-
-		if (dropped > 0) {
-			logger.log(
-				`Deduplicated generated items: dropped ${dropped} duplicates (${items.length} -> ${unique.length})`
-			);
-		}
-
-		return unique;
-	}
-
-	private normalizeUrl(raw: unknown): string | null {
-		if (typeof raw !== 'string') return null;
-		const trimmed = raw.trim();
-		if (!trimmed) return null;
-
-		try {
-			const parsed = new URL(trimmed);
-			const pathname = parsed.pathname.replace(/\/+$/, '') || '/';
-			const host = parsed.host.toLowerCase();
-			const protocol = parsed.protocol.toLowerCase();
-			return `${protocol}//${host}${pathname}${parsed.search}`;
-		} catch {
-			return trimmed.toLowerCase().replace(/\/+$/, '');
-		}
-	}
-
-	private normalizeName(raw: unknown): string | null {
-		if (typeof raw !== 'string') return null;
-		const normalized = raw.trim().toLowerCase().replace(/\s+/g, ' ');
-		return normalized || null;
-	}
-
-	private collectProcessUrlFailures(steps: unknown[]): {
-		totalUrls: number;
-		failedUrls: number;
-		sampleErrors: string[];
-		failureCauses: string[];
-	} {
-		let totalUrls = 0;
-		let failedUrls = 0;
-		const uniqueErrors = new Set<string>();
-		const failuresByKind = new Map<string, number>();
-
-		for (const step of steps) {
-			const toolResults = (step as { toolResults?: unknown[] }).toolResults;
-			if (!Array.isArray(toolResults)) continue;
-
-			for (const toolResult of toolResults) {
-				const tr = toolResult as { toolName?: unknown; output?: unknown };
-				if (tr.toolName !== 'processUrl') continue;
-
-				if (!tr.output || typeof tr.output !== 'object') continue;
-				const result = tr.output as ProcessUrlExecutionResult;
-				totalUrls++;
-				if (typeof result.error === 'string' && result.error.trim()) {
-					failedUrls++;
-					uniqueErrors.add(result.error.trim());
-					const kind = result.errorKind ?? this.classifyProcessUrlError(result.error);
-					failuresByKind.set(kind, (failuresByKind.get(kind) ?? 0) + 1);
-				}
-			}
-		}
-
-		return {
-			totalUrls,
-			failedUrls,
-			sampleErrors: [...uniqueErrors].slice(0, 3),
-			failureCauses: [...failuresByKind.entries()].map(([kind, count]) => this.formatFailureCause(kind, count))
-		};
-	}
-
-	private classifyProcessUrlError(error: string): string {
-		const normalized = error.toLowerCase();
-		if (normalized.includes('processing failed') || normalized.includes('content extraction')) return 'extraction';
-		if (normalized.includes('no items retrieved') || normalized.includes('empty content')) return 'empty';
-		if (normalized.includes('aborted')) return 'aborted';
-		return 'worker';
-	}
-
-	private formatFailureCause(kind: string, count: number): string {
-		const plural = count === 1 ? '' : 's';
-
-		switch (kind) {
-			case 'extraction':
-				return `${count} processing failure${plural}`;
-			case 'empty':
-				return `${count} processed page${plural} with no items`;
-			case 'aborted':
-				return `${count} aborted URL${plural}`;
-			default:
-				return `${count} worker failure${plural}`;
-		}
 	}
 
 	private async runScreenshotCapture(
