@@ -12,6 +12,7 @@ export interface Profile {
     tokenEnv: string;
 }
 export interface Binding {
+    discoverable?: boolean;
     tenantId: string | null;
     knowledge?: KnowledgeGrant[];
     workId: string;
@@ -54,7 +55,7 @@ function originOnly(value: unknown): value is string {
         return (
             url.origin === value &&
             (url.protocol === 'https:' ||
-                (process.env.NODE_ENV !== 'production' &&
+                ((process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development') &&
                     url.protocol === 'http:' &&
                     ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
         );
@@ -149,6 +150,7 @@ export class SiteRegistry {
         if (!validKnowledge(knowledge)) return undefined;
         const evidenceKey = grantName(evidenceTokenEnv, /^WORK_SI_EVIDENCE_[A-Z0-9_]+$/);
         const globalKey = grantName(globalTokenEnv, /^WORK_SI_GLOBAL_[A-Z0-9_]+$/);
+        const discoverable = entry.discoverable === true;
         const scope = digest([
             work.id,
             work.userId,
@@ -162,9 +164,11 @@ export class SiteRegistry {
             evidenceKey,
             globalKey,
             knowledge,
+            ...(discoverable ? [`manifest-v1`] : []),
         ]);
         return {
             workId: work.id,
+            discoverable,
             tenantId: work.tenantId ?? null,
             knowledge,
             origin,

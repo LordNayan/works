@@ -65,10 +65,10 @@ import {
 	buildCancelledResult,
 	finalizeCompletedState
 } from './utils/pipeline-helpers.js';
-import { extractSimpleKeywords, appendToJsonlIndex } from './utils/data-source-helpers.js';
+import { queryDataSources } from './utils/data-source-helpers.js';
 import { createToolCallRepairFn, withToolCallingRetry } from './utils/tool-call-resilience.js';
 import { createPrepareStep } from './utils/context-compaction.js';
-import { wrapReasoningFilteredModel } from './utils/model-wrapper.js';
+import { getExecutionModelNames, resolveAiProvider, wrapReasoningFilteredModel } from './utils/model-wrapper.js';
 import { consumeStreamWithLogging } from './utils/stream-text-logging.js';
 
 interface ProcessUrlExecutionResult {
@@ -236,7 +236,7 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 			reportProgress(onProgress, 0, 10, 'Prepare Context');
 			this.emitLog(onLogEntry, 'step_started', 'Prepare Context', 0);
 
-			const { providerConfig, modelName } = await this.resolveAiProvider(execContext, facadeOptions);
+			const { providerConfig, modelName } = await resolveAiProvider(execContext, facadeOptions);
 			if (!providerConfig || !modelName) {
 				return this.handleError(
 					new Error(
@@ -392,72 +392,7 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 
 	// ── Private helpers ────────────────────────────────────────────────
 
-	private async resolveAiProvider(
-		execContext: NonNullable<PipelineExecutionOptions['execContext']>,
-		facadeOptions: FacadeOptions
-	): Promise<{
-		providerConfig: Awaited<ReturnType<typeof execContext.aiFacade.getProviderConfig>> | null;
-		modelName: string | null;
-	}> {
-		const providerConfig = await execContext.aiFacade.getProviderConfig(facadeOptions);
-		if (!providerConfig.baseUrl || !providerConfig.apiKey) {
-			return { providerConfig: null, modelName: null };
-		}
-		const { parentModelName } = this.getExecutionModelNames(providerConfig);
-		const modelName = parentModelName;
-		if (!modelName) {
-			return { providerConfig, modelName: null };
-		}
-		return { providerConfig, modelName };
-	}
-
-	private getExecutionModelNames(
-		providerConfig: Awaited<
-			ReturnType<NonNullable<PipelineExecutionOptions['execContext']>['aiFacade']['getProviderConfig']>
-		>
-	): { parentModelName: string | null; workerModelName: string | null } {
-		return {
-			parentModelName: providerConfig.routing.complexModel || providerConfig.defaultModel || null,
-			workerModelName: providerConfig.defaultModel || providerConfig.routing.complexModel || null
-		};
-	}
-
-	private async queryDataSources(
-		execContext: NonNullable<PipelineExecutionOptions['execContext']>,
-		work: WorkReference,
-		userId: string,
-		request: GenerationRequest,
-		existing: ExistingItems,
-		workspacePath: string,
-		logger: PluginLogger
-	): Promise<MutableItemData[]> {
-		if (!execContext.dataSourceFacade?.isConfigured()) return [];
-
-		try {
-			const keywords = extractSimpleKeywords(request.prompt, work.name);
-			const result = await execContext.dataSourceFacade.queryAll({
-				workId: work.id,
-				userId,
-				pluginConfig: request.pluginConfig,
-				filterContext: { prompt: request.prompt, subject: work.name, keywords }
-			});
-
-			for (const err of result.errors) {
-				logger.warn(`Data source ${err.sourceId} failed: ${err.error}`);
-			}
-
-			if (result.items.length === 0) return [];
-
-			const lookupIndex = createItemLookupIndex(existing.items as MutableItemData[]);
-			const newItems = (result.items as MutableItemData[]).filter((item) => !isItemDuplicate(item, lookupIndex));
-			await appendToJsonlIndex(workspacePath, newItems);
-			logger.log(`Data sources: ${result.items.length} queried, ${newItems.length} new items`);
-			return newItems;
-		} catch (error) {
-			logger.warn(`Data source query failed: ${error instanceof Error ? error.message : String(error)}`);
-			return [];
-		}
-	}
+	private readonly queryDataSources = queryDataSources;
 
 	private async runAgentGeneration(
 		providerConfig: Awaited<
@@ -477,7 +412,7 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 		processedReferences: ReferenceEntry[]
 	): Promise<{ warnings: string[]; tokenUsage: TokenUsageBreakdown }> {
 		// Two-model resolution: parent (orchestrator) and worker (extraction)
-		const { parentModelName, workerModelName } = this.getExecutionModelNames(providerConfig);
+		const { parentModelName, workerModelName } = getExecutionModelNames(providerConfig);
 
 		if (!parentModelName || !workerModelName) {
 			throw new Error('AI model configuration error: both parent and worker models required');
@@ -722,7 +657,7 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 		>,
 		tokenUsage: TokenUsageBreakdown
 	): Promise<number | undefined> {
-		const { parentModelName, workerModelName } = this.getExecutionModelNames(providerConfig);
+		const { parentModelName, workerModelName } = getExecutionModelNames(providerConfig);
 		if (!parentModelName || !workerModelName) {
 			return undefined;
 		}

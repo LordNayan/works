@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import type { WorkSiSource } from '@ever-works/contracts';
 import { digest } from './bindings';
-import { record } from './evidence';
+import { modelObject, record } from './evidence';
 import type { Completion } from './gateway';
 
 function sourceUrl(raw: unknown) {
@@ -80,7 +80,7 @@ export function reviewedDraft(
     const invalid = () => new InvalidSelection();
     let parsed;
     try {
-        parsed = record(JSON.parse(output), ['name', 'description']);
+        parsed = modelObject(output, ['name', 'description']);
     } catch {
         throw invalid();
     }

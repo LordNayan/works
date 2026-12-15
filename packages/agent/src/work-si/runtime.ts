@@ -98,6 +98,7 @@ export class WorkSiRuntime {
         return {
             revision,
             origin: binding.origin,
+            discoverable: binding.discoverable,
             model: WORK_SI_MODEL,
             profiles: binding.profiles.map(({ id, label }) => ({ id, label })),
             requestLimit: binding.limit,
@@ -126,17 +127,16 @@ export class WorkSiRuntime {
         return deployment;
     }
 
-    private async confirmSummaries(
+    private async revalidatePublication(
         binding: Binding,
-        summaries: { slug: string; text: string }[],
+        request: WorkSiActivation,
+        loadItems: () => Promise<unknown[]>,
         selected: Set<string>,
     ) {
-        const active = summaries.filter((row) => selected.has(row.slug));
-        if (!binding.knowledge?.length) return {};
-        const current = (await this.store.knowledge(binding)).filter((row) =>
-            selected.has(row.slug),
-        );
-        if (digest(active) !== digest(current)) throw stale();
+        const fresh = await this.preview(binding, await loadItems());
+        if (fresh.digest !== request.digest) throw stale();
+        await this.current(binding);
+        const active = fresh.knowledge.filter((row) => selected.has(row.slug));
         return active.length ? { knowledgeDigest: digest(active) } : {};
     }
 
@@ -170,8 +170,7 @@ export class WorkSiRuntime {
         await this.current(binding);
         const deployment = await this.readyDeployment(binding, profile, operation);
         if (!deployment) return { status: 'pending' as const };
-        await this.current(binding);
-        const knowledge = await this.confirmSummaries(binding, preview.knowledge, selected);
+        const knowledge = await this.revalidatePublication(binding, request, loadItems, selected);
         const id = randomUUID();
         await this.store.publish(binding, this.registry.signingKey!, current.revision, {
             id,
@@ -333,13 +332,33 @@ export class WorkSiRuntime {
         return reviewedDraft(release.id, request, result);
     }
 
-    async visitor(origin: string, input: unknown) {
+    private async visitorBinding(origin: string) {
         const workId = this.registry.workForOrigin(origin);
         const work = workId && (await this.load(workId));
         if (!work) throw missing();
         const binding = this.binding(work);
         if (binding.origin !== origin || !publicEnabled(work, binding)) throw missing();
-        return this.ask(binding, input, true);
+        return binding;
+    }
+
+    async manifest(origin: string) {
+        const binding = await this.visitorBinding(origin);
+        if (!binding.discoverable) throw missing();
+        const head = await this.head(binding);
+        if (!head.release) throw missing();
+        await this.checkRelease(binding, head, true);
+        const sources = head.release.sources.map((row) => ({
+            slug: row.slug,
+            title: row.title,
+            description: row.description,
+            path: '/item/' + row.slug,
+            digest: digest(row),
+        }));
+        return { work_si_release: head.release.id, origin, sources };
+    }
+
+    async visitor(origin: string, input: unknown) {
+        return this.ask(await this.visitorBinding(origin), input, true);
     }
 
     async ask(binding: Binding, input: unknown, visitor = false) {

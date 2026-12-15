@@ -38,3 +38,12 @@ it('refuses invented features, extra actions, unsafe links and non-public excerp
         ).toThrow();
     }
 });
+
+it('recognizes one JSON code block without accepting trailing prose or hidden actions', () => {
+    const extract = (value: string) => reviewedDraft('version', prepareDraft(source, []), value);
+    const wrap = (value: object) => '```json\n' + JSON.stringify(value) + '\n```';
+    expect(extract(wrap(selection)).item.name).toBe('Timer');
+    expect(() => extract('claim\n' + wrap(selection))).toThrow();
+    expect(() => extract(wrap(selection) + '\ntrailing')).toThrow();
+    expect(() => extract(wrap({ ...selection, tool: 'save' }))).toThrow();
+});

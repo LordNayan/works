@@ -78,6 +78,10 @@ function supportedDetails(answer: string, selected: WorkSiSource[]) {
     return tokens(answer).every((value) => approved.has(value));
 }
 
+function eligibleSlug(slug: unknown, seen: Set<string>): slug is string {
+    return typeof slug === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(slug) && !seen.has(slug);
+}
+
 /** Publish only reviewed, bounded text. Never copy markdown, annotations, links or metadata. */
 export function candidate(scope: string, items: unknown[]): WorkSiCandidate {
     const sources: WorkSiSource[] = [];
@@ -87,8 +91,7 @@ export function candidate(scope: string, items: unknown[]): WorkSiCandidate {
         const row = raw as Record<string, unknown>;
         if (!visible(row)) continue;
         const { slug, name, description } = row;
-        if (typeof slug !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(slug) || seen.has(slug))
-            continue;
+        if (!eligibleSlug(slug, seen)) continue;
         if (!nonempty(name) || !nonempty(description)) continue;
         if (!plainPublicText(name + ' ' + description)) continue;
         seen.add(slug);
@@ -151,6 +154,25 @@ export function visitorRequest(query: WorkSiQuestion, sources: WorkSiSource[]): 
     };
 }
 
+/** A single code block may wrap a typed response. Arbitrary surrounding prose is invalid. */
+export function modelObject(output: string, fields: string[]) {
+    const text = output.trim();
+    const fenced = /^```json\r?\n([\s\S]*)\r?\n```$/.exec(text);
+    return record(JSON.parse(fenced?.[1] ?? text), fields);
+}
+
+function answerFields(output: string, limit: number) {
+    const { answer, sources } = modelObject(output, ['answer', 'sources']);
+    if (
+        !nonempty(answer) ||
+        answer.length > 6000 ||
+        !Array.isArray(sources) ||
+        sources.length > limit
+    )
+        throw bad();
+    return { answer, sources };
+}
+
 export function groundedAnswer(
     key: string,
     release: string,
@@ -161,18 +183,10 @@ export function groundedAnswer(
         new ServiceUnavailableException('The model did not return valid directory evidence.');
     let parsed;
     try {
-        parsed = JSON.parse(output);
+        parsed = answerFields(output, evidence.length);
     } catch {
         throw invalid();
     }
-    if (
-        !parsed ||
-        !nonempty(parsed.answer) ||
-        parsed.answer.length > 6000 ||
-        !Array.isArray(parsed.sources) ||
-        parsed.sources.length > evidence.length
-    )
-        throw invalid();
     const selected = evidence.filter((row) => parsed.sources.includes(row.slug));
     if (selected.length !== parsed.sources.length) throw invalid();
     if (!supportedDetails(parsed.answer, selected)) throw invalid();

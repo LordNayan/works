@@ -44,7 +44,7 @@ function pinned(s: string) {
         return (
             url.origin === s &&
             (url.protocol === 'https:' ||
-                (process.env.NODE_ENV !== 'production' &&
+                ((process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development') &&
                     url.protocol === 'http:' &&
                     ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
         );

@@ -106,6 +106,39 @@ describe('Hosted Work SI', () => {
         await db.destroy();
     });
 
+    it('keeps discovery opt-in and invalidates earlier consent when enabled', async () => {
+        await activate();
+        await expect(runtime.manifest(origin)).rejects.toThrow();
+        const discoverable = new SiteRegistry({
+            ...env,
+            WORK_SI_PUBLIC_BINDINGS: JSON.stringify([{ ...assignment, discoverable: true }]),
+        });
+        const client = new WorkSiRuntime(
+            discoverable,
+            store,
+            new HostedModelGateway(discoverable, post),
+            async () => work,
+        );
+        await expect(client.manifest(origin)).rejects.toThrow();
+    });
+
+    it('checks the public fields and approval again after provider readiness', async () => {
+        const load = jest
+            .fn()
+            .mockResolvedValueOnce(seed)
+            .mockResolvedValueOnce([{ ...seed[0], private: true }]);
+        await expect(runtime.activate(work, 'manager', grant, load)).rejects.toThrow();
+        expect((await runtime.status(work)).release).toBeUndefined();
+        const revoked = jest
+            .fn()
+            .mockResolvedValueOnce(seed)
+            .mockRejectedValueOnce(new Error('no access'));
+        await expect(runtime.activate(work, 'manager', grant, revoked)).rejects.toThrow(
+            'no access',
+        );
+        expect((await runtime.status(work)).release).toBeUndefined();
+    });
+
     it('serves only approved public fields, stays idempotent and consumes a signed follow-up', async () => {
         const active = await activate();
         expect(await activate()).toEqual(active);

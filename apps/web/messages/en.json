@@ -8845,6 +8845,7 @@
                     "title": "Hosted Work SI",
                     "readyHint": "Review your sources and activate a model above to connect this directory.",
                     "draftTitle": "Draft an entry with Work SI",
+                    "discoverable": "Anyone can list these entries through the public directory feed while Work SI chat is enabled.",
                     "pipeline": "Generation pipeline",
                     "standard": "Standard · one attempt",
                     "agent": "Agent · one correction allowed",

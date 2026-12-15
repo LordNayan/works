@@ -142,6 +142,21 @@ export class WorkSiVisitorController {
     constructor(private readonly si: WorkSiService) {}
 
     @Public()
+    @Get('manifest')
+    @Header('Cache-Control', 'no-store')
+    @Header('Vary', 'Origin')
+    @Throttle({ long: { limit: 30, ttl: 60000 } })
+    manifest(
+        @Headers('origin') origin: string,
+        @Headers('authorization') authorization: string,
+        @Headers('cookie') cookie: string,
+    ) {
+        if (!origin || authorization || cookie)
+            throw new ForbiddenException('Use anonymous directory discovery.');
+        return this.si.manifest(origin);
+    }
+
+    @Public()
     @Post('public-evidence')
     @HttpCode(200)
     @Header('Cache-Control', 'no-store')

@@ -59,12 +59,16 @@ export class WorkSiService {
         const binding = this.runtime.binding(work);
         const items = await this.data.getItems(work, user);
         const { sources, digest } = await this.runtime.preview(binding, items);
+        const current = this.runtime.binding(await this.manager(workId, user));
+        if (current.scope !== binding.scope)
+            throw new NotFoundException('Work SI release changed.');
         return { sources, digest };
     }
 
     async activate(workId: string, user: User, input: unknown) {
         const work = await this.manager(workId, user);
         return this.runtime.activate(work, user.id, input, async () => {
+            await this.manager(workId, user);
             const items = await this.data.getItems(work, user);
             await this.manager(workId, user);
             return items;
@@ -153,6 +157,10 @@ export class WorkSiService {
 
     publicEvidence(authorization: string, input: unknown) {
         return this.runtime.publicEvidence(authorization, input);
+    }
+
+    manifest(origin: string) {
+        return this.runtime.manifest(origin);
     }
 
     visitor(origin: string, input: unknown) {

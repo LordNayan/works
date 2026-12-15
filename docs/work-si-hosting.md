@@ -39,6 +39,12 @@ The Works API owns directory access, public data selection and the current relea
 
 The request allowance applies per release across replicas. A timeout uses a reservation. The compute service must enforce its own monetary and daily limits across releases. Personal API keys, machine credentials and a tenant ID alone do not authorize a member request.
 
+### Publish an optional discovery feed
+
+Set `discoverable` to `true` on a verified Work binding and reapprove its release. Discovery is off by default. This change invalidates the previous approval. With public Work SI chat enabled, anonymous `GET /api/work-si/manifest` accepts the exact directory `Origin` header and returns `origin`, `work_si_release` and `sources`. Each source contains only `slug`, `title`, `description`, `path` and the same `digest` used by chat citations. Treat the entire list as public. Origin checks do not authenticate automated clients.
+
+Pin the API URL and directory origin in any consuming directory server. Send no cookies or authorization headers. Do not follow redirects, cache across requests or substitute an unreviewed catalog on failure. A disabled site, withdrawn approval or outdated knowledge revision makes this feed unavailable.
+
 ### Generate a reviewed item
 
 Deploy the plugin SDK and both built-in pipeline plugins with the API. Enable the selected plugin for the Work. Under **Add item**, choose **Draft an entry with Work SI** and supply an authorized public excerpt. Standard requests one quotation selection. Agent may request one correction for invalid quotations. Both run the selected plugin in its restricted mode, with no autonomous file writes, provider fallback or publication. Existing full-generation workflows keep their existing provider settings. The chat tool uses the agent mode after confirmation.

@@ -7,6 +7,10 @@ import { Button } from '@/components/ui/button';
 
 type Draft = Awaited<ReturnType<typeof draftWorkSiItem>>;
 
+function canGenerate(url: string, excerpt: string) {
+    return Boolean(url) && excerpt.trim().length >= 30;
+}
+
 export function WorkSiDraft({
     workId,
     url,
@@ -35,6 +39,7 @@ export function WorkSiDraft({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
     const [draft, setDraft] = useState<Draft>();
+    const locked = disabled || busy;
     async function generate() {
         setBusy(true);
         setDecisionError(false);
@@ -50,7 +55,7 @@ export function WorkSiDraft({
         }
     }
     async function decide(decision: 'accepted' | 'rejected') {
-        if (!draft || disabled || busy) return;
+        if (!draft || locked) return;
         setBusy(true);
         setDecisionError(false);
         try {
@@ -75,7 +80,7 @@ export function WorkSiDraft({
                     value={excerpt}
                     rows={4}
                     maxLength={6000}
-                    disabled={disabled || busy}
+                    disabled={locked}
                     className="w-full resize-y rounded-md border border-card-border bg-card p-3 dark:bg-surface-dark"
                     onChange={(event) => {
                         setExcerpt(event.target.value);
@@ -90,7 +95,7 @@ export function WorkSiDraft({
                 <span>{t('pipeline')}</span>
                 <select
                     className="min-w-0 max-w-full rounded-md border border-card-border bg-card p-2 dark:bg-surface-dark"
-                    disabled={disabled || busy}
+                    disabled={locked}
                     value={pipeline}
                     onChange={(event) =>
                         setPipeline(
@@ -106,7 +111,7 @@ export function WorkSiDraft({
             </label>
             <Button
                 type="button"
-                disabled={disabled || busy || !url || excerpt.trim().length < 30}
+                disabled={locked || !canGenerate(url, excerpt)}
                 loading={busy}
                 onClick={generate}
             >
@@ -121,17 +126,13 @@ export function WorkSiDraft({
                     <p>{draft.item.description}</p>
                     <p className="break-all text-xs text-text-muted">{draft.item.source_url}</p>
                     <div className="flex flex-wrap items-center gap-3">
-                        <Button
-                            type="button"
-                            disabled={disabled || busy}
-                            onClick={() => decide('accepted')}
-                        >
+                        <Button type="button" disabled={locked} onClick={() => decide('accepted')}>
                             {t('applyDraft')}
                         </Button>
                         <button
                             type="button"
                             className="underline"
-                            disabled={disabled || busy}
+                            disabled={locked}
                             onClick={() => decide('rejected')}
                         >
                             {t('rejectDraft')}

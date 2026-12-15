@@ -9,10 +9,11 @@ export function applicationCors(
     return (req, done) => {
         const path = req.path.toLowerCase().replace(/\/$/, '');
         const origin = req.headers.origin;
-        if (path === '/api/work-si/ask') {
+        const manifest = path === '/api/work-si/manifest';
+        if (manifest || path === '/api/work-si/ask') {
             return done(null, {
                 origin: Boolean(origin && approved(origin)),
-                methods: ['POST'],
+                methods: manifest ? ['GET'] : ['POST'],
                 allowedHeaders: ['Content-Type'],
                 credentials: false,
             });

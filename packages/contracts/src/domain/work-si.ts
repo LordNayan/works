@@ -13,6 +13,7 @@ export interface WorkSiCandidate {
 }
 
 export interface WorkSiStatus {
+	discoverable?: boolean;
 	revision: number;
 	model: typeof WORK_SI_MODEL;
 	profiles: { id: string; label: string }[];

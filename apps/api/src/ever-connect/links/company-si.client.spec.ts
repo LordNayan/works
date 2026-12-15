@@ -164,7 +164,10 @@ loopback(
             EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
             EVER_COMPANY_SI_BINDINGS: JSON.stringify([{ ...route, ...local, platform, service }]),
         });
-        const result = await client.consult({ question: 'Check catalogue' }, async () => {});
+        const result = await client.consult(
+            { question: 'Which company owns the verified catalogue?' },
+            async () => {},
+        );
         expect(result.answer).toContain('company A');
         expect(result.answer).not.toContain('company B');
         expect(result.evidence[0].recordId).toBe('item1');
@@ -183,29 +186,39 @@ feedLoopback(
                 throw new Error('Tests require loopback');
         }
         const local = { ...identity, everOrgId: 'org-a', link: 'link-a' };
+        const statuses: number[] = [];
         const feed = {
             workId: 'demo',
             itemSlug: 'clock',
             roles: ['editor'],
             tokenEnv: 'EVER_COMPANY_SI_FEED_A',
         };
-        const client = new CompanySiClient(local, {
-            ...env,
-            EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
-            EVER_COMPANY_SI_FEED_A: process.env.COMPANY_SI_TEST_FEED,
-            EVER_COMPANY_SI_BINDINGS: JSON.stringify([
-                { ...route, ...local, platform, service, feed },
-            ]),
-        });
+        const client = new CompanySiClient(
+            local,
+            {
+                ...env,
+                EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
+                EVER_COMPANY_SI_FEED_A: process.env.COMPANY_SI_TEST_FEED,
+                EVER_COMPANY_SI_BINDINGS: JSON.stringify([
+                    { ...route, ...local, platform, service, feed },
+                ]),
+            },
+            async (url, options) => {
+                const response = await fetch(url, options);
+                statuses.push(response.status);
+                return response;
+            },
+        );
         const catalog = client.catalog(async () => ({
             release: 'v1',
             text: 'Clock tracks working hours.',
         }));
         for (const withdraw of [false, true]) {
             const { action, revision, proof } = await catalog.preview(withdraw);
-            await expect(
-                catalog.apply({ action, revision, proof }, async () => {}),
-            ).resolves.toEqual({ action, revision });
+            const reply = await catalog
+                .apply({ action, revision, proof }, async () => {})
+                .catch(() => ({ action, failedWith: statuses.at(-1) }));
+            expect(reply).toEqual({ action, revision });
             await new Promise((resolve) => setTimeout(resolve, 10));
         }
     },

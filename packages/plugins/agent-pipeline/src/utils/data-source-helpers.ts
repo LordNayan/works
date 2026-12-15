@@ -1,6 +1,14 @@
 import { writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { MutableItemData } from '@ever-works/plugin';
+import { createItemLookupIndex, isItemDuplicate } from '@ever-works/plugin';
+import type {
+	MutableItemData,
+	PipelineExecutionOptions,
+	WorkReference,
+	GenerationRequest,
+	ExistingItems,
+	PluginLogger
+} from '@ever-works/plugin';
 import { extractKeywordsFromPrompt } from '@ever-works/plugin/keywords';
 
 export const extractSimpleKeywords = extractKeywordsFromPrompt;
@@ -29,4 +37,41 @@ export async function appendToJsonlIndex(workspacePath: string, items: MutableIt
 		: newLines + '\n';
 
 	await writeFile(indexPath, content, 'utf-8');
+}
+
+export async function queryDataSources(
+	execContext: NonNullable<PipelineExecutionOptions['execContext']>,
+	work: WorkReference,
+	userId: string,
+	request: GenerationRequest,
+	existing: ExistingItems,
+	workspacePath: string,
+	logger: PluginLogger
+): Promise<MutableItemData[]> {
+	if (!execContext.dataSourceFacade?.isConfigured()) return [];
+
+	try {
+		const keywords = extractSimpleKeywords(request.prompt, work.name);
+		const result = await execContext.dataSourceFacade.queryAll({
+			workId: work.id,
+			userId,
+			pluginConfig: request.pluginConfig,
+			filterContext: { prompt: request.prompt, subject: work.name, keywords }
+		});
+
+		for (const err of result.errors) {
+			logger.warn(`Data source ${err.sourceId} failed: ${err.error}`);
+		}
+
+		if (result.items.length === 0) return [];
+
+		const lookupIndex = createItemLookupIndex(existing.items as MutableItemData[]);
+		const newItems = (result.items as MutableItemData[]).filter((item) => !isItemDuplicate(item, lookupIndex));
+		await appendToJsonlIndex(workspacePath, newItems);
+		logger.log(`Data sources: ${result.items.length} queried, ${newItems.length} new items`);
+		return newItems;
+	} catch (error) {
+		logger.warn(`Data source query failed: ${error instanceof Error ? error.message : String(error)}`);
+		return [];
+	}
 }

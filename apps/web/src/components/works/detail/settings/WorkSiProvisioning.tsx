@@ -220,6 +220,7 @@ function SourceReview({
                 ))}
             </select>
             <p className="text-xs">{t('approve', { limit: status.requestLimit })}</p>
+            {status.discoverable && <p className="text-xs">{t('discoverable')}</p>}
             {preview.sources.length === 0 ? (
                 <p>{t('empty')}</p>
             ) : (

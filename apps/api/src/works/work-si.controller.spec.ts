@@ -96,6 +96,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                 tenantId: work.tenantId,
                 organizationId: work.organizationId,
                 epoch: 1,
+                discoverable: true,
                 limit: 10,
                 origin,
                 endpoint,
@@ -208,6 +209,29 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
             }),
         });
         expect(published.status).toBe(200);
+        const manifestUrl = base + '/api/work-si/manifest';
+        const manifest = await fetch(manifestUrl, { headers: { origin } });
+        expect(manifest.headers.get('access-control-allow-origin')).toBe(origin);
+        expect(manifest.headers.has('access-control-allow-credentials')).toBe(false);
+        expect(manifest.headers.get('cache-control')).toBe('no-store');
+        const discovery = await manifest.json();
+        expect(discovery).toEqual({
+            origin,
+            work_si_release: expect.any(String),
+            sources: [
+                {
+                    slug: 'clock',
+                    title: 'Clock',
+                    description: 'Tracks time',
+                    path: '/item/clock',
+                    digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+                },
+            ],
+        });
+        expect((await fetch(manifestUrl, { headers: { origin, ...member } })).status).toBe(403);
+        expect(
+            (await fetch(manifestUrl, { headers: { origin: 'https://other.example.com' } })).status,
+        ).toBe(404);
         if (
             !process.env.WORK_SI_TEST_ORIGIN ||
             process.env.WORK_SI_TEST_ACTUAL === 'true' ||
@@ -247,6 +271,8 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                     ? expect.stringMatching(/time/i)
                     : 'It tracks time.',
             canvas: { type: 'page', path: '/item/clock' },
+            work_si_release: discovery.work_si_release,
+            claims: [{ source: 'clock', path: '/item/clock', digest: discovery.sources[0].digest }],
         });
         expect(
             (
@@ -267,10 +293,11 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
             ).status,
         ).toBe(200);
         expect((await ask()).status).toBe(404);
+        expect((await fetch(manifestUrl, { headers: { origin } })).status).toBe(404);
     } finally {
         process.env = previous;
         if (app) await app.close();
         if (db.isInitialized) await db.destroy();
         gateway.close();
     }
-}, 120000);
+}, 230000);
