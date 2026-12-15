@@ -80,6 +80,12 @@ Inject separate, expiring credentials for the named link and for changing the ap
 
 In **Organization settings**, administrators can select an approved company profile or disconnect this app. A revision and policy check protects other apps' selections. Members can ask questions there using the approved records for that organization. The browser receives evidence and answer text only. If the organization changes, the panel discards the question and reply.
 
+### Share one reviewed catalog entry
+
+To let an administrator share a public item, add an optional `feed` object to that organization's binding. Set `workId` and `itemSlug` to one public listing, `roles` to the receiving roles and `tokenEnv` to a dedicated `EVER_COMPANY_SI_FEED_…` secret name. Configure the receiving service for the matching company, source `works` and kind `catalog`. Give this credential ingestion access only. Leave the field absent to disable sharing.
+
+Both a current organization administrator and management access to the matching Work are required for sharing. Review the projected title, description and audience in **Organization settings**. Confirm within five minutes. Any change to the publication, member or roles requires a new preview. The company copy expires after one hour. Revoke it separately with **Review withdrawal** before changing a binding or removing its organization link. Withdrawal works even if the original item is already gone. Sharing never enables automatic synchronization, training or access to the private repository.
+
 ## Verification
 
 Run the agent package tests under `src/work-si`, the API's `work-si.controller.spec.ts` and `company-si.client.spec.ts` and the matching web unit tests. The HTTP test uses a loopback model double by default. To exercise a separately running test gateway set `WORK_SI_TEST_ORIGIN` to a loopback origin and inject a synthetic `WORK_SI_TEST_GRANT` for `work:demo`, profile `pilot`. Use isolated data and a model double that cites `clock`. This verifies routing and authorization. A real model still needs independent quality, cost, data-rights and infrastructure acceptance tests.

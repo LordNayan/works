@@ -97,6 +97,21 @@ export class WorkSiService {
         return result;
     }
 
+    async catalogItem(
+        workId: string,
+        slug: string,
+        organizationId: string,
+        tenantId: string,
+        userId: string,
+    ) {
+        const work = this.directory(
+            (await this.access.ensureCanManageMembers(workId, userId)).work,
+        );
+        if (work.organizationId !== organizationId || work.tenantId !== tenantId)
+            throw new NotFoundException('Public item unavailable.');
+        return this.runtime.catalogItem(work, slug);
+    }
+
     publicEvidence(authorization: string, input: unknown) {
         return this.runtime.publicEvidence(authorization, input);
     }

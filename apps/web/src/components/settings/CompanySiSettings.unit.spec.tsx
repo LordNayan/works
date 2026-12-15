@@ -3,12 +3,20 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CompanySiSettings } from './CompanySiSettings';
 vi.mock('@/i18n/navigation', () => ({ Link: 'a' }));
 
-const { get, save, ask } = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), ask: vi.fn() }));
+const { get, save, ask, preview, deliver } = vi.hoisted(() => ({
+    preview: vi.fn(),
+    deliver: vi.fn(),
+    get: vi.fn(),
+    save: vi.fn(),
+    ask: vi.fn(),
+}));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/app/actions/dashboard/company-si', () => ({
     getCompanyModel: get,
     setCompanyModel: save,
     askCompanySi: ask,
+    previewCompanyCatalog: preview,
+    deliverCompanyCatalog: deliver,
 }));
 
 describe('Company SI', () => {
@@ -27,6 +35,43 @@ describe('Company SI', () => {
         rerender(<CompanySiSettings key="b" orgId="b" />);
         expect(screen.queryByText('Organization A only')).toBeNull();
         expect(screen.getByLabelText('question')).toHaveValue('');
+    });
+    it('previews a public catalog entry and sends only the signed confirmation', async () => {
+        get.mockResolvedValue({
+            revision: 2,
+            policy: 'p1',
+            profile: 'Local',
+            profiles: ['Local'],
+            catalog: true,
+        });
+        const receipt = { action: 'share', revision: 3, proof: 'signed' };
+        preview.mockResolvedValue({
+            ...receipt,
+            roles: ['editor'],
+            itemSlug: 'clock',
+            workId: 'demo',
+            text: 'Approved title',
+        });
+        render(<CompanySiSettings orgId="org" />);
+        fireEvent.click(screen.getByText('manage'));
+        fireEvent.click(await screen.findByText('reviewShare'));
+        await screen.findByText('Approved title');
+        expect(preview).toHaveBeenCalledWith('org', false);
+        expect(deliver).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByText('share'));
+        await screen.findByText('shared');
+        expect(deliver).toHaveBeenCalledWith('org', receipt);
+        expect(screen.queryByText('Approved title')).toBeNull();
+        preview.mockResolvedValue({
+            ...receipt,
+            action: 'withdraw',
+            text: null,
+            roles: ['editor'],
+        });
+        fireEvent.click(screen.getByText('reviewWithdrawal'));
+        fireEvent.click(await screen.findByText('withdraw'));
+        await screen.findByText('withdrawn');
+        expect(deliver).toHaveBeenLastCalledWith('org', { ...receipt, action: 'withdraw' });
     });
     it('requires explicit approval and includes the policy version for every update', async () => {
         const model = { revision: 1, policy: 'p1', profile: null, profiles: ['local'] };

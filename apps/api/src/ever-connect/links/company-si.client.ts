@@ -5,6 +5,7 @@ import {
     ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { CompanyCatalog, type CompanyFeed, type ReadCatalog } from './company-si-feed';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export type CompanyIdentity = {
@@ -19,6 +20,7 @@ type CompanyRoute = Omit<CompanyIdentity, 'memberId'> & {
     service: string;
     instanceTokenEnv: string;
     adminTokenEnv?: string;
+    feed?: CompanyFeed;
 };
 type Profile = { scope: string; profile: string };
 type Selection = { profiles: Profile[]; links: string[] };
@@ -245,6 +247,19 @@ export class CompanySiClient {
             throw unavailable();
         }
     }
+    catalog(load: ReadCatalog) {
+        const { feed, service } = this.route;
+        if (!feed) throw absent();
+        return new CompanyCatalog(this.identity, feed, this.env, load, async (token, body) => {
+            const result = await this.call<{ accepted: boolean }>(
+                service + '/v1/ingest/deliveries',
+                token,
+                AbortSignal.timeout(10000),
+                body,
+            );
+            if (result?.accepted !== true) throw unavailable();
+        });
+    }
     async consult(input: unknown, recheck: () => Promise<void>) {
         const text = questionText(input);
         const { platform, link, service, instanceTokenEnv } = this.route;
@@ -329,6 +344,7 @@ export class CompanySiClient {
         await recheck();
         assertPolicy(policy, link);
         return {
+            ...(this.route.feed ? { catalog: true } : {}),
             revision: policy.revision,
             policy: policy.policy,
             profiles: policy.available.profiles

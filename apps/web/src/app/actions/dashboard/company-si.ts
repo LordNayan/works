@@ -4,6 +4,7 @@ import { serverFetch, serverMutation } from '@/lib/api/server-api';
 import { getAuthFromCookie } from '@/lib/auth';
 
 interface Assignment {
+    catalog?: boolean;
     revision: number;
     policy: string;
     profile: string | null;
@@ -38,6 +39,33 @@ export async function askCompanySi(orgId: string, question: string) {
         endpoint: (await route(orgId)) + '/ask',
         method: 'POST',
         data: { question },
+        wrapInData: false,
+    });
+}
+
+interface CatalogPreview {
+    action: 'share' | 'withdraw';
+    workId: string;
+    itemSlug: string;
+    roles: string[];
+    text: string | null;
+    revision: number;
+    proof: string;
+}
+export async function previewCompanyCatalog(orgId: string, withdraw: boolean) {
+    return serverFetch<CatalogPreview>(
+        (await route(orgId)) + '/catalog/' + (withdraw ? 'withdraw' : 'share'),
+        { cache: 'no-store' },
+    );
+}
+export async function deliverCompanyCatalog(
+    orgId: string,
+    approval: Pick<CatalogPreview, 'action' | 'revision' | 'proof'>,
+) {
+    return serverMutation<{ action: 'share' | 'withdraw'; revision: number }>({
+        endpoint: (await route(orgId)) + '/catalog',
+        method: 'POST',
+        data: approval,
         wrapInData: false,
     });
 }

@@ -44,15 +44,21 @@ export type KnowledgeRow = Pick<
     | 'revision'
 >;
 
+function belongsToWork(row: KnowledgeRow, binding: Binding) {
+    return (
+        row.workId === binding.workId &&
+        (row.tenantId ?? null) === binding.tenantId &&
+        row.organizationId == null
+    );
+}
+
 /** Export only explicitly released summaries. Never inherit sibling or organization documents. */
 export function publicSummaries(binding: Binding, rows: KnowledgeRow[], now = Date.now()) {
     return (binding.knowledge ?? []).flatMap((grant) => {
         const row = rows.find((item) => item.id === grant.documentId);
         if (
             !row ||
-            row.workId !== binding.workId ||
-            (row.tenantId ?? null) !== binding.tenantId ||
-            row.organizationId != null ||
+            !belongsToWork(row, binding) ||
             row.status !== 'active' ||
             row.archivedAt ||
             row.revision !== grant.revision ||

@@ -1,5 +1,6 @@
 import { Module, type Type } from '@nestjs/common';
 import { DatabaseModule } from '@ever-works/agent/database';
+import { WorkModule } from '@ever-works/agent/services';
 import { SessionOnlyGuard } from '../../auth/guards/session-only.guard';
 import { OrganizationsModule } from '../../organizations/organizations.module';
 import { EverConnectModule } from '../ever-connect.module';
@@ -17,7 +18,12 @@ import { OrganizationLinkAdminGuard } from './organization-link-admin.guard';
  * on ({@link everConnectLinkModuleImports}).
  */
 @Module({
-    imports: [DatabaseModule, EverConnectModule, OrganizationsModule],
+    imports: [
+        DatabaseModule,
+        EverConnectModule,
+        OrganizationsModule,
+        ...(process.env.EVER_COMPANY_SI_ENABLED === 'true' ? [WorkModule] : []),
+    ],
     controllers: [
         EverConnectLinkController,
         ...(process.env.EVER_COMPANY_SI_ENABLED === 'true' ? [CompanySiController] : []),

@@ -129,14 +129,14 @@ export class SiteRegistry {
         const { origin, endpoint, profiles, limit, epoch, evidenceTokenEnv, globalTokenEnv } =
             entries[0];
         if (
-            typeof origin !== 'string' ||
+            !originOnly(origin) ||
             this.workForOrigin(origin) !== work.id ||
             !visitorEndpoint(endpoint)
         )
             return undefined;
         if (!approvedProfiles(profiles) || !positive(limit, 1000000) || !positive(epoch))
             return undefined;
-        const knowledge = entries[0].knowledge ?? [];
+        const { knowledge = [] } = entries[0];
         if (!validKnowledge(knowledge)) return undefined;
         const evidenceKey = grantName(evidenceTokenEnv, /^WORK_SI_EVIDENCE_[A-Z0-9_]+$/);
         const globalKey = grantName(globalTokenEnv, /^WORK_SI_GLOBAL_[A-Z0-9_]+$/);

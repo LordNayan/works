@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { CompanySiCatalog } from './CompanySiCatalog';
 import { getCompanyModel, setCompanyModel, askCompanySi } from '@/app/actions/dashboard/company-si';
 
 type Model = Awaited<ReturnType<typeof getCompanyModel>>;
@@ -136,6 +137,7 @@ export function CompanySiSettings({ orgId }: { orgId: string }) {
                     )}
                 </div>
             )}
+            {model?.catalog && <CompanySiCatalog key={model.revision} orgId={orgId} />}
             {saved && (
                 <p role="status" className="text-sm">
                     {t('saved')}

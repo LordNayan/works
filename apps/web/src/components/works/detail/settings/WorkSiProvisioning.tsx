@@ -14,6 +14,10 @@ import { Button } from '@/components/ui/button';
 
 type Step = 'status' | 'review' | 'publish' | 'revoke';
 
+function initialProfile(status: WorkSiStatus) {
+    return status.release?.profile ?? status.profiles[0]?.id ?? '';
+}
+
 export function WorkSiProvisioning({
     workId,
     onRefresh,
@@ -35,7 +39,7 @@ export function WorkSiProvisioning({
     async function refresh() {
         const value = await getWorkSi(workId);
         setStatus(value);
-        setProfile(value.release?.profile ?? value.profiles[0]?.id ?? '');
+        setProfile(initialProfile(value));
         setPreview(undefined);
         setSelection([]);
         setPending(false);

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { DataSource } from 'typeorm';
+import { WorkSiService } from '@ever-works/agent/services';
 import { OrganizationMember, EverConnectLink } from '@ever-works/agent/entities';
 import { CurrentUser } from '../../auth/decorators/user.decorator';
 import { SessionOnlyGuard } from '../../auth/guards/session-only.guard';
@@ -31,6 +32,7 @@ export class CompanySiController {
         private readonly db: DataSource,
         private readonly membership: OrganizationMembershipService,
         private readonly connect: EverConnectService,
+        private readonly works: WorkSiService,
     ) {}
 
     private async identity(
@@ -74,7 +76,7 @@ export class CompanySiController {
             )
                 throw unavailable();
         };
-        return { client: new CompanySiClient(identity), recheck };
+        return { client: new CompanySiClient(identity), recheck, identity };
     }
 
     @Get()
@@ -96,6 +98,43 @@ export class CompanySiController {
     ) {
         const { client, recheck } = await this.session(id, user, true);
         return client.configure(recheck, change);
+    }
+
+    private async catalog(id: string, user: AuthenticatedUser) {
+        const { client, recheck, identity } = await this.session(id, user, true);
+        const feed = client.catalog((work, slug) =>
+            this.works.catalogItem(work, slug, id, identity.tenantId, user.userId),
+        );
+        return { feed, recheck };
+    }
+
+    @Get('catalog/:action')
+    @UseGuards(OrganizationLinkAdminGuard)
+    @Header('Cache-Control', 'no-store')
+    async preview(
+        @Param('orgId') id: string,
+        @Param('action') action: string,
+        @CurrentUser() user: AuthenticatedUser,
+    ) {
+        if (!['share', 'withdraw'].includes(action)) throw unavailable();
+        const { feed, recheck } = await this.catalog(id, user);
+        const preview = await feed.preview(action === 'withdraw');
+        await recheck();
+        return preview;
+    }
+
+    @Post('catalog')
+    @HttpCode(200)
+    @UseGuards(OrganizationLinkAdminGuard)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 10, ttl: 60000 } })
+    async deliver(
+        @Param('orgId') id: string,
+        @CurrentUser() user: AuthenticatedUser,
+        @Body() input: unknown,
+    ) {
+        const { feed, recheck } = await this.catalog(id, user);
+        return feed.apply(input, recheck);
     }
 
     @Post('ask')

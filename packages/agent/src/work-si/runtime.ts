@@ -112,6 +112,20 @@ export class WorkSiRuntime {
         };
     }
 
+    private async readyDeployment(
+        binding: Binding,
+        profile: Binding['profiles'][number],
+        operation: string,
+    ) {
+        const deployment = await this.gateway.provision(profile, binding.workId, operation);
+        if (deployment.status === 'pending') return undefined;
+        if (deployment.status !== 'ready')
+            throw new ServiceUnavailableException('Model provisioning failed.');
+        const probe = await this.gateway.inspect(profile, deployment.id);
+        if (probe.status !== 'ready') throw new ConflictException('Model is not ready.');
+        return deployment;
+    }
+
     async activate(
         work: Directory,
         actor: string,
@@ -140,12 +154,8 @@ export class WorkSiRuntime {
         const sources = preview.sources.filter((source) => selected.has(source.slug));
         if (sources.length !== selected.size) throw bad();
         await this.current(binding);
-        const deployment = await this.gateway.provision(profile, binding.workId, operation);
-        if (deployment.status === 'pending') return { status: 'pending' as const };
-        if (deployment.status !== 'ready')
-            throw new ServiceUnavailableException('Model provisioning failed.');
-        const probe = await this.gateway.inspect(profile, deployment.id);
-        if (probe.status !== 'ready') throw new ConflictException('Model is not ready.');
+        const deployment = await this.readyDeployment(binding, profile, operation);
+        if (!deployment) return { status: 'pending' as const };
         await this.current(binding);
         const summaries = preview.knowledge.filter((row) => selected.has(row.slug));
         const knowledgeDigest = digest(summaries);
@@ -192,6 +202,15 @@ export class WorkSiRuntime {
         await this.current(binding, visitor);
         const current = await this.head(binding);
         if (!current.release || current.revision !== head.revision) throw missing();
+    }
+
+    async catalogItem(work: Directory, slug: string) {
+        const binding = this.binding(work);
+        const head = await this.head(binding);
+        const source = head.release?.sources.find((row) => row.slug === slug);
+        if (!head.release || !source) throw missing();
+        await this.checkRelease(binding, head, true);
+        return { release: head.release.id, text: source.title + ' — ' + source.description };
     }
 
     async publicEvidence(authorization: string, input: unknown) {
