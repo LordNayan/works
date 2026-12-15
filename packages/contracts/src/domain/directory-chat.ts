@@ -32,8 +32,7 @@ export function canConfigureDirectoryChat(kind?: string | null, templateId?: str
 
 /** Match both templates. A visitor sends a question without session credentials. */
 export function isDirectoryChatEndpoint(value: unknown): value is string {
-	if (typeof value !== 'string' || value.length > 2048 || /[\\\s?#]/.test(value)) return false;
-	if (Array.from(value).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return false;
+	if (typeof value !== 'string' || value.length > 2048 || /[\\\s?#\p{Cc}]/u.test(value)) return false;
 	if (!/^\/(?!\/).+/.test(value) && !/^https:\/\/[^/]/i.test(value)) return false;
 	if (/^https:\/\/[^/]*@/i.test(value)) return false;
 	try {

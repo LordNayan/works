@@ -24,6 +24,105 @@ import { DirectoryChatPosition } from './DirectoryChatPosition';
 type Draft = DirectoryChatEditor['config'];
 const hint = 'text-xs text-text-muted dark:text-slate-400';
 
+function customEndpoint(draft: Draft) {
+    return draft.connection === 'custom' ? draft.endpoint?.trim() : undefined;
+}
+
+function hasChanges(draft: Draft, saved: DirectoryChatEditor) {
+    const { config } = saved;
+    return (
+        draft.enabled !== config.enabled ||
+        draft.connection !== config.connection ||
+        draft.position !== config.position ||
+        customEndpoint(draft) !== config.endpoint ||
+        (draft.connection === 'work-si' && saved.needsReconnect)
+    );
+}
+
+function canPublish(draft: Draft, saved: DirectoryChatEditor) {
+    if (draft.enabled !== true) return draft.enabled === false;
+    switch (draft.connection) {
+        case 'work-si':
+            return Boolean(saved.workSiEndpoint);
+        case 'custom':
+            return isDirectoryChatEndpoint(customEndpoint(draft));
+        case 'template':
+            return saved.template === 'classic';
+    }
+}
+
+function ConnectionFields({
+    draft,
+    saved,
+    change,
+}: {
+    draft: Draft;
+    saved: DirectoryChatEditor;
+    change: (patch: Partial<Draft>) => void;
+}) {
+    const t = useTranslations('dashboard.workDetail.settings.directoryChat');
+    const id = useId();
+    const { connection } = draft;
+    const classic = saved.template === 'classic';
+    const endpoint = customEndpoint(draft);
+    const error = isDirectoryChatEndpoint(endpoint)
+        ? undefined
+        : t(endpoint ? 'invalid' : 'required');
+    return (
+        <div className="space-y-2">
+            <label htmlFor={id} className="block font-medium">
+                {t('connection')}
+            </label>
+            <select
+                className="w-full rounded-md border border-card-border bg-card px-3 py-2 text-sm dark:border-border-secondary-dark dark:bg-surface-dark"
+                id={id}
+                value={connection}
+                onChange={(event) =>
+                    change({
+                        connection: event.target.value as DirectoryChatConfig['connection'],
+                    })
+                }
+            >
+                {DIRECTORY_CHAT_CONNECTIONS.filter((key) => classic || key !== 'template').map(
+                    (key) => (
+                        <option key={key} value={key}>
+                            {t(key)}
+                        </option>
+                    ),
+                )}
+            </select>
+            {connection === 'work-si' && (
+                <div className={hint} role="status">
+                    {!saved.workSiEndpoint ? (
+                        t('unavailable')
+                    ) : (
+                        <>
+                            {saved.needsReconnect ? t('changed') : t('available')}
+                            <code className="mt-1 block break-all">{saved.workSiEndpoint}</code>
+                        </>
+                    )}
+                </div>
+            )}
+            {connection === 'template' && <p className={hint}>{t('nativeHelp')}</p>}
+            {connection === 'custom' && (
+                <Input
+                    label={t('endpoint')}
+                    value={draft.endpoint ?? ''}
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={2048}
+                    placeholder="/api/work-si/ask"
+                    onChange={(event) => change({ endpoint: event.target.value })}
+                    helperText={t('endpointHelp')}
+                    required
+                    aria-invalid={Boolean(error)}
+                    error={error}
+                />
+            )}
+        </div>
+    );
+}
+
 function ChatEditor({ workId, initial }: { workId: string; initial: DirectoryChatEditor }) {
     const t = useTranslations('dashboard.workDetail.settings.directoryChat');
     const id = useId();
@@ -32,22 +131,9 @@ function ChatEditor({ workId, initial }: { workId: string; initial: DirectoryCha
     const [saving, setSaving] = useState(false);
     const [failed, setFailed] = useState(false);
     const { enabled, connection, position } = draft;
-    const endpoint = connection === 'custom' ? draft.endpoint?.trim() : undefined;
+    const endpoint = customEndpoint(draft);
     const classic = saved.template === 'classic';
-    const managed = connection === 'work-si';
-    const invalid = connection === 'custom' && !isDirectoryChatEndpoint(endpoint);
-    const ready = managed
-        ? Boolean(saved.workSiEndpoint)
-        : connection === 'template'
-          ? classic
-          : !invalid;
-    const dirty =
-        enabled !== saved.config.enabled ||
-        connection !== saved.config.connection ||
-        position !== saved.config.position ||
-        endpoint !== saved.config.endpoint ||
-        (managed && saved.needsReconnect);
-    const canSave = dirty && enabled !== undefined && (!enabled || ready) && !saving;
+    const canSave = !saving && hasChanges(draft, saved) && canPublish(draft, saved);
 
     function change(patch: Partial<Draft>) {
         setFailed(false);
@@ -105,58 +191,7 @@ function ChatEditor({ workId, initial }: { workId: string; initial: DirectoryCha
             {enabled === false && <p className={hint}>{t('offHelp')}</p>}
             {enabled && (
                 <>
-                    <div className="space-y-2">
-                        <label htmlFor={id} className="block font-medium">
-                            {t('connection')}
-                        </label>
-                        <select
-                            className="w-full rounded-md border border-card-border bg-card px-3 py-2 text-sm dark:border-border-secondary-dark dark:bg-surface-dark"
-                            id={id}
-                            value={connection}
-                            onChange={(event) =>
-                                change({
-                                    connection: event.target
-                                        .value as DirectoryChatConfig['connection'],
-                                })
-                            }
-                        >
-                            {DIRECTORY_CHAT_CONNECTIONS.filter(
-                                (key) => classic || key !== 'template',
-                            ).map((key) => (
-                                <option key={key} value={key}>
-                                    {t(key)}
-                                </option>
-                            ))}
-                        </select>
-                        {managed && (
-                            <div className={hint} role="status">
-                                {!saved.workSiEndpoint ? (
-                                    t('unavailable')
-                                ) : (
-                                    <>
-                                        {saved.needsReconnect ? t('changed') : t('available')}
-                                        <code className="mt-1 block break-all">
-                                            {saved.workSiEndpoint}
-                                        </code>
-                                    </>
-                                )}
-                            </div>
-                        )}
-                        {connection === 'template' && <p className={hint}>{t('nativeHelp')}</p>}
-                        {connection === 'custom' && (
-                            <Input
-                                label={t('endpoint')}
-                                value={draft.endpoint ?? ''}
-                                autoComplete="off"
-                                spellCheck={false}
-                                maxLength={2048}
-                                placeholder="/api/work-si/ask"
-                                onChange={(event) => change({ endpoint: event.target.value })}
-                                helperText={t('endpointHelp')}
-                                error={endpoint && invalid ? t('invalid') : undefined}
-                            />
-                        )}
-                    </div>
+                    <ConnectionFields draft={draft} saved={saved} change={change} />
                     <DirectoryChatPosition
                         classic={classic}
                         value={position}

@@ -9,35 +9,40 @@ import { cn } from '@/lib/utils/cn';
 
 type Position = DirectoryChatConfig['position'];
 
-function Preview({ position }: { position: (typeof DIRECTORY_CHAT_POSITIONS)[number] }) {
-    const left = position === 'sidebar-left';
-    const side = left || position === 'sidebar-right';
-    const split = position === 'canvas';
-    const bubble = position === 'floating-left' || position === 'floating-right';
-    const x = left ? 27 : split ? 41 : 7;
-    const width = side ? 46 : split ? 32 : 66;
+type Placement = (typeof DIRECTORY_CHAT_POSITIONS)[number];
+
+// All illustrations share one 80 × 46 frame. Coordinates describe the content and chat regions.
+const previews = {
+    'sidebar-left': { x: 27, width: 46, chatX: 5, chatWidth: 18 },
+    'sidebar-right': { x: 7, width: 46, chatX: 57, chatWidth: 18 },
+    'floating-left': { x: 7, width: 66, chatX: 12, chatWidth: 0 },
+    'floating-right': { x: 7, width: 66, chatX: 68, chatWidth: 0 },
+    page: { x: 0, width: 0, chatX: 21, chatWidth: 38 },
+    canvas: { x: 41, width: 32, chatX: 5, chatWidth: 32 },
+} satisfies Record<Placement, { x: number; width: number; chatX: number; chatWidth: number }>;
+
+function Preview({ position }: { position: Placement }) {
+    const { x, width, chatX, chatWidth } = previews[position];
+    const side = chatWidth === 18;
     return (
         <svg aria-hidden="true" className="w-20 max-w-full" viewBox="0 0 80 46" fill="none">
             <rect x="1" y="1" width="78" height="44" rx="4" stroke="currentColor" opacity=".45" />
             <path d="M1 9H79M6 5H17" stroke="currentColor" opacity=".45" />
-            {position !== 'page' && (
+            {width > 0 && (
                 <g fill="currentColor" opacity=".2">
                     <rect x={x} y="14" width={width * 0.65} height="3" rx="1.5" />
                     <rect x={x} y="21" width={width} height="6" rx="1" />
                     <rect x={x} y="30" width={width} height="6" rx="1" />
                 </g>
             )}
-            {bubble ? (
-                <g transform={`translate(${position === 'floating-left' ? 12 : 68}, 34)`}>
+            {chatWidth === 0 ? (
+                <g transform={`translate(${chatX}, 34)`}>
                     <circle r="7" fill="currentColor" />
                     <path d="M-3 -2H3V2H0L-2 4V2H-3Z" className="fill-white dark:fill-black" />
                 </g>
             ) : (
-                <g
-                    transform={`translate(${position === 'sidebar-right' ? 57 : position === 'page' ? 21 : 5}, 13)`}
-                    fill="currentColor"
-                >
-                    <rect width={side ? 18 : split ? 32 : 38} height="28" rx="2" opacity=".16" />
+                <g transform={`translate(${chatX}, 13)`} fill="currentColor">
+                    <rect width={chatWidth} height="28" rx="2" opacity=".16" />
                     <rect x="3" y="4" width={side ? 8 : 17} height="4" rx="2" />
                     <rect
                         x={side ? 7 : 16}
@@ -47,7 +52,7 @@ function Preview({ position }: { position: (typeof DIRECTORY_CHAT_POSITIONS)[num
                         rx="2"
                         opacity=".65"
                     />
-                    <rect x="3" y="21" width={side ? 12 : split ? 26 : 32} height="3" rx="1.5" />
+                    <rect x="3" y="21" width={chatWidth - 6} height="3" rx="1.5" />
                 </g>
             )}
         </svg>

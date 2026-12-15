@@ -86,8 +86,13 @@ describe('Directory chat settings', () => {
         expect(screen.queryByRole('option', { name: 'template' })).toBeNull();
         fireEvent.change(screen.getByRole('combobox'), { target: { value: 'custom' } });
         const input = screen.getByRole('textbox');
+        expect(screen.getByText('required')).toBeInTheDocument();
+        expect(input).toHaveAttribute('aria-invalid', 'true');
         fireEvent.change(input, { target: { value: '//other?token=key' } });
         expect(screen.getByText('invalid')).toBeInTheDocument();
+        expect(save).toBeDisabled();
+        fireEvent.change(input, { target: { value: '' } });
+        expect(screen.getByText('required')).toBeInTheDocument();
         expect(save).toBeDisabled();
         fireEvent.change(input, { target: { value: ' /api/visitor ' } });
         fireEvent.click(save);

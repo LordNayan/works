@@ -44,32 +44,60 @@ function positions(template: Template): readonly DirectoryChatConfig['position']
         : DIRECTORY_CHAT_POSITIONS;
 }
 
+function storedConnection(
+    template: Template,
+    workSiEndpoint: string | undefined,
+    raw?: Record<string, unknown>,
+): DirectoryChatConfig['connection'] {
+    if (!raw && workSiEndpoint) return 'work-si';
+    const saved = DIRECTORY_CHAT_CONNECTIONS.find((value) => value === raw?.connection);
+    // A site may have changed templates since the previous save.
+    if (saved && (saved !== 'template' || template === 'classic')) return saved;
+    if (raw?.endpoint !== undefined) return 'custom';
+    return template === 'classic' ? 'template' : 'custom';
+}
+
 export function readDirectoryChat(
     template: Template,
     workSiEndpoint: string | undefined,
     raw?: Record<string, unknown>,
 ): DirectoryChatEditor {
+    const source = raw ?? {};
     const position =
-        positions(template).find((value) => value === raw?.position) ?? 'floating-right';
-    const endpoint = isDirectoryChatEndpoint(raw?.endpoint) ? raw.endpoint : undefined;
-    const saved = DIRECTORY_CHAT_CONNECTIONS.find((value) => value === raw?.connection);
-    let connection: DirectoryChatConfig['connection'] =
-        template === 'classic' ? 'template' : 'custom';
-    if (!raw && workSiEndpoint) connection = 'work-si';
-    if (raw?.endpoint !== undefined) connection = 'custom';
-    // A site may have changed templates since the previous save.
-    if (saved && (saved !== 'template' || template === 'classic')) connection = saved;
+        positions(template).find((value) => value === source.position) ?? 'floating-right';
+    const endpoint = isDirectoryChatEndpoint(source.endpoint) ? source.endpoint : undefined;
+    const connection = storedConnection(template, workSiEndpoint, raw);
     return {
         template,
         workSiEndpoint,
-        needsReconnect: raw?.connection === 'work-si' && endpoint !== workSiEndpoint,
+        needsReconnect: source.connection === 'work-si' && endpoint !== workSiEndpoint,
         config: {
-            enabled: typeof raw?.enabled === 'boolean' ? raw.enabled : undefined,
+            enabled: typeof source.enabled === 'boolean' ? source.enabled : undefined,
             position,
             connection,
             ...(connection === 'custom' && endpoint ? { endpoint } : {}),
         },
     };
+}
+
+function visitorEndpoint(
+    template: Template,
+    workSiEndpoint: string | undefined,
+    input: DirectoryChatConfig,
+) {
+    const { enabled, connection } = input;
+    if (
+        input.endpoint !== undefined &&
+        (connection !== 'custom' || !isDirectoryChatEndpoint(input.endpoint))
+    ) {
+        throw new BadRequestException('Use a public HTTPS URL or a path on this directory.');
+    }
+    const endpoint = connection === 'work-si' ? workSiEndpoint : input.endpoint;
+    const available = connection === 'template' ? template === 'classic' : Boolean(endpoint);
+    if (enabled && !available) {
+        throw new BadRequestException('Choose an available visitor chat connection for this Work.');
+    }
+    return endpoint;
 }
 
 /** Whitelist exactly the four visitor-facing fields, independent of DTO validation. */
@@ -87,16 +115,7 @@ export function resolveDirectoryChat(
         throw new BadRequestException('Unsupported directory chat configuration.');
     }
     const { enabled, connection, position } = input;
-    if (
-        input.endpoint !== undefined &&
-        (connection !== 'custom' || !isDirectoryChatEndpoint(input.endpoint))
-    ) {
-        throw new BadRequestException('Use a public HTTPS URL or a path on this directory.');
-    }
-    const endpoint = connection === 'work-si' ? workSiEndpoint : input.endpoint;
-    if (enabled && (connection === 'template' ? template !== 'classic' : !endpoint)) {
-        throw new BadRequestException('Choose an available visitor chat connection for this Work.');
-    }
+    const endpoint = visitorEndpoint(template, workSiEndpoint, input);
     return { enabled, connection, position, ...(endpoint ? { endpoint } : {}) };
 }
 

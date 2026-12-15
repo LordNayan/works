@@ -8858,6 +8858,7 @@
                     "changed": "The assigned Work SI endpoint has changed. Save to update the directory.",
                     "nativeHelp": "The Classic template needs its own AI provider key on the website server.",
                     "endpoint": "Public chat endpoint",
+                    "required": "Enter a public chat endpoint to enable chat. Never include a key or token.",
                     "endpointHelp": "Visitors send questions directly to this address. Use HTTPS or a path on this site. Never include a key or token.",
                     "invalid": "Enter a public HTTPS URL or a path starting with one slash. Omit credentials, query strings and fragments.",
                     "placement": "Chat position",

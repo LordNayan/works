@@ -72,6 +72,7 @@ describe('Directory visitor chat', () => {
         'https://u:p@site',
         '/a' + 'b'.repeat(2048),
         '/a' + String.fromCharCode(0),
+        '/a' + String.fromCharCode(0x9f),
     ])('rejects unsafe custom endpoint %j', (url) => {
         expect(isDirectoryChatEndpoint(url)).toBe(false);
         expect(() =>
