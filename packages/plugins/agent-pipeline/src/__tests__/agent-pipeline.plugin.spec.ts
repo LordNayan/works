@@ -15,6 +15,15 @@ describe('AgentPipelinePlugin', () => {
 		plugin = new AgentPipelinePlugin();
 	});
 
+	it('limits reviewed extraction to one repair and propagates transport failures', async () => {
+		const extract = vi.fn().mockResolvedValue(false);
+		await plugin.generateReviewedItem(extract);
+		expect(extract.mock.calls).toEqual([[false], [true]]);
+		extract.mockRejectedValueOnce(new Error('offline'));
+		await expect(plugin.generateReviewedItem(extract)).rejects.toThrow('offline');
+		expect(extract).toHaveBeenCalledTimes(3);
+	});
+
 	describe('plugin metadata', () => {
 		it('should have correct id', () => {
 			expect(plugin.id).toBe('agent-pipeline');

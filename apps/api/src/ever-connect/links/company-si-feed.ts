@@ -32,6 +32,26 @@ function confirmation(input: unknown): Confirmation {
     return row;
 }
 
+function checkRoles(roles: string[]) {
+    if (
+        !Array.isArray(roles) ||
+        !roles.length ||
+        roles.length > 16 ||
+        !roles.every((role) => typeof role === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(role))
+    )
+        throw unavailable();
+}
+
+function checkProof(record: CatalogRecord | null, proof: string, expected: string) {
+    if (
+        !/^[a-f0-9]{64}$/.test(proof) ||
+        !timingSafeEqual(Buffer.from(proof), Buffer.from(expected))
+    )
+        throw stale();
+    if (record && (!record.text.trim() || record.text.length > 2000))
+        throw new BadRequestException('Invalid catalog summary.');
+}
+
 /** One operator-approved item, its current public projection, and a separate source-only credential. */
 export class CompanyCatalog {
     private readonly key: string;
@@ -50,15 +70,7 @@ export class CompanyCatalog {
             !/^EVER_COMPANY_SI_FEED_[A-Z0-9_]+$/.test(grant.tokenEnv)
         )
             throw unavailable();
-        if (
-            !Array.isArray(grant.roles) ||
-            !grant.roles.length ||
-            grant.roles.length > 16 ||
-            !grant.roles.every(
-                (role) => typeof role === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(role),
-            )
-        )
-            throw unavailable();
+        checkRoles(grant.roles);
         this.key = env[grant.tokenEnv] ?? '';
         if (this.key.length < 32) throw unavailable();
         this.recordId = createHash('sha256')
@@ -117,13 +129,7 @@ export class CompanyCatalog {
         const { workId, itemSlug } = this.grant;
         const record = action === 'share' ? await this.load(workId, itemSlug) : null;
         const expected = this.tag(action, revision, record);
-        if (
-            !/^[a-f0-9]{64}$/.test(proof) ||
-            !timingSafeEqual(Buffer.from(proof), Buffer.from(expected))
-        )
-            throw stale();
-        if (record && (!record.text.trim() || record.text.length > 2000))
-            throw new BadRequestException('Invalid catalog summary.');
+        checkProof(record, proof, expected);
         await recheck();
         await this.deliver(revision, record?.text ?? null);
         try {

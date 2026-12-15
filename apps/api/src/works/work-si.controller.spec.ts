@@ -2,25 +2,27 @@ import 'reflect-metadata';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import type { ExecutionContext } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { WORK_SI_MODEL } from '@ever-works/contracts';
 import { WorkSiService, WorkSiSiteRegistry } from '@ever-works/agent/services';
-import { WorkSiRelease } from '@ever-works/agent/entities';
+import { WorkSiRelease, WorkSiProposal } from '@ever-works/agent/entities';
 import { WorkSiController, WorkSiVisitorController } from './work-si.controller';
 import { AuthService, AuthSessionGuard } from '../auth';
 import { applicationCors } from './work-si-cors';
 import { CreateWorkSiReleases1798360000000 } from '../migrations/1798360000000-CreateWorkSiReleases';
+import { CreateWorkSiProposals1798360001000 } from '../migrations/1798360001000-CreateWorkSiProposals';
 
 // Load only the serving modules. Git, AI plugins and platform auth are outside this HTTP fixture.
 jest.mock('@ever-works/agent/services', () => ({
     WorkSiService: jest.requireActual('@src/work-si/work-si.service').WorkSiService,
     WorkSiSiteRegistry: jest.requireActual('@src/work-si/bindings').SiteRegistry,
 }));
-jest.mock('@ever-works/agent/entities', () =>
-    jest.requireActual('@src/entities/work-si-release.entity'),
-);
+jest.mock('@ever-works/agent/entities', () => ({
+    ...jest.requireActual('@src/entities/work-si-release.entity'),
+    ...jest.requireActual('@src/entities/work-si-proposal.entity'),
+}));
 jest.mock('@src/database/repositories/work.repository', () => ({
     WorkRepository: class WorkRepository {},
 }));
@@ -50,7 +52,10 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         configCache: { aiChat: { enabled: true, connection: 'work-si', endpoint } },
     };
     const grant = process.env.WORK_SI_TEST_GRANT || randomBytes(32).toString('hex');
-    const gateway = createServer((request, response) => {
+    const gateway = createServer(async (request, response) => {
+        let body = '';
+        for await (const chunk of request) body += chunk;
+        const isDraft = body.includes('Timer helps');
         if (request.headers.authorization !== 'Bearer ' + grant) {
             response.writeHead(401).end();
             return;
@@ -64,7 +69,9 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                           choices: [
                               {
                                   message: {
-                                      content: '{"answer":"It tracks time.","sources":["clock"]}',
+                                      content: isDraft
+                                          ? '{"name":"Timer","description":"Timer helps people record working hours."}'
+                                          : '{"answer":"It tracks time.","sources":["clock"]}',
                                   },
                               },
                           ],
@@ -103,11 +110,10 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
     const db = new DataSource({
         type: 'better-sqlite3',
         database: ':memory:',
-        entities: [WorkSiRelease],
-        migrations: [CreateWorkSiReleases1798360000000],
+        entities: [WorkSiRelease, WorkSiProposal],
+        migrations: [CreateWorkSiReleases1798360000000, CreateWorkSiProposals1798360001000],
     });
-    let app:
-        ReturnType<import('@nestjs/testing').TestingModule['createNestApplication']> | undefined;
+    let app: ReturnType<TestingModule['createNestApplication']> | undefined;
     try {
         await db.initialize();
         await db.runMigrations();
@@ -121,6 +127,12 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                 ensureCanManageMembers: access,
             } as never,
             {
+                generateReviewedItem: async (
+                    _id: string,
+                    _user: string,
+                    _pipeline: string,
+                    tool: (repair: boolean) => Promise<boolean>,
+                ) => tool(false),
                 getItems: async () => [
                     {
                         slug: 'clock',
@@ -196,6 +208,35 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
             }),
         });
         expect(published.status).toBe(200);
+        if (
+            !process.env.WORK_SI_TEST_ORIGIN ||
+            process.env.WORK_SI_TEST_ACTUAL === 'true' ||
+            process.env.WORK_SI_TEST_DRAFT === 'true'
+        ) {
+            const source = {
+                url: 'https://timer.example.com',
+                excerpt: 'Timer helps people record working hours. It works offline.',
+            };
+            const post = (path: string, data: object) =>
+                fetch(admin + path, {
+                    method: 'POST',
+                    headers: member,
+                    body: JSON.stringify(data),
+                });
+            const response = await post('/draft', source);
+            expect(response.status).toBe(200);
+            const draft = await response.json();
+            expect(draft.item.name).toBe('Timer');
+            expect(await (await post('/draft', source)).json()).toEqual(draft);
+            const choice = {
+                operation: draft.operation,
+                receipt: draft.receipt,
+                decision: 'accepted',
+            };
+            expect((await post('/draft/review', choice)).status).toBe(200);
+            expect((await post('/draft/review', choice)).status).toBe(409);
+            expect((await post('/draft', source)).status).toBe(409);
+        }
         const result = await ask();
         expect(result.headers.get('access-control-allow-origin')).toBe(origin);
         expect(result.headers.has('access-control-allow-credentials')).toBe(false);
@@ -232,4 +273,4 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         if (db.isInitialized) await db.destroy();
         gateway.close();
     }
-}, 60000);
+}, 120000);

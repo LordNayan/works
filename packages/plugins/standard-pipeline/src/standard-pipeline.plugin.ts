@@ -296,6 +296,10 @@ export class StandardPipelinePlugin implements IPipelinePlugin<BuiltInStepId>, I
 	private stepExecutors = new Map<BuiltInStepId, IBuiltInStepExecutor>();
 	private context?: PluginContext;
 
+	generateReviewedItem(extract: (repair: boolean) => Promise<boolean>) {
+		return AiItemGenerationStep.fromApprovedSource(extract);
+	}
+
 	// IPipelinePlugin methods
 	registerStepExecutor(stepId: BuiltInStepId, executor: IBuiltInStepExecutor): void {
 		this.stepExecutors.set(stepId, executor);

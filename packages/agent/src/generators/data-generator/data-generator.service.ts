@@ -1523,6 +1523,15 @@ export class DataGeneratorService {
      * @param onProgress - Progress callback
      * @returns Pipeline execution result
      */
+    async generateReviewedItem(
+        workId: string,
+        userId: string,
+        pipeline: string,
+        extract: (repair: boolean) => Promise<boolean>,
+    ) {
+        return this.pipelineOrchestrator.generateReviewedItem(workId, userId, pipeline, extract);
+    }
+
     private async executePipeline(
         work: Work,
         user: User,

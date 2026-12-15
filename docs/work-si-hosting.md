@@ -6,7 +6,7 @@ Both integrations start disabled. They require an operator to approve the model 
 
 The Works API owns directory access, public data selection and the current release. The model service owns compute selection, model health, metering and model credentials. Works never asks a visitor to provide a model address or a Work ID.
 
-1. Run the API migrations, including `1798360000000-CreateWorkSiReleases`. Use the same database and signing key on every API replica.
+1. Run the API migrations, including `1798360000000-CreateWorkSiReleases` and `1798360001000-CreateWorkSiProposals`. Use the same database and signing key on every API replica.
 2. On the API set `WORK_SI_ENABLED=true`, a high-entropy `WORK_SI_SIGNING_KEY` of at least 32 characters and `WORK_SI_PUBLIC_BINDINGS`. Use verified origins and the actual owner, tenant and organization IDs. Set absent IDs to null. A minimal binding looks like this.
 
 ```json
@@ -38,6 +38,14 @@ The Works API owns directory access, public data selection and the current relea
 4. Revoke a release to end its use, including by members. Disabling visitor chat alone retains member access. A release holds a reviewed snapshot. Revoke it before withdrawing permission for a source, and publish a new selection after edits. Deployment retirement and cancellation of any separately rented GPU remain operator actions.
 
 The request allowance applies per release across replicas. A timeout uses a reservation. The compute service must enforce its own monetary and daily limits across releases. Personal API keys, machine credentials and a tenant ID alone do not authorize a member request.
+
+### Generate a reviewed item
+
+Deploy the plugin SDK and both built-in pipeline plugins with the API. Enable the selected plugin for the Work. Under **Add item**, choose **Draft an entry with Work SI** and supply an authorized public excerpt. Standard requests one quotation selection. Agent may request one correction for invalid quotations. Both run the selected plugin in its restricted mode, with no autonomous file writes, provider fallback or publication. Existing full-generation workflows keep their existing provider settings. The chat tool uses the agent mode after confirmation.
+
+An editor can call `POST /api/works/:workId/si/draft` with `url`, `excerpt` and `pipeline` set to `standard-pipeline` or `agent-pipeline`. An unreviewed duplicate request returns the same proposal. The proposal ledger retains signed quotation offsets and opaque identifiers. It does not retain the excerpt or training examples. Review with `POST /api/works/:workId/si/draft/review` using `operation`, `receipt` and `decision` set to `accepted` or `rejected`. Acceptance only fills the editor. Save separately. Changed membership or release invalidates the review.
+
+An unfinished or failed request blocks a duplicate on that release to avoid charging twice. Check the provider ledger before resubmitting a corrected source. Rejecting a proposal also prevents the same editor from submitting the same source text again on that release.
 
 ### Protocol and feature switches
 

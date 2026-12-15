@@ -171,3 +171,43 @@ loopback(
     },
     45000,
 );
+
+const feedLoopback = process.env.COMPANY_SI_TEST_FEED ? it : it.skip;
+feedLoopback(
+    'delivers and withdraws a reviewed catalog entry through a loopback company feed',
+    async () => {
+        const platform = process.env.COMPANY_SI_TEST_PLATFORM;
+        const service = process.env.COMPANY_SI_TEST_SERVICE;
+        for (const url of [platform, service]) {
+            if (!url || !/^http:\/\/127\.0\.0\.1:\d+$/.test(url))
+                throw new Error('Tests require loopback');
+        }
+        const local = { ...identity, everOrgId: 'org-a', link: 'link-a' };
+        const feed = {
+            workId: 'demo',
+            itemSlug: 'clock',
+            roles: ['editor'],
+            tokenEnv: 'EVER_COMPANY_SI_FEED_A',
+        };
+        const client = new CompanySiClient(local, {
+            ...env,
+            EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
+            EVER_COMPANY_SI_FEED_A: process.env.COMPANY_SI_TEST_FEED,
+            EVER_COMPANY_SI_BINDINGS: JSON.stringify([
+                { ...route, ...local, platform, service, feed },
+            ]),
+        });
+        const catalog = client.catalog(async () => ({
+            release: 'v1',
+            text: 'Clock tracks working hours.',
+        }));
+        for (const withdraw of [false, true]) {
+            const { action, revision, proof } = await catalog.preview(withdraw);
+            await expect(
+                catalog.apply({ action, revision, proof }, async () => {}),
+            ).resolves.toEqual({ action, revision });
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+    },
+    30000,
+);

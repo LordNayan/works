@@ -87,10 +87,15 @@ export function createWorkSiDraftTool(userConfirmed: UserConfirmationCheck) {
                 }>({
                     endpoint: '/works/' + workId + '/si/draft',
                     method: 'POST',
-                    data: { url, excerpt },
+                    data: { url, excerpt, pipeline: 'agent-pipeline' },
                     wrapInData: false,
                 });
-                return { reviewRequired: true, ...draft };
+                return {
+                    reviewRequired: true,
+                    item: draft.item,
+                    receipt: draft.receipt,
+                    release: draft.release,
+                };
             } catch {
                 return { error: 'Work SI could not produce a verified draft.' };
             }

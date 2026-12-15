@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import { WORK_SI_MODEL } from '@ever-works/contracts';
 import { WorkSiRelease } from '../entities/work-si-release.entity';
 import { SiteRegistry } from './bindings';
-import { candidate } from './evidence';
+import { candidate, groundedAnswer } from './evidence';
 import { HostedModelGateway } from './gateway';
 import { WorkSiRuntime } from './runtime';
 import { ReleaseStore } from './store';
@@ -271,4 +271,31 @@ describe('Hosted Work SI', () => {
         await expect(runtime.visitor(origin, query)).rejects.toThrow('unavailable');
         expect(await runtime.availableEndpoint(work)).toBeUndefined();
     });
+});
+
+it('rejects ambiguous visibility flags, private contact details and uncited numeric claims', () => {
+    for (const hidden of [
+        { private: 'true' },
+        { draft: 1 },
+        { published: 'false' },
+        { hidden: null },
+        { name: 'owner@example.com' },
+        { description: 'https://example.com/private' },
+    ]) {
+        expect(candidate('scope', [{ ...seed[0], ...hidden }]).sources).toEqual([]);
+    }
+    const rows = candidate('scope', [
+        { ...seed[0], description: 'Tracks time for 5 users.' },
+    ]).sources;
+    const answer = (value: string) =>
+        groundedAnswer(
+            'key',
+            'release',
+            rows,
+            JSON.stringify({ answer: value, sources: ['clock'] }),
+        );
+    expect(answer('Up to 5 users.').claims).toHaveLength(1);
+    expect(() => answer('The cost is $5.')).toThrow();
+    expect(() => answer('Offers 12 users.')).toThrow();
+    expect(() => answer('See https://example.test.')).toThrow();
 });

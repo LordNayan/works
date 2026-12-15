@@ -9,6 +9,8 @@ import { SiteRegistry } from './bindings';
 import { HostedModelGateway } from './gateway';
 import { WorkSiRuntime } from './runtime';
 import { ReleaseStore } from './store';
+import { prepareDraft } from './draft';
+import { selectionRequest, reviewedPipeline } from './proposals';
 
 @Injectable()
 export class WorkSiService {
@@ -19,7 +21,7 @@ export class WorkSiService {
         private readonly works: WorkRepository,
         private readonly access: WorkOwnershipService,
         private readonly data: DataGeneratorService,
-        store: ReleaseStore,
+        private readonly store: ReleaseStore,
     ) {
         this.runtime = new WorkSiRuntime(
             this.registry,
@@ -87,14 +89,51 @@ export class WorkSiService {
         return answer;
     }
 
-    async draft(workId: string, user: User, input: unknown) {
+    private async reviewScope(workId: string, user: User) {
         const work = this.directory((await this.access.ensureCanEdit(workId, user.id)).work);
         const binding = this.runtime.binding(work);
+        const key = this.registry.signingKey!;
+        const { release } = await this.store.read(binding, key);
+        if (!release) throw new NotFoundException('Work SI is unavailable.');
+        return {
+            key,
+            work,
+            binding,
+            scope: { binding: binding.scope, actor: user.id, release: release.id },
+        };
+    }
+
+    async draft(workId: string, user: User, input: unknown) {
+        const { pipeline, source } = selectionRequest(input);
+        const { key, work, binding, scope } = await this.reviewScope(workId, user);
         const items = await this.data.getItems(work, user);
-        await this.access.ensureCanEdit(workId, user.id);
-        const result = await this.runtime.draft(binding, input, items);
-        await this.access.ensureCanEdit(workId, user.id);
+        const evidence = prepareDraft(source, items);
+        const recheck = async () => {
+            const current = await this.reviewScope(workId, user);
+            if (current.scope.binding !== scope.binding || current.scope.release !== scope.release)
+                throw new NotFoundException('Work SI release changed.');
+        };
+        await recheck();
+        const result = await this.store.proposals.once(key, scope, evidence, () =>
+            reviewedPipeline(
+                pipeline,
+                (tool) => this.data.generateReviewedItem(workId, user.id, pipeline, tool),
+                async (repair) => {
+                    await recheck();
+                    return this.runtime.draft(binding, source, items, {
+                        release: scope.release,
+                        repair,
+                    });
+                },
+            ),
+        );
+        await recheck();
         return result;
+    }
+
+    async review(workId: string, user: User, input: unknown) {
+        const { key, scope } = await this.reviewScope(workId, user);
+        return this.store.proposals.decide(key, scope, input);
     }
 
     async catalogItem(

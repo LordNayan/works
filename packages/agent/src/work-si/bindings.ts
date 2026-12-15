@@ -123,20 +123,29 @@ export class SiteRegistry {
         return matches[0].workId;
     }
 
-    resolve(work: WorkScope): Binding | undefined {
+    private entryFor(
+        work: WorkScope,
+    ): (Record<string, unknown> & { origin: string; endpoint: string }) | undefined {
         const entries = this.entries.filter((entry) => matchesOwner(entry, work));
         if (entries.length !== 1) return undefined;
-        const { origin, endpoint, profiles, limit, epoch, evidenceTokenEnv, globalTokenEnv } =
-            entries[0];
+        const { origin, endpoint } = entries[0];
         if (
             !originOnly(origin) ||
             this.workForOrigin(origin) !== work.id ||
             !visitorEndpoint(endpoint)
         )
             return undefined;
+        return { ...entries[0], origin, endpoint };
+    }
+
+    resolve(work: WorkScope): Binding | undefined {
+        const entry = this.entryFor(work);
+        if (!entry) return undefined;
+        const { origin, endpoint, profiles, limit, epoch, evidenceTokenEnv, globalTokenEnv } =
+            entry;
         if (!approvedProfiles(profiles) || !positive(limit, 1000000) || !positive(epoch))
             return undefined;
-        const { knowledge = [] } = entries[0];
+        const { knowledge = [] } = entry;
         if (!validKnowledge(knowledge)) return undefined;
         const evidenceKey = grantName(evidenceTokenEnv, /^WORK_SI_EVIDENCE_[A-Z0-9_]+$/);
         const globalKey = grantName(globalTokenEnv, /^WORK_SI_GLOBAL_[A-Z0-9_]+$/);

@@ -60,7 +60,7 @@ describe('Work SI chat delegation', () => {
             endpoint: '/works/demo/si/draft',
             method: 'POST',
             wrapInData: false,
-            data,
+            data: { ...data, pipeline: 'agent-pipeline' },
         });
     });
 });

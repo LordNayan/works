@@ -10,6 +10,7 @@ import { WorkSiRelease } from '../entities/work-si-release.entity';
 import { signature, verified } from './evidence';
 import { type Binding, digest } from './bindings';
 import { publicSummaries, type KnowledgeRow } from './knowledge';
+import { ProposalStore } from './proposals';
 
 export interface Release {
     knowledgeDigest?: string;
@@ -34,7 +35,10 @@ export const stale = () =>
 
 @Injectable()
 export class ReleaseStore {
-    constructor(private readonly db: DataSource) {}
+    readonly proposals: ProposalStore;
+    constructor(private readonly db: DataSource) {
+        this.proposals = new ProposalStore(db);
+    }
 
     async knowledge(binding: Binding) {
         if (!binding.knowledge?.length) return [];

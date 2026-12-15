@@ -55,13 +55,27 @@ export function verified(key: string, value: unknown, mac: unknown) {
 
 function visible(row: Record<string, unknown>) {
     return (
-        row.draft !== true &&
-        row.private !== true &&
-        row.hidden !== true &&
-        row.published !== false &&
-        (!row.status || ['published', 'active'].includes(String(row.status))) &&
-        (!row.visibility || row.visibility === 'public')
+        ['draft', 'private', 'hidden'].every(
+            (field) => row[field] === undefined || row[field] === false,
+        ) &&
+        (row.published === undefined || row.published === true) &&
+        (row.status === undefined || row.status === 'published' || row.status === 'active') &&
+        (row.visibility === undefined || row.visibility === 'public')
     );
+}
+
+function plainPublicText(text: string) {
+    return !/[\u0000-\u0008\u000b\u000c\u000e-\u001f<>]|https?:\/\/|[\w.+-]+@[\w.-]+|bearer\s|-----BEGIN /i.test(
+        text,
+    );
+}
+
+function supportedDetails(answer: string, selected: WorkSiSource[]) {
+    if (!plainPublicText(answer)) return false;
+    const tokens = (value: string) =>
+        value.normalize('NFKC').match(/(?:[$€£¥]\s*)?\p{N}+(?:[.,]\p{N}+)*(?:\s*%)?/gu) ?? [];
+    const approved = new Set(selected.flatMap((row) => tokens(row.title + ' ' + row.description)));
+    return tokens(answer).every((value) => approved.has(value));
 }
 
 /** Publish only reviewed, bounded text. Never copy markdown, annotations, links or metadata. */
@@ -76,6 +90,7 @@ export function candidate(scope: string, items: unknown[]): WorkSiCandidate {
         if (typeof slug !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(slug) || seen.has(slug))
             continue;
         if (!nonempty(name) || !nonempty(description)) continue;
+        if (!plainPublicText(name + ' ' + description)) continue;
         seen.add(slug);
         sources.push({
             slug,
@@ -160,6 +175,7 @@ export function groundedAnswer(
         throw invalid();
     const selected = evidence.filter((row) => parsed.sources.includes(row.slug));
     if (selected.length !== parsed.sources.length) throw invalid();
+    if (!supportedDetails(parsed.answer, selected)) throw invalid();
     if (!selected.length)
         return {
             answer: 'The published directory does not have enough evidence to answer this question.',

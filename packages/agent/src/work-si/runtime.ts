@@ -126,6 +126,20 @@ export class WorkSiRuntime {
         return deployment;
     }
 
+    private async confirmSummaries(
+        binding: Binding,
+        summaries: { slug: string; text: string }[],
+        selected: Set<string>,
+    ) {
+        const active = summaries.filter((row) => selected.has(row.slug));
+        if (!binding.knowledge?.length) return {};
+        const current = (await this.store.knowledge(binding)).filter((row) =>
+            selected.has(row.slug),
+        );
+        if (digest(active) !== digest(current)) throw stale();
+        return active.length ? { knowledgeDigest: digest(active) } : {};
+    }
+
     async activate(
         work: Directory,
         actor: string,
@@ -157,15 +171,7 @@ export class WorkSiRuntime {
         const deployment = await this.readyDeployment(binding, profile, operation);
         if (!deployment) return { status: 'pending' as const };
         await this.current(binding);
-        const summaries = preview.knowledge.filter((row) => selected.has(row.slug));
-        const knowledgeDigest = digest(summaries);
-        if (
-            binding.knowledge?.length &&
-            digest(
-                (await this.store.knowledge(binding)).filter((row) => selected.has(row.slug)),
-            ) !== knowledgeDigest
-        )
-            throw stale();
+        const knowledge = await this.confirmSummaries(binding, preview.knowledge, selected);
         const id = randomUUID();
         await this.store.publish(binding, this.registry.signingKey!, current.revision, {
             id,
@@ -173,7 +179,7 @@ export class WorkSiRuntime {
             profile: profile.id,
             operation,
             sources,
-            ...(summaries.length ? { knowledgeDigest } : {}),
+            ...knowledge,
             approvedBy: actor,
             deployment: deployment.id,
             activatedAt: new Date().toISOString(),
@@ -296,22 +302,32 @@ export class WorkSiRuntime {
         };
     }
 
-    async draft(binding: Binding, input: unknown, items: unknown[]) {
+    async draft(
+        binding: Binding,
+        input: unknown,
+        items: unknown[],
+        options?: { release: string; repair: boolean },
+    ) {
         const head = await this.head(binding);
         const release = head.release;
         const profile = binding.profiles.find((row) => row.id === release?.profile);
         if (!release || !profile) throw missing();
+        if (options && options.release !== release.id) throw stale();
         const request = prepareDraft(input, items);
         const examples = retrieve(this.registry.signingKey!, release.id, release.sources, {
             question: request.excerpt,
         });
         await this.current(binding);
         await this.store.reserve(binding, head.revision);
+        const completion = draftRequest(request, examples);
+        if (options?.repair)
+            completion.system +=
+                ' The previous selection was invalid. Return exactly two fields with contiguous, case-sensitive quotations and no extra formatting.';
         const result = await this.gateway.complete(
             profile,
             release.deployment,
             randomUUID(),
-            draftRequest(request, examples),
+            completion,
         );
         await this.checkRelease(binding, head, false);
         return reviewedDraft(release.id, request, result);

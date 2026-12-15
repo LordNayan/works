@@ -102,15 +102,7 @@ export function WorkSiProvisioning({
                     <p className="break-all text-xs text-text-muted dark:text-slate-400">
                         {status.origin}
                     </p>
-                    {status.release && (
-                        <p className="flex items-start gap-2 text-xs">
-                            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                            {t('active', {
-                                count: status.release.sourceCount,
-                                remaining: status.release.remaining,
-                            })}
-                        </p>
-                    )}
+                    <ReleaseSummary release={status.release} />
                     <div className="flex flex-wrap gap-3">
                         <Button
                             type="button"
@@ -173,6 +165,17 @@ export function WorkSiProvisioning({
                 </div>
             )}
         </fieldset>
+    );
+}
+
+function ReleaseSummary({ release }: { release: WorkSiStatus['release'] }) {
+    const t = useTranslations('dashboard.workDetail.settings.workSi');
+    if (!release) return null;
+    return (
+        <p className="flex items-start gap-2 text-xs">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            {t('active', { count: release.sourceCount, remaining: release.remaining })}
+        </p>
     );
 }
 

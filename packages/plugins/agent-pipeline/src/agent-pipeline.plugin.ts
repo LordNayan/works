@@ -1,3 +1,4 @@
+import { runReviewedSourceWorker } from './worker/url-worker.js';
 import { streamText, stepCountIs, ToolSet } from 'ai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type {
@@ -180,6 +181,10 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 
 	getStepDefinitions(): readonly PipelineStepDefinition<AgentPipelineStepId>[] {
 		return STEP_DEFINITIONS;
+	}
+
+	async generateReviewedItem(extract: (repair: boolean) => Promise<boolean>) {
+		await runReviewedSourceWorker(extract);
 	}
 
 	async execute(

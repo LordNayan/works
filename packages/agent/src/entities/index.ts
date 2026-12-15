@@ -3,6 +3,7 @@ export * from './work.entity';
 export * from './work-advanced-prompts.entity';
 export * from './work-custom-domain.entity';
 export * from './work-si-release.entity';
+export * from './work-si-proposal.entity';
 export * from './work-deployment.entity';
 export * from './work-member.entity';
 export * from './work-invitation.entity';

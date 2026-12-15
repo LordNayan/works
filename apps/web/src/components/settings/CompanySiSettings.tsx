@@ -143,12 +143,18 @@ export function CompanySiSettings({ orgId }: { orgId: string }) {
                     {t('saved')}
                 </p>
             )}
-            {error && (
-                <p role="alert" className="text-sm">
-                    {t(error === 'consult' ? 'askError' : 'managementError')}
-                </p>
-            )}
+            <CompanyError error={error} />
         </fieldset>
+    );
+}
+
+function CompanyError({ error }: { error?: Action }) {
+    const t = useTranslations('organizations.settings.companySi');
+    if (!error) return null;
+    return (
+        <p role="alert" className="text-sm">
+            {t(error === 'consult' ? 'askError' : 'managementError')}
+        </p>
     );
 }
 

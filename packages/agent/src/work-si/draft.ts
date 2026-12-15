@@ -66,13 +66,18 @@ export function draftRequest({ source, excerpt }: Evidence, examples: WorkSiSour
         maxTokens: 1024,
     };
 }
+export class InvalidSelection extends ServiceUnavailableException {
+    constructor() {
+        super('The model failed to select supported directory fields.');
+    }
+}
+
 export function reviewedDraft(
     release: string,
     { source, excerpt, names }: Evidence,
     output: string,
 ) {
-    const invalid = () =>
-        new ServiceUnavailableException('The model failed to select supported directory fields.');
+    const invalid = () => new InvalidSelection();
     let parsed;
     try {
         parsed = record(JSON.parse(output), ['name', 'description']);

@@ -36,15 +36,35 @@ export async function revokeWorkSi(workId: string, revision: number) {
     });
 }
 
-export async function draftWorkSiItem(workId: string, url: string, excerpt: string) {
+export async function draftWorkSiItem(
+    workId: string,
+    url: string,
+    excerpt: string,
+    pipeline: 'standard-pipeline' | 'agent-pipeline' = 'standard-pipeline',
+) {
     return serverMutation<{
         item: { name: string; description: string; source_url: string };
+        operation: string;
         receipt: string;
         release: string;
     }>({
         endpoint: (await path(workId)) + '/draft',
         method: 'POST',
         wrapInData: false,
-        data: { url, excerpt },
+        data: { url, excerpt, pipeline },
+    });
+}
+
+export async function reviewWorkSiItem(
+    workId: string,
+    operation: string,
+    receipt: string,
+    decision: 'accepted' | 'rejected',
+) {
+    return serverMutation<{ decision: 'accepted' | 'rejected' }>({
+        endpoint: (await path(workId)) + '/draft/review',
+        method: 'POST',
+        wrapInData: false,
+        data: { operation, receipt, decision },
     });
 }

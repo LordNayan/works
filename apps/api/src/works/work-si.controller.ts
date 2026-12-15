@@ -99,6 +99,19 @@ export class WorkSiController {
         return this.si.draft(id, await this.person(actor, req), input);
     }
 
+    @Post('draft/review')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 20, ttl: 60000 } })
+    async review(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.review(id, await this.person(actor, req), input);
+    }
+
     @Post('revoke')
     @HttpCode(200)
     async revoke(

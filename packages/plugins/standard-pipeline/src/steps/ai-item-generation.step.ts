@@ -86,6 +86,11 @@ function sanitizePromptVariable(value: string, maxLength: number): string {
  * This step runs before web search to seed the work with AI-curated items.
  */
 export class AiItemGenerationStep extends BasePipelineStep {
+	/** Approved source mode deliberately skips topic expansion and web discovery. */
+	static async fromApprovedSource(extract: (repair: boolean) => Promise<boolean>): Promise<void> {
+		await extract(false);
+	}
+
 	readonly name = 'AI Item Generation';
 	readonly stepId = 'ai-first-items-generation' as const;
 
