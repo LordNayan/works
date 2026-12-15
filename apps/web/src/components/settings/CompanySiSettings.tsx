@@ -3,20 +3,18 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { CompanyConsultation } from '../ai/conversations/CompanyConsultation';
 import { CompanySiCatalog } from './CompanySiCatalog';
-import { getCompanyModel, setCompanyModel, askCompanySi } from '@/app/actions/dashboard/company-si';
+import { getCompanyModel, setCompanyModel } from '@/app/actions/dashboard/company-si';
 
 type Model = Awaited<ReturnType<typeof getCompanyModel>>;
-type Reply = Awaited<ReturnType<typeof askCompanySi>>;
-type Action = 'read' | 'configure' | 'consult';
+type Action = 'read' | 'configure';
 
 export function CompanySiSettings({ orgId }: { orgId: string }) {
     const t = useTranslations('organizations.settings.companySi');
     const id = useId();
     const [model, setModel] = useState<Model>();
     const [selected, setSelected] = useState('');
-    const [question, setQuestion] = useState('');
-    const [reply, setReply] = useState<Reply>();
     const [busy, setBusy] = useState<Action>();
     const [error, setError] = useState<Action>();
     const [saved, setSaved] = useState(false);
@@ -25,12 +23,7 @@ export function CompanySiSettings({ orgId }: { orgId: string }) {
         setError(undefined);
         setSaved(false);
         setBusy(action);
-        setReply(undefined);
         try {
-            if (action === 'consult') {
-                setReply(await askCompanySi(orgId, question));
-                return;
-            }
             if (action === 'configure' && (!model || !confirmed)) return;
             const update =
                 action === 'configure' && model
@@ -57,32 +50,9 @@ export function CompanySiSettings({ orgId }: { orgId: string }) {
         >
             <div className="space-y-1">
                 <h3 className="font-semibold">{t('title')}</h3>
-                <p className="text-sm text-text-muted dark:text-text-muted-dark">
-                    {t('description')}
-                </p>
             </div>
-            <label className="block space-y-2 text-sm font-medium">
-                <span>{t('question')}</span>
-                <textarea
-                    rows={3}
-                    className="w-full resize-y rounded-md border border-card-border bg-card p-3 font-normal dark:bg-surface-dark"
-                    maxLength={1000}
-                    value={question}
-                    onChange={(event) => {
-                        setQuestion(event.target.value);
-                        setReply(undefined);
-                    }}
-                />
-            </label>
+            <CompanyConsultation key={orgId + ':' + (model?.revision ?? 'initial')} orgId={orgId} />
             <div className="flex flex-wrap items-center gap-4">
-                <Button
-                    type="button"
-                    disabled={!question.trim()}
-                    loading={busy === 'consult'}
-                    onClick={() => run('consult')}
-                >
-                    {t('ask')}
-                </Button>
                 <button
                     type="button"
                     className="text-sm underline underline-offset-4"
@@ -91,7 +61,6 @@ export function CompanySiSettings({ orgId }: { orgId: string }) {
                     {t(model ? 'refresh' : 'manage')}
                 </button>
             </div>
-            {reply && <CompanyAnswer reply={reply} />}
             {model && (
                 <div className="space-y-3 text-sm">
                     <label htmlFor={id} className="block font-medium">
@@ -153,29 +122,7 @@ function CompanyError({ error }: { error?: Action }) {
     if (!error) return null;
     return (
         <p role="alert" className="text-sm">
-            {t(error === 'consult' ? 'askError' : 'managementError')}
+            {t('managementError')}
         </p>
-    );
-}
-
-function CompanyAnswer({ reply }: { reply: Reply }) {
-    const t = useTranslations('organizations.settings.companySi');
-    return (
-        <div
-            role="status"
-            className="space-y-2 break-words border-l-2 border-card-border pl-4 text-sm"
-        >
-            <p className="whitespace-pre-wrap">{reply.answer || t('noEvidence')}</p>
-            {reply.evidence.length > 0 && (
-                <ul aria-label={t('sources')} className="space-y-1 text-xs">
-                    {reply.evidence.map((row, index) => (
-                        <li key={index}>
-                            {row.source} · {row.recordId} ·{' '}
-                            {new Date(row.observedAt * 1000).toLocaleDateString()}
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </div>
     );
 }

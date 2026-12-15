@@ -96,6 +96,30 @@ export class WorkSiController {
         return this.si.activate(id, await this.person(actor, req), input);
     }
 
+    @Get('consultation')
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 24, ttl: 60000 } })
+    async consultation(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+    ) {
+        return this.si.consultation(id, await this.person(actor, req));
+    }
+
+    @Post('consultation')
+    @Header('Cache-Control', 'no-store')
+    @HttpCode(200)
+    @Throttle({ long: { limit: 12, ttl: 60000 } })
+    async memberQuestion(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.memberQuestion(id, await this.person(actor, req), input);
+    }
+
     @Post('global-ask')
     @HttpCode(200)
     @Header('Cache-Control', 'no-store')

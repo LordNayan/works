@@ -132,19 +132,38 @@ async function checkTraining(
     if (directory) await waitForBroker(directory, 'done');
 }
 
-it('migrates, publishes, serves and revokes across the anonymous and authenticated HTTP boundaries', async () => {
-    const origin = 'https://directory.example.com';
-    const endpoint = 'https://api.example.com/api/work-si/ask';
-    const work = {
-        id: 'demo',
-        userId: 'owner',
+async function checkMember(admin: string, headers: Record<string, string>, origin: string) {
+    const url = admin + '/consultation';
+    const view = await (await fetch(url, { headers })).json();
+    expect(view).toEqual({
+        releaseId: expect.any(String),
         organizationId: 'org-a',
-        tenantId: 'tenant',
-        kind: 'directory',
-        websiteTemplateId: 'classic',
-        configCache: { aiChat: { enabled: true, connection: 'work-si', endpoint } },
-    };
-    const grant = process.env.WORK_SI_TEST_GRANT || randomBytes(32).toString('hex');
+        origin,
+        global: true,
+    });
+    const ask = (patch: object) =>
+        fetch(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+                question: 'What is Clock?',
+                target: 'work',
+                releaseId: view.releaseId,
+                ...patch,
+            }),
+        });
+    expect((await ask({ target: 'company' })).status).toBe(400);
+    expect((await ask({ releaseId: 'stale' })).status).toBe(400);
+    expect((await ask({ history: ['PRIVATE_NOTE'] })).status).toBe(400);
+    const response = await ask({});
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+        work_si_release: view.releaseId,
+        claims: [{ source: 'clock' }],
+    });
+}
+
+async function startGateway(grant: string) {
     const gateway = createServer(async (request, response) => {
         let body = '';
         for await (const chunk of request) body += chunk;
@@ -178,6 +197,23 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         process.env.WORK_SI_TEST_ORIGIN ??
         'http://127.0.0.1:' + (gateway.address() as AddressInfo).port;
     if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url)) throw new Error('Tests require loopback');
+    return { gateway, url };
+}
+
+it('migrates, publishes, serves and revokes across the anonymous and authenticated HTTP boundaries', async () => {
+    const origin = 'https://directory.example.com';
+    const endpoint = 'https://api.example.com/api/work-si/ask';
+    const work = {
+        id: 'demo',
+        userId: 'owner',
+        organizationId: 'org-a',
+        tenantId: 'tenant',
+        kind: 'directory',
+        websiteTemplateId: 'classic',
+        configCache: { aiChat: { enabled: true, connection: 'work-si', endpoint } },
+    };
+    const grant = process.env.WORK_SI_TEST_GRANT || randomBytes(32).toString('hex');
+    const { gateway, url } = await startGateway(grant);
     const trainingToken = randomBytes(32).toString('hex');
     const sourceRef = createHash('sha256')
         .update(JSON.stringify({ slug: 'clock', title: 'Clock', description: 'Tracks time' }))
@@ -186,6 +222,8 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         WORK_SI_TRAINING_ENABLED: 'true',
         WORK_SI_TRAINING_TOKEN_DEMO: trainingToken,
         WORK_SI_ENABLED: 'true',
+        WORK_SI_EVIDENCE_DEMO: process.env.WORK_SI_TEST_EVIDENCE ?? randomBytes(32).toString('hex'),
+        WORK_SI_GLOBAL_DEMO: process.env.WORK_SI_TEST_GLOBAL ?? randomBytes(32).toString('hex'),
         WORK_SI_SIGNING_KEY: randomBytes(32).toString('hex'),
         WORK_SI_TOKEN_PILOT: grant,
         WORK_SI_PUBLIC_BINDINGS: JSON.stringify([
@@ -196,6 +234,8 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                 organizationId: work.organizationId,
                 epoch: 1,
                 discoverable: true,
+                evidenceTokenEnv: 'WORK_SI_EVIDENCE_DEMO',
+                globalTokenEnv: 'WORK_SI_GLOBAL_DEMO',
                 training: {
                     tokenEnv: 'WORK_SI_TRAINING_TOKEN_DEMO',
                     policyEpoch: 1,
@@ -325,6 +365,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         });
         expect(published.status).toBe(200);
         await checkTraining(base, admin, member, trainingToken, sourceRef);
+        await checkMember(admin, member, origin);
         const manifestUrl = base + '/api/work-si/manifest';
         const manifest = await fetch(manifestUrl, { headers: { origin } });
         expect(manifest.headers.get('access-control-allow-origin')).toBe(origin);
@@ -410,6 +451,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         ).toBe(200);
         expect((await ask()).status).toBe(404);
         expect((await fetch(manifestUrl, { headers: { origin } })).status).toBe(404);
+        expect((await fetch(admin + '/consultation', { headers: member })).status).toBe(404);
     } finally {
         process.env = previous;
         if (app) await app.close();

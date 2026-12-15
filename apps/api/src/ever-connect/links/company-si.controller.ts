@@ -137,6 +137,28 @@ export class CompanySiController {
         return feed.apply(input, recheck);
     }
 
+    @Get('consultation')
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 20, ttl: 60000 } })
+    async consultation(@Param('orgId') id: string, @CurrentUser() user: AuthenticatedUser) {
+        const { recheck } = await this.session(id, user);
+        await recheck();
+        return { available: true };
+    }
+
+    @Post('check-reply')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 24, ttl: 60000 } })
+    async checkReply(
+        @Param('orgId') id: string,
+        @CurrentUser() user: AuthenticatedUser,
+        @Body() input: unknown,
+    ) {
+        const { client, recheck } = await this.session(id, user);
+        return client.validateReply(input, recheck);
+    }
+
     @Post('ask')
     @HttpCode(200)
     @Header('Cache-Control', 'no-store')

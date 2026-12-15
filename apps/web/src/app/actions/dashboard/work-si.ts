@@ -3,6 +3,7 @@
 import { serverFetch, serverMutation } from '@/lib/api/server-api';
 import { getAuthFromCookie } from '@/lib/auth';
 import type {
+    WorkSiAnswer,
     WorkSiTrainingView,
     WorkSiTrainingDecision,
     WorkSiActivation,
@@ -87,5 +88,39 @@ export async function decideWorkSiTraining(workId: string, data: WorkSiTrainingD
         method: 'PUT',
         wrapInData: false,
         data,
+    });
+}
+
+interface MemberView {
+    releaseId: string;
+    organizationId: string | null;
+    origin: string;
+    global: boolean;
+}
+
+export async function getWorkConsultation(workId: string) {
+    try {
+        const view = await serverFetch<MemberView>((await path(workId)) + '/consultation', {
+            cache: 'no-store',
+        });
+        return { ...view, global: view.global && process.env.WORK_SI_GLOBAL_ENABLED === 'true' };
+    } catch {
+        return null;
+    }
+}
+
+export async function askWorkConsultation(
+    workId: string,
+    releaseId: string,
+    target: 'work' | 'global',
+    question: string,
+) {
+    if (target === 'global' && process.env.WORK_SI_GLOBAL_ENABLED !== 'true')
+        throw new Error('Delegation is disabled');
+    return serverMutation<Pick<WorkSiAnswer, 'answer' | 'claims' | 'work_si_release'>>({
+        endpoint: (await path(workId)) + '/consultation',
+        method: 'POST',
+        wrapInData: false,
+        data: { target, releaseId, question },
     });
 }

@@ -10,6 +10,7 @@ import { HostedModelGateway } from './gateway';
 import { WorkSiRuntime } from './runtime';
 import { ReleaseStore } from './store';
 import { Training } from './training';
+import { record, bad, question } from './evidence';
 import { prepareDraft } from './draft';
 import { selectionRequest, reviewedPipeline } from './proposals';
 
@@ -111,6 +112,59 @@ export class WorkSiService {
 
     async revoke(workId: string, user: User, input: unknown) {
         return this.runtime.revoke(await this.manager(workId, user), input);
+    }
+
+    private async memberRelease(workId: string, user: User) {
+        const work = this.directory((await this.access.ensureCanView(workId, user.id)).work);
+        const binding = this.runtime.binding(work);
+        const { release } = await this.runtime.status(work);
+        if (!release) throw new NotFoundException('Work SI is unavailable.');
+        const global = Boolean(
+            release.public && binding.globalTokenEnv && binding.evidenceTokenEnv,
+        );
+        return {
+            binding,
+            view: {
+                releaseId: release.id,
+                organizationId: work.organizationId ?? null,
+                origin: binding.origin,
+                global,
+            },
+        };
+    }
+
+    async consultation(workId: string, user: User) {
+        const { view } = await this.memberRelease(workId, user);
+        await this.access.ensureCanView(workId, user.id);
+        return view;
+    }
+
+    async memberQuestion(workId: string, user: User, input: unknown) {
+        const fields = record(input, ['target', 'question', 'releaseId']);
+        const query = question({ question: fields.question });
+        if (
+            (fields.target !== 'work' && fields.target !== 'global') ||
+            query.question.length > 1000
+        )
+            throw bad();
+        const { binding, view } = await this.memberRelease(workId, user);
+        if (fields.releaseId !== view.releaseId || (fields.target === 'global' && !view.global))
+            throw bad();
+        const reply =
+            fields.target === 'global'
+                ? await this.runtime.consult(binding, { question: query.question }, view.releaseId)
+                : await this.runtime.ask(
+                      binding,
+                      { question: query.question },
+                      false,
+                      view.releaseId,
+                  );
+        await this.access.ensureCanView(workId, user.id);
+        return {
+            answer: reply.answer,
+            claims: reply.claims,
+            work_si_release: reply.work_si_release,
+        };
     }
 
     async ask(workId: string, user: User, input: unknown) {

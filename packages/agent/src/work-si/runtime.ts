@@ -248,10 +248,11 @@ export class WorkSiRuntime {
         return { release: head.release.id, audience: 'public', evidence };
     }
 
-    async consult(binding: Binding, input: unknown) {
+    async consult(binding: Binding, input: unknown, expectedRelease?: string) {
         const query = question(record(input, ['question']));
         const head = await this.head(binding);
         const release = head.release;
+        if (expectedRelease !== undefined && release?.id !== expectedRelease) throw stale();
         const profile = binding.profiles.find((row) => row.id === release?.profile);
         if (
             !release ||
@@ -361,11 +362,12 @@ export class WorkSiRuntime {
         return this.ask(await this.visitorBinding(origin), input, true);
     }
 
-    async ask(binding: Binding, input: unknown, visitor = false) {
+    async ask(binding: Binding, input: unknown, visitor = false, expectedRelease?: string) {
         const query = question(input);
         const head = await this.head(binding);
         const { release } = head;
         if (!release) throw missing();
+        if (expectedRelease !== undefined && release.id !== expectedRelease) throw stale();
         const profile = binding.profiles.find((row) => row.id === release.profile);
         if (!profile) throw missing();
         const key = this.registry.signingKey!;

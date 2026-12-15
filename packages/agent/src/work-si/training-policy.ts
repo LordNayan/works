@@ -39,6 +39,15 @@ function licenses(value: unknown): value is TrainingPolicy['licenses'] {
     );
 }
 
+function currentPolicy(plan: TrainingPolicy) {
+    return (
+        Number.isSafeInteger(plan.policyEpoch) &&
+        plan.policyEpoch > 0 &&
+        Number.isSafeInteger(plan.expiresAt) &&
+        plan.expiresAt > nowSeconds()
+    );
+}
+
 export function policyFor(entry: Record<string, unknown>, env: Settings) {
     if (env.WORK_SI_TRAINING_ENABLED !== 'true' || !validWork(entry.workId)) return;
     const plan = entry.training as TrainingPolicy | undefined;
@@ -48,14 +57,7 @@ export function policyFor(entry: Record<string, unknown>, env: Settings) {
         !/^WORK_SI_TRAINING_TOKEN_[A-Z0-9_]+$/.test(plan.tokenEnv)
     )
         return;
-    if (
-        !Number.isSafeInteger(plan.policyEpoch) ||
-        plan.policyEpoch < 1 ||
-        !Number.isSafeInteger(plan.expiresAt) ||
-        plan.expiresAt <= nowSeconds() ||
-        !licenses(plan.licenses)
-    )
-        return;
+    if (!currentPolicy(plan) || !licenses(plan.licenses)) return;
     return plan;
 }
 

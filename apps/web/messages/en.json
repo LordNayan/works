@@ -8843,6 +8843,18 @@
                 },
                 "workSi": {
                     "title": "Hosted Work SI",
+                    "member": {
+                        "title": "Work SI",
+                        "question": "Question about this directory",
+                        "description": "Send only this question to the directory model. Use public information. This request counts against the Work’s allowance.",
+                        "global": "Also ask Ever SI to review the public evidence",
+                        "ask": "Ask Work SI",
+                        "both": "Ask Work SI and Ever SI",
+                        "empty": "No approved listing supports an answer.",
+                        "sources": "Directory sources",
+                        "clear": "Clear",
+                        "error": "The release or access may have changed. Reopen the switcher to check again."
+                    },
                     "training": {
                         "title": "Fine-tuning approval",
                         "review": "Review licensed examples",
@@ -14215,6 +14227,8 @@
             "subtitle": "Manage your Organization's shared context.",
             "companySi": {
                 "title": "Company SI",
+                "clear": "Clear question and answer",
+                "expired": "This answer is no longer available. Ask again to check current access.",
                 "catalog": "Directory evidence",
                 "reviewShare": "Review public entry",
                 "reviewWithdrawal": "Review withdrawal",
@@ -14227,7 +14241,7 @@
                 "shared": "Entry shared with Company SI.",
                 "withdrawn": "Entry withdrawn from Company SI.",
                 "feedError": "Could not verify the entry or its delivery. Review the current source and try again.",
-                "description": "Ask about approved sources for this organization. Only your question goes to Company SI. The answer stays in this panel.",
+                "description": "Only this question goes to Company SI. Your answer stays here for up to five minutes and clears when you leave this view.",
                 "question": "Question for this organization",
                 "ask": "Ask Company SI",
                 "manage": "Manage organization model",

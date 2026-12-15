@@ -39,6 +39,12 @@ The Works API owns directory access, public data selection and the current relea
 
 The request allowance applies per release across replicas. A timeout uses a reservation. The compute service must enforce its own monetary and daily limits across releases. Personal API keys, machine credentials and a tenant ID alone do not authorize a member request.
 
+### Ask from the Ever SI participant switcher
+
+Set `NEXT_PUBLIC_WORK_SI_ENABLED=true` at web build time to offer **Work SI** in the assistant's participant switcher on a connected Work. A member must be in the matching workspace. The API checks current access and the exact active release before reserving a request. Without an active release the switcher hides the option. The panel sends the typed question alone, independently of any provider configured for the main assistant. Citations link to approved entries on the verified directory.
+
+To offer **Also ask Ever SI**, enable `WORK_SI_GLOBAL_ENABLED=true` on the web server and grant both delegation and evidence access for the current public release. The user must check this option. Both models receive the submitted public question in this mode. If either route is unavailable, the request fails without a provider fallback.
+
 ### Approve a public fine-tuning trial
 
 Publication and model activation grant no training rights. This separate, default-off route is for reviewed public directory examples for this Work alone. It never includes chats, organization answers, draft items, private repositories or entries linked to knowledge summaries. It does not purchase compute, start a job or replace a model.
@@ -119,6 +125,12 @@ Enable Ever Connect and organization linking, then set `EVER_COMPANY_SI_ENABLED=
 Inject separate, expiring credentials for the named link and for changing the approved profiles. The admin key is optional for query-only installations. Register the local roster member ID as the link's member identity. The API resolves that ID, the active link and the user's tenant through its database. It rechecks access before dispatch and again before showing the answer. A tenant-wide permission without an organization membership row cannot use this client.
 
 In **Organization settings**, administrators can select an approved company profile or disconnect this app. A revision and policy check protects other apps' selections. Members can ask questions there using the approved records for that organization. The browser receives evidence and answer text only. If the organization changes, the panel discards the question and reply.
+
+### Consult from the Ever SI panel
+
+When `NEXT_PUBLIC_COMPANY_SI_ENABLED=true`, members in an organization workspace can open the participant switcher and select **Company SI** under their organization's name. An eligible link and active membership are required. The personal workspace, hidden panel and pending agent context offer no Company SI target. The member sees the exact question, approved answer and source references. The consultation receives no assistant transcript or attachments. Answers never enter the general assistant, generation pipeline or local chat history.
+
+The settings and participant views share a transient question form. Closing the consultation, hiding the page or changing the organization clears the text and discards late results. The reply carries a signed five-minute display receipt scoped to the roster identity, app link, original run and result digest. Every 15 seconds the app checks that receipt using fresh authorization and a read of the original evidence. A failed check clears the answer. No extra generation is started. On a timeout the app attempts to stop the original run. The serving system must independently expire abandoned runs.
 
 ### Share one reviewed catalog entry
 

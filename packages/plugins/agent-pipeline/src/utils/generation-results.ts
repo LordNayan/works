@@ -61,6 +61,12 @@ function normalizeName(raw: unknown): string | null {
 	return normalized || null;
 }
 
+function processUrlResult(value: unknown): ProcessUrlExecutionResult | undefined {
+	const row = value as { toolName?: unknown; output?: unknown } | null;
+	if (row?.toolName !== 'processUrl' || !row.output || typeof row.output !== 'object') return;
+	return row.output as ProcessUrlExecutionResult;
+}
+
 export function collectProcessUrlFailures(steps: unknown[]): {
 	totalUrls: number;
 	failedUrls: number;
@@ -77,11 +83,8 @@ export function collectProcessUrlFailures(steps: unknown[]): {
 		if (!Array.isArray(toolResults)) continue;
 
 		for (const toolResult of toolResults) {
-			const tr = toolResult as { toolName?: unknown; output?: unknown };
-			if (tr.toolName !== 'processUrl') continue;
-
-			if (!tr.output || typeof tr.output !== 'object') continue;
-			const result = tr.output as ProcessUrlExecutionResult;
+			const result = processUrlResult(toolResult);
+			if (!result) continue;
 			totalUrls++;
 			if (typeof result.error === 'string' && result.error.trim()) {
 				failedUrls++;

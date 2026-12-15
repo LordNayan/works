@@ -24,6 +24,7 @@ describe('Company SI', () => {
     it('sends only this question and drops the private reply when the organization changes', async () => {
         ask.mockResolvedValue({
             answer: 'Organization A only',
+            receipt: { expiresAt: Date.now() + 300000 },
             evidence: [{ source: 'catalog', recordId: 'item-1', observedAt: 1800000000 }],
         });
         const { rerender } = render(<CompanySiSettings key="a" orgId="a" />);

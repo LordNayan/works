@@ -129,6 +129,10 @@ describe('Company SI client', () => {
         const recheck = jest.fn(valid);
         const answer = await client.consult(query, recheck);
         expect(answer).toEqual({
+            receipt: expect.objectContaining({
+                run: 'run-a',
+                proof: expect.stringMatching(/^[a-f0-9]{64}$/),
+            }),
             answer: 'Company A',
             evidence: [{ source: 'example', recordId: 'doc1', observedAt: 1770000000 }],
         });
@@ -143,6 +147,38 @@ describe('Company SI client', () => {
         expect(JSON.parse(post.mock.calls[1][1].body)).toEqual({ input: query.question });
         expect(post.mock.calls[1][1].headers.Authorization).toBe('Bearer ' + signed.token);
         expect(post.mock.calls.every(([, init]) => init.redirect === 'error')).toBe(true);
+    });
+    it('checks a reply against fresh permissions and evidence without starting another run', async () => {
+        post.mockResolvedValueOnce(Response.json(signed))
+            .mockResolvedValueOnce(Response.json({ run: 'run-a' }))
+            .mockResolvedValueOnce(Response.json(result));
+        const { receipt } = await client.consult(query, valid);
+        post.mockClear();
+        for (const change of [
+            { run: 'another' },
+            { expiresAt: 0 },
+            { digest: '0'.repeat(64) },
+            { actor: 'attacker' },
+        ]) {
+            await expect(client.validateReply({ ...receipt, ...change }, valid)).rejects.toThrow();
+        }
+        const sibling = new CompanySiClient({ ...identity, memberId: 'member-b' }, env, post);
+        await expect(sibling.validateReply(receipt, valid)).rejects.toThrow();
+        expect(post).not.toHaveBeenCalled();
+        post.mockResolvedValueOnce(Response.json(signed)).mockResolvedValueOnce(
+            Response.json(result),
+        );
+        await expect(client.validateReply(receipt, valid)).resolves.toEqual({ current: true });
+        expect(post.mock.calls[1][1].method).toBe('GET');
+        expect(post.mock.calls[1][1].body).toBeUndefined();
+        post.mockResolvedValueOnce(Response.json(signed)).mockResolvedValueOnce(
+            Response.json({ ...result, answer: 'Changed' }),
+        );
+        await expect(client.validateReply(receipt, valid)).rejects.toThrow();
+        post.mockResolvedValueOnce(Response.json(signed)).mockResolvedValueOnce(
+            new Response(null, { status: 409 }),
+        );
+        await expect(client.validateReply(receipt, valid)).rejects.toThrow();
     });
     it('rejects a caller-supplied member, a changed service address and post-dispatch removal', async () => {
         await expect(client.consult({ ...query, member: 'b' }, valid)).rejects.toThrow();
@@ -214,6 +250,9 @@ loopback(
         expect(result.answer).toContain('company A');
         expect(result.answer).not.toContain('company B');
         expect(result.evidence[0].recordId).toBe('item1');
+        await expect(client.validateReply(result.receipt, async () => {})).resolves.toEqual({
+            current: true,
+        });
     },
     45000,
 );

@@ -5,6 +5,7 @@ import {
     ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { CompanyReplyReceipt } from './company-si-receipt';
 import {
     CatalogClockSkew,
     CompanyCatalog,
@@ -90,6 +91,17 @@ function matchesLink(route: CompanyRoute, identity: CompanyIdentity) {
         id(route.link) &&
         id(route.everOrgId)
     );
+}
+
+async function checkCatalogClock(response: Response, endpoint: string, body?: object) {
+    if (response.status === 422 && endpoint.endsWith('/v1/ingest/deliveries')) {
+        const observed = (body as { observed_at?: number })?.observed_at;
+        const clock = Date.parse(response.headers.get('date') ?? '');
+        if (typeof observed === 'number' && observed * 1000 === clock + 1000) {
+            await response.body?.cancel();
+            throw new CatalogClockSkew();
+        }
+    }
 }
 
 async function responseJson<T>(response: Response): Promise<T> {
@@ -246,14 +258,7 @@ export class CompanySiClient {
                 },
                 body: body && JSON.stringify(body),
             });
-            if (response.status === 422 && endpoint.endsWith('/v1/ingest/deliveries')) {
-                const observed = (body as { observed_at?: number })?.observed_at;
-                const clock = Date.parse(response.headers.get('date') ?? '');
-                if (typeof observed === 'number' && observed * 1000 === clock + 1000) {
-                    await response.body?.cancel();
-                    throw new CatalogClockSkew();
-                }
-            }
+            await checkCatalogClock(response, endpoint, body);
             return await responseJson<T>(response);
         } catch (e) {
             if (e instanceof ConflictException || e instanceof CatalogClockSkew) throw e;
@@ -273,10 +278,8 @@ export class CompanySiClient {
             if (result?.accepted !== true) throw unavailable();
         });
     }
-    async consult(input: unknown, recheck: () => Promise<void>) {
-        const text = questionText(input);
+    private async authorize(signal: AbortSignal) {
         const { platform, link, service, instanceTokenEnv } = this.route;
-        const signal = AbortSignal.timeout(35000);
         const signed = await this.call<{ api_url: string; token: string }>(
             platform + '/v1/instances/me/tenant-links/' + link + '/si-app-tokens',
             this.key(instanceTokenEnv),
@@ -289,18 +292,41 @@ export class CompanySiClient {
             signed.token.length < 32
         )
             throw unavailable();
+        return { token: signed.token, path: service + '/v1/app-clients/runs' };
+    }
+
+    private receipts() {
+        return new CompanyReplyReceipt(this.identity, this.key(this.route.instanceTokenEnv));
+    }
+
+    async validateReply(input: unknown, recheck: () => Promise<void>) {
+        const receipts = this.receipts();
+        const receipt = receipts.read(input);
+        const signal = AbortSignal.timeout(8000);
+        const { token, path } = await this.authorize(signal);
         await recheck();
-        const path = service + '/v1/app-clients/runs';
+        const run = await this.call<Run>(path + '/' + receipt.run, token, signal);
+        if (run?.run !== receipt.run || run.status !== 'completed') throw unavailable();
+        await recheck();
+        return receipts.confirm(receipt, groundedResult(run));
+    }
+
+    async consult(input: unknown, recheck: () => Promise<void>) {
+        const text = questionText(input);
+        const signal = AbortSignal.timeout(35000);
+        const { token, path } = await this.authorize(signal);
+        await recheck();
         const start = await this.call<{ run: string }>(
             path,
-            signed.token,
+            token,
             signal,
             { input: text },
             'POST',
             randomUUID(),
         );
         if (!id(start?.run)) throw unavailable();
-        return this.poll(path + '/' + start.run, start.run, signed.token, signal, recheck);
+        const reply = await this.poll(path + '/' + start.run, start.run, token, signal, recheck);
+        return { ...reply, receipt: this.receipts().issue(start.run, reply) };
     }
 
     private async poll(

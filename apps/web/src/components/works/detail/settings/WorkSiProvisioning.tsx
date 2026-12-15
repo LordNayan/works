@@ -122,13 +122,12 @@ export function WorkSiProvisioning({
                             </button>
                         )}
                     </div>
-                    {status.trainingAvailable && status.release?.public && !confirm && !preview && (
-                        <WorkSiTrainingReview
-                            key={workId + ':' + status.release.id}
-                            workId={workId}
-                            releaseId={status.release.id}
-                        />
-                    )}
+                    <TrainingOption
+                        workId={workId}
+                        status={status}
+                        confirming={confirm}
+                        preview={preview}
+                    />
                     {confirm && (
                         <section className="space-y-2">
                             <p>{t('confirmRevoke')}</p>
@@ -286,5 +285,26 @@ function SourceReview({
             )}
             {pending && <p role="status">{t('pending')}</p>}
         </div>
+    );
+}
+
+function TrainingOption({
+    workId,
+    status,
+    confirming,
+    preview,
+}: {
+    workId: string;
+    status: WorkSiStatus;
+    confirming: boolean;
+    preview?: WorkSiCandidate;
+}) {
+    if (!status.trainingAvailable || !status.release?.public || confirming || preview) return null;
+    return (
+        <WorkSiTrainingReview
+            key={workId + ':' + status.release.id}
+            workId={workId}
+            releaseId={status.release.id}
+        />
     );
 }

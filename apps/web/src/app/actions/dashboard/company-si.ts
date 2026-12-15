@@ -11,6 +11,7 @@ interface Assignment {
     profiles: string[];
 }
 interface Reply {
+    receipt: { run: string; digest: string; expiresAt: number; proof: string };
     answer: string;
     evidence: Array<{ source: string; recordId: string; observedAt: number }>;
 }
@@ -39,6 +40,27 @@ export async function askCompanySi(orgId: string, question: string) {
         endpoint: (await route(orgId)) + '/ask',
         method: 'POST',
         data: { question },
+        wrapInData: false,
+    });
+}
+
+export async function companyConsultationAvailable(orgId: string) {
+    try {
+        const result = await serverFetch<{ available: boolean }>(
+            (await route(orgId)) + '/consultation',
+            { cache: 'no-store' },
+        );
+        return result?.available === true;
+    } catch {
+        return false;
+    }
+}
+
+export async function checkCompanyReply(orgId: string, receipt: Reply['receipt']) {
+    return serverMutation<{ current: boolean }>({
+        endpoint: (await route(orgId)) + '/check-reply',
+        method: 'POST',
+        data: receipt,
         wrapInData: false,
     });
 }
