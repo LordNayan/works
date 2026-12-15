@@ -6,7 +6,7 @@ Both integrations start disabled. They require an operator to approve the model 
 
 The Works API owns directory access, public data selection and the current release. The model service owns compute selection, model health, metering and model credentials. Works never asks a visitor to provide a model address or a Work ID.
 
-1. Run the API migrations, including `1798360000000-CreateWorkSiReleases` and `1798360001000-CreateWorkSiProposals`. Use the same database and signing key on every API replica.
+1. Run the API migrations, including `1798360000000-CreateWorkSiReleases`, `1798360001000-CreateWorkSiProposals` and `1798360002000-CreateWorkSiTraining`. Use the same database and signing key on every API replica.
 2. On the API set `WORK_SI_ENABLED=true`, a high-entropy `WORK_SI_SIGNING_KEY` of at least 32 characters and `WORK_SI_PUBLIC_BINDINGS`. Use verified origins and the actual owner, tenant and organization IDs. Set absent IDs to null. A minimal binding looks like this.
 
 ```json
@@ -38,6 +38,32 @@ The Works API owns directory access, public data selection and the current relea
 4. Revoke a release to end its use, including by members. Disabling visitor chat alone retains member access. A release holds a reviewed snapshot. Revoke it before withdrawing permission for a source, and publish a new selection after edits. Deployment retirement and cancellation of any separately rented GPU remain operator actions.
 
 The request allowance applies per release across replicas. A timeout uses a reservation. The compute service must enforce its own monetary and daily limits across releases. Personal API keys, machine credentials and a tenant ID alone do not authorize a member request.
+
+### Approve a public fine-tuning trial
+
+Publication and model activation grant no training rights. This separate, default-off route is for reviewed public directory examples for this Work alone. It never includes chats, organization answers, draft items, private repositories or entries linked to knowledge summaries. It does not purchase compute, start a job or replace a model.
+
+Set `WORK_SI_TRAINING_ENABLED=true` on the API. Add a `training` object to the existing verified Work binding. Configure a separate randomly generated 32–256 character bearer using letters, digits, underscores or hyphens. Use a distinct credential per Work. The object contains its environment name only.
+
+```json
+{
+  "tokenEnv": "WORK_SI_TRAINING_TOKEN_DEMO",
+  "policyEpoch": 1,
+  "expiresAt": 1800000000,
+  "licenses": [
+    {
+      "sourceRef": "4efeeb5fb96b803483f371ac5b9eb029688971da1727c6f60f61ad79846a6022",
+      "rightsRef": "license1"
+    }
+  ]
+}
+```
+
+Replace the example digest, license reference and Unix expiry. Keep supporting license records outside this projection. A source reference is the lowercase SHA-256 of UTF-8 `JSON.stringify({slug,title,description})` in that key order, using the exact reviewed strings. The public manifest exposes this digest when discovery is enabled. A license reference must be 1–96 lowercase letters or digits. Only one grant per digest is accepted, with at most 200 grants. An edited description requires a new digest and review. Omit a source if its rights are unclear.
+
+With a current public Work SI release, the Work owner can open **Manage model and sources**, then **Review licensed examples**. Review the exact questions and answers, select individual examples and confirm rights. Record the approval ID. Approval expires after 24 hours or at the earlier license deadline. Use **Withdraw training approval** before turning off chat or moving the Work. Withdrawing stops further reads. An operator must also cancel downstream jobs and account for previously obtained copies. Increment `policyEpoch` whenever authorization changes, including before re-enabling a disabled trial. Keep monotonically increasing epochs and the signed decision history on every replica.
+
+A trusted trainer may make an authenticated server-only `POST /api/work-si/training-material` with exactly `workId` and `consentRef`. Pin the HTTPS origin, prohibit redirects and omit cookies and the browser Origin header. The version 1 response binds the exact model, Work, release, approval, policy epoch, expiry and selected examples. Only the server constructs prompts, answers and rights references. A missing, changed, expired or withdrawn grant must stop the job. Revalidate before every use and promotion. Require independent rights review, an isolated evaluation set, spend limits, cleanup verification and release approval at the trainer. The API does not provide a general-purpose dataset export.
 
 ### Publish an optional discovery feed
 

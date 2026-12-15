@@ -11,6 +11,7 @@ import {
     revokeWorkSi,
 } from '@/app/actions/dashboard/work-si';
 import { Button } from '@/components/ui/button';
+import { WorkSiTrainingReview } from './WorkSiTrainingReview';
 
 type Step = 'status' | 'review' | 'publish' | 'revoke';
 
@@ -121,6 +122,13 @@ export function WorkSiProvisioning({
                             </button>
                         )}
                     </div>
+                    {status.trainingAvailable && status.release?.public && !confirm && !preview && (
+                        <WorkSiTrainingReview
+                            key={workId + ':' + status.release.id}
+                            workId={workId}
+                            releaseId={status.release.id}
+                        />
+                    )}
                     {confirm && (
                         <section className="space-y-2">
                             <p>{t('confirmRevoke')}</p>

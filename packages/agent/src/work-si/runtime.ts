@@ -49,7 +49,7 @@ function activated(input: unknown): WorkSiActivation {
     return { profile, revision, digest, slugs };
 }
 
-function publicEnabled(work: Directory, binding: Binding) {
+export function publicEnabled(work: Directory, binding: Binding) {
     const config = work.configCache as { aiChat?: Record<string, unknown> } | null;
     const chat = config?.aiChat;
     return (

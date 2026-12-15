@@ -1,6 +1,19 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { setTimeout as delay } from 'node:timers/promises';
+import {
+    BadRequestException,
+    ConflictException,
+    NotFoundException,
+    ServiceUnavailableException,
+} from '@nestjs/common';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { CompanyIdentity } from './company-si.client';
+
+// A receiver that rejects future observations can be one second behind this host.
+export class CatalogClockSkew extends ServiceUnavailableException {
+    constructor() {
+        super('Catalog delivery could not be verified.');
+    }
+}
 
 export type CompanyFeed = {
     workId: string;
@@ -110,9 +123,9 @@ export class CompanyCatalog {
         };
     }
 
-    private async deliver(revision: number, text: string | null) {
+    private async deliver(revision: number, text: string | null, validate?: () => Promise<void>) {
         const observed = Math.floor(revision / 1000);
-        await this.send(this.key, {
+        const payload = {
             source: 'works',
             kind: 'catalog',
             record_id: this.recordId,
@@ -121,7 +134,15 @@ export class CompanyCatalog {
             expires_at: observed + 3600,
             roles: this.grant.roles,
             text,
-        });
+        };
+        try {
+            await this.send(this.key, payload);
+        } catch (error) {
+            if (!(error instanceof CatalogClockSkew)) throw error;
+            await delay(1050);
+            await validate?.();
+            await this.send(this.key, payload);
+        }
     }
 
     async apply(input: unknown, recheck: () => Promise<void>) {
@@ -130,15 +151,21 @@ export class CompanyCatalog {
         const record = action === 'share' ? await this.load(workId, itemSlug) : null;
         const expected = this.tag(action, revision, record);
         checkProof(record, proof, expected);
-        await recheck();
-        await this.deliver(revision, record?.text ?? null);
-        try {
+        const validate = async () => {
             await recheck();
             if (
                 record &&
                 this.tag(action, revision, await this.load(workId, itemSlug)) !== expected
             )
                 throw stale();
+        };
+        await recheck();
+        await this.deliver(revision, record?.text ?? null, async () => {
+            confirmation(input);
+            await validate();
+        });
+        try {
+            await validate();
         } catch (error) {
             if (record) await this.deliver(Math.max(revision + 1, Date.now()), null);
             throw error;

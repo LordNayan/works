@@ -8843,6 +8843,21 @@
                 },
                 "workSi": {
                     "title": "Hosted Work SI",
+                    "training": {
+                        "title": "Fine-tuning approval",
+                        "review": "Review licensed examples",
+                        "help": "Choose the exact examples a trainer may read for this Work for up to 24 hours. Approval does not start a job or authorize spending.",
+                        "empty": "No licensed examples match the current release.",
+                        "active": "{count, plural, one {# example approved} other {# examples approved}} until {until} UTC.",
+                        "license": "License reference {id}",
+                        "rights": "I have the right to use these examples to fine-tune Qwen4 35B for this Work.",
+                        "receipt": "Approval ID {id}",
+                        "approve": "Approve {count, plural, one {# example} other {# examples}}",
+                        "withdrawHint": "Withdrawal blocks future reads. It cannot erase copies a trainer has already received.",
+                        "withdraw": "Withdraw training approval",
+                        "withdrawn": "Training approval withdrawn.",
+                        "error": "Could not verify the current approval. Reload the model and review access before trying again."
+                    },
                     "readyHint": "Review your sources and activate a model above to connect this directory.",
                     "draftTitle": "Draft an entry with Work SI",
                     "discoverable": "Anyone can list these entries through the public directory feed while Work SI chat is enabled.",

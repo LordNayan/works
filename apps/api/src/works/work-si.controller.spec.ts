@@ -1,5 +1,8 @@
 import 'reflect-metadata';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -7,12 +10,13 @@ import type { ExecutionContext } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { WORK_SI_MODEL } from '@ever-works/contracts';
 import { WorkSiService, WorkSiSiteRegistry } from '@ever-works/agent/services';
-import { WorkSiRelease, WorkSiProposal } from '@ever-works/agent/entities';
+import { WorkSiRelease, WorkSiProposal, WorkSiTraining } from '@ever-works/agent/entities';
 import { WorkSiController, WorkSiVisitorController } from './work-si.controller';
 import { AuthService, AuthSessionGuard } from '../auth';
 import { applicationCors } from './work-si-cors';
 import { CreateWorkSiReleases1798360000000 } from '../migrations/1798360000000-CreateWorkSiReleases';
 import { CreateWorkSiProposals1798360001000 } from '../migrations/1798360001000-CreateWorkSiProposals';
+import { CreateWorkSiTraining1798360002000 } from '../migrations/1798360002000-CreateWorkSiTraining';
 
 // Load only the serving modules. Git, AI plugins and platform auth are outside this HTTP fixture.
 jest.mock('@ever-works/agent/services', () => ({
@@ -22,6 +26,7 @@ jest.mock('@ever-works/agent/services', () => ({
 jest.mock('@ever-works/agent/entities', () => ({
     ...jest.requireActual('@src/entities/work-si-release.entity'),
     ...jest.requireActual('@src/entities/work-si-proposal.entity'),
+    ...jest.requireActual('@src/entities/work-si-training.entity'),
 }));
 jest.mock('@src/database/repositories/work.repository', () => ({
     WorkRepository: class WorkRepository {},
@@ -38,6 +43,94 @@ jest.mock('../auth', () => ({
     AuthService: class AuthService {},
     AuthSessionGuard: class AuthSessionGuard {},
 }));
+
+async function waitForBroker(directory: string, step: string) {
+    const until = Date.now() + 60000;
+    while (!existsSync(join(directory, step))) {
+        if (Date.now() > until) throw new Error('Loopback trial timed out.');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+}
+
+async function checkTraining(
+    base: string,
+    admin: string,
+    member: Record<string, string>,
+    token: string,
+    sourceRef: string,
+) {
+    const url = admin + '/training';
+    const write = (body: object) =>
+        fetch(url, { method: 'PUT', headers: member, body: JSON.stringify(body) });
+    const read = (id: string, headers = {}, workId = 'demo') =>
+        fetch(base + '/api/work-si/training-material', {
+            method: 'POST',
+            headers: {
+                'content-type': 'application/json',
+                authorization: 'Bearer ' + token,
+                ...headers,
+            },
+            body: JSON.stringify({ workId, consentRef: id }),
+        });
+    const first = await (await fetch(url, { headers: member })).json();
+    expect((await read('nothing')).status).toBe(404);
+    const example = {
+        sourceRef,
+        classRef: 'directory',
+        rightsRef: 'license1',
+        prompt: 'What does Clock do?',
+        answer: 'Tracks time',
+    };
+    expect(first.examples).toEqual([example]);
+    const approval = {
+        action: 'approve',
+        revision: 0,
+        digest: first.digest,
+        sourceRefs: [sourceRef],
+        confirmRights: true,
+    };
+    expect((await write({ ...approval, confirmRights: false })).status).toBe(400);
+    expect((await write({ ...approval, sourceRefs: [sourceRef, sourceRef] })).status).toBe(400);
+    expect((await write({ ...approval, digest: 'stale' })).status).toBe(409);
+    const reply = await write(approval);
+    expect(reply.status).toBe(200);
+    const {
+        approval: { consentRef, expiresAt },
+        releaseId,
+    } = await reply.json();
+    expect((await write(approval)).status).toBe(409);
+    expect((await read(consentRef, { origin: 'https://directory.example.com' })).status).toBe(403);
+    expect((await read(consentRef, { cookie: 'session=test' })).status).toBe(403);
+    expect((await read(consentRef, { authorization: 'Bearer member' })).status).toBe(404);
+    expect((await read(consentRef, {}, 'sibling')).status).toBe(404);
+    const material = await read(consentRef);
+    expect(material.headers.get('cache-control')).toBe('no-store');
+    expect(await material.json()).toEqual({
+        schema: 1,
+        model: WORK_SI_MODEL,
+        workId: 'demo',
+        releaseId,
+        consentRef,
+        policyEpoch: 1,
+        expiresAt,
+        examples: [example],
+    });
+    // Optional interactive offline integration with another local test process.
+    const directory = process.env.WORK_SI_TEST_EXPORT;
+    if (directory) {
+        if (!isAbsolute(directory) || !base.startsWith('http://127.0.0.1:'))
+            throw new Error('Invalid loopback trial.');
+        await writeFile(
+            join(directory, 'broker.json'),
+            JSON.stringify({ origin: base, token, workId: 'demo', releaseId, consentRef }),
+            { flag: 'wx', mode: 0o600 },
+        );
+        await waitForBroker(directory, 'continue');
+    }
+    expect((await write({ action: 'withdraw', revision: 1 })).status).toBe(200);
+    expect((await read(consentRef)).status).toBe(404);
+    if (directory) await waitForBroker(directory, 'done');
+}
 
 it('migrates, publishes, serves and revokes across the anonymous and authenticated HTTP boundaries', async () => {
     const origin = 'https://directory.example.com';
@@ -85,7 +178,13 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         process.env.WORK_SI_TEST_ORIGIN ??
         'http://127.0.0.1:' + (gateway.address() as AddressInfo).port;
     if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url)) throw new Error('Tests require loopback');
+    const trainingToken = randomBytes(32).toString('hex');
+    const sourceRef = createHash('sha256')
+        .update(JSON.stringify({ slug: 'clock', title: 'Clock', description: 'Tracks time' }))
+        .digest('hex');
     const env = {
+        WORK_SI_TRAINING_ENABLED: 'true',
+        WORK_SI_TRAINING_TOKEN_DEMO: trainingToken,
         WORK_SI_ENABLED: 'true',
         WORK_SI_SIGNING_KEY: randomBytes(32).toString('hex'),
         WORK_SI_TOKEN_PILOT: grant,
@@ -97,6 +196,12 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                 organizationId: work.organizationId,
                 epoch: 1,
                 discoverable: true,
+                training: {
+                    tokenEnv: 'WORK_SI_TRAINING_TOKEN_DEMO',
+                    policyEpoch: 1,
+                    expiresAt: Math.floor(Date.now() / 1000) + 90000,
+                    licenses: [{ sourceRef, rightsRef: 'license1' }],
+                },
                 limit: 10,
                 origin,
                 endpoint,
@@ -111,8 +216,12 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
     const db = new DataSource({
         type: 'better-sqlite3',
         database: ':memory:',
-        entities: [WorkSiRelease, WorkSiProposal],
-        migrations: [CreateWorkSiReleases1798360000000, CreateWorkSiProposals1798360001000],
+        entities: [WorkSiRelease, WorkSiProposal, WorkSiTraining],
+        migrations: [
+            CreateWorkSiReleases1798360000000,
+            CreateWorkSiProposals1798360001000,
+            CreateWorkSiTraining1798360002000,
+        ],
     });
     let app: ReturnType<TestingModule['createNestApplication']> | undefined;
     try {
@@ -126,6 +235,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                 ensureCanView: access,
                 ensureCanEdit: access,
                 ensureCanManageMembers: access,
+                ensureIsOwner: access,
             } as never,
             {
                 generateReviewedItem: async (
@@ -187,6 +297,11 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         expect(preflight.headers.has('access-control-allow-credentials')).toBe(false);
         const dashboard = await fetch(admin, { headers: { ...member, origin } });
         expect(dashboard.headers.get('access-control-allow-credentials')).toBe('true');
+        for (const headers of [member, { ...member, origin: 'https://disallowed.example.com' }]) {
+            const refused = await fetch(admin, { headers });
+            expect(refused.headers.has('access-control-allow-origin')).toBe(false);
+            expect(refused.headers.has('access-control-allow-credentials')).toBe(false);
+        }
         const impostor = await ask(origin + '.invalid');
         expect(impostor.status).toBe(404);
         expect(impostor.headers.has('access-control-allow-origin')).toBe(false);
@@ -209,6 +324,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
             }),
         });
         expect(published.status).toBe(200);
+        await checkTraining(base, admin, member, trainingToken, sourceRef);
         const manifestUrl = base + '/api/work-si/manifest';
         const manifest = await fetch(manifestUrl, { headers: { origin } });
         expect(manifest.headers.get('access-control-allow-origin')).toBe(origin);

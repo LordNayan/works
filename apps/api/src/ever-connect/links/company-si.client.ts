@@ -5,7 +5,12 @@ import {
     ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { CompanyCatalog, type CompanyFeed, type ReadCatalog } from './company-si-feed';
+import {
+    CatalogClockSkew,
+    CompanyCatalog,
+    type CompanyFeed,
+    type ReadCatalog,
+} from './company-si-feed';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export type CompanyIdentity = {
@@ -241,9 +246,17 @@ export class CompanySiClient {
                 },
                 body: body && JSON.stringify(body),
             });
+            if (response.status === 422 && endpoint.endsWith('/v1/ingest/deliveries')) {
+                const observed = (body as { observed_at?: number })?.observed_at;
+                const clock = Date.parse(response.headers.get('date') ?? '');
+                if (typeof observed === 'number' && observed * 1000 === clock + 1000) {
+                    await response.body?.cancel();
+                    throw new CatalogClockSkew();
+                }
+            }
             return await responseJson<T>(response);
         } catch (e) {
-            if (e instanceof ConflictException) throw e;
+            if (e instanceof ConflictException || e instanceof CatalogClockSkew) throw e;
             throw unavailable();
         }
     }

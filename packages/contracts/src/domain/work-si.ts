@@ -13,6 +13,7 @@ export interface WorkSiCandidate {
 }
 
 export interface WorkSiStatus {
+	trainingAvailable?: boolean;
 	discoverable?: boolean;
 	revision: number;
 	model: typeof WORK_SI_MODEL;
@@ -51,3 +52,25 @@ export interface WorkSiAnswer {
 		| { type: 'page'; path: string }
 		| { type: 'list'; title: string; items: { title: string; description: string; path: string }[] };
 }
+
+export interface WorkSiTrainingExample {
+	sourceRef: string;
+	classRef: 'directory';
+	rightsRef: string;
+	prompt: string;
+	answer: string;
+}
+
+export interface WorkSiTrainingView {
+	revision: number;
+	digest: string;
+	releaseId: string;
+	policyEpoch: number;
+	licenseExpiry: number;
+	examples: WorkSiTrainingExample[];
+	approval?: { consentRef: string; expiresAt: number; sourceRefs: string[] };
+}
+
+export type WorkSiTrainingDecision =
+	| { action: 'withdraw'; revision: number }
+	| { action: 'approve'; revision: number; digest: string; sourceRefs: string[]; confirmRights: true };

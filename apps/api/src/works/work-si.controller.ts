@@ -51,6 +51,29 @@ export class WorkSiController {
         return this.si.status(id, await this.person(actor, req));
     }
 
+    @Get('training')
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 15, ttl: 60000 } })
+    async trainingView(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+    ) {
+        return this.si.trainingView(id, await this.person(actor, req));
+    }
+
+    @Put('training')
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 10, ttl: 60000 } })
+    async trainingDecision(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.trainingDecision(id, await this.person(actor, req), input);
+    }
+
     @Get('preview')
     @Header('Cache-Control', 'no-store')
     @Throttle({ long: { limit: 10, ttl: 60000 } })
@@ -154,6 +177,21 @@ export class WorkSiVisitorController {
         if (!origin || authorization || cookie)
             throw new ForbiddenException('Use anonymous directory discovery.');
         return this.si.manifest(origin);
+    }
+
+    @Public()
+    @Post('training-material')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 30, ttl: 60000 } })
+    material(
+        @Headers('authorization') authorization: string,
+        @Headers('origin') origin: string,
+        @Headers('cookie') cookie: string,
+        @Body() input: unknown,
+    ) {
+        if (origin || cookie) throw new ForbiddenException('Server requests only.');
+        return this.si.trainingMaterial(authorization, input);
     }
 
     @Public()

@@ -18,10 +18,12 @@ export function applicationCors(
                 credentials: false,
             });
         }
-        if (path === '/api/work-si/public-evidence') return done(null, { origin: false });
+        if (path === '/api/work-si/public-evidence' || path === '/api/work-si/training-material')
+            return done(null, { origin: false });
+        const allowed = Boolean(origin && dashboard.includes(origin));
         done(null, {
-            origin: !origin || dashboard.includes(origin),
-            credentials: true,
+            origin: allowed,
+            credentials: allowed,
             methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
             allowedHeaders: ['Content-Type', 'Authorization'],
         });

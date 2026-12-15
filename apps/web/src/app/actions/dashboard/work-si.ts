@@ -2,7 +2,13 @@
 
 import { serverFetch, serverMutation } from '@/lib/api/server-api';
 import { getAuthFromCookie } from '@/lib/auth';
-import type { WorkSiActivation, WorkSiStatus, WorkSiCandidate } from '@ever-works/contracts';
+import type {
+    WorkSiTrainingView,
+    WorkSiTrainingDecision,
+    WorkSiActivation,
+    WorkSiStatus,
+    WorkSiCandidate,
+} from '@ever-works/contracts';
 
 async function path(workId: string) {
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(workId) || !(await getAuthFromCookie()))
@@ -66,5 +72,20 @@ export async function reviewWorkSiItem(
         method: 'POST',
         wrapInData: false,
         data: { operation, receipt, decision },
+    });
+}
+
+export async function reviewWorkSiTraining(workId: string) {
+    return serverFetch<WorkSiTrainingView>((await path(workId)) + '/training', {
+        cache: 'no-store',
+    });
+}
+
+export async function decideWorkSiTraining(workId: string, data: WorkSiTrainingDecision) {
+    return serverMutation<WorkSiTrainingView>({
+        endpoint: (await path(workId)) + '/training',
+        method: 'PUT',
+        wrapInData: false,
+        data,
     });
 }

@@ -9,6 +9,7 @@ import { SiteRegistry } from './bindings';
 import { HostedModelGateway } from './gateway';
 import { WorkSiRuntime } from './runtime';
 import { ReleaseStore } from './store';
+import { Training } from './training';
 import { prepareDraft } from './draft';
 import { selectionRequest, reviewedPipeline } from './proposals';
 
@@ -16,6 +17,7 @@ import { selectionRequest, reviewedPipeline } from './proposals';
 export class WorkSiService {
     private readonly registry = new SiteRegistry();
     private readonly runtime: WorkSiRuntime;
+    private readonly training: Training;
 
     constructor(
         private readonly works: WorkRepository,
@@ -23,6 +25,9 @@ export class WorkSiService {
         private readonly data: DataGeneratorService,
         private readonly store: ReleaseStore,
     ) {
+        this.training = new Training(this.registry, store, async (id) =>
+            this.directory(await this.works.findByIdForAccess(id)),
+        );
         this.runtime = new WorkSiRuntime(
             this.registry,
             store,
@@ -51,7 +56,36 @@ export class WorkSiService {
     }
 
     async status(workId: string, user: User) {
-        return this.runtime.status(await this.manager(workId, user));
+        const work = await this.manager(workId, user);
+        const status = await this.runtime.status(work);
+        if (status.release?.public && this.training.available(work, user.id))
+            status.trainingAvailable = true;
+        return status;
+    }
+
+    private async owner(workId: string, user: User) {
+        const work = this.directory((await this.access.ensureIsOwner(workId, user.id)).work);
+        if (user.id !== work.userId) throw new NotFoundException('Work owner required.');
+        return work;
+    }
+
+    async trainingView(workId: string, user: User) {
+        const view = await this.training.preview(await this.owner(workId, user));
+        await this.owner(workId, user);
+        return view;
+    }
+
+    async trainingDecision(workId: string, user: User, input: unknown) {
+        const work = await this.owner(workId, user);
+        const result = await this.training.decide(work, user.id, input, async () => {
+            await this.owner(workId, user);
+        });
+        await this.owner(workId, user);
+        return result;
+    }
+
+    trainingMaterial(authorization: string, input: unknown) {
+        return this.training.material(authorization, input);
     }
 
     async preview(workId: string, user: User) {

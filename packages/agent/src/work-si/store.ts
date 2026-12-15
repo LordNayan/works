@@ -11,6 +11,7 @@ import { signature, verified } from './evidence';
 import { type Binding, digest } from './bindings';
 import { publicSummaries, type KnowledgeRow } from './knowledge';
 import { ProposalStore } from './proposals';
+import { TrainingStore } from './training-store';
 
 export interface Release {
     knowledgeDigest?: string;
@@ -36,8 +37,10 @@ export const stale = () =>
 @Injectable()
 export class ReleaseStore {
     readonly proposals: ProposalStore;
+    readonly training: TrainingStore;
     constructor(private readonly db: DataSource) {
         this.proposals = new ProposalStore(db);
+        this.training = new TrainingStore(db);
     }
 
     async knowledge(binding: Binding) {

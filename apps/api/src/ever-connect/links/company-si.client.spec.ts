@@ -55,6 +55,49 @@ describe('Company SI client', () => {
         post = jest.fn();
         client = new CompanySiClient(identity, env, post);
     });
+    it('rechecks consent and retries identical bytes once only for a one-second catalog clock lead', async () => {
+        const feed = {
+            workId: 'demo',
+            itemSlug: 'clock',
+            roles: ['editor'],
+            tokenEnv: 'EVER_COMPANY_SI_FEED_A',
+        };
+        const client = new CompanySiClient(
+            identity,
+            {
+                ...env,
+                EVER_COMPANY_SI_FEED_A: 'f'.repeat(48),
+                EVER_COMPANY_SI_BINDINGS: JSON.stringify([{ ...route, feed }]),
+            },
+            post,
+        );
+        const catalog = client.catalog(async () => ({ release: 'one', text: 'Approved title' }));
+        const { action, revision, proof } = await catalog.preview(false);
+        const input = { action, revision, proof };
+        const refusal = (delta: number) =>
+            new Response(null, {
+                status: 422,
+                headers: { date: new Date(revision - delta).toUTCString() },
+            });
+        const recheck = jest.fn(valid);
+        post.mockResolvedValueOnce(refusal(1000)).mockResolvedValueOnce(
+            Response.json({ accepted: true }),
+        );
+        await expect(catalog.apply(input, recheck)).resolves.toEqual({ action, revision });
+        expect(recheck).toHaveBeenCalledTimes(3);
+        expect(post.mock.calls[0][1].body).toBe(post.mock.calls[1][1].body);
+        post.mockResolvedValueOnce(refusal(0));
+        await expect(catalog.apply(input, recheck)).rejects.toThrow();
+        expect(post).toHaveBeenCalledTimes(3);
+        post.mockResolvedValueOnce(refusal(1000));
+        const revoked = jest
+            .fn(valid)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new Error('Revoked'));
+        await expect(catalog.apply(input, revoked)).rejects.toThrow('Revoked');
+        expect(post).toHaveBeenCalledTimes(4);
+    }, 10000);
+
     it('never sends traffic for a missing switch, conflicting routes or a mismatched tie', () => {
         expect(
             () => new CompanySiClient(identity, { ...env, EVER_COMPANY_SI_ENABLED: 'false' }, post),
