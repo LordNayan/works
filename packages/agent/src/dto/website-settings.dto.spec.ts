@@ -53,3 +53,25 @@ describe('UpdateWebsiteSettingsDto.company_name', () => {
         expect(errors.map((error) => error.property)).toEqual(['company_name']);
     });
 });
+
+describe('UpdateWebsiteSettingsDto.aiChat', () => {
+    const chat = { enabled: true, connection: 'work-si', position: 'sidebar-left' };
+    it('accepts a complete chat patch and keeps ordinary website patches independent', async () => {
+        expect(await errorsFor({ aiChat: chat })).toEqual([]);
+        expect(await errorsFor({ categories_enabled: false })).toEqual([]);
+    });
+    it.each([
+        null,
+        [],
+        {},
+        { ...chat, apiKey: 'secret' },
+        { ...chat, enabled: 'true' },
+        { ...chat, position: 'other' },
+        { ...chat, connection: 'org-si' },
+        { ...chat, endpoint: null },
+    ])('rejects malformed or private chat settings %j', async (aiChat) => {
+        expect(await errorsFor({ aiChat })).toEqual([
+            expect.objectContaining({ property: 'aiChat' }),
+        ]);
+    });
+});

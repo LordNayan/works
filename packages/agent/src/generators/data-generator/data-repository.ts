@@ -161,6 +161,7 @@ export interface PaginationConfig {
 }
 
 export interface IDataConfig {
+    aiChat?: Record<string, unknown>;
     company_name?: string;
     company_website?: string;
     content_table?: boolean;

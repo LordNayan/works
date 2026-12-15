@@ -1,5 +1,13 @@
+import {
+    CLASSIC_CHAT_POSITIONS,
+    DIRECTORY_CHAT_CONNECTIONS,
+    DIRECTORY_CHAT_POSITIONS,
+    type DirectoryChatConfig,
+    type DirectoryChatEditor,
+} from '@ever-works/contracts';
 import { Type } from 'class-transformer';
 import {
+    IsObject,
     IsOptional,
     IsBoolean,
     IsString,
@@ -145,10 +153,32 @@ export class SettingsFooterDto {
     theme_selector_enabled?: boolean;
 }
 
+export class DirectoryChatDto implements DirectoryChatConfig {
+    @IsBoolean()
+    enabled: boolean;
+
+    @IsIn([...DIRECTORY_CHAT_POSITIONS, ...CLASSIC_CHAT_POSITIONS])
+    position: DirectoryChatConfig['position'];
+
+    @IsIn([...DIRECTORY_CHAT_CONNECTIONS])
+    connection: DirectoryChatConfig['connection'];
+
+    @ValidateIf((_, value) => value !== undefined)
+    @IsString()
+    @MaxLength(2048)
+    endpoint?: string;
+}
+
 /**
  * Main DTO for updating website settings
  */
 export class UpdateWebsiteSettingsDto {
+    @ValidateIf((_, value) => value !== undefined)
+    @IsObject()
+    @ValidateNested()
+    @Type(() => DirectoryChatDto)
+    aiChat?: DirectoryChatDto;
+
     @IsOptional()
     @IsString()
     @MaxLength(100)
@@ -248,6 +278,7 @@ export class UpdateWebsiteSettingsDto {
  * Response type for website settings
  */
 export interface WebsiteSettingsResponseDto {
+    directoryChat?: DirectoryChatEditor | null;
     status: 'success' | 'error';
     company_name: string;
     company_website: string;

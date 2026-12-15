@@ -69,6 +69,103 @@ describe('WorkQueryService', () => {
         );
     });
 
+    describe('directory chat settings', () => {
+        const work = { id: 'w1', userId: 'owner', kind: 'directory', websiteTemplateId: 'minimal' };
+        const chat = {
+            enabled: true,
+            position: 'page',
+            connection: 'custom',
+            endpoint: '/ask',
+        } as const;
+
+        it('returns only public fields and writes the chat patch outside settings', async () => {
+            ownershipService.ensureCanView = jest.fn().mockResolvedValue({ work });
+            ownershipService.ensureCanEdit = jest.fn().mockResolvedValue({ work });
+            dataGenerator.getConfig = jest
+                .fn()
+                .mockResolvedValue({ aiChat: { ...chat, secret: 'private' } });
+            dataGenerator.updateWebsiteSettings = jest.fn();
+            const result = await service.getWebsiteSettings(work.id, user);
+            expect(result.directoryChat?.config).toEqual(chat);
+            await service.updateWebsiteSettings(work.id, user, { aiChat: chat });
+            expect(ownershipService.ensureCanEdit).toHaveBeenCalledWith(work.id, user.id);
+            expect(dataGenerator.updateWebsiteSettings).toHaveBeenCalledWith(
+                work,
+                user,
+                {},
+                undefined,
+                undefined,
+                undefined,
+                chat,
+            );
+        });
+
+        it('publishes the assigned Work SI route and rechecks it after a scope change', async () => {
+            const scoped = { ...work, tenantId: 't1', organizationId: 'org1' };
+            const endpoint = 'https://chat.example.com/time-tracking/ask';
+            const aiChat = { enabled: true, connection: 'work-si', position: 'canvas' } as const;
+            const env = jest.replaceProperty(process, 'env', {
+                ...process.env,
+                WORK_SI_PUBLIC_BINDINGS: JSON.stringify([
+                    {
+                        workId: work.id,
+                        userId: work.userId,
+                        tenantId: 't1',
+                        organizationId: 'org1',
+                        endpoint,
+                    },
+                ]),
+            });
+            try {
+                ownershipService.ensureCanView = jest.fn().mockResolvedValue({ work: scoped });
+                ownershipService.ensureCanEdit = jest.fn().mockResolvedValue({ work: scoped });
+                dataGenerator.getConfig = jest.fn().mockResolvedValue({});
+                dataGenerator.updateWebsiteSettings = jest.fn();
+                const settings = await service.getWebsiteSettings(work.id, user);
+                expect(settings.directoryChat?.workSiEndpoint).toBe(endpoint);
+                await service.updateWebsiteSettings(work.id, user, { aiChat });
+                expect(dataGenerator.updateWebsiteSettings).toHaveBeenCalledWith(
+                    scoped,
+                    user,
+                    {},
+                    undefined,
+                    undefined,
+                    undefined,
+                    { ...aiChat, endpoint },
+                );
+                ownershipService.ensureCanEdit.mockResolvedValue({
+                    work: { ...scoped, organizationId: 'org2' },
+                });
+                await expect(
+                    service.updateWebsiteSettings(work.id, user, { aiChat }),
+                ).rejects.toThrow('available visitor chat');
+                expect(dataGenerator.updateWebsiteSettings).toHaveBeenCalledTimes(1);
+            } finally {
+                env.restore();
+            }
+        });
+
+        it('checks edit permission before binding or writing', async () => {
+            ownershipService.ensureCanEdit = jest.fn().mockRejectedValue(new Error('forbidden'));
+            dataGenerator.updateWebsiteSettings = jest.fn();
+            await expect(
+                service.updateWebsiteSettings(work.id, user, { aiChat: chat }),
+            ).rejects.toThrow('forbidden');
+            expect(dataGenerator.updateWebsiteSettings).not.toHaveBeenCalled();
+        });
+
+        it('refuses chat on a general website even for an editor', async () => {
+            ownershipService.ensureCanEdit = jest
+                .fn()
+                .mockResolvedValue({ work: { ...work, websiteTemplateId: 'web' } });
+            dataGenerator.updateWebsiteSettings = jest.fn();
+            await expect(
+                service.updateWebsiteSettings(work.id, user, { aiChat: chat }),
+            ).rejects.toThrow('Unsupported');
+            expect(dataGenerator.updateWebsiteSettings).not.toHaveBeenCalled();
+        });
+    });
+
     it('workItems answers a Repository Work with an empty list — no clone of the wrapped code repository', async () => {
         // Self-build slice D (EW-766): a read is not refused, it is simply
         // empty; what must not happen is `getItems` cloning somebody's code

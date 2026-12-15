@@ -21,7 +21,8 @@ import { DefaultAgentSettings } from './DefaultAgentSettings';
 import { QualityGatesSettings } from './QualityGatesSettings';
 import { MergePolicySettings } from './MergePolicySettings';
 import { ExternalRefsSettings } from './ExternalRefsSettings';
-import { isRepositoryWorkKind } from '@ever-works/contracts';
+import { DirectoryChatSettings } from './DirectoryChatSettings';
+import { canConfigureDirectoryChat, isRepositoryWorkKind } from '@ever-works/contracts';
 interface SettingsFormProps {
     work: Work;
     user: AuthUser;
@@ -87,6 +88,10 @@ export function SettingsForm({
 
                 {/* Website Configuration Settings */}
                 <WebsiteConfigSettings workId={work.id} />
+
+                {canConfigureDirectoryChat(work.kind, work.websiteTemplateId) && (
+                    <DirectoryChatSettings key={work.id} workId={work.id} />
+                )}
 
                 {/* Item Import & Export Settings (EW-533) */}
                 <ItemImportExportSettings workId={work.id} />

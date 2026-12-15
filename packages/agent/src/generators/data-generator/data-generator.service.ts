@@ -10,7 +10,15 @@ import {
 } from './data-repository';
 import type { IDataConfig, PRUpdate } from './data-repository';
 import { slugifyText } from '../../utils/text.utils';
-import type { Identifiable, ItemData, Category, Collection, Tag } from '@ever-works/contracts';
+import { mergeDirectoryChat } from '../../services/directory-chat';
+import type {
+    DirectoryChatConfig,
+    Identifiable,
+    ItemData,
+    Category,
+    Collection,
+    Tag,
+} from '@ever-works/contracts';
 import { workKindHasRepository } from '@ever-works/contracts';
 import { workHasDirectoryDataCache } from './data-cache-kind';
 import {
@@ -1411,6 +1419,7 @@ export class DataGeneratorService {
         },
         companyName?: string,
         companyWebsite?: string,
+        aiChat?: DirectoryChatConfig,
     ): Promise<void> {
         const workOwner = this.getWorkOwner(work);
         const committer = work.resolveCommitter(user);
@@ -1440,6 +1449,7 @@ export class DataGeneratorService {
             company_website:
                 companyWebsite !== undefined ? companyWebsite : currentConfig.company_website,
             settings: newSettings,
+            ...(aiChat ? { aiChat: mergeDirectoryChat(currentConfig.aiChat, aiChat) } : {}),
             custom_menu: customMenu !== undefined ? customMenu : currentConfig.custom_menu,
         };
 

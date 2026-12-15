@@ -28,6 +28,8 @@ import {
     type WorkLastRunDto,
 } from '@ever-works/contracts/api';
 import type {
+    DirectoryChatConfig,
+    DirectoryChatEditor,
     AppUpstreamStateResponse,
     MergePolicyOverride,
     TaskAcceptanceCheck,
@@ -650,6 +652,7 @@ export interface WebsiteSettings {
 }
 
 export interface WebsiteSettingsResponse {
+    directoryChat?: DirectoryChatEditor | null;
     company_name: string;
     company_website: string;
     settings: WebsiteSettings;
@@ -660,6 +663,7 @@ export interface WebsiteSettingsResponse {
 }
 
 export interface UpdateWebsiteSettingsDto {
+    aiChat?: DirectoryChatConfig;
     company_name?: string;
     company_website?: string;
     categories_enabled?: boolean;
