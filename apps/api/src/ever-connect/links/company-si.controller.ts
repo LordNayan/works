@@ -43,14 +43,15 @@ export class CompanySiController {
             : await this.membership.ensureMember(organizationId, userId);
         if (!org.tenantId || (await this.connect.status()).status !== 'active') throw unavailable();
         const tenantId = org.tenantId;
-        const [member, link] = await Promise.all([
+        const [member, links] = await Promise.all([
             this.db
                 .getRepository(OrganizationMember)
                 .findOneBy({ tenantId, organizationId, userId }),
             this.db
                 .getRepository(EverConnectLink)
-                .findOneBy({ tenantId, organizationId, status: 'active' }),
+                .find({ where: { tenantId, organizationId, status: 'active' }, take: 2 }),
         ]);
+        const link = links.length === 1 ? links[0] : undefined;
         if (!member?.id || !link?.platformLinkId || !link.everOrgId) throw unavailable();
         return {
             organizationId,

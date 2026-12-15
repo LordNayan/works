@@ -90,24 +90,7 @@ export function CompanySiSettings({ orgId }: { orgId: string }) {
                     {t(model ? 'refresh' : 'manage')}
                 </button>
             </div>
-            {reply && (
-                <div
-                    role="status"
-                    className="space-y-2 break-words border-l-2 border-card-border pl-4 text-sm"
-                >
-                    <p className="whitespace-pre-wrap">{reply.answer || t('noEvidence')}</p>
-                    {reply.evidence.length > 0 && (
-                        <ul aria-label={t('sources')} className="space-y-1 text-xs">
-                            {reply.evidence.map((row, index) => (
-                                <li key={index}>
-                                    {row.source} · {row.recordId} ·{' '}
-                                    {new Date(row.observedAt * 1000).toLocaleDateString()}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-            )}
+            {reply && <CompanyAnswer reply={reply} />}
             {model && (
                 <div className="space-y-3 text-sm">
                     <label htmlFor={id} className="block font-medium">
@@ -164,5 +147,27 @@ export function CompanySiSettings({ orgId }: { orgId: string }) {
                 </p>
             )}
         </fieldset>
+    );
+}
+
+function CompanyAnswer({ reply }: { reply: Reply }) {
+    const t = useTranslations('organizations.settings.companySi');
+    return (
+        <div
+            role="status"
+            className="space-y-2 break-words border-l-2 border-card-border pl-4 text-sm"
+        >
+            <p className="whitespace-pre-wrap">{reply.answer || t('noEvidence')}</p>
+            {reply.evidence.length > 0 && (
+                <ul aria-label={t('sources')} className="space-y-1 text-xs">
+                    {reply.evidence.map((row, index) => (
+                        <li key={index}>
+                            {row.source} · {row.recordId} ·{' '}
+                            {new Date(row.observedAt * 1000).toLocaleDateString()}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
     );
 }

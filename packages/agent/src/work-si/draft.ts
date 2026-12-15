@@ -41,6 +41,9 @@ export function prepareDraft(input: unknown, items: unknown[]) {
     ) {
         throw new BadRequestException('Provide a public HTTPS source and a plain-text excerpt.');
     }
+    return { source, excerpt: excerpt.trim(), names: directoryNames(items, source) };
+}
+function directoryNames(items: unknown[], source: string) {
     const normalized = (value: string) => value.toLowerCase().replace(/\/$/, '');
     const names = new Set<string>();
     for (const raw of items) {
@@ -50,7 +53,7 @@ export function prepareDraft(input: unknown, items: unknown[]) {
         if (existing && normalized(existing) === normalized(source)) throw duplicate();
         if (typeof row.name === 'string') names.add(row.name.trim().toLowerCase());
     }
-    return { source, excerpt: excerpt.trim(), names };
+    return names;
 }
 const duplicate = () => new ConflictException('This source or name is already in the directory.');
 type Evidence = ReturnType<typeof prepareDraft>;

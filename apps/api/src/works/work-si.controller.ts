@@ -133,7 +133,13 @@ export class WorkSiVisitorController {
     @HttpCode(200)
     @Header('Cache-Control', 'no-store')
     @Throttle({ long: { limit: 60, ttl: 60000 } })
-    evidence(@Headers('authorization') authorization: string, @Body() input: unknown) {
+    evidence(
+        @Headers('authorization') authorization: string,
+        @Headers('origin') origin: string,
+        @Headers('cookie') cookie: string,
+        @Body() input: unknown,
+    ) {
+        if (origin || cookie) throw new ForbiddenException('Server requests only.');
         return this.si.publicEvidence(authorization, input);
     }
 

@@ -24,17 +24,20 @@ export function record(input: unknown, fields: string[]) {
 export function question(input: unknown): WorkSiQuestion {
     const { question, locale, cursor } = record(input, ['question', 'locale', 'cursor']);
     if (typeof question !== 'string' || !question.trim() || question.length > 2000) throw bad();
-    if (
-        locale !== undefined &&
-        (typeof locale !== 'string' || !/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,3}$/.test(locale))
-    )
-        throw bad();
-    if (cursor !== undefined && (typeof cursor !== 'string' || cursor.length > 2048)) throw bad();
     return {
         question: question.trim(),
-        locale: typeof locale === 'string' ? locale : undefined,
-        cursor: typeof cursor === 'string' ? cursor : undefined,
+        locale: optionalText(locale, 40, /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,3}$/),
+        cursor: optionalText(cursor, 2048),
     };
+}
+function optionalText(value: unknown, max: number, format?: RegExp) {
+    if (value === undefined) return undefined;
+    if (typeof value !== 'string' || value.length > max || (format && !format.test(value)))
+        throw bad();
+    return value;
+}
+function nonempty(value: unknown): value is string {
+    return typeof value === 'string' && Boolean(value.trim());
 }
 
 export function signature(key: string, value: unknown) {
@@ -72,13 +75,7 @@ export function candidate(scope: string, items: unknown[]): WorkSiCandidate {
         const { slug, name, description } = row;
         if (typeof slug !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(slug) || seen.has(slug))
             continue;
-        if (
-            typeof name !== 'string' ||
-            typeof description !== 'string' ||
-            !name.trim() ||
-            !description.trim()
-        )
-            continue;
+        if (!nonempty(name) || !nonempty(description)) continue;
         seen.add(slug);
         sources.push({
             slug,
@@ -155,8 +152,7 @@ export function groundedAnswer(
     }
     if (
         !parsed ||
-        typeof parsed.answer !== 'string' ||
-        !parsed.answer.trim() ||
+        !nonempty(parsed.answer) ||
         parsed.answer.length > 6000 ||
         !Array.isArray(parsed.sources) ||
         parsed.sources.length > evidence.length

@@ -22,7 +22,6 @@ export function WorkSiProvisioning({
     onRefresh: () => Promise<void>;
 }) {
     const t = useTranslations('dashboard.workDetail.settings.workSi');
-    const id = useId();
     const [status, setStatus] = useState<WorkSiStatus>();
     const [preview, setPreview] = useState<WorkSiCandidate>();
     const [profile, setProfile] = useState('');
@@ -139,91 +138,20 @@ export function WorkSiProvisioning({
                         </section>
                     )}
                     {preview && !confirm && (
-                        <div className="space-y-3">
-                            <label htmlFor={id} className="block font-medium">
-                                {t('profile')}
-                            </label>
-                            <select
-                                id={id}
-                                className="w-full rounded-md border border-card-border bg-card p-2 dark:bg-surface-dark"
-                                value={profile}
-                                onChange={(event) => {
-                                    setProfile(event.target.value);
-                                    setPending(false);
-                                }}
-                            >
-                                {status.profiles.map((item) => (
-                                    <option key={item.id} value={item.id}>
-                                        {item.label}
-                                    </option>
-                                ))}
-                            </select>
-                            <p className="text-xs">
-                                {t('approve', { limit: status.requestLimit })}
-                            </p>
-                            {preview.sources.length === 0 ? (
-                                <p>{t('empty')}</p>
-                            ) : (
-                                <>
-                                    <label className="flex items-center gap-2 text-xs">
-                                        <input
-                                            type="checkbox"
-                                            checked={selection.length === preview.sources.length}
-                                            disabled={preview.sources.length > 2000}
-                                            onChange={(event) =>
-                                                setSelection(
-                                                    event.target.checked
-                                                        ? preview.sources.map((row) => row.slug)
-                                                        : [],
-                                                )
-                                            }
-                                        />
-                                        {t('all', { count: preview.sources.length })}
-                                    </label>
-                                    <div className="max-h-64 divide-y divide-card-border overflow-auto rounded-md border border-card-border dark:divide-border-secondary-dark dark:border-border-secondary-dark">
-                                        {preview.sources.map((item) => (
-                                            <label
-                                                key={item.slug}
-                                                className="flex cursor-pointer items-start gap-2 p-3 text-xs"
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    checked={selection.includes(item.slug)}
-                                                    onChange={(event) =>
-                                                        setSelection(
-                                                            event.target.checked
-                                                                ? [...selection, item.slug]
-                                                                : selection.filter(
-                                                                      (slug) => slug !== item.slug,
-                                                                  ),
-                                                        )
-                                                    }
-                                                />
-                                                <span className="min-w-0 break-words">
-                                                    <b>{item.title}</b> · {item.slug}
-                                                    <span className="mt-1 block">
-                                                        {item.description}
-                                                    </span>
-                                                </span>
-                                            </label>
-                                        ))}
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        disabled={
-                                            !selection.length || !profile || selection.length > 2000
-                                        }
-                                        loading={busy === 'publish'}
-                                        onClick={() => run('publish')}
-                                    >
-                                        {t(pending ? 'check' : 'activate', {
-                                            count: selection.length,
-                                        })}
-                                    </Button>
-                                </>
-                            )}
-                            {pending && <p role="status">{t('pending')}</p>}
-                        </div>
+                        <SourceReview
+                            status={status}
+                            preview={preview}
+                            profile={profile}
+                            selection={selection}
+                            busy={busy}
+                            pending={pending}
+                            setSelection={setSelection}
+                            chooseProfile={(value) => {
+                                setProfile(value);
+                                setPending(false);
+                            }}
+                            publish={() => run('publish')}
+                        />
                     )}
                 </>
             )}
@@ -241,5 +169,106 @@ export function WorkSiProvisioning({
                 </div>
             )}
         </fieldset>
+    );
+}
+
+function SourceReview({
+    status,
+    preview,
+    profile,
+    selection,
+    busy,
+    pending,
+    setSelection,
+    chooseProfile,
+    publish,
+}: {
+    status: WorkSiStatus;
+    preview: WorkSiCandidate;
+    profile: string;
+    selection: string[];
+    busy: Step | undefined;
+    pending: boolean;
+    setSelection: (value: string[]) => void;
+    chooseProfile: (value: string) => void;
+    publish: () => void;
+}) {
+    const t = useTranslations('dashboard.workDetail.settings.workSi');
+    const id = useId();
+    return (
+        <div className="space-y-3">
+            <label htmlFor={id} className="block font-medium">
+                {t('profile')}
+            </label>
+            <select
+                id={id}
+                className="w-full rounded-md border border-card-border bg-card p-2 dark:bg-surface-dark"
+                value={profile}
+                onChange={(event) => chooseProfile(event.target.value)}
+            >
+                {status.profiles.map((item) => (
+                    <option key={item.id} value={item.id}>
+                        {item.label}
+                    </option>
+                ))}
+            </select>
+            <p className="text-xs">{t('approve', { limit: status.requestLimit })}</p>
+            {preview.sources.length === 0 ? (
+                <p>{t('empty')}</p>
+            ) : (
+                <>
+                    <label className="flex items-center gap-2 text-xs">
+                        <input
+                            type="checkbox"
+                            checked={selection.length === preview.sources.length}
+                            disabled={preview.sources.length > 2000}
+                            onChange={(event) =>
+                                setSelection(
+                                    event.target.checked
+                                        ? preview.sources.map((row) => row.slug)
+                                        : [],
+                                )
+                            }
+                        />
+                        {t('all', { count: preview.sources.length })}
+                    </label>
+                    <div className="max-h-64 divide-y divide-card-border overflow-auto rounded-md border border-card-border dark:divide-border-secondary-dark dark:border-border-secondary-dark">
+                        {preview.sources.map((item) => (
+                            <label
+                                key={item.slug}
+                                className="flex cursor-pointer items-start gap-2 p-3 text-xs"
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={selection.includes(item.slug)}
+                                    onChange={(event) =>
+                                        setSelection(
+                                            event.target.checked
+                                                ? [...selection, item.slug]
+                                                : selection.filter((slug) => slug !== item.slug),
+                                        )
+                                    }
+                                />
+                                <span className="min-w-0 break-words">
+                                    <b>{item.title}</b> · {item.slug}
+                                    <span className="mt-1 block">{item.description}</span>
+                                </span>
+                            </label>
+                        ))}
+                    </div>
+                    <Button
+                        type="button"
+                        disabled={!selection.length || !profile || selection.length > 2000}
+                        loading={busy === 'publish'}
+                        onClick={publish}
+                    >
+                        {t(pending ? 'check' : 'activate', {
+                            count: selection.length,
+                        })}
+                    </Button>
+                </>
+            )}
+            {pending && <p role="status">{t('pending')}</p>}
+        </div>
     );
 }

@@ -147,3 +147,27 @@ describe('Company SI client', () => {
         expect(post.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true);
     });
 });
+
+const loopback = process.env.COMPANY_SI_TEST_INSTANCE ? it : it.skip;
+loopback(
+    'uses a scoped app token for a local organization consultation',
+    async () => {
+        const platform = process.env.COMPANY_SI_TEST_PLATFORM;
+        const service = process.env.COMPANY_SI_TEST_SERVICE;
+        for (const url of [platform, service]) {
+            if (!url || !/^http:\/\/127\.0\.0\.1:\d+$/.test(url))
+                throw new Error('Tests require loopback');
+        }
+        const local = { ...identity, everOrgId: 'org-a', link: 'link-a' };
+        const client = new CompanySiClient(local, {
+            ...env,
+            EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
+            EVER_COMPANY_SI_BINDINGS: JSON.stringify([{ ...route, ...local, platform, service }]),
+        });
+        const result = await client.consult({ question: 'Check catalogue' }, async () => {});
+        expect(result.answer).toContain('company A');
+        expect(result.answer).not.toContain('company B');
+        expect(result.evidence[0].recordId).toBe('item1');
+    },
+    45000,
+);

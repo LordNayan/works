@@ -1,22 +1,28 @@
-import type { RequestHandler } from 'express';
+import type { CorsOptionsDelegate } from '@nestjs/common/interfaces/external/cors-options.interface';
+import type { Request } from 'express';
 
-/** Cross-origin access is limited to the anonymous route. No credentials or wildcard. */
-export function visitorCors(approved: (origin: string) => boolean): RequestHandler {
-    return (req, res, next) => {
-        if (req.path !== '/api/work-si/ask') return next();
-        res.vary('Origin');
+/** One policy per route. Never give the anonymous endpoint session CORS headers. */
+export function applicationCors(
+    dashboard: readonly string[],
+    approved: (origin: string) => boolean,
+): CorsOptionsDelegate<Request> {
+    return (req, done) => {
+        const path = req.path.toLowerCase().replace(/\/$/, '');
         const origin = req.headers.origin;
-        if (!origin || !approved(origin)) {
-            res.status(404).end();
-            return;
+        if (path === '/api/work-si/ask') {
+            return done(null, {
+                origin: Boolean(origin && approved(origin)),
+                methods: ['POST'],
+                allowedHeaders: ['Content-Type'],
+                credentials: false,
+            });
         }
-        res.setHeader('Access-Control-Allow-Origin', origin);
-        if (req.method === 'OPTIONS') {
-            res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-            res.setHeader('Access-Control-Allow-Methods', 'POST');
-            res.status(204).end();
-            return;
-        }
-        next();
+        if (path === '/api/work-si/public-evidence') return done(null, { origin: false });
+        done(null, {
+            origin: !origin || dashboard.includes(origin),
+            credentials: true,
+            methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+            allowedHeaders: ['Content-Type', 'Authorization'],
+        });
     };
 }

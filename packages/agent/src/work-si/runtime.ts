@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { withSummaries } from './knowledge';
 import { prepareDraft, draftRequest, reviewedDraft } from './draft';
 import { WORK_SI_MODEL, type WorkSiActivation, type WorkSiStatus } from '@ever-works/contracts';
 import { type Binding, digest, SiteRegistry, type WorkScope } from './bindings';
@@ -19,6 +20,16 @@ export type Directory = WorkScope & { pausedAt?: unknown; configCache?: unknown 
 export type DirectoryLoader = (workId: string) => Promise<Directory | null>;
 const missing = () => new NotFoundException('Work SI is unavailable for this site.');
 
+function validSelection(value: unknown): value is string[] {
+    return (
+        Array.isArray(value) &&
+        value.length > 0 &&
+        value.length <= 2000 &&
+        new Set(value).size === value.length &&
+        value.every((slug) => typeof slug === 'string' && slug.length <= 120)
+    );
+}
+
 function activated(input: unknown): WorkSiActivation {
     const { profile, revision, digest, slugs } = record(input, [
         'profile',
@@ -32,13 +43,9 @@ function activated(input: unknown): WorkSiActivation {
         revision < 0 ||
         typeof profile !== 'string' ||
         typeof digest !== 'string' ||
-        !Array.isArray(slugs) ||
-        !slugs.length ||
-        slugs.length > 2000 ||
-        new Set(slugs).size !== slugs.length
+        !validSelection(slugs)
     )
         throw bad();
-    if (!slugs.every((slug) => typeof slug === 'string' && slug.length <= 120)) throw bad();
     return { profile, revision, digest, slugs };
 }
 
@@ -56,7 +63,7 @@ function publicEnabled(work: Directory, binding: Binding) {
 export class WorkSiRuntime {
     constructor(
         readonly registry: SiteRegistry,
-        private readonly store: Pick<ReleaseStore, 'read' | 'publish' | 'reserve'>,
+        private readonly store: Pick<ReleaseStore, 'read' | 'publish' | 'reserve' | 'knowledge'>,
         private readonly gateway: ModelGateway,
         private readonly load: DirectoryLoader,
     ) {}
@@ -69,6 +76,13 @@ export class WorkSiRuntime {
 
     private head(binding: Binding) {
         return this.store.read(binding, this.registry.signingKey!);
+    }
+
+    async preview(binding: Binding, items: unknown[]) {
+        const base = candidate(binding.scope, items);
+        const knowledge = await this.store.knowledge(binding);
+        const sources = withSummaries(base.sources, knowledge);
+        return { sources, digest: digest([binding.scope, sources]), knowledge };
     }
 
     async availableEndpoint(work: Directory) {
@@ -120,7 +134,7 @@ export class WorkSiRuntime {
         if (current.release?.operation === operation)
             return { status: 'ready' as const, id: current.release.id };
         if (request.revision !== current.revision) throw stale();
-        const preview = candidate(binding.scope, await loadItems());
+        const preview = await this.preview(binding, await loadItems());
         if (preview.digest !== request.digest) throw stale();
         const selected = new Set(request.slugs);
         const sources = preview.sources.filter((source) => selected.has(source.slug));
@@ -133,6 +147,15 @@ export class WorkSiRuntime {
         const probe = await this.gateway.inspect(profile, deployment.id);
         if (probe.status !== 'ready') throw new ConflictException('Model is not ready.');
         await this.current(binding);
+        const summaries = preview.knowledge.filter((row) => selected.has(row.slug));
+        const knowledgeDigest = digest(summaries);
+        if (
+            binding.knowledge?.length &&
+            digest(
+                (await this.store.knowledge(binding)).filter((row) => selected.has(row.slug)),
+            ) !== knowledgeDigest
+        )
+            throw stale();
         const id = randomUUID();
         await this.store.publish(binding, this.registry.signingKey!, current.revision, {
             id,
@@ -140,6 +163,7 @@ export class WorkSiRuntime {
             profile: profile.id,
             operation,
             sources,
+            ...(summaries.length ? { knowledgeDigest } : {}),
             approvedBy: actor,
             deployment: deployment.id,
             activatedAt: new Date().toISOString(),

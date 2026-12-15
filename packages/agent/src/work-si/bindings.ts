@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import { isDirectoryChatEndpoint } from '@ever-works/contracts';
 import type { Work } from '../entities/work.entity';
+import { validKnowledge, type KnowledgeGrant } from './knowledge';
 
 export type WorkScope = Pick<Work, 'id' | 'userId' | 'organizationId' | 'tenantId'>;
 export interface Profile {
@@ -10,6 +12,8 @@ export interface Profile {
     tokenEnv: string;
 }
 export interface Binding {
+    tenantId: string | null;
+    knowledge?: KnowledgeGrant[];
     workId: string;
     origin: string;
     endpoint: string;
@@ -50,7 +54,8 @@ function originOnly(value: unknown): value is string {
         return (
             url.origin === value &&
             (url.protocol === 'https:' ||
-                (url.protocol === 'http:' &&
+                (process.env.NODE_ENV !== 'production' &&
+                    url.protocol === 'http:' &&
                     ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
         );
     } catch {
@@ -73,6 +78,27 @@ function isProfile(value: unknown): value is Profile {
     );
 }
 
+function positive(value: unknown, maximum = Number.MAX_SAFE_INTEGER): value is number {
+    return (
+        typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= maximum
+    );
+}
+function approvedProfiles(profiles: unknown): profiles is Profile[] {
+    return (
+        Array.isArray(profiles) &&
+        profiles.length > 0 &&
+        profiles.every(isProfile) &&
+        new Set(profiles.map((profile) => profile.id)).size === profiles.length
+    );
+}
+function grantName(value: unknown, pattern: RegExp) {
+    return typeof value === 'string' && pattern.test(value) ? value : undefined;
+}
+
+function visitorEndpoint(value: unknown): value is string {
+    return isDirectoryChatEndpoint(value) && value.endsWith('/api/work-si/ask');
+}
+
 /** Operator approvals bind the verified directory origin to exactly one scope. */
 export class SiteRegistry {
     private readonly entries: Record<string, unknown>[];
@@ -80,6 +106,12 @@ export class SiteRegistry {
     constructor(private readonly env: Settings = process.env) {
         this.entries =
             env.WORK_SI_ENABLED === 'true' ? siteAssignments(env.WORK_SI_PUBLIC_BINDINGS) : [];
+        if (env.WORK_SI_ENABLED === 'true' && env.WORK_SI_PUBLIC_BINDINGS && !this.entries.length) {
+            Logger.warn(
+                'No usable Work SI bindings. Check the deployment configuration.',
+                'WorkSi',
+            );
+        }
         const key = env.WORK_SI_SIGNING_KEY;
         if (key && key.length >= 32) this.signingKey = key;
     }
@@ -99,35 +131,15 @@ export class SiteRegistry {
         if (
             typeof origin !== 'string' ||
             this.workForOrigin(origin) !== work.id ||
-            !isDirectoryChatEndpoint(endpoint) ||
-            !endpoint.endsWith('/api/work-si/ask')
+            !visitorEndpoint(endpoint)
         )
             return undefined;
-        if (
-            !Array.isArray(profiles) ||
-            !profiles.length ||
-            !profiles.every(isProfile) ||
-            new Set(profiles.map((profile) => profile.id)).size !== profiles.length
-        )
+        if (!approvedProfiles(profiles) || !positive(limit, 1000000) || !positive(epoch))
             return undefined;
-        if (
-            typeof limit !== 'number' ||
-            !Number.isSafeInteger(limit) ||
-            limit < 1 ||
-            limit > 1000000
-        )
-            return undefined;
-        if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 1)
-            return undefined;
-        const evidenceKey =
-            typeof evidenceTokenEnv === 'string' &&
-            /^WORK_SI_EVIDENCE_[A-Z0-9_]+$/.test(evidenceTokenEnv)
-                ? evidenceTokenEnv
-                : undefined;
-        const globalKey =
-            typeof globalTokenEnv === 'string' && /^WORK_SI_GLOBAL_[A-Z0-9_]+$/.test(globalTokenEnv)
-                ? globalTokenEnv
-                : undefined;
+        const knowledge = entries[0].knowledge ?? [];
+        if (!validKnowledge(knowledge)) return undefined;
+        const evidenceKey = grantName(evidenceTokenEnv, /^WORK_SI_EVIDENCE_[A-Z0-9_]+$/);
+        const globalKey = grantName(globalTokenEnv, /^WORK_SI_GLOBAL_[A-Z0-9_]+$/);
         const scope = digest([
             work.id,
             work.userId,
@@ -140,9 +152,12 @@ export class SiteRegistry {
             limit,
             evidenceKey,
             globalKey,
+            knowledge,
         ]);
         return {
             workId: work.id,
+            tenantId: work.tenantId ?? null,
+            knowledge,
             origin,
             endpoint,
             scope,

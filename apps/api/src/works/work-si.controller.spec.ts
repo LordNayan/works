@@ -10,18 +10,26 @@ import { WorkSiService, WorkSiSiteRegistry } from '@ever-works/agent/services';
 import { WorkSiRelease } from '@ever-works/agent/entities';
 import { WorkSiController, WorkSiVisitorController } from './work-si.controller';
 import { AuthService, AuthSessionGuard } from '../auth';
-import { visitorCors } from './work-si-cors';
+import { applicationCors } from './work-si-cors';
 import { CreateWorkSiReleases1798360000000 } from '../migrations/1798360000000-CreateWorkSiReleases';
 
 // Load only the serving modules. Git, AI plugins and platform auth are outside this HTTP fixture.
-jest.mock('@ever-works/agent/services',()=>({
-    WorkSiService:jest.requireActual('@src/work-si/work-si.service').WorkSiService,
-    WorkSiSiteRegistry:jest.requireActual('@src/work-si/bindings').SiteRegistry,
+jest.mock('@ever-works/agent/services', () => ({
+    WorkSiService: jest.requireActual('@src/work-si/work-si.service').WorkSiService,
+    WorkSiSiteRegistry: jest.requireActual('@src/work-si/bindings').SiteRegistry,
 }));
-jest.mock('@ever-works/agent/entities',()=>jest.requireActual('@src/entities/work-si-release.entity'));
-jest.mock('@src/database/repositories/work.repository',()=>({WorkRepository:class WorkRepository {}}));
-jest.mock('@src/services/work-ownership.service',()=>({WorkOwnershipService:class WorkOwnershipService {}}));
-jest.mock('@src/generators/data-generator/data-generator.service',()=>({DataGeneratorService:class DataGeneratorService {}}));
+jest.mock('@ever-works/agent/entities', () =>
+    jest.requireActual('@src/entities/work-si-release.entity'),
+);
+jest.mock('@src/database/repositories/work.repository', () => ({
+    WorkRepository: class WorkRepository {},
+}));
+jest.mock('@src/services/work-ownership.service', () => ({
+    WorkOwnershipService: class WorkOwnershipService {},
+}));
+jest.mock('@src/generators/data-generator/data-generator.service', () => ({
+    DataGeneratorService: class DataGeneratorService {},
+}));
 jest.mock('../auth', () => ({
     ...jest.requireActual('../auth/decorators/user.decorator'),
     ...jest.requireActual('../auth/decorators/public.decorator'),
@@ -104,10 +112,14 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         await db.initialize();
         await db.runMigrations();
         const { ReleaseStore } = jest.requireActual('@src/work-si/store');
-        const access = async () => ({ work, id:'owner' });
+        const access = async () => ({ work, id: 'owner' });
         const service = new WorkSiService(
             { findByIdForAccess: async () => work } as never,
-            { ensureCanView: access, ensureCanEdit:access, ensureCanManageMembers: access } as never,
+            {
+                ensureCanView: access,
+                ensureCanEdit: access,
+                ensureCanManageMembers: access,
+            } as never,
             {
                 getItems: async () => [
                     {
@@ -139,7 +151,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
             .compile();
         app = mod.createNestApplication();
         const sites = new WorkSiSiteRegistry();
-        app.use(visitorCors((value) => Boolean(sites.workForOrigin(value))));
+        app.enableCors(applicationCors([origin], (value) => Boolean(sites.workForOrigin(value))));
         await app.listen(0, '127.0.0.1');
         const base = await app.getUrl();
         const visitor = base + '/api/work-si/ask';
@@ -159,6 +171,18 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         const preflight = await fetch(visitor, { method: 'OPTIONS', headers: { origin } });
         expect(preflight.status).toBe(204);
         expect(preflight.headers.get('access-control-allow-origin')).toBe(origin);
+        expect(preflight.headers.has('access-control-allow-credentials')).toBe(false);
+        const dashboard = await fetch(admin, { headers: { ...member, origin } });
+        expect(dashboard.headers.get('access-control-allow-credentials')).toBe('true');
+        const impostor = await ask(origin + '.invalid');
+        expect(impostor.status).toBe(404);
+        expect(impostor.headers.has('access-control-allow-origin')).toBe(false);
+        const browserProof = await fetch(base + '/api/work-si/public-evidence', {
+            method: 'POST',
+            headers: { origin },
+        });
+        expect(browserProof.status).toBe(403);
+        expect(browserProof.headers.has('access-control-allow-origin')).toBe(false);
         const preview = await (await fetch(admin + '/preview', { headers: member })).json();
         expect(preview.sources.map((row: { slug: string }) => row.slug)).toEqual(['clock']);
         const published = await fetch(admin + '/release', {
@@ -173,9 +197,14 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         });
         expect(published.status).toBe(200);
         const result = await ask();
+        expect(result.headers.get('access-control-allow-origin')).toBe(origin);
+        expect(result.headers.has('access-control-allow-credentials')).toBe(false);
         expect(result.headers.get('cache-control')).toBe('no-store');
         expect(await result.json()).toMatchObject({
-            answer: 'It tracks time.',
+            answer:
+                process.env.WORK_SI_TEST_ACTUAL === 'true'
+                    ? expect.stringMatching(/time/i)
+                    : 'It tracks time.',
             canvas: { type: 'page', path: '/item/clock' },
         });
         expect(

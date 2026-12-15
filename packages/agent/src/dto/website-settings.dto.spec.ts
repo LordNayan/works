@@ -69,6 +69,10 @@ describe('UpdateWebsiteSettingsDto.aiChat', () => {
         { ...chat, position: 'other' },
         { ...chat, connection: 'org-si' },
         { ...chat, endpoint: null },
+        { ...chat, endpoint: 'https://other.example.com' },
+        { ...chat, connection: 'custom', endpoint: 'https://user:pass@example.com/chat' },
+        { ...chat, connection: 'custom', endpoint: 'https://example.com/chat?token=hidden' },
+        { ...chat, connection: 'custom', endpoint: '//example.com/chat' },
     ])('rejects malformed or private chat settings %j', async (aiChat) => {
         expect(await errorsFor({ aiChat })).toEqual([
             expect.objectContaining({ property: 'aiChat' }),

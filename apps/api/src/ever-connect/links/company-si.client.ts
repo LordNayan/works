@@ -42,7 +42,8 @@ function pinned(s: string) {
         return (
             url.origin === s &&
             (url.protocol === 'https:' ||
-                (url.protocol === 'http:' &&
+                (process.env.NODE_ENV !== 'production' &&
+                    url.protocol === 'http:' &&
                     ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
         );
     } catch {
@@ -62,11 +63,7 @@ function routeFor(identity: CompanyIdentity, env: NodeJS.ProcessEnv) {
     const route = matches[0];
     if (
         matches.length !== 1 ||
-        route.tenantId !== identity.tenantId ||
-        route.link !== identity.link ||
-        route.everOrgId !== identity.everOrgId ||
-        !id(route.link) ||
-        !id(route.everOrgId) ||
+        !matchesLink(route, identity) ||
         !pinned(route.platform) ||
         !pinned(route.service)
     )
@@ -76,6 +73,124 @@ function routeFor(identity: CompanyIdentity, env: NodeJS.ProcessEnv) {
 
 function allowed(p: Profile, scope: string) {
     return p && p.scope === scope && id(p.profile);
+}
+
+function matchesLink(route: CompanyRoute, identity: CompanyIdentity) {
+    return (
+        route.tenantId === identity.tenantId &&
+        route.link === identity.link &&
+        route.everOrgId === identity.everOrgId &&
+        id(route.link) &&
+        id(route.everOrgId)
+    );
+}
+
+async function responseJson<T>(response: Response): Promise<T> {
+    if (!response.ok || !response.body) {
+        await response.body?.cancel();
+        if (response.status === 409)
+            throw new ConflictException('Refresh Company SI settings before changing them.');
+        throw unavailable();
+    }
+    const reader = response.body.getReader();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > 131072) {
+            await reader.cancel();
+            throw unavailable();
+        }
+        chunks.push(Buffer.from(value));
+    }
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+function questionText(input: unknown) {
+    if (
+        !input ||
+        typeof input !== 'object' ||
+        Object.keys(input).length !== 1 ||
+        !('question' in input) ||
+        typeof input.question !== 'string' ||
+        input.question.length > 1000 ||
+        !input.question.trim()
+    )
+        throw invalid();
+    return input.question.trim();
+}
+
+function groundedResult(run: Run) {
+    const evidence = [];
+    for (const row of Array.isArray(run.evidence) ? run.evidence.slice(0, 12) : []) {
+        if (
+            typeof row?.source === 'string' &&
+            typeof row.record_id === 'string' &&
+            Number.isSafeInteger(row.observed_at)
+        ) {
+            evidence.push({
+                source: row.source,
+                recordId: row.record_id,
+                observedAt: row.observed_at,
+            });
+        }
+    }
+    const answer =
+        evidence.length && typeof run.answer === 'string' ? run.answer.slice(0, 16000) : '';
+    return { answer, evidence };
+}
+
+function assertPolicy(policy: Policy, link: string) {
+    if (
+        !Array.isArray(policy?.available?.profiles) ||
+        !Array.isArray(policy.available.links) ||
+        !Array.isArray(policy.selected?.links) ||
+        !Array.isArray(policy.selected.profiles) ||
+        !policy.available.links.includes(link)
+    )
+        throw absent();
+}
+
+function changeRequest(
+    change: unknown,
+): asserts change is { revision: number; profile: unknown; policy: string } {
+    if (
+        !change ||
+        typeof change !== 'object' ||
+        Object.keys(change).length !== 3 ||
+        !('revision' in change) ||
+        !('profile' in change) ||
+        !('policy' in change)
+    )
+        throw invalid();
+}
+function approvedChange(change: unknown, policy: Policy, scope: string) {
+    changeRequest(change);
+    if (change.revision !== policy.revision || change.policy !== policy.policy)
+        throw new ConflictException('Reload the model profiles.');
+    if (change.profile === null) return null;
+    const profile = change.profile;
+    if (!id(profile)) throw invalid();
+    const available = policy.available.profiles.filter((p) => allowed(p, scope));
+    if (!available.some((p) => p.profile === profile)) throw invalid();
+    return profile;
+}
+
+function selectionFor(policy: Policy, link: string, scope: string, profile: string | null) {
+    const selected: Selection = {
+        links: policy.selected.links.filter((value) => value !== link),
+        profiles: policy.selected.profiles.filter((p) => p.scope !== scope),
+    };
+    if (profile !== null) {
+        selected.links.push(link);
+        selected.profiles.push({ scope, profile });
+    } else if (selected.links.length) {
+        // The company model belongs to the entire organization, independently of this app link.
+        selected.profiles = policy.selected.profiles;
+    }
+    return selected;
 }
 
 /** Only an approved origin receives a service grant. A response can never choose another host. */
@@ -124,44 +239,14 @@ export class CompanySiClient {
                 },
                 body: body && JSON.stringify(body),
             });
-            if (!response.ok || !response.body) {
-                await response.body?.cancel();
-                if (response.status === 409)
-                    throw new ConflictException(
-                        'Refresh Company SI settings before changing them.',
-                    );
-                throw unavailable();
-            }
-            const reader = response.body.getReader();
-            const chunks: Buffer[] = [];
-            let size = 0;
-            for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                size += value.length;
-                if (size > 131072) {
-                    await reader.cancel();
-                    throw unavailable();
-                }
-                chunks.push(Buffer.from(value));
-            }
-            return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            return await responseJson<T>(response);
         } catch (e) {
             if (e instanceof ConflictException) throw e;
             throw unavailable();
         }
     }
     async consult(input: unknown, recheck: () => Promise<void>) {
-        if (
-            !input ||
-            typeof input !== 'object' ||
-            Object.keys(input).length !== 1 ||
-            !('question' in input) ||
-            typeof input.question !== 'string' ||
-            input.question.length > 1000 ||
-            !input.question.trim()
-        )
-            throw invalid();
+        const text = questionText(input);
         const { platform, link, service, instanceTokenEnv } = this.route;
         const signal = AbortSignal.timeout(35000);
         const signed = await this.call<{ api_url: string; token: string }>(
@@ -182,17 +267,26 @@ export class CompanySiClient {
             path,
             signed.token,
             signal,
-            { input: input.question.trim() },
+            { input: text },
             'POST',
             randomUUID(),
         );
         if (!id(start?.run)) throw unavailable();
-        const url = path + '/' + start.run;
+        return this.poll(path + '/' + start.run, start.run, signed.token, signal, recheck);
+    }
+
+    private async poll(
+        url: string,
+        runId: string,
+        token: string,
+        signal: AbortSignal,
+        recheck: () => Promise<void>,
+    ) {
         let terminated = false;
         try {
             for (let attempt = 0; attempt < 80; attempt++) {
-                const run = await this.call<Run>(url, signed.token, signal);
-                if (run?.run !== start.run) throw unavailable();
+                const run = await this.call<Run>(url, token, signal);
+                if (run?.run !== runId) throw unavailable();
                 if (run.status === 'running') {
                     await delay(350);
                     continue;
@@ -200,39 +294,14 @@ export class CompanySiClient {
                 terminated = true;
                 if (run.status !== 'completed') throw unavailable();
                 await recheck();
-                const evidence = Array.isArray(run.evidence)
-                    ? run.evidence
-                          .slice(0, 12)
-                          .flatMap((row) =>
-                              typeof row?.source === 'string' &&
-                              typeof row.record_id === 'string' &&
-                              Number.isSafeInteger(row.observed_at)
-                                  ? [
-                                        {
-                                            source: row.source,
-                                            recordId: row.record_id,
-                                            observedAt: row.observed_at,
-                                        },
-                                    ]
-                                  : [],
-                          )
-                    : [];
-                const answer =
-                    evidence.length && typeof run.answer === 'string'
-                        ? run.answer.slice(0, 16000)
-                        : '';
-                return { answer, evidence };
+                return groundedResult(run);
             }
             throw unavailable();
         } finally {
             if (!terminated)
-                await this.call(
-                    url + '/stop',
-                    signed.token,
-                    AbortSignal.timeout(3000),
-                    {},
-                    'POST',
-                ).catch(() => undefined);
+                await this.call(url + '/stop', token, AbortSignal.timeout(3000), {}, 'POST').catch(
+                    () => undefined,
+                );
         }
     }
 
@@ -244,46 +313,10 @@ export class CompanySiClient {
         const key = this.key(adminTokenEnv, true);
         const signal = AbortSignal.timeout(10000);
         let policy = await this.call<Policy>(url, key, signal);
-        if (
-            !Array.isArray(policy?.available?.profiles) ||
-            !Array.isArray(policy.available.links) ||
-            !Array.isArray(policy.selected?.links) ||
-            !Array.isArray(policy.selected.profiles) ||
-            !policy.available.links.includes(link)
-        )
-            throw absent();
+        assertPolicy(policy, link);
         if (change !== undefined) {
-            if (
-                !change ||
-                typeof change !== 'object' ||
-                Object.keys(change).length !== 3 ||
-                !('revision' in change) ||
-                !('profile' in change) ||
-                !('policy' in change)
-            )
-                throw invalid();
-            if (change.revision !== policy.revision || change.policy !== policy.policy)
-                throw new ConflictException('Reload the model profiles.');
-            const profile = change.profile;
-            if (
-                profile !== null &&
-                (!id(profile) ||
-                    !policy.available.profiles.some(
-                        (p) => allowed(p, scope) && p.profile === profile,
-                    ))
-            )
-                throw invalid();
-            const selected: Selection = {
-                links: policy.selected.links.filter((value) => value !== link),
-                profiles: policy.selected.profiles.filter((p) => p.scope !== scope),
-            };
-            if (typeof profile === 'string') {
-                selected.links.push(link);
-                selected.profiles.push({ scope, profile });
-            } else if (selected.links.length) {
-                // Turning off this client must not remove the model from another linked product.
-                selected.profiles = policy.selected.profiles;
-            }
+            const profile = approvedChange(change, policy, scope);
+            const selected = selectionFor(policy, link, scope, profile);
             await recheck();
             policy = await this.call<Policy>(
                 url,
@@ -294,6 +327,7 @@ export class CompanySiClient {
             );
         }
         await recheck();
+        assertPolicy(policy, link);
         return {
             revision: policy.revision,
             policy: policy.policy,

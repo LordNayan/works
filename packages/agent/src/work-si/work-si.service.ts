@@ -6,7 +6,6 @@ import { DataGeneratorService } from '../generators/data-generator/data-generato
 import type { User } from '../entities/user.entity';
 import type { Work } from '../entities/work.entity';
 import { SiteRegistry } from './bindings';
-import { candidate } from './evidence';
 import { HostedModelGateway } from './gateway';
 import { WorkSiRuntime } from './runtime';
 import { ReleaseStore } from './store';
@@ -57,7 +56,8 @@ export class WorkSiService {
         const work = await this.manager(workId, user);
         const binding = this.runtime.binding(work);
         const items = await this.data.getItems(work, user);
-        return candidate(binding.scope, items);
+        const { sources, digest } = await this.runtime.preview(binding, items);
+        return { sources, digest };
     }
 
     async activate(workId: string, user: User, input: unknown) {

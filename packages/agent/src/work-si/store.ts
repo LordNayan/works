@@ -4,13 +4,15 @@ import {
     HttpException,
     ServiceUnavailableException,
 } from '@nestjs/common';
-import { DataSource, LessThan } from 'typeorm';
+import { DataSource, LessThan, In, IsNull } from 'typeorm';
 import type { WorkSiSource } from '@ever-works/contracts';
 import { WorkSiRelease } from '../entities/work-si-release.entity';
 import { signature, verified } from './evidence';
-import type { Binding } from './bindings';
+import { type Binding, digest } from './bindings';
+import { publicSummaries, type KnowledgeRow } from './knowledge';
 
 export interface Release {
+    knowledgeDigest?: string;
     id: string;
     scope: string;
     profile: string;
@@ -34,6 +36,30 @@ export const stale = () =>
 export class ReleaseStore {
     constructor(private readonly db: DataSource) {}
 
+    async knowledge(binding: Binding) {
+        if (!binding.knowledge?.length) return [];
+        const rows = await this.db.getRepository<KnowledgeRow>('WorkKnowledgeDocument').find({
+            where: {
+                workId: binding.workId,
+                tenantId: binding.tenantId ?? IsNull(),
+                organizationId: IsNull(),
+                archivedAt: IsNull(),
+                id: In(binding.knowledge.map((grant) => grant.documentId)),
+            },
+            select: {
+                id: true,
+                workId: true,
+                tenantId: true,
+                organizationId: true,
+                status: true,
+                archivedAt: true,
+                description: true,
+                revision: true,
+            },
+        });
+        return publicSummaries(binding, rows);
+    }
+
     async read(binding: Binding, key: string): Promise<Head> {
         const { workId } = binding;
         const row = await this.db.getRepository(WorkSiRelease).findOneBy({ workId });
@@ -42,6 +68,13 @@ export class ReleaseStore {
         const { release, mac } = JSON.parse(row.manifest);
         if (!verified(key, [workId, revision, release], mac)) {
             throw new ServiceUnavailableException('Work SI release integrity check failed.');
+        }
+        if (release?.scope === binding.scope && release.knowledgeDigest) {
+            const selected = new Set(release.sources.map((row: WorkSiSource) => row.slug));
+            const knowledge = (await this.knowledge(binding)).filter((row) =>
+                selected.has(row.slug),
+            );
+            if (digest(knowledge) !== release.knowledgeDigest) return { revision, calls };
         }
         // Scope changes revoke a release without disclosing any prior data to the new owner.
         return { revision, calls, release: release?.scope === binding.scope ? release : undefined };

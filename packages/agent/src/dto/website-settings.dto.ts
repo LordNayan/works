@@ -2,6 +2,7 @@ import {
     CLASSIC_CHAT_POSITIONS,
     DIRECTORY_CHAT_CONNECTIONS,
     DIRECTORY_CHAT_POSITIONS,
+    isDirectoryChatEndpoint,
     type DirectoryChatConfig,
     type DirectoryChatEditor,
 } from '@ever-works/contracts';
@@ -22,6 +23,7 @@ import {
     MaxLength,
     ArrayMaxSize,
     ValidateIf,
+    ValidateBy,
 } from 'class-validator';
 
 /**
@@ -166,6 +168,16 @@ export class DirectoryChatDto implements DirectoryChatConfig {
     @ValidateIf((_, value) => value !== undefined)
     @IsString()
     @MaxLength(2048)
+    @ValidateBy({
+        name: 'directoryChatEndpoint',
+        validator: {
+            validate: (value: unknown, args) =>
+                (args.object as DirectoryChatDto).connection === 'custom' &&
+                isDirectoryChatEndpoint(value),
+            defaultMessage: () =>
+                'Use a public HTTPS URL or a path on this directory for a custom connection.',
+        },
+    })
     endpoint?: string;
 }
 
