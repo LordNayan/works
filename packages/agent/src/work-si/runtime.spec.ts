@@ -1,0 +1,274 @@
+import 'reflect-metadata';
+import { DataSource } from 'typeorm';
+import { WORK_SI_MODEL } from '@ever-works/contracts';
+import { WorkSiRelease } from '../entities/work-si-release.entity';
+import { SiteRegistry } from './bindings';
+import { candidate } from './evidence';
+import { HostedModelGateway } from './gateway';
+import { WorkSiRuntime } from './runtime';
+import { ReleaseStore } from './store';
+
+const origin = 'https://directory.example.com';
+const endpoint = 'https://api.example.com/api/work-si/ask';
+const profile = {
+    id: 'pilot',
+    label: 'Self-hosted',
+    gateway: 'http://127.0.0.1:7311',
+    tokenEnv: 'WORK_SI_TOKEN_PILOT',
+};
+const assignment = {
+    workId: 'w1',
+    userId: 'u1',
+    tenantId: 't1',
+    organizationId: 'org1',
+    origin,
+    endpoint,
+    profiles: [profile],
+    limit: 2,
+    epoch: 1,
+    evidenceTokenEnv: 'WORK_SI_EVIDENCE_PILOT',
+    globalTokenEnv: 'WORK_SI_GLOBAL_PILOT',
+};
+const env = {
+    WORK_SI_ENABLED: 'true',
+    WORK_SI_EVIDENCE_PILOT: 'e'.repeat(40),
+    WORK_SI_GLOBAL_PILOT: 'g'.repeat(40),
+    WORK_SI_SIGNING_KEY: 's'.repeat(40),
+    WORK_SI_PUBLIC_BINDINGS: JSON.stringify([assignment]),
+    WORK_SI_TOKEN_PILOT: 't'.repeat(40),
+};
+const seed = [
+    {
+        slug: 'clock',
+        name: 'Clock',
+        description: 'Tracks time',
+        notes: 'private',
+        markdown: 'internal',
+    },
+    { slug: 'second', name: 'Second', description: 'Another application' },
+    { slug: 'draft', name: 'Draft', description: 'hidden', draft: true },
+];
+const query = { question: 'How does Clock work?', locale: 'en' };
+const model = { id: 'm1', status: 'ready', model: WORK_SI_MODEL };
+const ai = () => ({
+    model: WORK_SI_MODEL,
+    choices: [
+        { message: { content: JSON.stringify({ answer: 'It tracks time.', sources: ['clock'] }) } },
+    ],
+});
+
+describe('Hosted Work SI', () => {
+    let db: DataSource;
+    let registry: SiteRegistry;
+    let store: ReleaseStore;
+    let runtime: WorkSiRuntime;
+    let work: {
+        id: string;
+        userId: string;
+        tenantId: string;
+        organizationId: string;
+        configCache: { aiChat: { enabled: boolean; connection: string; endpoint: string } };
+    };
+    let post: jest.Mock;
+    let grant: { slugs: string[]; profile: string; revision: number; digest: string };
+    const activate = () => runtime.activate(work, 'manager', grant, async () => seed);
+
+    beforeEach(async () => {
+        db = await new DataSource({
+            type: 'better-sqlite3',
+            database: ':memory:',
+            entities: [WorkSiRelease],
+            synchronize: true,
+        }).initialize();
+        work = {
+            id: 'w1',
+            userId: 'u1',
+            tenantId: 't1',
+            organizationId: 'org1',
+            configCache: { aiChat: { enabled: true, connection: 'work-si', endpoint } },
+        };
+        registry = new SiteRegistry(env);
+        store = new ReleaseStore(db);
+        post = jest.fn(async (path: string) =>
+            Response.json(path.endsWith('/completions') ? ai() : model),
+        );
+        runtime = new WorkSiRuntime(
+            registry,
+            store,
+            new HostedModelGateway(registry, post),
+            async () => work,
+        );
+        const preview = candidate(runtime.binding(work).scope, seed);
+        expect(preview.sources.map((s) => s.slug)).toEqual(['clock', 'second']);
+        grant = { slugs: ['clock'], profile: 'pilot', revision: 0, digest: preview.digest };
+    });
+    afterEach(async () => {
+        await db.destroy();
+    });
+
+    it('serves only approved public fields, stays idempotent and consumes a signed follow-up', async () => {
+        const active = await activate();
+        expect(await activate()).toEqual(active);
+        expect(post).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(post.mock.calls[0][1].body)).toEqual({
+            scope: 'work:w1',
+            model: WORK_SI_MODEL,
+            profile: 'pilot',
+        });
+        const result = await runtime.visitor(origin, query);
+        expect(result.canvas).toEqual({ type: 'page', path: '/item/clock' });
+        expect(result.work_si_release).toEqual(active.id);
+        const init = post.mock.calls[2][1];
+        expect(init.redirect).toBe('error');
+        expect(init.headers['X-Ever-Deployment']).toBe('m1');
+        expect(init.body).not.toMatch(/internal|private|Another application|org1|draft/);
+        expect(JSON.stringify(await runtime.status(work))).not.toContain('WORK_SI_TOKEN');
+        await runtime.visitor(origin, { ...query, cursor: result.cursor });
+        await expect(runtime.visitor(origin, query)).rejects.toMatchObject({ status: 429 });
+        expect(post).toHaveBeenCalledTimes(4);
+    });
+
+    it('delegates public questions using separate grants and rechecks every exact quote', async () => {
+        const release = await activate();
+        const auth = 'Bearer ' + env.WORK_SI_EVIDENCE_PILOT;
+        const request = { release: release.id, question: 'Clock' };
+        await expect(
+            runtime.publicEvidence('Bearer ' + env.WORK_SI_TOKEN_PILOT, request),
+        ).rejects.toThrow();
+        await expect(
+            runtime.publicEvidence(auth, { ...request, release: 'stale' }),
+        ).rejects.toThrow();
+        const proof = await runtime.publicEvidence(auth, request);
+        expect(proof.evidence).toEqual([
+            { id: 'clock', text: 'Clock — Tracks time', url: '/item/clock' },
+        ]);
+        const evidence = proof.evidence.map((row) => ({ ...row, url: origin + row.url }));
+        post.mockResolvedValueOnce(
+            Response.json({ ...proof, evidence, answer: 'untrusted extra' }),
+        );
+        const answer = await runtime.consult(runtime.binding(work), { question: 'Clock' });
+        expect(answer.answer).toBe('Clock — Tracks time');
+        expect(post.mock.calls[2][1].headers.Authorization).toBe(
+            'Bearer ' + env.WORK_SI_GLOBAL_PILOT,
+        );
+        post.mockResolvedValueOnce(
+            Response.json({ ...proof, evidence: [{ ...evidence[0], text: 'invented' }] }),
+        );
+        await expect(
+            runtime.consult(runtime.binding(work), { question: 'Clock' }),
+        ).rejects.toThrow();
+        await runtime.revoke(work, { revision: 1 });
+        await expect(runtime.publicEvidence(auth, request)).rejects.toThrow();
+    });
+
+    it('generates only a reviewable draft on the scoped deployment', async () => {
+        const release = await activate();
+        const excerpt = 'Timer helps people record working hours. It works offline.';
+        post.mockResolvedValueOnce(
+            Response.json({
+                choices: [
+                    {
+                        message: {
+                            content: JSON.stringify({
+                                name: 'Timer',
+                                description: 'Timer helps people record working hours.',
+                            }),
+                        },
+                    },
+                ],
+            }),
+        );
+        const input = { excerpt, url: 'https://timer.example.com' };
+        const draft = await runtime.draft(runtime.binding(work), input, seed);
+        expect(draft.release).toBe(release.id);
+        expect(draft.item.name).toBe('Timer');
+        expect(post.mock.calls[2][1].body).not.toMatch(
+            /internal|private|Another application|org1|draft/,
+        );
+        expect((await runtime.status(work)).release.sourceCount).toBe(1);
+        await expect(runtime.draft(runtime.binding(work), input, [draft.item])).rejects.toThrow(
+            'already',
+        );
+        expect(post).toHaveBeenCalledTimes(3);
+    });
+
+    it('denies unknown, duplicated, disabled, transferred or paused scopes', async () => {
+        expect(new SiteRegistry({ ...env, WORK_SI_ENABLED: 'TRUE' }).resolve(work)).toBeUndefined();
+        expect(
+            new SiteRegistry({
+                ...env,
+                WORK_SI_PUBLIC_BINDINGS: JSON.stringify([assignment, assignment]),
+            }).resolve(work),
+        ).toBeUndefined();
+        await activate();
+        await expect(runtime.visitor('https://other.example.com', query)).rejects.toThrow();
+        work.configCache.aiChat.enabled = false;
+        await expect(runtime.visitor(origin, query)).rejects.toThrow();
+        work.configCache.aiChat.enabled = true;
+        work.organizationId = 'other';
+        await expect(runtime.visitor(origin, query)).rejects.toThrow();
+        work.organizationId = 'org1';
+        Object.assign(work, { pausedAt: new Date() });
+        await expect(runtime.visitor(origin, query)).rejects.toThrow();
+        expect(post).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects forged fields, stale approvals and tampered cursors before inference', async () => {
+        await expect(
+            runtime.activate(work, 'manager', { ...grant, endpoint }, async () => seed),
+        ).rejects.toThrow();
+        await expect(runtime.activate(work, 'manager', grant, async () => [])).rejects.toThrow();
+        await expect(
+            runtime.activate(work, 'manager', { ...grant, slugs: ['draft'] }, async () => seed),
+        ).rejects.toThrow();
+        expect(post).not.toHaveBeenCalled();
+        await activate();
+        for (const extra of [
+            { workId: 'w2' },
+            { model: 'other' },
+            { cursor: 'fake.mac' },
+            { tools: ['write'] },
+            { question: ' '.repeat(4000) },
+        ]) {
+            await expect(runtime.visitor(origin, { ...query, ...extra })).rejects.toThrow();
+        }
+        expect(post).toHaveBeenCalledTimes(2);
+    });
+
+    it('will not accept a wrong model or publish before readiness', async () => {
+        post.mockResolvedValueOnce(Response.json({ ...model, model: 'other' }));
+        await expect(activate()).rejects.toThrow();
+        post.mockResolvedValueOnce(Response.json({ ...model, status: 'pending' }));
+        expect(await activate()).toEqual({ status: 'pending' });
+        expect(await runtime.availableEndpoint(work)).toBeUndefined();
+        expect((await runtime.status(work)).revision).toBe(0);
+    });
+
+    it('enforces compare-and-swap and never serves a modified release', async () => {
+        const results = await Promise.allSettled([activate(), activate()]);
+        expect(results.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+        const repo = db.getRepository(WorkSiRelease);
+        const row = await repo.findOneByOrFail({ workId: 'w1' });
+        await repo.update(
+            { workId: 'w1' },
+            { manifest: row.manifest.replace('Tracks time', 'Tampered') },
+        );
+        await expect(runtime.visitor(origin, query)).rejects.toThrow('integrity');
+    });
+
+    it('fails closed on fabricated item references and suppresses late replies after revocation', async () => {
+        await activate();
+        post.mockResolvedValueOnce(
+            Response.json({
+                choices: [{ message: { content: '{"answer":"ok","sources":["secret"]}' } }],
+            }),
+        );
+        await expect(runtime.visitor(origin, query)).rejects.toThrow('evidence');
+        post.mockImplementationOnce(async () => {
+            await runtime.revoke(work, { revision: 1 });
+            return Response.json(ai());
+        });
+        await expect(runtime.visitor(origin, query)).rejects.toThrow('unavailable');
+        expect(await runtime.availableEndpoint(work)).toBeUndefined();
+    });
+});

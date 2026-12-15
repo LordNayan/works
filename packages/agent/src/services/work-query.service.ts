@@ -18,6 +18,7 @@ import {
 } from '@ever-works/contracts';
 import { WebsiteTemplateResolverService } from '@src/generators/website-generator/website-template-resolver.service';
 import { publicWorkSiEndpoint, readDirectoryChat, resolveDirectoryChat } from './directory-chat';
+import { WorkSiService } from '../work-si/work-si.service';
 import { trimEdgeChars } from '@src/utils/text.utils';
 import {
     WorkGenerationHistoryDto,
@@ -143,6 +144,7 @@ export class WorkQueryService {
         @Optional()
         private readonly workCustomDomainRepository?: WorkCustomDomainRepository,
         @Optional() private readonly websiteTemplates?: WebsiteTemplateResolverService,
+        @Optional() private readonly hostedSi?: WorkSiService,
     ) {}
 
     async getWorks(
@@ -730,6 +732,10 @@ export class WorkQueryService {
         return template?.id === 'classic' || template?.id === 'minimal' ? template.id : undefined;
     }
 
+    private async chatEndpoint(work: Work) {
+        return publicWorkSiEndpoint(work) ?? (await this.hostedSi?.availableEndpoint(work));
+    }
+
     async getWebsiteSettings(workId: string, user: User) {
         // Any access level can view settings
         const { work } = await this.ownershipService.ensureCanView(workId, user.id);
@@ -752,7 +758,14 @@ export class WorkQueryService {
             return {
                 status: 'success',
                 directoryChat: template
-                    ? readDirectoryChat(template, publicWorkSiEndpoint(work), config?.aiChat)
+                    ? {
+                          ...readDirectoryChat(
+                              template,
+                              await this.chatEndpoint(work),
+                              config?.aiChat,
+                          ),
+                          hosted: this.hostedSi?.configured(work) ?? false,
+                      }
                     : null,
                 company_name: config?.company_name || defaultCompanyName,
                 company_website: config?.company_website || '',
@@ -851,7 +864,9 @@ export class WorkQueryService {
                 ? undefined
                 : resolveDirectoryChat(
                       await this.directoryTemplate(work),
-                      publicWorkSiEndpoint(work),
+                      aiChat.enabled && aiChat.connection === 'work-si'
+                          ? await this.chatEndpoint(work)
+                          : undefined,
                       aiChat,
                   );
         try {

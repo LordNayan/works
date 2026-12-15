@@ -1,7 +1,12 @@
 import { getWorkCapabilities } from './work-capabilities.js';
 
 export const DIRECTORY_CHAT_POSITIONS = [
-	'sidebar-left', 'sidebar-right', 'floating-left', 'floating-right', 'page', 'canvas'
+	'sidebar-left',
+	'sidebar-right',
+	'floating-left',
+	'floating-right',
+	'page',
+	'canvas'
 ] as const;
 export const CLASSIC_CHAT_POSITIONS = ['floating', 'sidebar', 'hero-takeover'] as const;
 export const DIRECTORY_CHAT_CONNECTIONS = ['work-si', 'custom', 'template'] as const;
@@ -15,6 +20,7 @@ export interface DirectoryChatConfig {
 }
 
 export interface DirectoryChatEditor {
+	hosted?: boolean;
 	template: 'classic' | 'minimal';
 	/** Missing when a site still inherits the template's activation policy. */
 	config: Omit<DirectoryChatConfig, 'enabled'> & { enabled?: boolean };

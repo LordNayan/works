@@ -1,0 +1,308 @@
+import {
+    BadRequestException,
+    ConflictException,
+    NotFoundException,
+    ServiceUnavailableException,
+} from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+
+export type CompanyIdentity = {
+    organizationId: string;
+    tenantId: string;
+    link: string;
+    everOrgId: string;
+    memberId: string;
+};
+type CompanyRoute = Omit<CompanyIdentity, 'memberId'> & {
+    platform: string;
+    service: string;
+    instanceTokenEnv: string;
+    adminTokenEnv?: string;
+};
+type Profile = { scope: string; profile: string };
+type Selection = { profiles: Profile[]; links: string[] };
+type Approval = { revision: number; policy: string; selected: Selection };
+type Policy = Approval & { available: Selection };
+type Run = {
+    run: string;
+    status: 'running' | 'failed' | 'completed' | 'stopped';
+    answer?: string;
+    evidence?: Array<{ source: string; record_id: string; observed_at: number }>;
+    unknowns?: string[];
+};
+const invalid = () => new BadRequestException('Invalid Company SI request.');
+const unavailable = () =>
+    new ServiceUnavailableException('Company SI could not complete this request.');
+const absent = () => new NotFoundException('Company SI is not available for this organization.');
+const id = (s: unknown): s is string => typeof s === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(s);
+function pinned(s: string) {
+    try {
+        const url = new URL(s);
+        return (
+            url.origin === s &&
+            (url.protocol === 'https:' ||
+                (url.protocol === 'http:' &&
+                    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
+        );
+    } catch {
+        return false;
+    }
+}
+function routeFor(identity: CompanyIdentity, env: NodeJS.ProcessEnv) {
+    if (env.EVER_COMPANY_SI_ENABLED !== 'true') throw absent();
+    let rows: CompanyRoute[];
+    try {
+        rows = JSON.parse(env.EVER_COMPANY_SI_BINDINGS ?? '[]');
+    } catch {
+        throw absent();
+    }
+    if (!Array.isArray(rows)) throw absent();
+    const matches = rows.filter((row) => row && row.organizationId === identity.organizationId);
+    const route = matches[0];
+    if (
+        matches.length !== 1 ||
+        route.tenantId !== identity.tenantId ||
+        route.link !== identity.link ||
+        route.everOrgId !== identity.everOrgId ||
+        !id(route.link) ||
+        !id(route.everOrgId) ||
+        !pinned(route.platform) ||
+        !pinned(route.service)
+    )
+        throw absent();
+    return route;
+}
+
+function allowed(p: Profile, scope: string) {
+    return p && p.scope === scope && id(p.profile);
+}
+
+/** Only an approved origin receives a service grant. A response can never choose another host. */
+export class CompanySiClient {
+    private readonly route: CompanyRoute;
+    constructor(
+        private readonly identity: CompanyIdentity,
+        private readonly env: NodeJS.ProcessEnv = process.env,
+        private readonly transport: typeof fetch = fetch,
+    ) {
+        this.route = routeFor(identity, env);
+    }
+    private key(name: string | undefined, admin = false) {
+        if (
+            !name ||
+            !(
+                admin
+                    ? /^EVER_COMPANY_SI_ADMIN_[A-Z0-9_]+$/
+                    : /^EVER_COMPANY_SI_INSTANCE_[A-Z0-9_]+$/
+            ).test(name)
+        )
+            throw absent();
+        const key = this.env[name];
+        if (!key || key.length < 32) throw absent();
+        return key;
+    }
+    private async call<T>(
+        endpoint: string,
+        key: string,
+        signal: AbortSignal,
+        body?: object,
+        method = body ? 'POST' : 'GET',
+        operation?: string,
+    ): Promise<T> {
+        try {
+            const response = await this.transport(endpoint, {
+                method,
+                signal,
+                redirect: 'error',
+                credentials: 'omit',
+                cache: 'no-store',
+                headers: {
+                    Authorization: 'Bearer ' + key,
+                    'Content-Type': 'application/json',
+                    ...(operation ? { 'Idempotency-Key': operation } : {}),
+                },
+                body: body && JSON.stringify(body),
+            });
+            if (!response.ok || !response.body) {
+                await response.body?.cancel();
+                if (response.status === 409)
+                    throw new ConflictException(
+                        'Refresh Company SI settings before changing them.',
+                    );
+                throw unavailable();
+            }
+            const reader = response.body.getReader();
+            const chunks: Buffer[] = [];
+            let size = 0;
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                size += value.length;
+                if (size > 131072) {
+                    await reader.cancel();
+                    throw unavailable();
+                }
+                chunks.push(Buffer.from(value));
+            }
+            return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        } catch (e) {
+            if (e instanceof ConflictException) throw e;
+            throw unavailable();
+        }
+    }
+    async consult(input: unknown, recheck: () => Promise<void>) {
+        if (
+            !input ||
+            typeof input !== 'object' ||
+            Object.keys(input).length !== 1 ||
+            !('question' in input) ||
+            typeof input.question !== 'string' ||
+            input.question.length > 1000 ||
+            !input.question.trim()
+        )
+            throw invalid();
+        const { platform, link, service, instanceTokenEnv } = this.route;
+        const signal = AbortSignal.timeout(35000);
+        const signed = await this.call<{ api_url: string; token: string }>(
+            platform + '/v1/instances/me/tenant-links/' + link + '/si-app-tokens',
+            this.key(instanceTokenEnv),
+            signal,
+            { person: { local: { member_id: this.identity.memberId } }, scopes: ['si:ask'] },
+        );
+        if (
+            signed?.api_url !== service ||
+            typeof signed.token !== 'string' ||
+            signed.token.length < 32
+        )
+            throw unavailable();
+        await recheck();
+        const path = service + '/v1/app-clients/runs';
+        const start = await this.call<{ run: string }>(
+            path,
+            signed.token,
+            signal,
+            { input: input.question.trim() },
+            'POST',
+            randomUUID(),
+        );
+        if (!id(start?.run)) throw unavailable();
+        const url = path + '/' + start.run;
+        let terminated = false;
+        try {
+            for (let attempt = 0; attempt < 80; attempt++) {
+                const run = await this.call<Run>(url, signed.token, signal);
+                if (run?.run !== start.run) throw unavailable();
+                if (run.status === 'running') {
+                    await delay(350);
+                    continue;
+                }
+                terminated = true;
+                if (run.status !== 'completed') throw unavailable();
+                await recheck();
+                const evidence = Array.isArray(run.evidence)
+                    ? run.evidence
+                          .slice(0, 12)
+                          .flatMap((row) =>
+                              typeof row?.source === 'string' &&
+                              typeof row.record_id === 'string' &&
+                              Number.isSafeInteger(row.observed_at)
+                                  ? [
+                                        {
+                                            source: row.source,
+                                            recordId: row.record_id,
+                                            observedAt: row.observed_at,
+                                        },
+                                    ]
+                                  : [],
+                          )
+                    : [];
+                const answer =
+                    evidence.length && typeof run.answer === 'string'
+                        ? run.answer.slice(0, 16000)
+                        : '';
+                return { answer, evidence };
+            }
+            throw unavailable();
+        } finally {
+            if (!terminated)
+                await this.call(
+                    url + '/stop',
+                    signed.token,
+                    AbortSignal.timeout(3000),
+                    {},
+                    'POST',
+                ).catch(() => undefined);
+        }
+    }
+
+    /** Preserve unrelated links and Work selections. Platform performs the final compare-and-swap. */
+    async configure(recheck: () => Promise<void>, change?: unknown) {
+        const { platform, link, everOrgId, adminTokenEnv } = this.route;
+        const scope = 'company:' + everOrgId;
+        const url = platform + '/v1/inference/organizations/' + everOrgId;
+        const key = this.key(adminTokenEnv, true);
+        const signal = AbortSignal.timeout(10000);
+        let policy = await this.call<Policy>(url, key, signal);
+        if (
+            !Array.isArray(policy?.available?.profiles) ||
+            !Array.isArray(policy.available.links) ||
+            !Array.isArray(policy.selected?.links) ||
+            !Array.isArray(policy.selected.profiles) ||
+            !policy.available.links.includes(link)
+        )
+            throw absent();
+        if (change !== undefined) {
+            if (
+                !change ||
+                typeof change !== 'object' ||
+                Object.keys(change).length !== 3 ||
+                !('revision' in change) ||
+                !('profile' in change) ||
+                !('policy' in change)
+            )
+                throw invalid();
+            if (change.revision !== policy.revision || change.policy !== policy.policy)
+                throw new ConflictException('Reload the model profiles.');
+            const profile = change.profile;
+            if (
+                profile !== null &&
+                (!id(profile) ||
+                    !policy.available.profiles.some(
+                        (p) => allowed(p, scope) && p.profile === profile,
+                    ))
+            )
+                throw invalid();
+            const selected: Selection = {
+                links: policy.selected.links.filter((value) => value !== link),
+                profiles: policy.selected.profiles.filter((p) => p.scope !== scope),
+            };
+            if (typeof profile === 'string') {
+                selected.links.push(link);
+                selected.profiles.push({ scope, profile });
+            } else if (selected.links.length) {
+                // Turning off this client must not remove the model from another linked product.
+                selected.profiles = policy.selected.profiles;
+            }
+            await recheck();
+            policy = await this.call<Policy>(
+                url,
+                key,
+                signal,
+                { revision: policy.revision, policy: policy.policy, selected },
+                'PUT',
+            );
+        }
+        await recheck();
+        return {
+            revision: policy.revision,
+            policy: policy.policy,
+            profiles: policy.available.profiles
+                .filter((p) => allowed(p, scope))
+                .map((p) => p.profile),
+            profile: policy.selected.links.includes(link)
+                ? (policy.selected.profiles.find((p) => allowed(p, scope))?.profile ?? null)
+                : null,
+        };
+    }
+}

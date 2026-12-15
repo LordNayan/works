@@ -1,0 +1,50 @@
+'use server';
+
+import { serverFetch, serverMutation } from '@/lib/api/server-api';
+import { getAuthFromCookie } from '@/lib/auth';
+import type { WorkSiActivation, WorkSiStatus, WorkSiCandidate } from '@ever-works/contracts';
+
+async function path(workId: string) {
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(workId) || !(await getAuthFromCookie()))
+        throw new Error('Access denied');
+    return '/works/' + workId + '/si';
+}
+
+export async function getWorkSi(workId: string) {
+    return serverFetch<WorkSiStatus>(await path(workId), { cache: 'no-store' });
+}
+
+export async function previewWorkSi(workId: string) {
+    return serverFetch<WorkSiCandidate>((await path(workId)) + '/preview', { cache: 'no-store' });
+}
+
+export async function publishWorkSi(workId: string, data: WorkSiActivation) {
+    return serverMutation<{ status: 'ready' | 'pending'; id?: string }>({
+        endpoint: (await path(workId)) + '/release',
+        method: 'PUT',
+        wrapInData: false,
+        data,
+    });
+}
+
+export async function revokeWorkSi(workId: string, revision: number) {
+    return serverMutation<{ status: 'revoked' }>({
+        endpoint: (await path(workId)) + '/revoke',
+        method: 'POST',
+        wrapInData: false,
+        data: { revision },
+    });
+}
+
+export async function draftWorkSiItem(workId: string, url: string, excerpt: string) {
+    return serverMutation<{
+        item: { name: string; description: string; source_url: string };
+        receipt: string;
+        release: string;
+    }>({
+        endpoint: (await path(workId)) + '/draft',
+        method: 'POST',
+        wrapInData: false,
+        data: { url, excerpt },
+    });
+}

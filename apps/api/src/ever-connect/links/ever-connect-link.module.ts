@@ -5,6 +5,7 @@ import { OrganizationsModule } from '../../organizations/organizations.module';
 import { EverConnectModule } from '../ever-connect.module';
 import { isLinkCodesEnabled } from '../ever-connect.switches';
 import { EverConnectLinkController } from './ever-connect-link.controller';
+import { CompanySiController } from './company-si.controller';
 import { EverConnectLinkService } from './ever-connect-link.service';
 import { OrganizationLinkAdminGuard } from './organization-link-admin.guard';
 
@@ -17,7 +18,10 @@ import { OrganizationLinkAdminGuard } from './organization-link-admin.guard';
  */
 @Module({
     imports: [DatabaseModule, EverConnectModule, OrganizationsModule],
-    controllers: [EverConnectLinkController],
+    controllers: [
+        EverConnectLinkController,
+        ...(process.env.EVER_COMPANY_SI_ENABLED === 'true' ? [CompanySiController] : []),
+    ],
     providers: [SessionOnlyGuard, OrganizationLinkAdminGuard, EverConnectLinkService],
     exports: [EverConnectLinkService],
 })

@@ -1,0 +1,176 @@
+import { createHash } from 'node:crypto';
+import { isDirectoryChatEndpoint } from '@ever-works/contracts';
+import type { Work } from '../entities/work.entity';
+
+export type WorkScope = Pick<Work, 'id' | 'userId' | 'organizationId' | 'tenantId'>;
+export interface Profile {
+    id: string;
+    label: string;
+    gateway: string;
+    tokenEnv: string;
+}
+export interface Binding {
+    workId: string;
+    origin: string;
+    endpoint: string;
+    scope: string;
+    profiles: Profile[];
+    limit: number;
+    evidenceTokenEnv?: string;
+    globalTokenEnv?: string;
+}
+export type Settings = Pick<NodeJS.ProcessEnv, string>;
+export const digest = (input: unknown) =>
+    createHash('sha256').update(JSON.stringify(input)).digest('hex');
+
+export function siteAssignments(raw?: string): Record<string, unknown>[] {
+    try {
+        const data: unknown = JSON.parse(raw ?? '[]');
+        if (Array.isArray(data)) return data.filter((item) => item && typeof item === 'object');
+    } catch {
+        // Never log binding data or parse errors containing portions of the input.
+    }
+    return [];
+}
+
+export function matchesOwner(entry: Record<string, unknown>, work: WorkScope) {
+    return (
+        Boolean(work.id && work.userId) &&
+        entry.workId === work.id &&
+        entry.userId === work.userId &&
+        (entry.organizationId ?? null) === (work.organizationId ?? null) &&
+        (entry.tenantId ?? null) === (work.tenantId ?? null)
+    );
+}
+
+function originOnly(value: unknown): value is string {
+    if (typeof value !== 'string') return false;
+    try {
+        const url = new URL(value);
+        return (
+            url.origin === value &&
+            (url.protocol === 'https:' ||
+                (url.protocol === 'http:' &&
+                    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
+        );
+    } catch {
+        return false;
+    }
+}
+
+function isProfile(value: unknown): value is Profile {
+    if (!value || typeof value !== 'object') return false;
+    const { id, label, gateway, tokenEnv } = value as Profile;
+    return (
+        typeof id === 'string' &&
+        /^[a-zA-Z0-9_-]{1,64}$/.test(id) &&
+        typeof label === 'string' &&
+        label.length > 0 &&
+        label.length <= 100 &&
+        originOnly(gateway) &&
+        typeof tokenEnv === 'string' &&
+        /^WORK_SI_TOKEN_[A-Z0-9_]+$/.test(tokenEnv)
+    );
+}
+
+/** Operator approvals bind the verified directory origin to exactly one scope. */
+export class SiteRegistry {
+    private readonly entries: Record<string, unknown>[];
+    readonly signingKey?: string;
+    constructor(private readonly env: Settings = process.env) {
+        this.entries =
+            env.WORK_SI_ENABLED === 'true' ? siteAssignments(env.WORK_SI_PUBLIC_BINDINGS) : [];
+        const key = env.WORK_SI_SIGNING_KEY;
+        if (key && key.length >= 32) this.signingKey = key;
+    }
+
+    workForOrigin(origin: string): string | undefined {
+        if (!this.signingKey || !originOnly(origin)) return undefined;
+        const matches = this.entries.filter((entry) => entry.origin === origin);
+        if (matches.length !== 1 || typeof matches[0].workId !== 'string') return undefined;
+        return matches[0].workId;
+    }
+
+    resolve(work: WorkScope): Binding | undefined {
+        const entries = this.entries.filter((entry) => matchesOwner(entry, work));
+        if (entries.length !== 1) return undefined;
+        const { origin, endpoint, profiles, limit, epoch, evidenceTokenEnv, globalTokenEnv } =
+            entries[0];
+        if (
+            typeof origin !== 'string' ||
+            this.workForOrigin(origin) !== work.id ||
+            !isDirectoryChatEndpoint(endpoint) ||
+            !endpoint.endsWith('/api/work-si/ask')
+        )
+            return undefined;
+        if (
+            !Array.isArray(profiles) ||
+            !profiles.length ||
+            !profiles.every(isProfile) ||
+            new Set(profiles.map((profile) => profile.id)).size !== profiles.length
+        )
+            return undefined;
+        if (
+            typeof limit !== 'number' ||
+            !Number.isSafeInteger(limit) ||
+            limit < 1 ||
+            limit > 1000000
+        )
+            return undefined;
+        if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 1)
+            return undefined;
+        const evidenceKey =
+            typeof evidenceTokenEnv === 'string' &&
+            /^WORK_SI_EVIDENCE_[A-Z0-9_]+$/.test(evidenceTokenEnv)
+                ? evidenceTokenEnv
+                : undefined;
+        const globalKey =
+            typeof globalTokenEnv === 'string' && /^WORK_SI_GLOBAL_[A-Z0-9_]+$/.test(globalTokenEnv)
+                ? globalTokenEnv
+                : undefined;
+        const scope = digest([
+            work.id,
+            work.userId,
+            work.tenantId,
+            work.organizationId,
+            origin,
+            endpoint,
+            epoch,
+            profiles,
+            limit,
+            evidenceKey,
+            globalKey,
+        ]);
+        return {
+            workId: work.id,
+            origin,
+            endpoint,
+            scope,
+            profiles,
+            limit,
+            evidenceTokenEnv: evidenceKey,
+            globalTokenEnv: globalKey,
+        };
+    }
+
+    workForEvidence(authorization: string): string | undefined {
+        if (
+            typeof authorization !== 'string' ||
+            authorization.length > 512 ||
+            !authorization.startsWith('Bearer ')
+        )
+            return;
+        const matches = this.entries.filter((row) => {
+            const key = row.evidenceTokenEnv;
+            if (typeof key !== 'string' || !/^WORK_SI_EVIDENCE_[A-Z0-9_]+$/.test(key)) return false;
+            const value = this.env[key];
+            return value && value.length >= 32 && digest(value) === digest(authorization.slice(7));
+        });
+        if (matches.length === 1 && typeof matches[0].workId === 'string') return matches[0].workId;
+    }
+
+    token(profile: Profile) {
+        const value = this.env[profile.tokenEnv];
+        return value && value.length >= 32 ? value : undefined;
+    }
+}

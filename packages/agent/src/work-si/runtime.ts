@@ -1,0 +1,306 @@
+import { ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { prepareDraft, draftRequest, reviewedDraft } from './draft';
+import { WORK_SI_MODEL, type WorkSiActivation, type WorkSiStatus } from '@ever-works/contracts';
+import { type Binding, digest, SiteRegistry, type WorkScope } from './bindings';
+import {
+    bad,
+    candidate,
+    groundedAnswer,
+    question,
+    record,
+    retrieve,
+    visitorRequest,
+} from './evidence';
+import type { ModelGateway } from './gateway';
+import { type Head, type ReleaseStore, stale } from './store';
+
+export type Directory = WorkScope & { pausedAt?: unknown; configCache?: unknown };
+export type DirectoryLoader = (workId: string) => Promise<Directory | null>;
+const missing = () => new NotFoundException('Work SI is unavailable for this site.');
+
+function activated(input: unknown): WorkSiActivation {
+    const { profile, revision, digest, slugs } = record(input, [
+        'profile',
+        'revision',
+        'digest',
+        'slugs',
+    ]);
+    if (
+        typeof revision !== 'number' ||
+        !Number.isSafeInteger(revision) ||
+        revision < 0 ||
+        typeof profile !== 'string' ||
+        typeof digest !== 'string' ||
+        !Array.isArray(slugs) ||
+        !slugs.length ||
+        slugs.length > 2000 ||
+        new Set(slugs).size !== slugs.length
+    )
+        throw bad();
+    if (!slugs.every((slug) => typeof slug === 'string' && slug.length <= 120)) throw bad();
+    return { profile, revision, digest, slugs };
+}
+
+function publicEnabled(work: Directory, binding: Binding) {
+    const config = work.configCache as { aiChat?: Record<string, unknown> } | null;
+    const chat = config?.aiChat;
+    return (
+        chat?.enabled === true &&
+        chat.connection === 'work-si' &&
+        chat.endpoint === binding.endpoint
+    );
+}
+
+/** All trusted identities are resolved outside the visitor payload. */
+export class WorkSiRuntime {
+    constructor(
+        readonly registry: SiteRegistry,
+        private readonly store: Pick<ReleaseStore, 'read' | 'publish' | 'reserve'>,
+        private readonly gateway: ModelGateway,
+        private readonly load: DirectoryLoader,
+    ) {}
+
+    binding(work: Directory) {
+        const binding = this.registry.resolve(work);
+        if (!binding || work.pausedAt) throw missing();
+        return binding;
+    }
+
+    private head(binding: Binding) {
+        return this.store.read(binding, this.registry.signingKey!);
+    }
+
+    async availableEndpoint(work: Directory) {
+        const binding = this.registry.resolve(work);
+        if (!binding || work.pausedAt) return undefined;
+        const { release } = await this.head(binding);
+        return release ? binding.endpoint : undefined;
+    }
+
+    async status(work: Directory): Promise<WorkSiStatus> {
+        const binding = this.binding(work);
+        const { revision, release, calls } = await this.head(binding);
+        return {
+            revision,
+            origin: binding.origin,
+            model: WORK_SI_MODEL,
+            profiles: binding.profiles.map(({ id, label }) => ({ id, label })),
+            requestLimit: binding.limit,
+            release: release && {
+                id: release.id,
+                profile: release.profile,
+                sourceCount: release.sources.length,
+                activatedAt: release.activatedAt,
+                remaining: Math.max(0, binding.limit - calls),
+                public: publicEnabled(work, binding),
+            },
+        };
+    }
+
+    async activate(
+        work: Directory,
+        actor: string,
+        input: unknown,
+        loadItems: () => Promise<unknown[]>,
+    ) {
+        const binding = this.binding(work);
+        const request = activated(input);
+        const profile = binding.profiles.find((row) => row.id === request.profile);
+        if (!profile || !this.registry.token(profile)) throw missing();
+        const operation = digest([
+            binding.scope,
+            actor,
+            request.revision,
+            request.digest,
+            request.profile,
+            [...request.slugs].sort(),
+        ]);
+        const current = await this.head(binding);
+        if (current.release?.operation === operation)
+            return { status: 'ready' as const, id: current.release.id };
+        if (request.revision !== current.revision) throw stale();
+        const preview = candidate(binding.scope, await loadItems());
+        if (preview.digest !== request.digest) throw stale();
+        const selected = new Set(request.slugs);
+        const sources = preview.sources.filter((source) => selected.has(source.slug));
+        if (sources.length !== selected.size) throw bad();
+        await this.current(binding);
+        const deployment = await this.gateway.provision(profile, binding.workId, operation);
+        if (deployment.status === 'pending') return { status: 'pending' as const };
+        if (deployment.status !== 'ready')
+            throw new ServiceUnavailableException('Model provisioning failed.');
+        const probe = await this.gateway.inspect(profile, deployment.id);
+        if (probe.status !== 'ready') throw new ConflictException('Model is not ready.');
+        await this.current(binding);
+        const id = randomUUID();
+        await this.store.publish(binding, this.registry.signingKey!, current.revision, {
+            id,
+            scope: binding.scope,
+            profile: profile.id,
+            operation,
+            sources,
+            approvedBy: actor,
+            deployment: deployment.id,
+            activatedAt: new Date().toISOString(),
+        });
+        return { status: 'ready' as const, id };
+    }
+
+    async revoke(work: Directory, input: unknown) {
+        const { revision } = record(input, ['revision']);
+        const binding = this.registry.resolve(work);
+        if (!binding) throw missing();
+        const head = await this.head(binding);
+        if (head.revision !== revision || !head.release) throw stale();
+        await this.store.publish(binding, this.registry.signingKey!, head.revision);
+        return { status: 'revoked' as const };
+    }
+
+    private async current(binding: Binding, visitor = false) {
+        const work = await this.load(binding.workId);
+        if (!work || this.binding(work).scope !== binding.scope) throw missing();
+        if (visitor && !publicEnabled(work, binding)) throw missing();
+        return work;
+    }
+
+    private async checkRelease(binding: Binding, head: Head, visitor: boolean) {
+        await this.current(binding, visitor);
+        const current = await this.head(binding);
+        if (!current.release || current.revision !== head.revision) throw missing();
+    }
+
+    async publicEvidence(authorization: string, input: unknown) {
+        const id = this.registry.workForEvidence(authorization);
+        const work = id && (await this.load(id));
+        if (!work) throw missing();
+        const binding = this.binding(work);
+        const fields = record(input, ['release', 'question']);
+        const query = question({ question: fields.question });
+        if (
+            !binding.evidenceTokenEnv ||
+            !publicEnabled(work, binding) ||
+            query.question.length > 1000
+        )
+            throw missing();
+        const head = await this.head(binding);
+        if (!head.release || fields.release !== head.release.id) throw missing();
+        const rows = retrieve(
+            this.registry.signingKey!,
+            head.release.id,
+            head.release.sources,
+            query,
+        );
+        const evidence = rows.map(({ slug, title, description }) => ({
+            id: slug,
+            text: title + ' — ' + description,
+            url: '/item/' + slug,
+        }));
+        await this.checkRelease(binding, head, true);
+        return { release: head.release.id, audience: 'public', evidence };
+    }
+
+    async consult(binding: Binding, input: unknown) {
+        const query = question(record(input, ['question']));
+        const head = await this.head(binding);
+        const release = head.release;
+        const profile = binding.profiles.find((row) => row.id === release?.profile);
+        if (
+            !release ||
+            !profile ||
+            !binding.globalTokenEnv ||
+            !binding.evidenceTokenEnv ||
+            query.question.length > 1000
+        )
+            throw missing();
+        await this.current(binding, true);
+        await this.store.reserve(binding, head.revision);
+        const response = (await this.gateway.consult(
+            profile,
+            binding.globalTokenEnv,
+            query.question,
+        )) as {
+            release: string;
+            evidence: { id: string; text: string; url: string }[];
+        };
+        await this.checkRelease(binding, head, true);
+        if (
+            response?.release !== release.id ||
+            !Array.isArray(response.evidence) ||
+            response.evidence.length > 6
+        )
+            throw missing();
+        const approved = retrieve(this.registry.signingKey!, release.id, release.sources, query);
+        const citations = response.evidence.map((row) => {
+            const item = approved.find((candidate) => candidate.slug === row?.id);
+            if (
+                !item ||
+                row.url !== binding.origin + '/item/' + item.slug ||
+                row.text !== item.title + ' — ' + item.description
+            )
+                throw missing();
+            return {
+                source: item.slug,
+                path: '/item/' + item.slug,
+                digest: digest(item),
+                text: row.text,
+            };
+        });
+        return {
+            answer: citations.map((row) => row.text).join('\n'),
+            claims: citations.map(({ source, path, digest }) => ({ source, path, digest })),
+            work_si_release: release.id,
+        };
+    }
+
+    async draft(binding: Binding, input: unknown, items: unknown[]) {
+        const head = await this.head(binding);
+        const release = head.release;
+        const profile = binding.profiles.find((row) => row.id === release?.profile);
+        if (!release || !profile) throw missing();
+        const request = prepareDraft(input, items);
+        const examples = retrieve(this.registry.signingKey!, release.id, release.sources, {
+            question: request.excerpt,
+        });
+        await this.current(binding);
+        await this.store.reserve(binding, head.revision);
+        const result = await this.gateway.complete(
+            profile,
+            release.deployment,
+            randomUUID(),
+            draftRequest(request, examples),
+        );
+        await this.checkRelease(binding, head, false);
+        return reviewedDraft(release.id, request, result);
+    }
+
+    async visitor(origin: string, input: unknown) {
+        const workId = this.registry.workForOrigin(origin);
+        const work = workId && (await this.load(workId));
+        if (!work) throw missing();
+        const binding = this.binding(work);
+        if (binding.origin !== origin || !publicEnabled(work, binding)) throw missing();
+        return this.ask(binding, input, true);
+    }
+
+    async ask(binding: Binding, input: unknown, visitor = false) {
+        const query = question(input);
+        const head = await this.head(binding);
+        const { release } = head;
+        if (!release) throw missing();
+        const profile = binding.profiles.find((row) => row.id === release.profile);
+        if (!profile) throw missing();
+        const key = this.registry.signingKey!;
+        const evidence = retrieve(key, release.id, release.sources, query);
+        await this.current(binding, visitor);
+        await this.store.reserve(binding, head.revision);
+        const result = await this.gateway.complete(
+            profile,
+            release.deployment,
+            randomUUID(),
+            visitorRequest(query, evidence),
+        );
+        await this.checkRelease(binding, head, visitor);
+        return groundedAnswer(key, release.id, evidence, result);
+    }
+}

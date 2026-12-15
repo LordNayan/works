@@ -7,9 +7,8 @@ import {
     type DirectoryChatConfig,
     type DirectoryChatEditor,
 } from '@ever-works/contracts';
-import type { Work } from '../entities/work.entity';
+import { siteAssignments, matchesOwner, type WorkScope } from '../work-si/bindings';
 
-type Scope = Pick<Work, 'id' | 'tenantId' | 'organizationId' | 'userId'>;
 type Template = DirectoryChatEditor['template'];
 
 /**
@@ -17,25 +16,13 @@ type Template = DirectoryChatEditor['template'];
  * Resolve again at save time. Never use a URL from a browser or a checkout as
  * authority for Work SI, and never forward platform credentials to a route.
  */
-export function publicWorkSiEndpoint(work: Scope, raw = process.env.WORK_SI_PUBLIC_BINDINGS) {
-    if (!raw || !work.id || !work.userId) return undefined;
-    try {
-        const bindings: unknown = JSON.parse(raw);
-        if (!Array.isArray(bindings)) return undefined;
-        const matches = bindings.filter(
-            (binding) =>
-                binding?.workId === work.id &&
-                binding.userId === work.userId &&
-                (binding.tenantId ?? null) === (work.tenantId ?? null) &&
-                (binding.organizationId ?? null) === (work.organizationId ?? null),
-        );
-        if (matches.length === 1 && isDirectoryChatEndpoint(matches[0].endpoint)) {
-            return matches[0].endpoint as string;
-        }
-    } catch {
-        // A bad deployment setting must not expose other bindings or break website settings.
-    }
-    return undefined;
+export function publicWorkSiEndpoint(work: WorkScope, raw = process.env.WORK_SI_PUBLIC_BINDINGS) {
+    const matches = siteAssignments(raw).filter((entry) => matchesOwner(entry, work));
+    if (matches.length !== 1) return undefined;
+    const entry = matches[0];
+    // Hosted assignments are resolved only against an approved, active release.
+    if ('profiles' in entry || 'origin' in entry) return undefined;
+    return isDirectoryChatEndpoint(entry.endpoint) ? entry.endpoint : undefined;
 }
 
 function positions(template: Template): readonly DirectoryChatConfig['position'][] {

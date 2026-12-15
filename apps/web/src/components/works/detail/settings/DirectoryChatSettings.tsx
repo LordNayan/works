@@ -20,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DirectoryChatPosition } from './DirectoryChatPosition';
+import { WorkSiProvisioning } from './WorkSiProvisioning';
 
 type Draft = DirectoryChatEditor['config'];
 const hint = 'text-xs text-text-muted dark:text-slate-400';
@@ -62,6 +63,7 @@ function ConnectionFields({
 }) {
     const t = useTranslations('dashboard.workDetail.settings.directoryChat');
     const id = useId();
+    const hostedText=useTranslations('dashboard.workDetail.settings.workSi');
     const { connection } = draft;
     const classic = saved.template === 'classic';
     const endpoint = customEndpoint(draft);
@@ -94,7 +96,7 @@ function ConnectionFields({
             {connection === 'work-si' && (
                 <div className={hint} role="status">
                     {!saved.workSiEndpoint ? (
-                        t('unavailable')
+                        saved.hosted ? hostedText('readyHint') : t('unavailable')
                     ) : (
                         <>
                             {saved.needsReconnect ? t('changed') : t('available')}
@@ -134,6 +136,13 @@ function ChatEditor({ workId, initial }: { workId: string; initial: DirectoryCha
     const endpoint = customEndpoint(draft);
     const classic = saved.template === 'classic';
     const canSave = !saving && hasChanges(draft, saved) && canPublish(draft, saved);
+
+    async function refreshEndpoint() {
+        const response = await getWebsiteSettings(workId);
+        const editor = response.data?.directoryChat;
+        if (!response.success || !editor) throw new Error('Failed to refresh Work SI');
+        setSaved(editor);
+    }
 
     function change(patch: Partial<Draft>) {
         setFailed(false);
@@ -189,6 +198,7 @@ function ChatEditor({ workId, initial }: { workId: string; initial: DirectoryCha
 
             {enabled === undefined && <p className={hint}>{t('inherit')}</p>}
             {enabled === false && <p className={hint}>{t('offHelp')}</p>}
+            {saved.hosted && <WorkSiProvisioning workId={workId} onRefresh={refreshEndpoint} />}
             {enabled && (
                 <>
                     <ConnectionFields draft={draft} saved={saved} change={change} />

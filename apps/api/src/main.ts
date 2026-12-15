@@ -28,6 +28,8 @@ import type { AuthProvider } from './auth/providers/auth-provider.abstract';
 import { ApiKeyService } from './auth/services/api-key.service';
 import { UserRepository } from '@ever-works/agent/database';
 import { assertProductionCorsConfig } from './cors-validation';
+import { WorkSiSiteRegistry } from '@ever-works/agent/services';
+import { visitorCors } from './works/work-si-cors';
 import { config as appConfig } from './config/constants';
 import { config as agentConfig } from '@ever-works/agent/config';
 import { resolveTrustProxyHops } from './config/trust-proxy';
@@ -283,6 +285,8 @@ async function bootstrap() {
     // makes the cors package still emit `ACAC: true` for evil origins (with
     // an empty ACAO) — that's the exact cache-poisoning shape the
     // cors-origin-allowlist e2e contract is meant to catch.
+    const workSiSites = new WorkSiSiteRegistry();
+    app.use(visitorCors((origin) => Boolean(workSiSites.workForOrigin(origin))));
     app.enableCors({
         origin: (
             origin: string | undefined,

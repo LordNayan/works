@@ -1,0 +1,155 @@
+import {
+    Body,
+    Controller,
+    Get,
+    Header,
+    Headers,
+    HttpCode,
+    Param,
+    Post,
+    Put,
+    Req,
+    UseGuards,
+    ForbiddenException,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { WorkSiService } from '@ever-works/agent/services';
+import { AuthService, AuthSessionGuard, CurrentUser, Public } from '../auth';
+import type { AuthenticatedUser } from '../auth/types/auth.types';
+import {
+    refuseMachinePrincipalAction,
+    type MachinePrincipalRequest,
+} from '../auth/machine-principal';
+
+@Controller('api/works/:workId/si')
+@UseGuards(AuthSessionGuard)
+export class WorkSiController {
+    constructor(
+        private readonly si: WorkSiService,
+        private readonly auth: AuthService,
+    ) {}
+
+    private person(actor: AuthenticatedUser, request: MachinePrincipalRequest) {
+        refuseMachinePrincipalAction(
+            actor,
+            request,
+            'manage Work SI',
+            'A member must authorize Work SI operations.',
+        );
+        if (actor.authMethod !== 'session')
+            throw new ForbiddenException('A signed-in member must authorize Work SI.');
+        return this.auth.getUser(actor.userId);
+    }
+
+    @Get()
+    @Header('Cache-Control', 'no-store')
+    async status(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+    ) {
+        return this.si.status(id, await this.person(actor, req));
+    }
+
+    @Get('preview')
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 10, ttl: 60000 } })
+    async preview(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+    ) {
+        return this.si.preview(id, await this.person(actor, req));
+    }
+
+    @Put('release')
+    @Throttle({ long: { limit: 10, ttl: 60000 } })
+    async activate(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.activate(id, await this.person(actor, req), input);
+    }
+
+    @Post('global-ask')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 10, ttl: 60000 } })
+    async consult(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.consult(id, await this.person(actor, req), input);
+    }
+
+    @Post('draft')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 10, ttl: 60000 } })
+    async draft(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.draft(id, await this.person(actor, req), input);
+    }
+
+    @Post('revoke')
+    @HttpCode(200)
+    async revoke(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.revoke(id, await this.person(actor, req), input);
+    }
+
+    @Post('ask')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 20, ttl: 60000 } })
+    async ask(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.ask(id, await this.person(actor, req), input);
+    }
+}
+
+@Controller('api/work-si')
+export class WorkSiVisitorController {
+    constructor(private readonly si: WorkSiService) {}
+
+    @Public()
+    @Post('public-evidence')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 60, ttl: 60000 } })
+    evidence(@Headers('authorization') authorization: string, @Body() input: unknown) {
+        return this.si.publicEvidence(authorization, input);
+    }
+
+    @Public()
+    @Post('ask')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 12, ttl: 60000 } })
+    ask(
+        @Headers('origin') origin: string,
+        @Headers('authorization') authorization: string,
+        @Headers('cookie') cookie: string,
+        @Body() input: unknown,
+    ) {
+        if (!origin || authorization || cookie)
+            throw new ForbiddenException('Use anonymous directory chat.');
+        return this.si.visitor(origin, input);
+    }
+}

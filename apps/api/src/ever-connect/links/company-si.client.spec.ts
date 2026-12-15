@@ -1,0 +1,149 @@
+import { CompanySiClient } from './company-si.client';
+
+const identity = {
+    organizationId: 'local-a',
+    tenantId: 'tenant',
+    everOrgId: 'a',
+    link: 'tie-a',
+    memberId: 'member-a',
+};
+const route = {
+    ...identity,
+    platform: 'https://platform.example.test',
+    service: 'https://si.example.test',
+    instanceTokenEnv: 'EVER_COMPANY_SI_INSTANCE_A',
+    adminTokenEnv: 'EVER_COMPANY_SI_ADMIN_A',
+};
+const env = {
+    EVER_COMPANY_SI_ENABLED: 'true',
+    EVER_COMPANY_SI_BINDINGS: JSON.stringify([route]),
+    EVER_COMPANY_SI_INSTANCE_A: 'a'.repeat(40),
+    EVER_COMPANY_SI_ADMIN_A: 'b'.repeat(40),
+};
+const policy = {
+    revision: 3,
+    policy: 'epoch',
+    available: {
+        links: ['tie-a', 'tie-b'],
+        profiles: [
+            { scope: 'company:a', profile: 'owned' },
+            { scope: 'work:test', profile: 'work-only' },
+        ],
+    },
+    selected: {
+        links: ['tie-a', 'tie-b'],
+        profiles: [
+            { scope: 'company:a', profile: 'owned' },
+            { scope: 'work:test', profile: 'work-only' },
+        ],
+    },
+};
+const signed = { api_url: route.service, token: 's'.repeat(64) };
+const result = {
+    run: 'run-a',
+    status: 'completed',
+    answer: 'Company A',
+    evidence: [{ source: 'example', record_id: 'doc1', observed_at: 1770000000 }],
+};
+const query = { question: 'What is our focus?' };
+
+describe('Company SI client', () => {
+    let post: jest.Mock;
+    let client: CompanySiClient;
+    const valid = async () => {};
+    beforeEach(() => {
+        post = jest.fn();
+        client = new CompanySiClient(identity, env, post);
+    });
+    it('never sends traffic for a missing switch, conflicting routes or a mismatched tie', () => {
+        expect(
+            () => new CompanySiClient(identity, { ...env, EVER_COMPANY_SI_ENABLED: 'false' }, post),
+        ).toThrow();
+        expect(() => new CompanySiClient({ ...identity, link: 'another' }, env, post)).toThrow();
+        expect(
+            () => new CompanySiClient({ ...identity, tenantId: 'another' }, env, post),
+        ).toThrow();
+        for (const routes of [
+            [route, route],
+            [{ ...route, service: 'http://evil.example' }],
+            [{ ...route, platform: 'https://approved.example/api' }],
+        ]) {
+            expect(
+                () =>
+                    new CompanySiClient(
+                        identity,
+                        { ...env, EVER_COMPANY_SI_BINDINGS: JSON.stringify(routes) },
+                        post,
+                    ),
+            ).toThrow();
+        }
+        expect(post).not.toHaveBeenCalled();
+    });
+    it('consults under the roster identity and never returns either grant', async () => {
+        post.mockResolvedValueOnce(Response.json(signed))
+            .mockResolvedValueOnce(Response.json({ run: 'run-a' }))
+            .mockResolvedValueOnce(Response.json(result));
+        const recheck = jest.fn(valid);
+        const answer = await client.consult(query, recheck);
+        expect(answer).toEqual({
+            answer: 'Company A',
+            evidence: [{ source: 'example', recordId: 'doc1', observedAt: 1770000000 }],
+        });
+        expect(recheck).toHaveBeenCalledTimes(2);
+        expect(post.mock.calls[0][0]).toBe(
+            route.platform + '/v1/instances/me/tenant-links/tie-a/si-app-tokens',
+        );
+        expect(JSON.parse(post.mock.calls[0][1].body)).toEqual({
+            person: { local: { member_id: 'member-a' } },
+            scopes: ['si:ask'],
+        });
+        expect(JSON.parse(post.mock.calls[1][1].body)).toEqual({ input: query.question });
+        expect(post.mock.calls[1][1].headers.Authorization).toBe('Bearer ' + signed.token);
+        expect(post.mock.calls.every(([, init]) => init.redirect === 'error')).toBe(true);
+    });
+    it('rejects a caller-supplied member, a changed service address and post-dispatch removal', async () => {
+        await expect(client.consult({ ...query, member: 'b' }, valid)).rejects.toThrow();
+        expect(post).not.toHaveBeenCalled();
+        post.mockResolvedValueOnce(Response.json({ ...signed, api_url: 'https://other.invalid' }));
+        await expect(client.consult(query, valid)).rejects.toThrow();
+        expect(post).toHaveBeenCalledTimes(1);
+        post.mockResolvedValueOnce(Response.json(signed))
+            .mockResolvedValueOnce(Response.json({ run: 'run-a' }))
+            .mockResolvedValueOnce(Response.json(result));
+        const changed = jest
+            .fn(valid)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new Error('revoked'));
+        await expect(client.consult(query, changed)).rejects.toThrow('revoked');
+    });
+    it('preserves the other app and all Work profiles on disconnect', async () => {
+        post.mockResolvedValueOnce(Response.json(policy)).mockResolvedValueOnce(
+            Response.json({
+                ...policy,
+                revision: 4,
+                selected: { ...policy.selected, links: ['tie-b'] },
+            }),
+        );
+        const view = await client.configure(valid, { revision: 3, policy: 'epoch', profile: null });
+        expect(view).toEqual({ revision: 4, profiles: ['owned'], profile: null, policy: 'epoch' });
+        expect(JSON.parse(post.mock.calls[1][1].body)).toEqual({
+            policy: 'epoch',
+            revision: 3,
+            selected: { ...policy.selected, links: ['tie-b'] },
+        });
+    });
+    it('refuses another scope, unreviewed changes and stale revisions before PUT', async () => {
+        post.mockImplementation(async () => Response.json(policy));
+        for (const change of [
+            { profile: 'work-only' },
+            { profile: 'x' },
+            { profile: null, links: [] },
+            { profile: null, revision: 1 },
+        ]) {
+            await expect(
+                client.configure(valid, { revision: 3, policy: 'epoch', ...change }),
+            ).rejects.toThrow();
+        }
+        expect(post.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true);
+    });
+});

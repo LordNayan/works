@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WorkSiController, WorkSiVisitorController } from './work-si.controller';
 import { DistributedTaskLockService } from '@ever-works/agent/cache';
 import { KnowledgeBaseModule, WorkModule } from '@ever-works/agent/services';
 import { DatabaseModule } from '@ever-works/agent/database';
@@ -235,6 +236,8 @@ import { WorkScheduleDispatcherCronService } from './tasks/work-schedule-dispatc
         // pick up fresh creds if drain ever bit them.
     ],
     controllers: [
+        WorkSiController,
+        WorkSiVisitorController,
         WorksController,
         // Work pause — two fixed `works/:id/…` segments, no shadowing.
         WorkPauseController,

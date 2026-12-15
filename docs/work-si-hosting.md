@@ -1,0 +1,81 @@
+# Running Work SI and Company SI
+
+Both integrations start disabled. They require an operator to approve the model route and an authorized user to activate it. A directory can still use its existing chat settings without either integration.
+
+## Work SI
+
+The Works API owns directory access, public data selection and the current release. The model service owns compute selection, model health, metering and model credentials. Works never asks a visitor to provide a model address or a Work ID.
+
+1. Run the API migrations, including `1798360000000-CreateWorkSiReleases`. Use the same database and signing key on every API replica.
+2. On the API set `WORK_SI_ENABLED=true`, a high-entropy `WORK_SI_SIGNING_KEY` of at least 32 characters and `WORK_SI_PUBLIC_BINDINGS`. Use verified origins and the actual owner, tenant and organization IDs. Set absent IDs to null. A minimal binding looks like this.
+
+```json
+[
+  {
+    "workId": "demo",
+    "userId": "owner",
+    "tenantId": "tenant",
+    "organizationId": "organization",
+    "origin": "https://directory.example.com",
+    "endpoint": "https://api.example.com/api/work-si/ask",
+    "epoch": 1,
+    "limit": 500,
+    "profiles": [
+      {
+        "id": "pilot",
+        "label": "Approved GPU",
+        "gateway": "https://inference.example.com",
+        "tokenEnv": "WORK_SI_TOKEN_DEMO"
+      }
+    ]
+  }
+]
+```
+
+3. Inject the profile-specific bearer through the named environment variable. Use one opaque credential per scope and profile. Never put its value in browser configuration, YAML, logs, commands or the bindings JSON. Origins must use HTTPS except for local loopback testing. Advance `epoch` on a rights or ownership change. Refresh the environment on every replica. Changing the signing key invalidates every existing signature. Plan re-signing before rotating it.
+4. In directory settings, open **Manage model and sources**, review the public projection, select only cleared records, then activate the profile. Activation starts a model deployment and checks readiness. Pending requests can be retried with the same selection and revision. A failed replacement leaves the old release available. Activation can cost money and does not train a model.
+5. To start visitor access, select **Work SI**, choose a position, enable chat and save the website settings. Deploy the site with the updated configuration. The directory uses an anonymous request with an Origin header. No credentials, account context or chat history accompany it. An origin check limits browser access, and cannot authenticate arbitrary HTTP clients. Set an ingress rate limit as well as a server-side provider budget.
+6. Revoke a release to end its use, including by members. Disabling visitor chat alone retains member access. A release holds a reviewed snapshot. Revoke it before withdrawing permission for a source, and publish a new selection after edits. Deployment retirement and cancellation of any separately rented GPU remain operator actions.
+
+The request allowance applies per release across replicas. A timeout uses a reservation. The compute service must enforce its own monetary and daily limits across releases. Personal API keys, machine credentials and a tenant ID alone do not authorize a member request.
+
+### Protocol and feature switches
+
+| Consumer | Configuration | Behavior |
+| --- | --- | --- |
+| Owner | API feature above | `GET /api/works/:workId/si` and `/preview`, `PUT /release`, `POST /revoke` |
+| Directory | Enabled Work SI in published configuration | `POST /api/work-si/ask` with `question` and optional `locale` and signed `cursor` |
+| Chat tools | Web server `WORK_SI_ENABLED=true` | User confirmation binds each public question or source excerpt to the target Work |
+| Item editor | Web build `NEXT_PUBLIC_WORK_SI_ENABLED=true` | Generate a draft from a clean HTTPS URL and a public excerpt. Approve the proposed fields before saving through the existing form |
+| Global delegation | Web server `WORK_SI_GLOBAL_ENABLED=true` | Use `/global-ask`. Configure per-Work `globalTokenEnv` and `evidenceTokenEnv` on the binding, named with the `WORK_SI_GLOBAL_` and `WORK_SI_EVIDENCE_` prefixes. Register the exact active release and directory with the service |
+
+The gateway accepts `POST /v1/model-deployments` with `scope`, `profile`, `model` and an idempotency header. It returns an opaque `id`, `status` and the model identifier. `GET /v1/model-deployments/:id` verifies readiness. `POST /v1/chat/completions` uses that deployment in `X-Ever-Deployment`, a unique `Idempotency-Key` and two messages. The approved base is `Qwen/Qwen4-35B-A3B`. A missing grant, wrong base, redirect or invalid reply fails closed. Each provider can host its own adapter behind this interface.
+
+The gateway may consult `POST /api/work-si/public-evidence` with a separate read-only bearer and `{question,release}`. This endpoint checks that the public release remains active. Global replies are reduced to matching quoted text and paths from the same release. Private Company SI answers stay outside this flow.
+
+## Company SI
+
+Enable Ever Connect and organization linking, then set `EVER_COMPANY_SI_ENABLED=true` on the API and `NEXT_PUBLIC_COMPANY_SI_ENABLED=true` at web build time. Set the API-only `EVER_COMPANY_SI_BINDINGS` to an array of approved mappings.
+
+```json
+[
+  {
+    "organizationId": "local-org",
+    "tenantId": "local-tenant",
+    "everOrgId": "linked-org",
+    "link": "verified-link",
+    "platform": "https://platform.example.com",
+    "service": "https://inference.example.com",
+    "instanceTokenEnv": "EVER_COMPANY_SI_INSTANCE_EXAMPLE",
+    "adminTokenEnv": "EVER_COMPANY_SI_ADMIN_EXAMPLE"
+  }
+]
+```
+
+Inject separate, expiring credentials for the named link and for changing the approved profiles. The admin key is optional for query-only installations. Register the local roster member ID as the link's member identity. The API resolves that ID, the active link and the user's tenant through its database. It rechecks access before dispatch and again before showing the answer. A tenant-wide permission without an organization membership row cannot use this client.
+
+In **Organization settings**, administrators can select an approved company profile or disconnect this app. A revision and policy check protects other apps' selections. Members can ask questions there using the approved records for that organization. The browser receives evidence and answer text only. If the organization changes, the panel discards the question and reply.
+
+## Verification
+
+Run the agent package tests under `src/work-si`, the API's `work-si.controller.spec.ts` and `company-si.client.spec.ts` and the matching web unit tests. The HTTP test uses a loopback model double by default. To exercise a separately running test gateway set `WORK_SI_TEST_ORIGIN` to a loopback origin and inject a synthetic `WORK_SI_TEST_GRANT` for `work:demo`, profile `pilot`. Use isolated data and a model double that cites `clock`. This verifies routing and authorization. A real model still needs independent quality, cost, data-rights and infrastructure acceptance tests.

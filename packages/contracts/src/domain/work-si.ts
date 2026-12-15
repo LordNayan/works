@@ -1,0 +1,52 @@
+/** A release is an approved projection, independent of the inference provider. */
+export const WORK_SI_MODEL = 'Qwen/Qwen4-35B-A3B' as const;
+
+export interface WorkSiSource {
+	slug: string;
+	title: string;
+	description: string;
+}
+
+export interface WorkSiCandidate {
+	digest: string;
+	sources: WorkSiSource[];
+}
+
+export interface WorkSiStatus {
+	revision: number;
+	model: typeof WORK_SI_MODEL;
+	profiles: { id: string; label: string }[];
+	origin: string;
+	requestLimit: number;
+	release?: {
+		id: string;
+		profile: string;
+		sourceCount: number;
+		activatedAt: string;
+		remaining: number;
+		public: boolean;
+	};
+}
+
+export interface WorkSiActivation {
+	profile: string;
+	revision: number;
+	digest: string;
+	slugs: string[];
+}
+
+export interface WorkSiQuestion {
+	question: string;
+	locale?: string;
+	cursor?: string;
+}
+
+export interface WorkSiAnswer {
+	answer: string;
+	work_si_release: string;
+	claims: { source: string; path: string; digest: string }[];
+	cursor?: string;
+	canvas?:
+		| { type: 'page'; path: string }
+		| { type: 'list'; title: string; items: { title: string; description: string; path: string }[] };
+}
