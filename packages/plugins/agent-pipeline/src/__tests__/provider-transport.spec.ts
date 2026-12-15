@@ -29,22 +29,21 @@ async function buildModelWith(providerConfig: Record<string, unknown>) {
 		}
 	};
 	await expect(
-		run.call(
-			plugin,
-			{ routing: {}, defaultModel: 'flashnext', ...providerConfig },
-			'/tmp/workspace',
+		run.call(plugin, {
+			providerConfig: { routing: {}, defaultModel: 'flashnext', ...providerConfig },
+			workspacePath: '/tmp/workspace',
 			execContext,
-			{ userId: 'user-1', workId: 'work-1' },
-			{ id: 'work-1', name: 'W', slug: 'w' },
-			{},
-			{ items: [] },
-			undefined,
-			new AbortController().signal,
-			{ log: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-			{},
-			undefined,
-			[]
-		)
+			facadeOptions: { userId: 'user-1', workId: 'work-1' },
+			work: { id: 'work-1', name: 'W', slug: 'w' },
+			request: {},
+			existing: { items: [] },
+			onProgress: undefined,
+			signal: new AbortController().signal,
+			logger: { log: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+			tokenAccumulator: {},
+			onLogEntry: undefined,
+			processedReferences: []
+		})
 	).rejects.toBe(STOP);
 	return createOpenAICompatible.mock.calls[0]?.[0] as Record<string, unknown>;
 }

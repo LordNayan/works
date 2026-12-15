@@ -20,6 +20,21 @@ export type Directory = WorkScope & { pausedAt?: unknown; configCache?: unknown 
 export type DirectoryLoader = (workId: string) => Promise<Directory | null>;
 const missing = () => new NotFoundException('Work SI is unavailable for this site.');
 
+function verifiedConsultation(value: unknown, releaseId: string) {
+    const response = value as {
+        release: string;
+        evidence: { id: string; text: string; url: string }[];
+    };
+    if (
+        response?.release !== releaseId ||
+        !Array.isArray(response.evidence) ||
+        response.evidence.length > 6
+    )
+        throw missing();
+
+    return response;
+}
+
 function validSelection(value: unknown): value is string[] {
     return (
         Array.isArray(value) &&
@@ -264,21 +279,9 @@ export class WorkSiRuntime {
             throw missing();
         await this.current(binding, true);
         await this.store.reserve(binding, head.revision);
-        const response = (await this.gateway.consult(
-            profile,
-            binding.globalTokenEnv,
-            query.question,
-        )) as {
-            release: string;
-            evidence: { id: string; text: string; url: string }[];
-        };
+        const raw = await this.gateway.consult(profile, binding.globalTokenEnv, query.question);
         await this.checkRelease(binding, head, true);
-        if (
-            response?.release !== release.id ||
-            !Array.isArray(response.evidence) ||
-            response.evidence.length > 6
-        )
-            throw missing();
+        const response = verifiedConsultation(raw, release.id);
         const approved = retrieve(this.registry.signingKey!, release.id, release.sources, query);
         const citations = response.evidence.map((row) => {
             const item = approved.find((candidate) => candidate.slug === row?.id);

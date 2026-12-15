@@ -242,7 +242,7 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 			reportProgress(onProgress, 1, 20, 'Generate Items');
 			emitLog(onLogEntry, 'step_started', 'Generate Items', 1);
 
-			const { warnings, tokenUsage } = await this.runAgentGeneration(
+			const { warnings, tokenUsage } = await this.runAgentGeneration({
 				providerConfig,
 				workspacePath,
 				execContext,
@@ -256,7 +256,7 @@ export class AgentPipelinePlugin implements IPlugin, IPipelinePlugin<AgentPipeli
 				tokenAccumulator,
 				onLogEntry,
 				processedReferences
-			);
+			});
 
 			if (signal.aborted) {
 				this.setState('generate-items', 'failed', 'Cancelled');

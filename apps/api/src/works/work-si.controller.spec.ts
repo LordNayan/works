@@ -200,6 +200,38 @@ async function startGateway(grant: string) {
     return { gateway, url };
 }
 
+async function checkDraft(admin: string, member: Record<string, string>) {
+    if (
+        !process.env.WORK_SI_TEST_ORIGIN ||
+        process.env.WORK_SI_TEST_ACTUAL === 'true' ||
+        process.env.WORK_SI_TEST_DRAFT === 'true'
+    ) {
+        const source = {
+            url: 'https://timer.example.com',
+            excerpt: 'Timer helps people record working hours. It works offline.',
+        };
+        const post = (path: string, data: object) =>
+            fetch(admin + path, {
+                method: 'POST',
+                headers: member,
+                body: JSON.stringify(data),
+            });
+        const response = await post('/draft', source);
+        expect(response.status).toBe(200);
+        const draft = await response.json();
+        expect(draft.item.name).toBe('Timer');
+        expect(await (await post('/draft', source)).json()).toEqual(draft);
+        const choice = {
+            operation: draft.operation,
+            receipt: draft.receipt,
+            decision: 'accepted',
+        };
+        expect((await post('/draft/review', choice)).status).toBe(200);
+        expect((await post('/draft/review', choice)).status).toBe(409);
+        expect((await post('/draft', source)).status).toBe(409);
+    }
+}
+
 it('migrates, publishes, serves and revokes across the anonymous and authenticated HTTP boundaries', async () => {
     const origin = 'https://directory.example.com';
     const endpoint = 'https://api.example.com/api/work-si/ask';
@@ -389,35 +421,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         expect(
             (await fetch(manifestUrl, { headers: { origin: 'https://other.example.com' } })).status,
         ).toBe(404);
-        if (
-            !process.env.WORK_SI_TEST_ORIGIN ||
-            process.env.WORK_SI_TEST_ACTUAL === 'true' ||
-            process.env.WORK_SI_TEST_DRAFT === 'true'
-        ) {
-            const source = {
-                url: 'https://timer.example.com',
-                excerpt: 'Timer helps people record working hours. It works offline.',
-            };
-            const post = (path: string, data: object) =>
-                fetch(admin + path, {
-                    method: 'POST',
-                    headers: member,
-                    body: JSON.stringify(data),
-                });
-            const response = await post('/draft', source);
-            expect(response.status).toBe(200);
-            const draft = await response.json();
-            expect(draft.item.name).toBe('Timer');
-            expect(await (await post('/draft', source)).json()).toEqual(draft);
-            const choice = {
-                operation: draft.operation,
-                receipt: draft.receipt,
-                decision: 'accepted',
-            };
-            expect((await post('/draft/review', choice)).status).toBe(200);
-            expect((await post('/draft/review', choice)).status).toBe(409);
-            expect((await post('/draft', source)).status).toBe(409);
-        }
+        await checkDraft(admin, member);
         const result = await ask();
         expect(result.headers.get('access-control-allow-origin')).toBe(origin);
         expect(result.headers.has('access-control-allow-credentials')).toBe(false);

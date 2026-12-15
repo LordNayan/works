@@ -197,19 +197,23 @@ function approvedChange(change: unknown, policy: Policy, scope: string) {
     return profile;
 }
 
-function selectionFor(policy: Policy, link: string, scope: string, profile: string | null) {
-    const selected: Selection = {
-        links: policy.selected.links.filter((value) => value !== link),
-        profiles: policy.selected.profiles.filter((p) => p.scope !== scope),
-    };
-    if (profile !== null) {
-        selected.links.push(link);
-        selected.profiles.push({ scope, profile });
-    } else if (selected.links.length) {
-        // The company model belongs to the entire organization, independently of this app link.
-        selected.profiles = policy.selected.profiles;
+function selectionFor(
+    policy: Policy,
+    link: string,
+    scope: string,
+    profile: string | null,
+): Selection {
+    const links = policy.selected.links.filter((value) => value !== link);
+    // Disconnecting one app must leave its siblings' organization-wide model intact.
+    if (profile === null && links.length) {
+        return { links, profiles: [...policy.selected.profiles] };
     }
-    return selected;
+    const profiles = policy.selected.profiles.filter((p) => p.scope !== scope);
+    if (profile !== null) {
+        links.push(link);
+        profiles.push({ scope, profile });
+    }
+    return { links, profiles };
 }
 
 /** Only an approved origin receives a service grant. A response can never choose another host. */

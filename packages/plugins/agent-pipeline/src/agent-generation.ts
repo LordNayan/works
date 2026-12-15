@@ -54,82 +54,164 @@ export function emitLog(
 	});
 }
 
+type GenerationOptions = {
+	providerConfig: Awaited<
+		ReturnType<NonNullable<PipelineExecutionOptions['execContext']>['aiFacade']['getProviderConfig']>
+	>;
+	workspacePath: string;
+	execContext: NonNullable<PipelineExecutionOptions['execContext']>;
+	facadeOptions: FacadeOptions;
+	work: WorkReference;
+	request: GenerationRequest;
+	existing: ExistingItems;
+	onProgress: PipelineProgressCallback | undefined;
+	signal: AbortSignal;
+	logger: PluginLogger;
+	tokenAccumulator: TokenUsageAccumulator;
+	onLogEntry: PipelineExecutionOptions['onLogEntry'] | undefined;
+	processedReferences: ReferenceEntry[];
+};
+
+async function resolveModels({ providerConfig, logger, onLogEntry, execContext, facadeOptions }: GenerationOptions) {
+	// Two-model resolution: parent (orchestrator) and worker (extraction)
+	const { parentModelName, workerModelName } = getExecutionModelNames(providerConfig);
+
+	if (!parentModelName || !workerModelName) {
+		throw new Error('AI model configuration error: both parent and worker models required');
+	}
+
+	logger.log(
+		`Using AI provider "${providerConfig.providerName}" — ` +
+			`parent: "${parentModelName}", worker: "${workerModelName}"`
+	);
+	emitLog(
+		onLogEntry,
+		'message',
+		`AI provider: ${providerConfig.providerName} (parent: ${parentModelName}, worker: ${workerModelName})`,
+		1
+	);
+
+	const provider = createOpenAICompatible({
+		name: providerConfig.providerId,
+		baseURL: providerConfig.baseUrl!,
+		apiKey: providerConfig.apiKey!,
+		// A provider reachable only through its own transport (local AI on the
+		// owner's computers): every request goes through it, never to baseURL.
+		...(providerConfig.fetch ? { fetch: providerConfig.fetch } : {})
+	});
+
+	const wrapModel = (name: string) => {
+		return wrapReasoningFilteredModel(provider(name));
+	};
+
+	const parentModel = wrapModel(parentModelName);
+	const workerModel = wrapModel(workerModelName);
+
+	// Resolve context windows — reuse result when both models are the same
+	const parentMaxContextTokens = await execContext.aiFacade.resolveModelContextLength(parentModelName, facadeOptions);
+	const workerMaxContextTokens =
+		parentModelName === workerModelName
+			? parentMaxContextTokens
+			: await execContext.aiFacade.resolveModelContextLength(workerModelName, facadeOptions);
+
+	logger.log(`Context windows — parent: ${parentMaxContextTokens} tokens, worker: ${workerMaxContextTokens} tokens`);
+
+	return { parentModelName, parentModel, workerModel, parentMaxContextTokens, workerMaxContextTokens };
+}
+
+async function resolvePrompts(
+	{ work, request, existing, execContext, facadeOptions }: GenerationOptions,
+	getContext: () => PluginContext | null
+) {
+	const promptOptions = { work, request, existing };
+	const promptFacade = execContext.promptFacade;
+
+	const sysTemplate = (
+		promptFacade
+			? await promptFacade.getPrompt(PROMPT_KEYS.PARENT_SYSTEM, DEFAULT_PARENT_SYSTEM_PROMPT, facadeOptions)
+			: DEFAULT_PARENT_SYSTEM_PROMPT
+	) as typeof DEFAULT_PARENT_SYSTEM_PROMPT;
+	const systemPrompt = substituteVariables(sysTemplate, buildParentSystemPromptVariables(promptOptions));
+
+	// Security: the system prompt embeds tenant-supplied work.name/work.description/
+	// request.prompt and may carry business-sensitive or personal data. Log at debug
+	// (not info) so it stays out of default-level, cross-tenant log aggregation.
+	getContext()?.logger.debug('[System Prompt] ' + systemPrompt);
+
+	const userTemplate = (
+		promptFacade
+			? await promptFacade.getPrompt(PROMPT_KEYS.PARENT_USER, DEFAULT_PARENT_USER_PROMPT, facadeOptions)
+			: DEFAULT_PARENT_USER_PROMPT
+	) as typeof DEFAULT_PARENT_USER_PROMPT;
+	const userPrompt = substituteVariables(userTemplate, buildParentUserPromptVariables(promptOptions));
+
+	// Security: the user prompt embeds tenant-supplied work.name/work.description/
+	// request.prompt and may carry business-sensitive or personal data. Log at debug
+	// (not info) so it stays out of default-level, cross-tenant log aggregation.
+	getContext()?.logger.debug('[User Prompt] ' + userPrompt);
+
+	const settings = await resolveSettings(getContext(), facadeOptions.userId, work.id);
+	const maxSteps = (settings.maxSteps as number) || DEFAULT_MAX_STEPS;
+
+	return { systemPrompt, userPrompt, maxSteps };
+}
+
+function appendUrlWarnings(steps: unknown[], warnings: string[]) {
+	const processUrlFailures = collectProcessUrlFailures(steps);
+	if (processUrlFailures.failedUrls > 0) {
+		const samples =
+			processUrlFailures.sampleErrors.length > 0 ? ` Errors: ${processUrlFailures.sampleErrors.join('; ')}` : '';
+		const causes =
+			processUrlFailures.failureCauses.length > 0
+				? ` Causes: ${processUrlFailures.failureCauses.join(', ')}.`
+				: '';
+
+		if (processUrlFailures.failedUrls === processUrlFailures.totalUrls) {
+			warnings.push(
+				`URL processing had failures (${processUrlFailures.failedUrls}/${processUrlFailures.totalUrls} URLs failed). ` +
+					'Some relevant items may be missing.' +
+					causes +
+					samples
+			);
+		}
+	}
+}
+
+function resolveLimits(request: GenerationRequest) {
+	const maxPagesToProcess = ((request.config || {}).max_pages_to_process as number) || DEFAULT_MAX_PAGES_TO_PROCESS;
+	const referenceTtlDays = ((request.config || {}).references_ttl_days as number) || getDefaultReferenceTtlDays();
+
+	return { maxPagesToProcess, referenceTtlDays };
+}
+
 export function createAgentGeneration(getContext: () => PluginContext | null) {
 	return async function runAgentGeneration(
-		providerConfig: Awaited<
-			ReturnType<NonNullable<PipelineExecutionOptions['execContext']>['aiFacade']['getProviderConfig']>
-		>,
-		workspacePath: string,
-		execContext: NonNullable<PipelineExecutionOptions['execContext']>,
-		facadeOptions: FacadeOptions,
-		work: WorkReference,
-		request: GenerationRequest,
-		existing: ExistingItems,
-		onProgress: PipelineProgressCallback | undefined,
-		signal: AbortSignal,
-		logger: PluginLogger,
-		tokenAccumulator: TokenUsageAccumulator,
-		onLogEntry: PipelineExecutionOptions['onLogEntry'] | undefined,
-		processedReferences: ReferenceEntry[]
+		options: GenerationOptions
 	): Promise<{ warnings: string[]; tokenUsage: TokenUsageBreakdown }> {
-		// Two-model resolution: parent (orchestrator) and worker (extraction)
-		const { parentModelName, workerModelName } = getExecutionModelNames(providerConfig);
-
-		if (!parentModelName || !workerModelName) {
-			throw new Error('AI model configuration error: both parent and worker models required');
-		}
-
-		logger.log(
-			`Using AI provider "${providerConfig.providerName}" — ` +
-				`parent: "${parentModelName}", worker: "${workerModelName}"`
-		);
-		emitLog(
+		const {
+			providerConfig,
+			workspacePath,
+			execContext,
+			facadeOptions,
+			work,
+			request,
+			existing,
+			onProgress,
+			signal,
+			logger,
+			tokenAccumulator,
 			onLogEntry,
-			'message',
-			`AI provider: ${providerConfig.providerName} (parent: ${parentModelName}, worker: ${workerModelName})`,
-			1
-		);
-
-		const provider = createOpenAICompatible({
-			name: providerConfig.providerId,
-			baseURL: providerConfig.baseUrl!,
-			apiKey: providerConfig.apiKey!,
-			// A provider reachable only through its own transport (local AI on the
-			// owner's computers): every request goes through it, never to baseURL.
-			...(providerConfig.fetch ? { fetch: providerConfig.fetch } : {})
-		});
-
-		const wrapModel = (name: string) => {
-			return wrapReasoningFilteredModel(provider(name));
-		};
-
-		const parentModel = wrapModel(parentModelName);
-		const workerModel = wrapModel(workerModelName);
-
-		// Resolve context windows — reuse result when both models are the same
-		const parentMaxContextTokens = await execContext.aiFacade.resolveModelContextLength(
-			parentModelName,
-			facadeOptions
-		);
-		const workerMaxContextTokens =
-			parentModelName === workerModelName
-				? parentMaxContextTokens
-				: await execContext.aiFacade.resolveModelContextLength(workerModelName, facadeOptions);
-
-		logger.log(
-			`Context windows — parent: ${parentMaxContextTokens} tokens, worker: ${workerMaxContextTokens} tokens`
-		);
-
+			processedReferences
+		} = options;
+		const { parentModelName, parentModel, workerModel, parentMaxContextTokens, workerMaxContextTokens } =
+			await resolveModels(options);
 		const workContext = {
 			workName: work.name,
 			workDescription: work.description,
 			requestPrompt: request.prompt
 		};
 
-		const maxPagesToProcess =
-			((request.config || {}).max_pages_to_process as number) || DEFAULT_MAX_PAGES_TO_PROCESS;
-		const referenceTtlDays = ((request.config || {}).references_ttl_days as number) || getDefaultReferenceTtlDays();
-
+		const { maxPagesToProcess, referenceTtlDays } = resolveLimits(request);
 		const { tools, breaker } = createParentTools({
 			workspacePath,
 			facades: {
@@ -166,36 +248,7 @@ export function createAgentGeneration(getContext: () => PluginContext | null) {
 			kbTools: execContext.kbTools
 		});
 
-		const promptOptions = { work, request, existing };
-		const promptFacade = execContext.promptFacade;
-
-		const sysTemplate = (
-			promptFacade
-				? await promptFacade.getPrompt(PROMPT_KEYS.PARENT_SYSTEM, DEFAULT_PARENT_SYSTEM_PROMPT, facadeOptions)
-				: DEFAULT_PARENT_SYSTEM_PROMPT
-		) as typeof DEFAULT_PARENT_SYSTEM_PROMPT;
-		const systemPrompt = substituteVariables(sysTemplate, buildParentSystemPromptVariables(promptOptions));
-
-		// Security: the system prompt embeds tenant-supplied work.name/work.description/
-		// request.prompt and may carry business-sensitive or personal data. Log at debug
-		// (not info) so it stays out of default-level, cross-tenant log aggregation.
-		getContext()?.logger.debug('[System Prompt] ' + systemPrompt);
-
-		const userTemplate = (
-			promptFacade
-				? await promptFacade.getPrompt(PROMPT_KEYS.PARENT_USER, DEFAULT_PARENT_USER_PROMPT, facadeOptions)
-				: DEFAULT_PARENT_USER_PROMPT
-		) as typeof DEFAULT_PARENT_USER_PROMPT;
-		const userPrompt = substituteVariables(userTemplate, buildParentUserPromptVariables(promptOptions));
-
-		// Security: the user prompt embeds tenant-supplied work.name/work.description/
-		// request.prompt and may carry business-sensitive or personal data. Log at debug
-		// (not info) so it stays out of default-level, cross-tenant log aggregation.
-		getContext()?.logger.debug('[User Prompt] ' + userPrompt);
-
-		const settings = await resolveSettings(getContext(), facadeOptions.userId, work.id);
-		const maxSteps = (settings.maxSteps as number) || DEFAULT_MAX_STEPS;
-
+		const { systemPrompt, userPrompt, maxSteps } = await resolvePrompts(options, getContext);
 		const repairToolCall = createToolCallRepairFn(parentModel, logger);
 
 		const prepareStep = createPrepareStep({
@@ -282,27 +335,7 @@ export function createAgentGeneration(getContext: () => PluginContext | null) {
 			return `${info.label} was unavailable during generation (${t.reason}). ${info.impact}`;
 		});
 
-		const processUrlFailures = collectProcessUrlFailures(steps as unknown[]);
-		if (processUrlFailures.failedUrls > 0) {
-			const samples =
-				processUrlFailures.sampleErrors.length > 0
-					? ` Errors: ${processUrlFailures.sampleErrors.join('; ')}`
-					: '';
-			const causes =
-				processUrlFailures.failureCauses.length > 0
-					? ` Causes: ${processUrlFailures.failureCauses.join(', ')}.`
-					: '';
-
-			if (processUrlFailures.failedUrls === processUrlFailures.totalUrls) {
-				warnings.push(
-					`URL processing had failures (${processUrlFailures.failedUrls}/${processUrlFailures.totalUrls} URLs failed). ` +
-						'Some relevant items may be missing.' +
-						causes +
-						samples
-				);
-			}
-		}
-
+		appendUrlWarnings(steps as unknown[], warnings);
 		if (warnings.length > 0) {
 			logger.warn(`Generation warnings (${warnings.length}): ${warnings.join(' | ')}`);
 		}

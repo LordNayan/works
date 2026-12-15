@@ -122,6 +122,21 @@ function followup(key: string, release: string, cursor?: string): string[] {
     return data.slugs;
 }
 
+function relevance(source: WorkSiSource, terms: Set<string>) {
+    const title = words(source.title);
+    const description = words(source.description);
+    let coverage = 0;
+    let titleMatches = 0;
+    for (const term of terms) {
+        if (title.has(term)) titleMatches++;
+        if (title.has(term) || description.has(term)) coverage++;
+    }
+    // A word in a multi-word name can also be a generic feature. Give the
+    // strong name bonus only when the query contains the complete name.
+    const named = title.size > 0 && titleMatches === title.size;
+    return coverage + titleMatches + (named ? 12 : 0);
+}
+
 export function retrieve(
     key: string,
     release: string,
@@ -131,16 +146,10 @@ export function retrieve(
     const previous = followup(key, release, query.cursor);
     const terms = words(query.question);
     return sources
-        .map((source) => {
-            const title = words(source.title);
-            const description = words(source.description);
-            let score = previous.includes(source.slug) ? 2 : 0;
-            for (const term of terms) {
-                if (title.has(term)) score += 12;
-                if (description.has(term)) score += 1;
-            }
-            return { source, score };
-        })
+        .map((source) => ({
+            source,
+            score: relevance(source, terms) + (previous.includes(source.slug) ? 2 : 0),
+        }))
         .sort((a, b) => b.score - a.score)
         .slice(0, 6)
         .map((row) => row.source);

@@ -7,6 +7,11 @@ import { askCompanySi, checkCompanyReply } from '@/app/actions/dashboard/company
 
 type Reply = Awaited<ReturnType<typeof askCompanySi>>;
 
+function currentReceipt(result: Reply) {
+    const expires = result.receipt?.expiresAt;
+    return typeof expires === 'number' && Number.isSafeInteger(expires) && expires > Date.now();
+}
+
 // This component owns transient text. It never writes to the assistant or agent message stores.
 export function CompanyConsultation({ orgId }: { orgId: string }) {
     const t = useTranslations('organizations.settings.companySi');
@@ -55,14 +60,7 @@ export function CompanyConsultation({ orgId }: { orgId: string }) {
         try {
             const result = await askCompanySi(orgId, question.trim());
             if (request !== sequence.current || document.hidden) return;
-            if (
-                !result.receipt ||
-                !Number.isSafeInteger(result.receipt.expiresAt) ||
-                result.receipt.expiresAt <= Date.now()
-            ) {
-                expire();
-                return;
-            }
+            if (!currentReceipt(result)) return expire();
             setReply(result);
         } catch {
             if (request === sequence.current) setError('askError');
