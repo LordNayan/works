@@ -32,13 +32,14 @@ import {
     WorkProposalRepository,
     WorkProposalService,
 } from '@ever-works/agent/user-research';
+import { LimitEverSiIdeas1798360005000 } from '../../migrations/1798360005000-LimitEverSiIdeas';
 import { CreateEverSiFeed1798360004000 } from '../../migrations/1798360004000-CreateEverSiFeed';
 import { IntegrationPrincipalGuard } from '../../auth/integration/integration-principal.guard';
 import { SI_FEED_SCOPES } from '../../auth/integration/si-feed-policy';
 import type { AuthenticatedUser, IntegrationPrincipal } from '../../auth/types/auth.types';
 import { FeedAccess, digest, type FeedGrant } from './access';
 import { FeedKeys } from './keys';
-import { FeedExchangeController } from './connection.controller';
+import { FeedExchangeController, FeedConnectionController } from './connection.controller';
 import { SiFeedController } from './feed.controller';
 
 const receiver = generateKeyPairSync('ed25519');
@@ -146,6 +147,8 @@ it('allows just the two annotated operations on one pin, with no alternate user 
     const { catalog, propose } = SiFeedController.prototype;
     await expect(check(catalog, 'GET')).resolves.toBe(true);
     await expect(check(propose, 'POST')).resolves.toBe(true);
+    await expect(check(catalog, 'GET', { scopes: ['works:read'] })).resolves.toBe(true);
+    await expect(check(propose, 'POST', { scopes: ['works:read'] })).rejects.toThrow();
     for (const handler of [
         WorkSiController.prototype.consult,
         WorkSiController.prototype.draft,
@@ -230,7 +233,7 @@ async function setup() {
             ]),
             schema(OrganizationMember, ['tenantId', 'organizationId', 'userId']),
         ],
-        migrations: [CreateEverSiFeed1798360004000],
+        migrations: [CreateEverSiFeed1798360004000, LimitEverSiIdeas1798360005000],
     }).initialize();
     await db.runMigrations();
     await db.getRepository(EverConnectLink).insert({
@@ -255,8 +258,8 @@ async function setup() {
     );
     const keys = new FeedKeys(db, access);
     const { binding } = await access.check(org, owner);
-    const issue = async () => {
-        const { code } = await keys.issue(org, owner, binding);
+    const issue = async (allowIdeas = true) => {
+        const { code } = await keys.issue(org, owner, binding, allowIdeas);
         const signature = sign(
             null,
             Buffer.from(JSON.stringify(['ever-works/si-redeem/v1', org, link, code])),
@@ -278,7 +281,19 @@ async function setup() {
     });
     const idempotency = jest.fn(async (_: unknown, run: () => Promise<unknown>) => run());
     const api = new SiFeedController(keys, ideas, { run: idempotency } as never, db);
-    return { db, keys, permission, issue, api, idempotency, source, onWrite, ideas, grants };
+    return {
+        db,
+        keys,
+        permission,
+        issue,
+        api,
+        idempotency,
+        source,
+        onWrite,
+        ideas,
+        grants,
+        binding,
+    };
 }
 
 it('keeps only a hash, checks the receiving key and refuses replay, transfer and revocation', async () => {
@@ -601,5 +616,83 @@ it('requires a current server preview for this key, binding and exact request', 
         expect(() => previewProof('key', 'scope', requestDigest)).toThrow();
     } finally {
         clock.mockRestore();
+    }
+});
+
+it('issues a read-only key by default, prevents escalation and refuses stale disconnects', async () => {
+    const { db, keys, binding, permission, api, source } = await setup();
+    try {
+        expect(await keys.status(org, tenant)).toEqual({ state: 'none' });
+        const admin = new FeedConnectionController({} as never, keys, {
+            ensureRoleAdmin: async () => ({ tenantId: tenant }),
+        } as never);
+        const actor = { userId: owner } as AuthenticatedUser;
+        permission.si_act_works = [];
+        await expect(admin.connect(org, actor, { binding, allowIdeas: true })).rejects.toThrow();
+        const handoff = await admin.connect(org, actor, { binding });
+        const pending = await admin.status(org, actor);
+        expect(pending).toEqual({
+            state: 'pending',
+            revision: handoff.revision,
+            allowIdeas: false,
+        });
+        await expect(keys.status(org, randomUUID())).rejects.toThrow();
+        permission.si_act_works = ['act.ideas'];
+        const signature = sign(
+            null,
+            Buffer.from(JSON.stringify(['ever-works/si-redeem/v1', org, link, handoff.code])),
+            receiver.privateKey,
+        );
+        const { keyId } = await keys.redeem({
+            organizationId: org,
+            code: handoff.code,
+            signature: signature.toString('base64url'),
+        });
+        const scope = await admin.status(org, actor);
+        expect(scope.state).toBe('connected');
+        expect(scope.revision).not.toBe(handoff.revision);
+        await expect(admin.revoke(org, actor, { revision: handoff.revision })).rejects.toThrow();
+        expect((await db.getRepository(ApiKey).findOneByOrFail({ id: keyId })).scopes).toEqual([
+            'works:read',
+        ]);
+        await expect(keys.check(principal(keyId))).rejects.toThrow();
+        const read = user(keyId);
+        read.integration!.scopes = ['works:read'];
+        await expect(api.catalog(read)).resolves.toMatchObject({ text: current.text });
+        await expect(
+            api.propose(
+                read,
+                request,
+                { dryRun: 'true' },
+                {},
+                { status: jest.fn(), setHeader: jest.fn() },
+            ),
+        ).rejects.toThrow();
+        source.release = 'deleted';
+        permission.si_feed_works = [];
+        expect(scope.revision).toBeDefined();
+        await admin.revoke(org, actor, { revision: scope.revision! });
+        expect(await admin.status(org, actor)).toEqual({ state: 'none' });
+        expect((await db.getRepository(ApiKey).findOneByOrFail({ id: keyId })).isActive).toBe(
+            false,
+        );
+    } finally {
+        await db.destroy();
+    }
+});
+
+it('cancels a pending handoff even if permission lookup stops working', async () => {
+    const { db, keys, issue, grants } = await setup();
+    try {
+        const handoff = await issue();
+        const pending = await keys.status(org, tenant);
+        expect(pending.state).toBe('pending');
+        grants.current.mockRejectedValue(new Error('Unavailable'));
+        await keys.revoke(org, tenant, pending.revision!);
+        await expect(keys.redeem(handoff)).rejects.toThrow();
+        expect(await keys.status(org, tenant)).toEqual({ state: 'none' });
+        expect(await db.getRepository(ApiKey).count()).toBe(0);
+    } finally {
+        await db.destroy();
     }
 });

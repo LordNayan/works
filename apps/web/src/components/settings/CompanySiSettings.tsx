@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { CompanyConsultation } from '../ai/conversations/CompanyConsultation';
 import { CompanySiCatalog } from './CompanySiCatalog';
+import { CompanySiConnection } from './CompanySiConnection';
 import { getCompanyModel, setCompanyModel } from '@/app/actions/dashboard/company-si';
 
 type Model = Awaited<ReturnType<typeof getCompanyModel>>;
@@ -68,7 +69,7 @@ export function CompanySiSettings({ orgId }: { orgId: string }) {
                     </label>
                     <select
                         id={id}
-                        className="w-full rounded-md border border-card-border bg-card p-2 dark:bg-surface-dark"
+                        className="w-full rounded-md border border-card-border bg-card p-2 dark:border-border-secondary-dark dark:bg-surface-dark"
                         value={selected}
                         onChange={(event) => {
                             setSelected(event.target.value);
@@ -107,6 +108,9 @@ export function CompanySiSettings({ orgId }: { orgId: string }) {
                 </div>
             )}
             {model?.catalog && <CompanySiCatalog key={model.revision} orgId={orgId} />}
+            {process.env.NEXT_PUBLIC_WORKS_SI_FEED_ENABLED === 'true' && (
+                <CompanySiConnection key={orgId} orgId={orgId} />
+            )}
             {saved && (
                 <p role="status" className="text-sm">
                     {t('saved')}

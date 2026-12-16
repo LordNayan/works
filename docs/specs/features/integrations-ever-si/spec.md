@@ -34,7 +34,11 @@ their existing scope vocabulary and behavior.
 This is an opt-in pilot for one public entry and its approving administrator. The entry
 must already have a valid Work SI release. Each server must enforce the restricted key
 kind before any key is issued, including servers serving older integration routes.
-Apply `CreateEverSiFeed1798360004000`. Set `EVER_CONNECT_ENABLED`,
+Apply `CreateEverSiFeed1798360004000` and `LimitEverSiIdeas1798360005000`.
+Existing pilot connections require a fresh review if their scopes exceed the
+new read-only default. Set `NEXT_PUBLIC_WORKS_SI_FEED_ENABLED` and
+`NEXT_PUBLIC_COMPANY_SI_ENABLED` to `true` at web build time to show the
+connection under organization settings. Only an administrator can use it. Set `EVER_CONNECT_ENABLED`,
 `EVER_CONNECT_LINK_CODES_ENABLED`, `EVER_COMPANY_SI_ENABLED` and
 `EVER_WORKS_SI_FEED_ENABLED` to `true`. Keep the feed switch off without an active
 permission publisher and a receiver that stores credentials outside the model.
@@ -91,7 +95,10 @@ without rechecking the authority and both grants.
 
 1. The admin uses an explicit session bearer without cookies to call
    `GET /api/ever-connect/organizations/{orgId}/si/feed`. Review the returned source
-   and permissions, then send just its `binding` to `POST …/feed/connect`. The response
+   and permissions. Send its `binding` to `POST …/feed/connect`. Optionally include
+   `allowIdeas: true` only after a separate choice and with a current action grant.
+   The default is read-only. Later permission changes cannot upgrade this key.
+   Every proposal still needs separate approval of its exact text. The response
    includes a one-time code, organization, link and expiry. Keep this response private.
 2. Transfer the code to the trusted receiver. Its vault signs compact UTF-8 JSON
    `["ever-works/si-redeem/v1",organizationId,link,code]` with the private key
@@ -103,8 +110,10 @@ without rechecking the authority and both grants.
    `GET /api/integrations/v1/ever-si/catalog` and
    `POST /api/integrations/v1/ever-si/ideas` accept this principal. The catalog
    returns only the Work ID, item slug, release and text. It never follows links.
-4. To disconnect, the organization's admin calls `POST …/feed/revoke` using the
-   session. This works even after the permission file or Work is gone. For a fresh
+4. `GET …/feed/status` returns the local state and a revision for any pending or
+   existing connection. It returns no code, key or source text. To cancel a handoff
+   or disconnect, the organization's admin calls `POST …/feed/revoke` with that
+   `revision` using the session. A changed connection requires a fresh review. This works even after the permission file or Work is gone. For a fresh
    key, revoke the existing connection and repeat the reviewed exchange. Withhold
    this key from replicas that do not enforce its restricted routes.
 
@@ -135,6 +144,24 @@ The Idea service records a pending external Idea for local review. The request
 reference commits inside that transaction. The first approval is restricted to the
 connecting administrator's active membership. The key cannot act as another user.
 
-The HTTP and database tests use synthetic approvals and SQLite. A live permission
-publisher, TLS deployment, PostgreSQL and MySQL checks and integration settings for
-the handoff remain separate rollout checks. Keep deployment disabled until verified.
+## Administrator workflow
+
+In organization settings open **Company SI → Directory connection → Manage access**.
+Review the Work and public entry before creating a code. Reading is the default.
+If the approval service allows Ideas, a separate unchecked box offers permission
+to propose pending Ideas. This does not authorize an individual submission.
+
+Copy the one-time code to the trusted receiver within 15 minutes. A reloaded or
+closed page cannot recover a lost code. Cancel setup to start again. Refresh
+the status after redemption. Registration only describes the local connection.
+Each access still requires a current external permission. Disconnecting ends
+access without withdrawing shared evidence or removing existing Ideas.
+
+The HTTP and database checks use synthetic approvals, a local TLS certificate and
+SQLite. A live permission publisher, production vault, TLS deployment, PostgreSQL
+and MySQL checks remain separate. Keep deployment disabled until verified.
+
+The [previous settings](screenshots/before.png) and the [read-only default](screenshots/review.png)
+are shown at 320 pixels. The [Arabic view](screenshots/review-rtl.png) keeps the Work and
+item in order. The [desktop example](screenshots/proposals.png) shows an administrator
+who selected the optional permission. The examples use synthetic data.

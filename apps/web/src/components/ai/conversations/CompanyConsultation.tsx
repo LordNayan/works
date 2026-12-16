@@ -71,7 +71,7 @@ export function CompanyConsultation({ orgId }: { orgId: string }) {
 
     return (
         <div className="min-w-0 space-y-3">
-            <p className="text-sm text-text-muted dark:text-text-muted-dark">{t('description')}</p>
+            <p className="text-sm text-text-secondary dark:text-text-secondary-dark">{t('description')}</p>
             <label className="block space-y-2 text-sm font-medium">
                 <span>{t('question')}</span>
                 <textarea
@@ -154,7 +154,7 @@ function CompanyAnswer({ reply }: { reply: Reply }) {
     return (
         <div
             role="status"
-            className="space-y-2 break-words border-l-2 border-card-border pl-4 text-sm"
+            className="space-y-2 break-words border-s-2 border-card-border ps-4 text-sm"
         >
             <p className="whitespace-pre-wrap">{reply.answer || t('noEvidence')}</p>
             {reply.evidence.length > 0 && (

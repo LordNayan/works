@@ -31,6 +31,14 @@ export class FeedConnectionController {
         private readonly membership: OrganizationMembershipService,
     ) {}
 
+    @Get('status')
+    @Header('Cache-Control', 'no-store')
+    async status(@Param('orgId') org: string, @CurrentUser() user: AuthenticatedUser) {
+        const organization = await this.membership.ensureRoleAdmin(org, user.userId);
+        if (!organization.tenantId) throw new NotFoundException();
+        return this.keys.status(org, organization.tenantId);
+    }
+
     @Get()
     @Header('Cache-Control', 'no-store')
     async preview(@Param('orgId') org: string, @CurrentUser() user: AuthenticatedUser) {
@@ -51,18 +59,24 @@ export class FeedConnectionController {
     connect(
         @Param('orgId') org: string,
         @CurrentUser() user: AuthenticatedUser,
-        @Body() input: { binding: string },
+        @Body() input: { binding: string; allowIdeas?: boolean },
     ) {
-        return this.keys.issue(org, user.userId, input?.binding);
+        return this.keys.issue(org, user.userId, input?.binding, input?.allowIdeas);
     }
 
     @Post('revoke')
     @HttpCode(200)
     @Header('Cache-Control', 'no-store')
-    async revoke(@Param('orgId') org: string, @CurrentUser() user: AuthenticatedUser) {
+    async revoke(
+        @Param('orgId') org: string,
+        @CurrentUser() user: AuthenticatedUser,
+        @Body() input: { revision: string },
+    ) {
+        if (typeof input?.revision !== 'string' || !/^[a-f0-9]{64}$/.test(input.revision))
+            throw new NotFoundException();
         const organization = await this.membership.ensureRoleAdmin(org, user.userId);
         if (!organization.tenantId) throw new NotFoundException();
-        return this.keys.revoke(org, organization.tenantId);
+        return this.keys.revoke(org, organization.tenantId, input.revision);
     }
 }
 

@@ -12,6 +12,8 @@ export const SI_FEED_SCOPES = [
     'ideas:write',
 ] as const satisfies readonly IntegrationScope[];
 
+export const SI_READ_SCOPES = ['works:read'] as const satisfies readonly IntegrationScope[];
+
 export function checkSiOperation(
     principal: IntegrationPrincipal,
     handler: object,
@@ -22,6 +24,8 @@ export function checkSiOperation(
     const operation: unknown = handler && Reflect.getOwnMetadata(SI_OPERATION, handler);
     const dedicated = principal.integrationKind === 'ever-si';
     if (!dedicated && operation === undefined) return;
+    const required =
+        operation === 'catalog' && principal.scopes.length === 1 ? SI_READ_SCOPES : SI_FEED_SCOPES;
     if (
         !dedicated ||
         !enabled ||
@@ -31,8 +35,8 @@ export function checkSiOperation(
         ) ||
         principal.allowedOrganizationIds.length !== 1 ||
         principal.actAsUserId ||
-        principal.scopes.length !== SI_FEED_SCOPES.length ||
-        !SI_FEED_SCOPES.every((scope) => principal.scopes.includes(scope)) ||
+        principal.scopes.length !== required.length ||
+        !required.every((scope) => principal.scopes.includes(scope)) ||
         headers?.[INTEGRATION_HEADERS.actAsUser] !== undefined ||
         headers?.[INTEGRATION_HEADERS.syncOrigin] !== undefined
     ) {

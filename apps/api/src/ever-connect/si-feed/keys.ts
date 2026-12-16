@@ -7,7 +7,7 @@ import {
     INTEGRATION_KEYS_MAX_PER_TENANT,
 } from '@ever-works/contracts';
 import { DataSource, EntityManager, IsNull, MoreThan } from 'typeorm';
-import { SI_FEED_SCOPES } from '../../auth/integration/si-feed-policy';
+import { SI_FEED_SCOPES, SI_READ_SCOPES } from '../../auth/integration/si-feed-policy';
 import type { IntegrationPrincipal } from '../../auth/types/auth.types';
 import { digest, FeedAccess, identifier, refused, signed } from './access';
 
@@ -20,9 +20,17 @@ type Link = {
     api_key_id: string | null;
     owner_id: string;
     binding: string;
+    permission: 'read' | 'ideas';
     code_hash: string;
     expires: string;
     redeemed: string | null;
+};
+const revisionOf = (id: string, key: string | null) =>
+    digest(JSON.stringify(['ever-works/si-connection/v1', id, key]));
+const scopesFor = (row: Link) => {
+    if (row.permission === 'read') return SI_READ_SCOPES;
+    if (row.permission === 'ideas') return SI_FEED_SCOPES;
+    throw refused();
 };
 const occupied = () =>
     new ConflictException('An active connection or pending exchange already exists.');
@@ -86,9 +94,27 @@ export class FeedKeys {
         return this.write(() => this.db.transaction(work));
     }
 
-    async issue(org: string, owner: string, reviewedBinding: string) {
+    async status(org: string, tenant: string) {
+        const row = await current(this.db.manager, org);
+        if (!row) return { state: 'none' as const };
+        if (row.tenant !== tenant) throw missing();
+        if (!row.api_key_id && Number(row.expires) <= Date.now()) return { state: 'none' as const };
+        return {
+            state: row.api_key_id ? ('connected' as const) : ('pending' as const),
+            revision: revisionOf(row.id, row.api_key_id),
+            allowIdeas: row.permission === 'ideas',
+        };
+    }
+
+    async issue(org: string, owner: string, reviewedBinding: string, allowIdeas = false) {
         const { binding, grant, valid } = await this.access.check(org, owner);
-        if (binding !== reviewedBinding) throw refused();
+        if (
+            binding !== reviewedBinding ||
+            typeof allowIdeas !== 'boolean' ||
+            (allowIdeas && !grant.si_act_works.includes('act.ideas'))
+        )
+            throw refused();
+        const handoffId = randomUUID();
         const code = randomBytes(32).toString('base64url');
         const expiresAt = Date.now() + 900000;
         await this.transaction(async (manager) => {
@@ -104,7 +130,8 @@ export class FeedKeys {
                     .insert()
                     .into(HANDOFF)
                     .values({
-                        id: randomUUID(),
+                        id: handoffId,
+                        permission: allowIdeas ? 'ideas' : 'read',
                         org,
                         tenant: grant.tenantId,
                         slot: slot(org),
@@ -119,7 +146,14 @@ export class FeedKeys {
                 throw error;
             }
         });
-        return { code, expiresAt, organizationId: org, link: grant.link };
+        return {
+            code,
+            expiresAt,
+            organizationId: org,
+            link: grant.link,
+            revision: revisionOf(handoffId, null),
+            allowIdeas,
+        };
     }
 
     async redeem(input: unknown) {
@@ -184,7 +218,7 @@ export class FeedKeys {
                 tenantId: row.tenant,
                 organizationId: null,
                 organizationIds: [org],
-                scopes: [...SI_FEED_SCOPES],
+                scopes: [...scopesFor(row)],
                 kind: INTEGRATION_API_KEY_KIND,
                 integrationKind: 'ever-si',
                 hashedKey: digest(key),
@@ -197,11 +231,13 @@ export class FeedKeys {
     }
 
     /** Available even when the projection, source or prior link is no longer present. */
-    async revoke(org: string, tenant: string) {
+    async revoke(org: string, tenant: string, revision?: string) {
         await this.transaction(async (manager) => {
             const row = await current(manager, org);
             if (!row) return;
             if (row.tenant !== tenant) throw missing();
+            if (revision !== undefined && revisionOf(row.id, row.api_key_id) !== revision)
+                throw new ConflictException('Connection changed. Review it again.');
             await release(manager, row);
             if (row.api_key_id) {
                 await manager.getRepository(ApiKey).update(
@@ -238,6 +274,7 @@ export class FeedKeys {
             row.binding !== state.binding
         )
             throw refused();
+        const scopes = scopesFor(row);
         const active = await this.db.getRepository(ApiKey).findOneBy({
             id: row.api_key_id,
             tenantId: row.tenant,
@@ -251,11 +288,17 @@ export class FeedKeys {
             active.organizationIds?.length !== 1 ||
             active.organizationIds[0] !== org ||
             (active.expiresAt && active.expiresAt.getTime() <= Date.now()) ||
-            active.scopes?.length !== SI_FEED_SCOPES.length ||
-            !SI_FEED_SCOPES.every((scope) => active.scopes?.includes(scope)) ||
+            active.scopes?.length !== scopes.length ||
+            principal.scopes.length !== scopes.length ||
+            !scopes.every(
+                (scope) => active.scopes?.includes(scope) && principal.scopes.includes(scope),
+            ) ||
             !state.valid()
         )
             throw refused();
+        if (row.permission === 'read') {
+            return { ...state, grant: { ...state.grant, si_act_works: [], idea: undefined } };
+        }
         return state;
     }
 }
