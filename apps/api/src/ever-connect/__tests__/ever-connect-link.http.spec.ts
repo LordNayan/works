@@ -6,6 +6,13 @@
 // Organization of another account; `ensureAdmin` lets every member of the
 // account through (its role check is opt-in and off by default);
 // `ensureRoleAdmin` lets only the owner and an admin through, always.
+// The feed is off in these linking tests. Loading its optional Work module would
+// bootstrap the entire API, including the ESM-only interactive login provider.
+jest.mock('@ever-works/agent/services', () => ({
+    WorkModule: class WorkModule {},
+    WorkSiService: class WorkSiService {},
+}));
+
 jest.mock('../../organizations/organizations.module', () => {
     const { ForbiddenException, Module, NotFoundException } = jest.requireActual('@nestjs/common');
     const { OrganizationMembershipService } = jest.requireActual(

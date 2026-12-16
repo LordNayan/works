@@ -13,29 +13,29 @@ The Works API owns directory access, public data selection and the current relea
 
 ```json
 [
-	{
-		"workId": "demo",
-		"userId": "owner",
-		"tenantId": "tenant",
-		"organizationId": "organization",
-		"origin": "https://directory.example.com",
-		"endpoint": "https://api.example.com/api/work-si/ask",
-		"epoch": 1,
-		"limit": 500,
-		"payer": "workspace",
-		"profiles": [
-			{
-				"id": "pilot",
-				"label": "Approved GPU",
-				"gateway": "https://inference.example.com",
-				"tokenEnv": "WORK_SI_TOKEN_DEMO",
-				"workPolicy": {
-					"payer": "workspace",
-					"schemas": ["directory-answer-v1", "directory-draft-v1", "public-evidence-v1"]
-				}
-			}
-		]
-	}
+    {
+        "workId": "demo",
+        "userId": "owner",
+        "tenantId": "tenant",
+        "organizationId": "organization",
+        "origin": "https://directory.example.com",
+        "endpoint": "https://api.example.com/api/work-si/ask",
+        "epoch": 1,
+        "limit": 500,
+        "payer": "workspace",
+        "profiles": [
+            {
+                "id": "pilot",
+                "label": "Approved GPU",
+                "gateway": "https://inference.example.com",
+                "tokenEnv": "WORK_SI_TOKEN_DEMO",
+                "workPolicy": {
+                    "payer": "workspace",
+                    "schemas": ["directory-answer-v1", "directory-draft-v1", "public-evidence-v1"]
+                }
+            }
+        ]
+    }
 ]
 ```
 
@@ -67,15 +67,15 @@ Set `WORK_SI_TRAINING_ENABLED=true` on the API. Add a `training` object to the e
 
 ```json
 {
-	"tokenEnv": "WORK_SI_TRAINING_TOKEN_DEMO",
-	"policyEpoch": 1,
-	"expiresAt": 1800000000,
-	"licenses": [
-		{
-			"sourceRef": "4efeeb5fb96b803483f371ac5b9eb029688971da1727c6f60f61ad79846a6022",
-			"rightsRef": "license1"
-		}
-	]
+    "tokenEnv": "WORK_SI_TRAINING_TOKEN_DEMO",
+    "policyEpoch": 1,
+    "expiresAt": 1800000000,
+    "licenses": [
+        {
+            "sourceRef": "4efeeb5fb96b803483f371ac5b9eb029688971da1727c6f60f61ad79846a6022",
+            "rightsRef": "license1"
+        }
+    ]
 }
 ```
 
@@ -109,17 +109,17 @@ appear only once. Use explicit nulls for absent tenant or organization IDs.
 
 ```json
 [
-	{
-		"workId": "demo",
-		"userId": "owner",
-		"tenantId": "tenant",
-		"organizationId": "org-a",
-		"releaseId": "approved-release",
-		"consentRef": "current-approval",
-		"policyEpoch": 1,
-		"operationId": "trial-1",
-		"tokenEnv": "WORK_SI_STATUS_TOKEN_DEMO"
-	}
+    {
+        "workId": "demo",
+        "userId": "owner",
+        "tenantId": "tenant",
+        "organizationId": "org-a",
+        "releaseId": "approved-release",
+        "consentRef": "current-approval",
+        "policyEpoch": 1,
+        "operationId": "trial-1",
+        "tokenEnv": "WORK_SI_STATUS_TOKEN_DEMO"
+    }
 ]
 ```
 
@@ -192,16 +192,16 @@ Enable Ever Connect and organization linking, then set `EVER_COMPANY_SI_ENABLED=
 
 ```json
 [
-	{
-		"organizationId": "local-org",
-		"tenantId": "local-tenant",
-		"everOrgId": "linked-org",
-		"link": "verified-link",
-		"platform": "https://platform.example.com",
-		"service": "https://inference.example.com",
-		"instanceTokenEnv": "EVER_COMPANY_SI_INSTANCE_EXAMPLE",
-		"adminTokenEnv": "EVER_COMPANY_SI_ADMIN_EXAMPLE"
-	}
+    {
+        "organizationId": "local-org",
+        "tenantId": "local-tenant",
+        "everOrgId": "linked-org",
+        "link": "verified-link",
+        "platform": "https://platform.example.com",
+        "service": "https://inference.example.com",
+        "instanceTokenEnv": "EVER_COMPANY_SI_INSTANCE_EXAMPLE",
+        "adminTokenEnv": "EVER_COMPANY_SI_ADMIN_EXAMPLE"
+    }
 ]
 ```
 

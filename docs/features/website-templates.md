@@ -78,15 +78,15 @@ Each entry is a `WebsiteTemplateConfig`:
 
 ```ts
 interface WebsiteTemplateConfig {
-	id: WebsiteTemplateId; // e.g. 'classic', 'minimal', 'web', 'web-minimal'
-	name: string; // display name
-	description: string;
-	owner: string; // GitHub org/user
-	repo: string; // Concrete repo name
-	branch: string; // Branch to clone from
-	syncBranches: string[]; // Branches kept in sync upstream
-	betaBranch?: string | null; // Optional beta branch
-	customizable?: boolean; // May a fork of it be agent-customized?
+    id: WebsiteTemplateId; // e.g. 'classic', 'minimal', 'web', 'web-minimal'
+    name: string; // display name
+    description: string;
+    owner: string; // GitHub org/user
+    repo: string; // Concrete repo name
+    branch: string; // Branch to clone from
+    syncBranches: string[]; // Branches kept in sync upstream
+    betaBranch?: string | null; // Optional beta branch
+    customizable?: boolean; // May a fork of it be agent-customized?
 }
 ```
 
@@ -192,13 +192,13 @@ of assignments. For example, a single assignment could look like this.
 
 ```json
 [
-	{
-		"workId": "work-id",
-		"userId": "work-creator-id",
-		"tenantId": "tenant-id",
-		"organizationId": "organization-id",
-		"endpoint": "https://chat.example.org/time-tracking/ask"
-	}
+    {
+        "workId": "work-id",
+        "userId": "work-creator-id",
+        "tenantId": "tenant-id",
+        "organizationId": "organization-id",
+        "endpoint": "https://chat.example.org/time-tracking/ask"
+    }
 ]
 ```
 

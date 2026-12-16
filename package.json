@@ -262,6 +262,17 @@
 					"useTabs": false,
 					"tabWidth": 2
 				}
+			},
+			{
+				"files": [
+					"docs/work-si-hosting.md",
+					"docs/features/website-templates.md",
+					"docs/specs/features/integrations-ever-si/spec.md"
+				],
+				"options": {
+					"useTabs": false,
+					"tabWidth": 4
+				}
 			}
 		]
 	},

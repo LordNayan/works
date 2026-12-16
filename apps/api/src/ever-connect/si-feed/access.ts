@@ -218,10 +218,10 @@ export class FeedAccess {
         // The source read can take longer than a permission update. Fail closed even
         // when the new snapshot differs only by removing its action consent.
         const current = await this.grants.current(org);
-        const authority = (entry: FeedGrant) => {
-            const { issuedAt, expiresAt, ...rest } = entry;
-            return JSON.stringify(rest);
-        };
+        // The validity interval is checked independently. Compare every authority field,
+        // including new fields added to the grant in the future.
+        const authority = (entry: FeedGrant) =>
+            JSON.stringify({ ...entry, issuedAt: 0, expiresAt: 0 });
         if (
             !valid() ||
             current.expiresAt <= Date.now() ||
