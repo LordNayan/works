@@ -290,6 +290,7 @@ export * from './ever-stats-lease.entity';
 // feed-position state, and the per-plugin delivery cursors.
 export * from './domain-event.entity';
 export * from './domain-event-relay-state.entity';
+export * from './domain-event-knowledge-floor.entity';
 export * from './plugin-event-cursor.entity';
 export * from './external-record-link.entity';
 export * from './integration-idempotency-key.entity';

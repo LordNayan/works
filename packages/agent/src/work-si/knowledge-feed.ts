@@ -1,4 +1,6 @@
-import type { DataSource } from 'typeorm';
+import { In, type DataSource } from 'typeorm';
+import { knowledgeKey, KB_WITHDRAWALS } from '../domain-events/knowledge-retention';
+import { DomainEventKnowledgeFloor } from '../entities/domain-event-knowledge-floor.entity';
 import type { DomainEvent } from '../entities/domain-event.entity';
 import { digest, type Binding } from './bindings';
 import { publicSummaries, type KnowledgeRow } from './knowledge';
@@ -32,13 +34,34 @@ async function watermarks(db: DataSource, binding: Binding, rows: KnowledgeRow[]
         .andWhere('evt.organizationId = :org', { org: binding.organizationId })
         .andWhere('evt.aggregateId IN (:...ids)', { ids: rows.map((row) => row.id) })
         .setParameters({
-            withdrawals: ['kb.document.deleted', 'kb.document.archived'],
+            withdrawals: KB_WITHDRAWALS,
             privateVisibility: 'private',
         })
         .groupBy('evt.aggregateId');
     if (binding.tenantId == null) query.andWhere('evt.tenantId IS NULL');
     else query.andWhere('evt.tenantId = :tenant', { tenant: binding.tenantId });
     for (const mark of await query.getRawMany<Watermark>()) result.set(mark.document, mark);
+    // Read retained metadata AFTER the outbox. Purge writes floors before
+    // removal, so a concurrent reader sees the event or the retained floor.
+    const keys = new Map(
+        rows.map((row) => [knowledgeKey(binding.tenantId, binding.organizationId, row.id), row.id]),
+    );
+    const retained = await db
+        .getRepository(DomainEventKnowledgeFloor)
+        .findBy({ scopeHash: In([...keys.keys()]) });
+    for (const entry of retained) {
+        const document = keys.get(entry.scopeHash);
+        if (!document) throw new Error('Unexpected knowledge scope');
+        const prior = result.get(document);
+        const minimum = Number(entry.minimumVersion);
+        if (!Number.isSafeInteger(minimum) || minimum < 1)
+            throw new Error('Invalid knowledge retention floor');
+        result.set(document, {
+            document,
+            latest: Math.max(Number(prior?.latest ?? 0), minimum),
+            denied: prior?.denied ?? 0,
+        });
+    }
     return result;
 }
 
@@ -56,7 +79,8 @@ export async function replayKnowledge(db: DataSource, binding: Binding, rows: Kn
             return [];
         const source = digest(['kb.document', binding.workId, row.id]);
         const access = digest([
-            'work-si-public-v1',
+            // Pre-migration organization releases need a fresh review.
+            binding.organizationId ? 'work-si-public-v2' : 'work-si-public-v1',
             binding.scope,
             source,
             row.version,

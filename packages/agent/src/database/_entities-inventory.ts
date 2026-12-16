@@ -226,6 +226,7 @@ import { EverStatsReport } from '../entities/ever-stats-report.entity';
 import { EverStatsLease } from '../entities/ever-stats-lease.entity';
 import { DomainEvent } from '../entities/domain-event.entity';
 import { DomainEventRelayState } from '../entities/domain-event-relay-state.entity';
+import { DomainEventKnowledgeFloor } from '../entities/domain-event-knowledge-floor.entity';
 import { PluginEventCursor } from '../entities/plugin-event-cursor.entity';
 import { ExternalRecordLink } from '../entities/external-record-link.entity';
 import { IntegrationIdempotencyKey } from '../entities/integration-idempotency-key.entity';
@@ -610,6 +611,7 @@ export const ENTITIES = [
     // delivery cursors.
     DomainEvent,
     DomainEventRelayState,
+    DomainEventKnowledgeFloor,
     PluginEventCursor,
     // Integration API v1 (EW-P1-4) — external record links and the
     // `Idempotency-Key` response store.

@@ -74,6 +74,14 @@ never skips a committed event. Per aggregate, order is preserved: two writes to 
 Retention: 30 days (`DOMAIN_EVENTS_RETENTION_DAYS`); a nightly job deletes dispatched rows older than that and records
 the retention floor (the highest deleted `seq`), below which the feed answers `410 cursor_expired`.
 
+For organization knowledge, [Work SI](../../../work-si-hosting.md#when-knowledge-events-expire)
+also needs the minimum acceptable live document version after the last event has expired.
+Before advancing the feed floor or removing the payload, persist the maximum required version
+per hash of tenant, organization and document. A private, archive or deletion event requires a
+strictly newer live version. Other events require at least their own version. Failure to confirm
+the minimum leaves the event in place. Readers check live grants, the outbox and then retained
+minimums. No event text or personal Work enters this table. It grants no access on its own.
+
 Relay state `domain_event_relay_state` (one row): the DB lease (`holder`, `leaseExpiresAt`), the last assigned position
 (`lastSeq`, which is the feed `head`) and the retention floor (`retentionFloorSeq`).
 

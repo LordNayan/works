@@ -8,7 +8,7 @@ The source preview compares each currently eligible listing with the active rele
 
 The Works API owns directory access, public data selection and the current release. The model service owns compute selection, model health, metering and model credentials. Works never asks a visitor to provide a model address or a Work ID.
 
-1. Run the API migrations, including `1798360000000-CreateWorkSiReleases`, `1798360001000-CreateWorkSiProposals`, `1798360002000-CreateWorkSiTraining` and `1798360003000-CreateWorkSiFeedback`. Use the same database and signing key on every API replica.
+1. Run the API migrations, including `1798360000000-CreateWorkSiReleases`, `1798360001000-CreateWorkSiProposals`, `1798360002000-CreateWorkSiTraining`, `1798360003000-CreateWorkSiFeedback` and `1798360007000-CreateKnowledgeRetentionFloor`. Use the same database and signing key on every API replica.
 2. On the API set `WORK_SI_ENABLED=true`, a high-entropy `WORK_SI_SIGNING_KEY` of at least 32 characters and `WORK_SI_PUBLIC_BINDINGS`. Use verified origins and the actual owner, tenant and organization IDs. Set absent IDs to null. A minimal binding looks like this.
 
 ```json
@@ -156,6 +156,14 @@ The gateway may consult `POST /api/work-si/public-evidence` with a separate read
 ### Knowledge base summaries
 
 For a public directory that needs additional evidence, an operator may add a `knowledge` list to the binding. Each record requires a Work KB `documentId`, its exact integer `revision`, an existing `itemSlug`, `audience` set to `public` and a Unix `expiresAt` in seconds. Use one approved summary per item, up to 50. Only the active document description is eligible. The owner sees its projected text during review. A changed revision, expiry, archive or removal invalidates an affected release. The service never adds document bodies, organization documents, uploads or inherited memory to public evidence.
+
+### When knowledge events expire
+
+Apply `1798360007000-CreateKnowledgeRetentionFloor` before restarting the relay and readers. Upgrade all relay leaders before relying on this protection. An old relay can still prune events without recording their effect. Read from the same authoritative database as the relay. The new organization access digest requires owners to review organization knowledge again. Check the original document's current access before reapproval, especially if older event payloads have already expired. The migration cannot reconstruct those events. Personal Works keep their existing approval format.
+
+The retention job saves the minimum acceptable live version before removing a dispatched knowledge event. An ordinary update at version 4 requires version 4 or newer. An archive, deletion or private marker at version 4 requires at least version 5. Only the largest minimum survives for each hash of tenant, organization and document. A later replay at version 3 cannot lower it. A failed write leaves the event for a later sweep. Undispatched events are still evaluated directly.
+
+The reader checks live ownership, tenant, grant, review and revision, the remaining events and then this saved minimum. Satisfying the minimum alone cannot publish text. If a reader observes a mismatch, the old signed release is withdrawn. A corrected document still needs publication approval. Keep the table in protected database recovery sets alongside releases. It contains no event payloads and is excluded from workspace exports. Missing retention history requires a fresh review before enabling publication on a restored installation. The down migration refuses to discard the surviving withdrawal evidence.
 
 ### Search and dated corrections
 
