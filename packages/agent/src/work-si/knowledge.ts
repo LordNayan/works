@@ -12,6 +12,18 @@ export interface KnowledgeGrant {
     correctedAt?: number;
 }
 
+function validGrantTimes(row: KnowledgeGrant) {
+    return (
+        Number.isSafeInteger(row.revision) &&
+        row.revision > 0 &&
+        Number.isSafeInteger(row.expiresAt) &&
+        row.expiresAt > 0 &&
+        (row.correctedAt === undefined ||
+            (Number.isSafeInteger(row.correctedAt) &&
+                row.correctedAt > 0 &&
+                row.correctedAt < row.expiresAt))
+    );
+}
 export function validKnowledge(value: unknown): value is KnowledgeGrant[] {
     return (
         Array.isArray(value) &&
@@ -24,14 +36,7 @@ export function validKnowledge(value: unknown): value is KnowledgeGrant[] {
                 /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(row.documentId) &&
                 typeof row.itemSlug === 'string' &&
                 /^[a-zA-Z0-9_-]{1,120}$/.test(row.itemSlug) &&
-                Number.isSafeInteger(row.revision) &&
-                row.revision > 0 &&
-                Number.isSafeInteger(row.expiresAt) &&
-                row.expiresAt > 0 &&
-                (row.correctedAt === undefined ||
-                    (Number.isSafeInteger(row.correctedAt) &&
-                        row.correctedAt > 0 &&
-                        row.correctedAt < row.expiresAt)),
+                validGrantTimes(row),
         ) &&
         new Set(value.map((row) => row.itemSlug)).size === value.length &&
         new Set(value.map((row) => row.documentId.toLowerCase())).size === value.length
@@ -66,10 +71,7 @@ function belongsToWork(row: KnowledgeRow, binding: Binding) {
     );
 }
 
-function eligible(row: KnowledgeRow) {
-    // Older, human-authored rows predate reviewState. A decision needs an explicit acceptance.
-    if (!Number.isSafeInteger(row.version) || row.version < 1) return false;
-    if (row.reviewState != null && row.reviewState !== 'accepted') return false;
+function currentDecision(row: KnowledgeRow) {
     if (row.kbDocumentClass === 'decision' || row.decision != null) {
         if (
             row.decision?.status !== 'accepted' ||
@@ -78,6 +80,14 @@ function eligible(row: KnowledgeRow) {
         )
             return false;
     }
+    return true;
+}
+
+function eligible(row: KnowledgeRow) {
+    // Older, human-authored rows predate reviewState. A decision needs an explicit acceptance.
+    if (!Number.isSafeInteger(row.version) || row.version < 1) return false;
+    if (row.reviewState != null && row.reviewState !== 'accepted') return false;
+    if (!currentDecision(row)) return false;
     return (
         row.consolidation == null ||
         (row.consolidation.state === 'promoted' && row.consolidation.supersededById == null)
@@ -85,20 +95,26 @@ function eligible(row: KnowledgeRow) {
 }
 
 /** Export only explicitly released summaries. Never inherit sibling or organization documents. */
+function matchesPublishedRevision(
+    row: KnowledgeRow,
+    binding: Binding,
+    grant: KnowledgeGrant,
+    now: number,
+) {
+    return (
+        belongsToWork(row, binding) &&
+        eligible(row) &&
+        row.status === 'active' &&
+        !row.archivedAt &&
+        row.revision === grant.revision &&
+        grant.expiresAt * 1000 > now &&
+        (grant.correctedAt === undefined || grant.correctedAt * 1000 <= now)
+    );
+}
 export function publicSummaries(binding: Binding, rows: KnowledgeRow[], now = Date.now()) {
     return (binding.knowledge ?? []).flatMap((grant) => {
         const row = rows.find((item) => item.id.toLowerCase() === grant.documentId.toLowerCase());
-        if (
-            !row ||
-            !belongsToWork(row, binding) ||
-            !eligible(row) ||
-            row.status !== 'active' ||
-            row.archivedAt ||
-            row.revision !== grant.revision ||
-            grant.expiresAt * 1000 <= now ||
-            (grant.correctedAt !== undefined && grant.correctedAt * 1000 > now) ||
-            !row.description?.trim()
-        )
+        if (!row || !matchesPublishedRevision(row, binding, grant, now) || !row.description?.trim())
             return [];
         const value = row.description.trim();
         if (!plainPublicText(value) || /[\r\n]/.test(value)) return [];

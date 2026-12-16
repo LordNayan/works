@@ -61,7 +61,7 @@ export class CompanySiWatch {
 
     private async check(row: Row): Promise<'pending' | 'withdrawn' | undefined> {
         const now = this.clock();
-        if (row.expires <= stamp(now) || row.expires !== expires(row)) return;
+        if (!isLiveWatch(row, now)) return;
         const claim = randomUUID();
         const claimed = await this.db
             .createQueryBuilder()
@@ -93,10 +93,11 @@ export class CompanySiWatch {
         };
         try {
             const monitor = this.open(row);
-            if (status === 'watching' && (await monitor.current().catch(() => false))) return;
-            // Commit the denial before sending. A restored source must never undo a pending withdrawal.
-            if (status === 'watching' && !(await save('revoking', stamp(this.clock() + CLAIM_MS))))
-                return;
+            if (status === 'watching') {
+                if (await monitor.current().catch(() => false)) return;
+                // Commit denial before sending. A restored source must never undo a pending withdrawal.
+                if (!(await save('revoking', stamp(this.clock() + CLAIM_MS)))) return;
+            }
             await monitor.withdraw();
             if (await save('withdrawn', row.expires)) return 'withdrawn';
         } catch {
@@ -130,4 +131,8 @@ export class CompanySiWatch {
         }
         return summary;
     }
+}
+
+function isLiveWatch(row: Row, now: number) {
+    return row.expires > stamp(now) && row.expires === expires(row);
 }

@@ -25,6 +25,10 @@ function displayReceipt(row: Record<string, unknown>) {
 	);
 }
 
+function hasDisplayMarker(value: string) {
+	return value.includes(DISPLAY_ONLY_CONTEXT) || containsReceipt(value);
+}
+
 /**
  * Check the complete envelope before any lossy DTO conversion, title extraction, storage,
  * attachment processing or tool dispatch. Role and route overrides cannot clear a mark.
@@ -36,7 +40,7 @@ export function hasDisplayOnlyContext(input: unknown): boolean {
 	while (stack.length) {
 		const value = stack.pop();
 		if (typeof value === 'string') {
-			if (value.includes(DISPLAY_ONLY_CONTEXT) || containsReceipt(value)) return true;
+			if (hasDisplayMarker(value)) return true;
 			continue;
 		}
 		if (!value || typeof value !== 'object' || seen.has(value)) continue;

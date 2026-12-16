@@ -1,4 +1,3 @@
-import { planWorkSi } from '../model-routing/model-route-planner.rules';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { z } from 'zod';
 import type { ReasoningEffort } from '@ever-works/contracts';
@@ -176,8 +175,6 @@ function toPromptJsonSchema(schema: z.ZodType): Record<string, unknown> {
 
 @Injectable()
 export class AiFacadeService extends BaseFacadeService implements IAiFacade {
-    /** Strict dispatch admission for hosted Works. Never falls back to another payer. */
-    readonly planWorkSi = planWorkSi;
     protected readonly logger = new Logger(AiFacadeService.name);
     protected readonly CAPABILITY = PLUGIN_CAPABILITIES.AI_PROVIDER;
 

@@ -8,6 +8,10 @@ import { Button } from '@/components/ui/button';
 
 type Task = 'review' | 'approve' | 'withdraw';
 
+function canReviewExamples(view: WorkSiTrainingView) {
+    return !view.approval && view.examples.length > 0;
+}
+
 export function WorkSiTrainingReview({ workId, releaseId }: { workId: string; releaseId: string }) {
     const t = useTranslations('dashboard.workDetail.settings.workSi.training');
     const format = useFormatter();
@@ -86,69 +90,11 @@ export function WorkSiTrainingReview({ workId, releaseId }: { workId: string; re
                                 {t('receipt', { id: view.approval.consentRef })}
                             </p>
                             {view.progress !== undefined && (
-                                <div className="space-y-2 border-y border-card-border py-3 dark:border-border-secondary-dark">
-                                    <div
-                                        aria-live="polite"
-                                        aria-atomic="true"
-                                        className="space-y-1"
-                                    >
-                                        {view.progress ? (
-                                            <>
-                                                <p className="font-medium">
-                                                    {t(`stage.${view.progress.stage}` as const)}
-                                                </p>
-                                                <p className="text-sm tabular-nums">
-                                                    {t('trial', {
-                                                        provider: t(
-                                                            `provider.${view.progress.provider}` as const,
-                                                        ),
-                                                        attempt: view.progress.attempt,
-                                                    })}
-                                                </p>
-                                                <p className="text-sm tabular-nums">
-                                                    {view.progress.usage
-                                                        ? t('measured', {
-                                                              units: format.number(
-                                                                  view.progress.usage.units,
-                                                              ),
-                                                              cost: format.number(
-                                                                  view.progress.usage.microUsd /
-                                                                      1e6,
-                                                                  {
-                                                                      style: 'currency',
-                                                                      currency: 'USD',
-                                                                      minimumFractionDigits: 2,
-                                                                      maximumFractionDigits: 6,
-                                                                  },
-                                                              ),
-                                                          })
-                                                        : t('reserved', {
-                                                              units: format.number(
-                                                                  view.progress.reservedUnits,
-                                                              ),
-                                                          })}
-                                                </p>
-                                                <p className="text-xs">
-                                                    {t(
-                                                        view.progress.wiped
-                                                            ? 'wiped'
-                                                            : 'wipePending',
-                                                    )}
-                                                </p>
-                                            </>
-                                        ) : (
-                                            <p className="text-sm">{t('unavailable')}</p>
-                                        )}
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        loading={busy === 'review'}
-                                        onClick={() => run('review')}
-                                    >
-                                        {t('refresh')}
-                                    </Button>
-                                </div>
+                                <TrainingProgress
+                                    progress={view.progress}
+                                    refreshing={busy === 'review'}
+                                    onRefresh={() => run('review')}
+                                />
                             )}
                             <p className="text-xs">{t('withdrawHint')}</p>
                             <Button
@@ -193,7 +139,7 @@ export function WorkSiTrainingReview({ workId, releaseId }: { workId: string; re
                             );
                         })}
                     </div>
-                    {!view.approval && view.examples.length > 0 && (
+                    {canReviewExamples(view) && (
                         <>
                             <label className="flex items-start gap-2">
                                 <input
@@ -217,5 +163,56 @@ export function WorkSiTrainingReview({ workId, releaseId }: { workId: string; re
                 </fieldset>
             )}
         </section>
+    );
+}
+
+function TrainingProgress({
+    progress,
+    refreshing,
+    onRefresh,
+}: {
+    progress: WorkSiTrainingView['progress'];
+    refreshing: boolean;
+    onRefresh: () => void;
+}) {
+    const t = useTranslations('dashboard.workDetail.settings.workSi.training');
+    const format = useFormatter();
+    return (
+        <div className="space-y-2 border-y border-card-border py-3 dark:border-border-secondary-dark">
+            <div aria-live="polite" aria-atomic="true" className="space-y-1">
+                {progress ? (
+                    <>
+                        <p className="font-medium">{t(`stage.${progress.stage}` as const)}</p>
+                        <p className="text-sm tabular-nums">
+                            {t('trial', {
+                                provider: t(`provider.${progress.provider}` as const),
+                                attempt: progress.attempt,
+                            })}
+                        </p>
+                        <p className="text-sm tabular-nums">
+                            {progress.usage
+                                ? t('measured', {
+                                      units: format.number(progress.usage.units),
+                                      cost: format.number(progress.usage.microUsd / 1e6, {
+                                          style: 'currency',
+                                          currency: 'USD',
+                                          minimumFractionDigits: 2,
+                                          maximumFractionDigits: 6,
+                                      }),
+                                  })
+                                : t('reserved', {
+                                      units: format.number(progress.reservedUnits),
+                                  })}
+                        </p>
+                        <p className="text-xs">{t(progress.wiped ? 'wiped' : 'wipePending')}</p>
+                    </>
+                ) : (
+                    <p className="text-sm">{t('unavailable')}</p>
+                )}
+            </div>
+            <Button type="button" variant="secondary" loading={refreshing} onClick={onRefresh}>
+                {t('refresh')}
+            </Button>
+        </div>
     );
 }

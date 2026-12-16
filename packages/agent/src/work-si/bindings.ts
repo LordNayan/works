@@ -75,15 +75,16 @@ function originOnly(value: unknown): value is string {
     }
 }
 
+function validProfileLabel(label: unknown) {
+    return typeof label === 'string' && label.length > 0 && label.length <= 100;
+}
 function isProfile(value: unknown): value is Profile {
     if (!value || typeof value !== 'object') return false;
     const { id, label, gateway, tokenEnv, workPolicy } = value as Profile;
     return (
         typeof id === 'string' &&
         /^[a-zA-Z0-9_-]{1,64}$/.test(id) &&
-        typeof label === 'string' &&
-        label.length > 0 &&
-        label.length <= 100 &&
+        validProfileLabel(label) &&
         validWorkPolicy(workPolicy) &&
         originOnly(gateway) &&
         typeof tokenEnv === 'string' &&
@@ -154,15 +155,10 @@ export class SiteRegistry {
     resolve(work: WorkScope): Binding | undefined {
         const entry = this.entryFor(work);
         if (!entry) return undefined;
-        const { origin, endpoint, profiles, limit, epoch, evidenceTokenEnv, globalTokenEnv } =
-            entry;
-        if (!approvedProfiles(profiles) || !positive(limit, 1000000) || !positive(epoch))
-            return undefined;
-        const { knowledge = [], retrieval = 'lexical', payer } = entry;
-        if (payer !== 'workspace' && payer !== 'platform') return undefined;
-        if (profiles.some((profile) => profile.workPolicy.payer !== payer)) return undefined;
-        if (retrieval !== 'lexical' && retrieval !== 'hybrid') return undefined;
-        if (!validKnowledge(knowledge)) return undefined;
+        const settings = deliverySettings(entry);
+        if (!settings) return;
+        const { origin, endpoint, evidenceTokenEnv, globalTokenEnv } = entry;
+        const { profiles, limit, epoch, knowledge, retrieval, payer } = settings;
         const evidenceKey = grantName(evidenceTokenEnv, /^WORK_SI_EVIDENCE_[A-Z0-9_]+$/);
         const globalKey = grantName(globalTokenEnv, /^WORK_SI_GLOBAL_[A-Z0-9_]+$/);
         const discoverable = entry.discoverable === true;
@@ -222,4 +218,22 @@ export class SiteRegistry {
         const value = this.env[profile.tokenEnv];
         return value && value.length >= 32 ? value : undefined;
     }
+}
+
+function matchesPayer(profiles: Profile[], payer: unknown): payer is WorkPayer {
+    return (
+        (payer === 'workspace' || payer === 'platform') &&
+        profiles.every((profile) => profile.workPolicy.payer === payer)
+    );
+}
+function deliverySettings(entry: Record<string, unknown>) {
+    const { profiles, limit, epoch } = entry;
+    if (!approvedProfiles(profiles) || !positive(limit, 1000000) || !positive(epoch))
+        return undefined;
+    const { knowledge = [], retrieval = 'lexical', payer } = entry;
+    if (!matchesPayer(profiles, payer)) return undefined;
+    if (retrieval !== 'lexical' && retrieval !== 'hybrid') return undefined;
+    if (!validKnowledge(knowledge)) return undefined;
+
+    return { profiles, limit, epoch, knowledge, retrieval, payer } as const;
 }

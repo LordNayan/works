@@ -37,6 +37,31 @@ const occupied = () =>
 const missing = () => new NotFoundException('Connection unavailable.');
 const slot = (org: string) => digest('ever-works/si-slot/v1/' + org);
 
+function redemption(input: unknown) {
+    if (!input || typeof input !== 'object' || Object.keys(input).length !== 3) throw missing();
+    const { organizationId: org, code, signature } = input as Record<string, unknown>;
+    if (
+        !identifier(org) ||
+        typeof code !== 'string' ||
+        !/^[A-Za-z0-9_-]{43}$/.test(code) ||
+        typeof signature !== 'string'
+    )
+        throw missing();
+    return { org, code, signature };
+}
+
+function principalOrg(principal: IntegrationPrincipal) {
+    const [org] = principal.allowedOrganizationIds;
+    if (
+        !org ||
+        principal.allowedOrganizationIds.length !== 1 ||
+        principal.integrationKind !== 'ever-si' ||
+        principal.actAsUserId
+    )
+        throw refused();
+    return org;
+}
+
 function current(manager: EntityManager, org: string) {
     return manager
         .createQueryBuilder()
@@ -157,15 +182,7 @@ export class FeedKeys {
     }
 
     async redeem(input: unknown) {
-        if (!input || typeof input !== 'object' || Object.keys(input).length !== 3) throw missing();
-        const { organizationId: org, code, signature } = input as Record<string, unknown>;
-        if (
-            !identifier(org) ||
-            typeof code !== 'string' ||
-            !/^[A-Za-z0-9_-]{43}$/.test(code) ||
-            typeof signature !== 'string'
-        )
-            throw missing();
+        const { org, code, signature } = redemption(input);
         const row = await current(this.db.manager, org);
         if (
             !row ||
@@ -254,29 +271,10 @@ export class FeedKeys {
         return { revoked: true };
     }
 
-    async check(principal: IntegrationPrincipal) {
-        const [org] = principal.allowedOrganizationIds;
-        if (
-            !org ||
-            principal.allowedOrganizationIds.length !== 1 ||
-            principal.integrationKind !== 'ever-si' ||
-            principal.actAsUserId
-        )
-            throw refused();
-        const state = await this.access.check(org, principal.ownerUserId);
-        const row = await current(this.db.manager, org);
-        if (
-            !row ||
-            row.tenant !== principal.tenantId ||
-            row.owner_id !== principal.ownerUserId ||
-            row.api_key_id !== principal.keyId ||
-            !row.redeemed ||
-            row.binding !== state.binding
-        )
-            throw refused();
+    private async checkKey(row: Link, org: string, principal: IntegrationPrincipal) {
         const scopes = scopesFor(row);
         const active = await this.db.getRepository(ApiKey).findOneBy({
-            id: row.api_key_id,
+            id: principal.keyId,
             tenantId: row.tenant,
             userId: row.owner_id,
             kind: INTEGRATION_API_KEY_KIND,
@@ -292,10 +290,26 @@ export class FeedKeys {
             principal.scopes.length !== scopes.length ||
             !scopes.every(
                 (scope) => active.scopes?.includes(scope) && principal.scopes.includes(scope),
-            ) ||
-            !state.valid()
+            )
         )
             throw refused();
+    }
+
+    async check(principal: IntegrationPrincipal) {
+        const org = principalOrg(principal);
+        const state = await this.access.check(org, principal.ownerUserId);
+        const row = await current(this.db.manager, org);
+        if (
+            !row ||
+            row.tenant !== principal.tenantId ||
+            row.owner_id !== principal.ownerUserId ||
+            row.api_key_id !== principal.keyId ||
+            !row.redeemed ||
+            row.binding !== state.binding
+        )
+            throw refused();
+        await this.checkKey(row, org, principal);
+        if (!state.valid()) throw refused();
         if (row.permission === 'read') {
             return { ...state, grant: { ...state.grant, si_act_works: [], idea: undefined } };
         }

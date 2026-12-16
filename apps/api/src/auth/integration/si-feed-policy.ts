@@ -14,6 +14,34 @@ export const SI_FEED_SCOPES = [
 
 export const SI_READ_SCOPES = ['works:read'] as const satisfies readonly IntegrationScope[];
 
+function matchesOperation(operation: unknown, method: string | undefined) {
+    return (
+        (operation === 'catalog' && method === 'GET') ||
+        (operation === 'propose' && method === 'POST')
+    );
+}
+
+function allowsScopes(principal: IntegrationPrincipal, operation: unknown) {
+    const required =
+        operation === 'catalog' && principal.scopes.length === 1 ? SI_READ_SCOPES : SI_FEED_SCOPES;
+    return (
+        principal.scopes.length === required.length &&
+        required.every((scope) => principal.scopes.includes(scope))
+    );
+}
+
+function usesAlternateIdentity(
+    principal: IntegrationPrincipal,
+    headers: Record<string, string | string[] | undefined> | undefined,
+) {
+    return (
+        principal.allowedOrganizationIds.length !== 1 ||
+        !!principal.actAsUserId ||
+        headers?.[INTEGRATION_HEADERS.actAsUser] !== undefined ||
+        headers?.[INTEGRATION_HEADERS.syncOrigin] !== undefined
+    );
+}
+
 export function checkSiOperation(
     principal: IntegrationPrincipal,
     handler: object,
@@ -24,21 +52,12 @@ export function checkSiOperation(
     const operation: unknown = handler && Reflect.getOwnMetadata(SI_OPERATION, handler);
     const dedicated = principal.integrationKind === 'ever-si';
     if (!dedicated && operation === undefined) return;
-    const required =
-        operation === 'catalog' && principal.scopes.length === 1 ? SI_READ_SCOPES : SI_FEED_SCOPES;
     if (
         !dedicated ||
         !enabled ||
-        !(
-            (operation === 'catalog' && method === 'GET') ||
-            (operation === 'propose' && method === 'POST')
-        ) ||
-        principal.allowedOrganizationIds.length !== 1 ||
-        principal.actAsUserId ||
-        principal.scopes.length !== required.length ||
-        !required.every((scope) => principal.scopes.includes(scope)) ||
-        headers?.[INTEGRATION_HEADERS.actAsUser] !== undefined ||
-        headers?.[INTEGRATION_HEADERS.syncOrigin] !== undefined
+        !matchesOperation(operation, method) ||
+        usesAlternateIdentity(principal, headers) ||
+        !allowsScopes(principal, operation)
     ) {
         throw new IntegrationHttpException(
             403,

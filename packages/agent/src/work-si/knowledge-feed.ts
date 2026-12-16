@@ -11,6 +11,35 @@ interface Watermark {
     denied: number | string;
 }
 
+async function mergeRetained(
+    db: DataSource,
+    binding: Binding,
+    rows: KnowledgeRow[],
+    result: Map<string, Watermark>,
+) {
+    // Read retained metadata AFTER the outbox. Purge writes floors before
+    // removal, so a concurrent reader sees the event or the retained floor.
+    const keys = new Map(
+        rows.map((row) => [knowledgeKey(binding.tenantId, binding.organizationId, row.id), row.id]),
+    );
+    const retained = await db
+        .getRepository(DomainEventKnowledgeFloor)
+        .findBy({ scopeHash: In([...keys.keys()]) });
+    for (const entry of retained) {
+        const document = keys.get(entry.scopeHash);
+        if (!document) throw new Error('Unexpected knowledge scope');
+        const prior = result.get(document);
+        const minimum = Number(entry.minimumVersion);
+        if (!Number.isSafeInteger(minimum) || minimum < 1)
+            throw new Error('Invalid knowledge retention floor');
+        result.set(document, {
+            document,
+            latest: Math.max(Number(prior?.latest ?? 0), minimum),
+            denied: prior?.denied ?? 0,
+        });
+    }
+}
+
 /**
  * Read only the metadata of the existing KB outbox. Aggregate versions are
  * monotonic per document, unlike commit order or the delivery cursor. The
@@ -41,27 +70,7 @@ async function watermarks(db: DataSource, binding: Binding, rows: KnowledgeRow[]
     if (binding.tenantId == null) query.andWhere('evt.tenantId IS NULL');
     else query.andWhere('evt.tenantId = :tenant', { tenant: binding.tenantId });
     for (const mark of await query.getRawMany<Watermark>()) result.set(mark.document, mark);
-    // Read retained metadata AFTER the outbox. Purge writes floors before
-    // removal, so a concurrent reader sees the event or the retained floor.
-    const keys = new Map(
-        rows.map((row) => [knowledgeKey(binding.tenantId, binding.organizationId, row.id), row.id]),
-    );
-    const retained = await db
-        .getRepository(DomainEventKnowledgeFloor)
-        .findBy({ scopeHash: In([...keys.keys()]) });
-    for (const entry of retained) {
-        const document = keys.get(entry.scopeHash);
-        if (!document) throw new Error('Unexpected knowledge scope');
-        const prior = result.get(document);
-        const minimum = Number(entry.minimumVersion);
-        if (!Number.isSafeInteger(minimum) || minimum < 1)
-            throw new Error('Invalid knowledge retention floor');
-        result.set(document, {
-            document,
-            latest: Math.max(Number(prior?.latest ?? 0), minimum),
-            denied: prior?.denied ?? 0,
-        });
-    }
+    await mergeRetained(db, binding, rows, result);
     return result;
 }
 

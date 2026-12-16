@@ -21,6 +21,13 @@ export function CompanySiConnection({ orgId }: { orgId: string }) {
     return <Connection key={orgId} orgId={orgId} />;
 }
 
+function canRevoke(
+    status: Status | undefined,
+    confirmed: boolean,
+): status is Exclude<Status, { state: 'none' }> {
+    return confirmed && !!status && status.state !== 'none';
+}
+
 function Connection({ orgId }: { orgId: string }) {
     const t = useTranslations('organizations.settings.companySi.connection');
     const [status, setStatus] = useState<Status>();
@@ -49,19 +56,22 @@ function Connection({ orgId }: { orgId: string }) {
         setAllowIdeas(false);
         setConfirm(false);
     }
+    async function refresh() {
+        const state = await getCompanyConnection(orgId);
+        setStatus(state);
+        setHandoff((previous) =>
+            state.state === 'pending' && state.revision === previous?.revision
+                ? previous
+                : undefined,
+        );
+        reset();
+    }
     async function run(action: Action) {
         setBusy(action);
         setFailed(false);
         try {
             if (action === 'status') {
-                const state = await getCompanyConnection(orgId);
-                setStatus(state);
-                setHandoff((previous) =>
-                    state.state === 'pending' && state.revision === previous?.revision
-                        ? previous
-                        : undefined,
-                );
-                reset();
+                await refresh();
             } else if (action === 'review') {
                 reset();
                 setReview(await reviewCompanyConnection(orgId));
@@ -78,7 +88,7 @@ function Connection({ orgId }: { orgId: string }) {
                 });
                 setHandoff(next);
                 reset();
-            } else if (action === 'revoke' && confirm && status && status.state !== 'none') {
+            } else if (action === 'revoke' && canRevoke(status, confirm)) {
                 await revokeCompanyFeed(orgId, status.revision);
                 setHandoff(undefined);
                 setStatus({ state: 'none' });
@@ -106,16 +116,8 @@ function Connection({ orgId }: { orgId: string }) {
                 </button>
             </div>
             {failed && <p role="alert">{t('error')}</p>}
-            {status && !review && (
-                <div role="status" className="space-y-1">
-                    <p>{t(status.state)}</p>
-                    {status.state !== 'none' && <p>{t(status.allowIdeas ? 'ideas' : 'read')}</p>}
-                </div>
-            )}
-            {status?.state === 'none' && !review && (
-                <button type="button" className={link} onClick={() => run('review')}>
-                    {t('review')}
-                </button>
+            {!review && status && (
+                <ConnectionState status={status} onReview={() => run('review')} />
             )}
             {review && (
                 <div className="space-y-3">
@@ -156,32 +158,14 @@ function Connection({ orgId }: { orgId: string }) {
                 </div>
             )}
             {status && status.state !== 'none' && (
-                <div className="space-y-3">
-                    {status.state === 'pending' && !handoff && !confirm && (
-                        <p role="status">{t('resume')}</p>
-                    )}
-                    {handoff && !confirm && <Transfer key={handoff.revision} handoff={handoff} />}
-                    {confirm && <p>{t('confirm')}</p>}
-                    <div className="flex flex-wrap items-center gap-4">
-                        <Button
-                            type="button"
-                            variant={confirm ? 'danger' : 'ghost'}
-                            loading={busy === 'revoke'}
-                            onClick={() => (confirm ? run('revoke') : setConfirm(true))}
-                        >
-                            {t(status.state === 'pending' ? 'cancel' : 'disconnect')}
-                        </Button>
-                        {confirm && (
-                            <button
-                                type="button"
-                                className={link}
-                                onClick={() => setConfirm(false)}
-                            >
-                                {t('keep')}
-                            </button>
-                        )}
-                    </div>
-                </div>
+                <ActiveConnection
+                    status={status}
+                    handoff={handoff}
+                    busy={busy === 'revoke'}
+                    confirm={confirm}
+                    setConfirm={setConfirm}
+                    revoke={() => run('revoke')}
+                />
             )}
         </fieldset>
     );
@@ -224,6 +208,65 @@ function Transfer({ handoff }: { handoff: Handoff }) {
                     />
                 </label>
             )}
+        </div>
+    );
+}
+
+function ConnectionState({ status, onReview }: { status: Status; onReview: () => void }) {
+    const t = useTranslations('organizations.settings.companySi.connection');
+    return (
+        <>
+            <div role="status" className="space-y-1">
+                <p>{t(status.state)}</p>
+                {status.state !== 'none' && <p>{t(status.allowIdeas ? 'ideas' : 'read')}</p>}
+            </div>
+            {status.state === 'none' && (
+                <button type="button" className={link} onClick={() => onReview()}>
+                    {t('review')}
+                </button>
+            )}
+        </>
+    );
+}
+
+function ActiveConnection({
+    status,
+    handoff,
+    busy,
+    confirm,
+    setConfirm,
+    revoke,
+}: {
+    status: Status;
+    handoff: Handoff | undefined;
+    busy: boolean;
+    confirm: boolean;
+    setConfirm: (value: boolean) => void;
+    revoke: () => void;
+}) {
+    const t = useTranslations('organizations.settings.companySi.connection');
+    return (
+        <div className="space-y-3">
+            {status.state === 'pending' && !handoff && !confirm && (
+                <p role="status">{t('resume')}</p>
+            )}
+            {handoff && !confirm && <Transfer key={handoff.revision} handoff={handoff} />}
+            {confirm && <p>{t('confirm')}</p>}
+            <div className="flex flex-wrap items-center gap-4">
+                <Button
+                    type="button"
+                    variant={confirm ? 'danger' : 'ghost'}
+                    loading={busy}
+                    onClick={() => (confirm ? revoke() : setConfirm(true))}
+                >
+                    {t(status.state === 'pending' ? 'cancel' : 'disconnect')}
+                </Button>
+                {confirm && (
+                    <button type="button" className={link} onClick={() => setConfirm(false)}>
+                        {t('keep')}
+                    </button>
+                )}
+            </div>
         </div>
     );
 }

@@ -69,6 +69,29 @@ export type FeedGrant = {
 };
 
 /** The connector owns the projection. No cached or unsigned fallback, even during rotation. */
+function freshGrant(grant: FeedGrant) {
+    return !(
+        !Number.isSafeInteger(grant.issuedAt) ||
+        !Number.isSafeInteger(grant.expiresAt) ||
+        grant.expiresAt <= grant.issuedAt ||
+        grant.expiresAt - grant.issuedAt > 5000 ||
+        grant.issuedAt > Date.now() ||
+        grant.expiresAt <= Date.now()
+    );
+}
+
+function requireSource(grant: FeedGrant) {
+    if (
+        !grant.si_feed_works.includes('dt.projects') ||
+        !identifier(grant.source?.workId) ||
+        !identifier(grant.source.itemSlug) ||
+        typeof grant.source.release !== 'string' ||
+        !grant.source.release ||
+        typeof grant.source.digest !== 'string'
+    )
+        throw refused();
+}
+
 export abstract class FeedPermissions {
     abstract current(org: string): Promise<FeedGrant>;
 }
@@ -77,7 +100,11 @@ export abstract class FeedPermissions {
 export class SignedFeedPermissions implements FeedPermissions {
     private readonly folder = process.env.EVER_WORKS_SI_FEED_DIRECTORY;
     private readonly authority = process.env.EVER_WORKS_SI_FEED_AUTHORITY;
-    async current(org: string): Promise<FeedGrant> {
+    private acceptsReceiver(key: unknown) {
+        return typeof key === 'string' && /^[A-Za-z0-9_-]{43}$/.test(key) && key !== this.authority;
+    }
+
+    private async read(org: string): Promise<FeedGrant> {
         if (!this.folder || !isAbsolute(this.folder) || !this.authority) throw unavailable();
         let grant: FeedGrant;
         try {
@@ -97,6 +124,16 @@ export class SignedFeedPermissions implements FeedPermissions {
             } finally {
                 await file.close();
             }
+            return grant;
+        } catch {
+            throw unavailable();
+        }
+    }
+
+    async current(org: string): Promise<FeedGrant> {
+        let grant: FeedGrant;
+        try {
+            grant = await this.read(org);
             if (
                 grant.purpose !== 'ever-works/si-feed/v1' ||
                 grant.organizationId !== org ||
@@ -108,15 +145,8 @@ export class SignedFeedPermissions implements FeedPermissions {
                     grant.everOrgId,
                     grant.approvalId,
                 ].every(identifier) ||
-                !Number.isSafeInteger(grant.issuedAt) ||
-                !Number.isSafeInteger(grant.expiresAt) ||
-                grant.expiresAt <= grant.issuedAt ||
-                grant.expiresAt - grant.issuedAt > 5000 ||
-                grant.issuedAt > Date.now() ||
-                grant.expiresAt <= Date.now() ||
-                typeof grant.receiverKey !== 'string' ||
-                !/^[A-Za-z0-9_-]{43}$/.test(grant.receiverKey) ||
-                grant.receiverKey === this.authority ||
+                !freshGrant(grant) ||
+                !this.acceptsReceiver(grant.receiverKey) ||
                 !Array.isArray(grant.si_feed_works) ||
                 !Array.isArray(grant.si_act_works)
             )
@@ -124,15 +154,7 @@ export class SignedFeedPermissions implements FeedPermissions {
         } catch {
             throw unavailable();
         }
-        if (
-            !grant.si_feed_works.includes('dt.projects') ||
-            !identifier(grant.source?.workId) ||
-            !identifier(grant.source.itemSlug) ||
-            typeof grant.source.release !== 'string' ||
-            !grant.source.release ||
-            typeof grant.source.digest !== 'string'
-        )
-            throw refused();
+        requireSource(grant);
         return grant;
     }
 }
@@ -156,14 +178,7 @@ export class FeedAccess {
         private readonly works: WorkSiService,
     ) {}
 
-    async check(org: string, owner: string): Promise<CheckedFeed> {
-        const started = performance.now();
-        const wall = Date.now();
-        const g = await this.grants.current(org);
-        const valid = () =>
-            g.issuedAt <= Date.now() &&
-            Math.max(Date.now(), wall + performance.now() - started) < g.expiresAt;
-        if (!g.si_feed_works.includes('dt.projects') || !valid()) throw refused();
+    private async membershipBinding(org: string, owner: string, g: FeedGrant) {
         const { tenantId } = await this.membership.ensureRoleAdmin(org, owner);
         if (
             !tenantId ||
@@ -188,6 +203,16 @@ export class FeedAccess {
             links[0].everOrgId !== g.everOrgId
         )
             throw refused();
+        return { tenantId, member, links };
+    }
+
+    private async source(
+        g: FeedGrant,
+        org: string,
+        tenantId: string,
+        owner: string,
+        valid: () => boolean,
+    ) {
         const { workId, itemSlug, release } = g.source;
         const record = await this.works.catalogItem(workId, itemSlug, org, tenantId, owner);
         if (
@@ -198,6 +223,20 @@ export class FeedAccess {
             !valid()
         )
             throw refused();
+        return record;
+    }
+
+    async check(org: string, owner: string): Promise<CheckedFeed> {
+        const started = performance.now();
+        const wall = Date.now();
+        const g = await this.grants.current(org);
+        const valid = () =>
+            g.issuedAt <= Date.now() &&
+            Math.max(Date.now(), wall + performance.now() - started) < g.expiresAt;
+        if (!g.si_feed_works.includes('dt.projects') || !valid()) throw refused();
+        const { tenantId, member, links } = await this.membershipBinding(org, owner, g);
+        const record = await this.source(g, org, tenantId, owner, valid);
+        const { workId, itemSlug, release } = g.source;
         const binding = digest(
             JSON.stringify([
                 tenantId,

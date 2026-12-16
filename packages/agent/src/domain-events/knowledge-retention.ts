@@ -29,12 +29,7 @@ type Metadata = Pick<
     | 'aggregateVersion'
 >;
 
-/**
- * Compact only events about to leave the feed. A denial at N requires a live
- * version strictly greater than N. An ordinary change at N requires at least N.
- * Commit before removal. A retry or a second relay can only raise a floor.
- */
-export async function retainKnowledgeFloors(db: DataSource, events: Metadata[]) {
+function retentionFloors(events: Metadata[]) {
     const required = new Map<string, number>();
     for (const event of events) {
         if (event.aggregateType !== 'kb_document' || !event.organizationId) continue;
@@ -47,6 +42,30 @@ export async function retainKnowledgeFloors(db: DataSource, events: Metadata[]) 
                 : Number.MAX_SAFE_INTEGER;
         required.set(key, Math.max(required.get(key) ?? 0, minimum));
     }
+    return required;
+}
+
+function pendingAdvances(batch: [string, number][], previous: Map<string, number>) {
+    const advance = new Map<number, string[]>();
+    for (const [key, minimum] of batch) {
+        const value = previous.get(key);
+        if (value === undefined || !Number.isSafeInteger(value) || value < 1)
+            throw new Error('Missing knowledge retention floor');
+        if (value >= minimum) continue;
+        const group = advance.get(minimum) ?? [];
+        group.push(key);
+        advance.set(minimum, group);
+    }
+    return advance;
+}
+
+/**
+ * Compact only events about to leave the feed. A denial at N requires a live
+ * version strictly greater than N. An ordinary change at N requires at least N.
+ * Commit before removal. A retry or a second relay can only raise a floor.
+ */
+export async function retainKnowledgeFloors(db: DataSource, events: Metadata[]) {
+    const required = retentionFloors(events);
     const items = [...required].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     // Keep parameters bounded on all supported drivers. A partial write is
     // conservative. Failure leaves the original events for the next sweep.
@@ -69,16 +88,7 @@ export async function retainKnowledgeFloors(db: DataSource, events: Metadata[]) 
         const previous = new Map(
             existing.map((row) => [row.scopeHash, Number(row.minimumVersion)]),
         );
-        const advance = new Map<number, string[]>();
-        for (const [key, minimum] of batch) {
-            const value = previous.get(key);
-            if (value === undefined || !Number.isSafeInteger(value) || value < 1)
-                throw new Error('Missing knowledge retention floor');
-            if (value >= minimum) continue;
-            const group = advance.get(minimum) ?? [];
-            group.push(key);
-            advance.set(minimum, group);
-        }
+        const advance = pendingAdvances(batch, previous);
         for (const [minimum, ids] of advance) {
             await repo.update(
                 { scopeHash: In(ids), minimumVersion: LessThan(String(minimum)) },

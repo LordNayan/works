@@ -64,6 +64,14 @@ export async function sdkAppToken(input: Authority) {
     }
 }
 
+function isBearer(token: unknown): token is string {
+    return (
+        typeof token === 'string' &&
+        token.length <= 16384 &&
+        /^[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+$/.test(token)
+    );
+}
+
 /** Short-lived server capability. SI verifies the signature, person, tie and exact scope. */
 export function appGrant(input: unknown, service: string) {
     if (!input || typeof input !== 'object' || Object.keys(input).length !== 3) throw denied();
@@ -71,9 +79,7 @@ export function appGrant(input: unknown, service: string) {
     const now = seconds();
     if (
         api_url !== service ||
-        typeof token !== 'string' ||
-        token.length > 16384 ||
-        !/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+$/.test(token) ||
+        !isBearer(token) ||
         typeof expires_at !== 'number' ||
         !Number.isSafeInteger(expires_at) ||
         expires_at <= now ||

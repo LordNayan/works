@@ -300,7 +300,6 @@ export class ConversationMessageService {
             options.limit,
             options.before,
         );
-        if (hasDisplayOnlyContext(messages)) throw new NotFoundException();
         return this.describeAttachments(messages, scope);
     }
 
@@ -325,7 +324,6 @@ export class ConversationMessageService {
             options.after ?? null,
             options.limit,
         );
-        if (hasDisplayOnlyContext(messages)) throw new NotFoundException();
         return this.describeAttachments(messages, scope);
     }
 
@@ -551,6 +549,7 @@ export class ConversationMessageService {
         messages: ConversationMessage[],
         scope?: OwnershipScope,
     ): Promise<ConversationMessage[]> {
+        if (hasDisplayOnlyContext(messages)) throw new NotFoundException();
         return this.attachments ? this.attachments.describe(messages, scope) : messages;
     }
 

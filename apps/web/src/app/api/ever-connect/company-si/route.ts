@@ -44,6 +44,19 @@ async function readQuestion(request: Request) {
     return { orgId: data.orgId, question: data.question.trim() };
 }
 
+function validReceipt(receipt: Awaited<ReturnType<typeof askCompanySi>>['receipt']) {
+    return (
+        !!receipt &&
+        typeof receipt.run === 'string' &&
+        /^[a-zA-Z0-9_-]{1,160}$/.test(receipt.run) &&
+        Number.isSafeInteger(receipt.expiresAt) &&
+        receipt.expiresAt > Date.now() &&
+        [receipt.proof, receipt.digest].every(
+            (x) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x),
+        )
+    );
+}
+
 function publicReply(input: unknown) {
     const { answer, evidence, receipt } = input as Awaited<ReturnType<typeof askCompanySi>>;
     if (
@@ -52,14 +65,7 @@ function publicReply(input: unknown) {
         !Array.isArray(evidence) ||
         evidence.length > 12 ||
         Boolean(answer) !== Boolean(evidence.length) ||
-        !receipt ||
-        typeof receipt.run !== 'string' ||
-        !/^[a-zA-Z0-9_-]{1,160}$/.test(receipt.run) ||
-        !Number.isSafeInteger(receipt.expiresAt) ||
-        receipt.expiresAt <= Date.now() ||
-        ![receipt.proof, receipt.digest].every(
-            (x) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x),
-        )
+        !validReceipt(receipt)
     )
         throw new Error('Invalid reply');
     return {
@@ -83,13 +89,7 @@ function publicReply(input: unknown) {
     };
 }
 
-/** Scope and authenticate the same-origin request. Closing the tab ends observation upstream. */
-export async function POST(request: Request) {
-    if (
-        process.env.NEXT_PUBLIC_COMPANY_SI_CANCEL_ENABLED !== 'true' ||
-        process.env.NEXT_PUBLIC_COMPANY_SI_ENABLED !== 'true'
-    )
-        return refuse(404);
+function matchesSite(request: Request) {
     const origin =
         configuredPublicOrigin() ??
         (process.env.NODE_ENV === 'production' ? null : new URL(request.url).origin);
@@ -101,8 +101,32 @@ export async function POST(request: Request) {
         request.headers.has('content-encoding') ||
         new URL(request.url).search
     )
-        return refuse(403);
+        return false;
+    return true;
+}
 
+async function readReply(result: Response, signal: AbortSignal) {
+    if (
+        result.status !== 200 ||
+        result.redirected ||
+        result.headers.get('content-type')?.split(';')[0] !== 'application/json'
+    ) {
+        await result.body?.cancel();
+        return refuse(502);
+    }
+    const payload = publicReply(await readJson(result, 131072));
+    if (signal.aborted) return refuse(502);
+    return Response.json(payload, { headers });
+}
+
+/** Scope and authenticate the same-origin request. Closing the tab ends observation upstream. */
+export async function POST(request: Request) {
+    if (
+        process.env.NEXT_PUBLIC_COMPANY_SI_CANCEL_ENABLED !== 'true' ||
+        process.env.NEXT_PUBLIC_COMPANY_SI_ENABLED !== 'true'
+    )
+        return refuse(404);
+    if (!matchesSite(request)) return refuse(403);
     let input: Awaited<ReturnType<typeof readQuestion>>;
     let upstream: Headers;
     try {
@@ -130,17 +154,7 @@ export async function POST(request: Request) {
                 body: JSON.stringify({ question: input.question }),
             },
         );
-        if (
-            result.status !== 200 ||
-            result.redirected ||
-            result.headers.get('content-type')?.split(';')[0] !== 'application/json'
-        ) {
-            await result.body?.cancel();
-            return refuse(502);
-        }
-        const payload = publicReply(await readJson(result, 131072));
-        if (request.signal.aborted) return refuse(502);
-        return Response.json(payload, { headers });
+        return await readReply(result, request.signal);
     } catch {
         return refuse(502);
     }

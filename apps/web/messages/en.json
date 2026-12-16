@@ -5295,6 +5295,7 @@
                     "ownerOnly": "Only the workspace owner can create and manage integration keys.",
                     "kinds": {
                         "ever-gauzy": "Ever Gauzy",
+                        "ever-si": "Ever SI",
                         "generic": "Integration"
                     },
                     "columns": {
