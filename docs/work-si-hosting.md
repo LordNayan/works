@@ -78,6 +78,49 @@ With a current public Work SI release, the Work owner can open **Manage model an
 
 A trusted trainer may make an authenticated server-only `POST /api/work-si/training-material` with exactly `workId` and `consentRef`. Pin the HTTPS origin, prohibit redirects and omit cookies and the browser Origin header. The version 1 response binds the exact model, Work, release, approval, policy epoch, expiry and selected examples. Only the server constructs prompts, answers and rights references. A missing, changed, expired or withdrawn grant must stop the job. Revalidate before every use and promotion. Require independent rights review, an isolated evaluation set, spend limits, cleanup verification and release approval at the trainer. The API does not provide a general-purpose dataset export.
 
+### Check a fine-tuning trial
+
+The Work owner can use **Check training progress** beside an active approval. This
+reads a snapshot. It never schedules a job or authorizes spending. The provider and
+attempt identify where the trial ran. The cost comes from the settled usage record.
+A missing update does not establish that the job stopped. A registered model still
+needs separate evaluation and deployment approval. The existing withdrawal action
+remains available when the status service cannot be reached.
+
+Enable `WORK_SI_TRAINING_STATUS_ENABLED=true` on the API. Pin
+`WORK_SI_TRAINING_STATUS_ORIGIN` to an approved private HTTPS gateway without a
+path or trailing slash. Only isolated tests may use HTTP on 127.0.0.1. The server
+sends a bounded request to `/v1/tuning/jobs/{operationId}/summary`. Use a dedicated
+random 32–256 character URL-safe bearer for this one summary. Never supply the job
+client credential or the material reader. Disable redirects and restrict outbound hosts
+on the private network.
+
+After the independent training operator binds an approved job, add its mapping to
+`WORK_SI_TRAINING_STATUS_BINDINGS` on all API replicas. For example, replace each
+identifier below with the verified value. Each Work, operation and credential name must
+appear only once. Use explicit nulls for absent tenant or organization IDs.
+
+```json
+[
+  {
+    "workId": "demo",
+    "userId": "owner",
+    "tenantId": "tenant",
+    "organizationId": "org-a",
+    "releaseId": "approved-release",
+    "consentRef": "current-approval",
+    "policyEpoch": 1,
+    "operationId": "trial-1",
+    "tokenEnv": "WORK_SI_STATUS_TOKEN_DEMO"
+  }
+]
+```
+
+The status mapping is independent of the training rights snapshot. Rotate or remove the
+mapping when the job changes. Expired, replaced and withdrawn approvals no longer show
+the old report. The API returns no provider endpoint, credential, operation handle,
+checkpoint or manifest to the browser. The trial status switch defaults to off.
+
 ### Publish an optional discovery feed
 
 Set `discoverable` to `true` on a verified Work binding and reapprove its release. Discovery is off by default. This change invalidates the previous approval. With public Work SI chat enabled, anonymous `GET /api/work-si/manifest` accepts the exact directory `Origin` header and returns `origin`, `work_si_release` and `sources`. Each source contains only `slug`, `title`, `description`, `path` and the same `digest` used by chat citations. Treat the entire list as public. Origin checks do not authenticate automated clients.

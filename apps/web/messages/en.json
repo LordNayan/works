@@ -8897,6 +8897,28 @@
                         "rights": "I have the right to use these examples to fine-tune Qwen4 35B for this Work.",
                         "receipt": "Approval ID {id}",
                         "approve": "Approve {count, plural, one {# example} other {# examples}}",
+                        "stage": {
+                            "preparing": "Preparing the training job",
+                            "running": "Training in progress",
+                            "review": "Training result needs review",
+                            "registered": "Model registered for review",
+                            "cancelled": "Training cancelled",
+                            "stopped": "Training stopped",
+                            "expired": "Model registration expired"
+                        },
+                        "provider": {
+                            "customer": "Customer infrastructure",
+                            "local": "Self-hosted infrastructure",
+                            "tinker": "Tinker",
+                            "runpod": "RunPod"
+                        },
+                        "trial": "{provider} · Attempt {attempt, number}",
+                        "reserved": "{units} compute units reserved · Cost pending",
+                        "measured": "{units} compute units used · {cost}",
+                        "wiped": "Temporary training files cleared",
+                        "wipePending": "Temporary file cleanup unconfirmed",
+                        "unavailable": "No verified training update for this approval",
+                        "refresh": "Check training progress",
                         "withdrawHint": "Withdrawal blocks future reads. It cannot erase copies a trainer has already received.",
                         "withdraw": "Withdraw training approval",
                         "withdrawn": "Training approval withdrawn.",

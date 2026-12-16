@@ -145,9 +145,51 @@ async function checkTraining(
             { flag: 'wx', mode: 0o600 },
         );
         await waitForBroker(directory, 'continue');
+        if (process.env.LOOPBACK_TRIAL_VIEW) {
+            const port = process.env.LOOPBACK_TRIAL_PORT;
+            if (!port || !/^[1-9][0-9]{1,4}$/.test(port)) throw new Error('test port');
+            Object.assign(process.env, {
+                WORK_SI_TRAINING_STATUS_ENABLED: 'true',
+                WORK_SI_TRAINING_STATUS_ORIGIN: 'http://127.0.0.1:' + port,
+                WORK_SI_STATUS_TOKEN_DEMO: process.env.LOOPBACK_TRIAL_VIEW,
+                WORK_SI_TRAINING_STATUS_BINDINGS: JSON.stringify([
+                    {
+                        workId: 'demo',
+                        userId: 'owner',
+                        tenantId: 'tenant',
+                        organizationId: 'org-a',
+                        releaseId,
+                        consentRef,
+                        policyEpoch: 1,
+                        operationId: 'op100',
+                        tokenEnv: 'WORK_SI_STATUS_TOKEN_DEMO',
+                    },
+                ]),
+            });
+            const denied = await fetch(url, { headers: { authorization: 'Bearer viewer' } });
+            expect(denied.status).toBe(404);
+            const summary = await fetch(url, { headers: member });
+            expect(summary.headers.get('cache-control')).toBe('no-store');
+            const result = await summary.json();
+            expect(result.progress).toEqual({
+                provider: 'local',
+                stage: 'registered',
+                attempt: 1,
+                reservedUnits: 2048,
+                wiped: true,
+                usage: { units: 50, microUsd: 100 },
+            });
+            expect(JSON.stringify(result)).not.toContain('op100');
+            expect(JSON.stringify(result)).not.toContain(process.env.LOOPBACK_TRIAL_VIEW);
+        }
     }
     expect((await write({ action: 'withdraw', revision: 1 })).status).toBe(200);
     expect((await read(consentRef)).status).toBe(404);
+    if (directory && process.env.LOOPBACK_TRIAL_VIEW) {
+        const after = await (await fetch(url, { headers: member })).json();
+        expect(after).not.toHaveProperty('progress');
+        expect(after).not.toHaveProperty('approval');
+    }
     if (directory) await waitForBroker(directory, 'done');
 }
 

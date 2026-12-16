@@ -85,6 +85,71 @@ export function WorkSiTrainingReview({ workId, releaseId }: { workId: string; re
                             <p className="break-all text-xs">
                                 {t('receipt', { id: view.approval.consentRef })}
                             </p>
+                            {view.progress !== undefined && (
+                                <div className="space-y-2 border-y border-card-border py-3 dark:border-border-secondary-dark">
+                                    <div
+                                        aria-live="polite"
+                                        aria-atomic="true"
+                                        className="space-y-1"
+                                    >
+                                        {view.progress ? (
+                                            <>
+                                                <p className="font-medium">
+                                                    {t(`stage.${view.progress.stage}` as const)}
+                                                </p>
+                                                <p className="text-sm tabular-nums">
+                                                    {t('trial', {
+                                                        provider: t(
+                                                            `provider.${view.progress.provider}` as const,
+                                                        ),
+                                                        attempt: view.progress.attempt,
+                                                    })}
+                                                </p>
+                                                <p className="text-sm tabular-nums">
+                                                    {view.progress.usage
+                                                        ? t('measured', {
+                                                              units: format.number(
+                                                                  view.progress.usage.units,
+                                                              ),
+                                                              cost: format.number(
+                                                                  view.progress.usage.microUsd /
+                                                                      1e6,
+                                                                  {
+                                                                      style: 'currency',
+                                                                      currency: 'USD',
+                                                                      minimumFractionDigits: 2,
+                                                                      maximumFractionDigits: 6,
+                                                                  },
+                                                              ),
+                                                          })
+                                                        : t('reserved', {
+                                                              units: format.number(
+                                                                  view.progress.reservedUnits,
+                                                              ),
+                                                          })}
+                                                </p>
+                                                <p className="text-xs">
+                                                    {t(
+                                                        view.progress.wiped
+                                                            ? 'wiped'
+                                                            : 'wipePending',
+                                                    )}
+                                                </p>
+                                            </>
+                                        ) : (
+                                            <p className="text-sm">{t('unavailable')}</p>
+                                        )}
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        loading={busy === 'review'}
+                                        onClick={() => run('review')}
+                                    >
+                                        {t('refresh')}
+                                    </Button>
+                                </div>
+                            )}
                             <p className="text-xs">{t('withdrawHint')}</p>
                             <Button
                                 type="button"

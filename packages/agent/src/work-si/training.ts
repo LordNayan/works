@@ -5,6 +5,7 @@ import { digest, type SiteRegistry } from './bindings';
 import { bad, record } from './evidence';
 import { publicEnabled, type Directory, type DirectoryLoader } from './runtime';
 import { stale, type ReleaseStore } from './store';
+import { trainingProgress } from './training-progress';
 import { TrainingRegistry, licensedExamples, nowSeconds, validWork } from './training-policy';
 
 const unavailable = () => new NotFoundException('Training approval is unavailable.');
@@ -85,6 +86,21 @@ export class Training {
         const work = await this.load(workId);
         if (!work) throw unavailable();
         return this.preview(work);
+    }
+
+    async ownerView(work: Directory, actor: string) {
+        if (work.userId !== actor) throw unavailable();
+        const view = await this.preview(work);
+        const progress = await trainingProgress(work, view);
+        if (progress === undefined) return view;
+        const latest = await this.current(work.id);
+        if (
+            latest.digest !== view.digest ||
+            latest.revision !== view.revision ||
+            latest.approval?.consentRef !== view.approval?.consentRef
+        )
+            throw stale();
+        return { ...latest, progress };
     }
 
     async decide(work: Directory, actor: string, input: unknown, recheck: () => Promise<void>) {

@@ -82,7 +82,7 @@ export class WorkSiService {
     }
 
     async trainingView(workId: string, user: User) {
-        const view = await this.training.preview(await this.owner(workId, user));
+        const view = await this.training.ownerView(await this.owner(workId, user), user.id);
         await this.owner(workId, user);
         return view;
     }
@@ -93,7 +93,10 @@ export class WorkSiService {
             await this.owner(workId, user);
         });
         await this.owner(workId, user);
-        return result;
+        // Keep the write independent of the status service. Owners can check the first job separately.
+        return result.approval && process.env.WORK_SI_TRAINING_STATUS_ENABLED === 'true'
+            ? { ...result, progress: null }
+            : result;
     }
 
     trainingMaterial(authorization: string, input: unknown) {

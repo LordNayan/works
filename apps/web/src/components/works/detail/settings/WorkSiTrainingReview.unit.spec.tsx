@@ -11,7 +11,7 @@ vi.mock('@/app/actions/dashboard/work-si', () => ({
 }));
 vi.mock('next-intl', () => ({
     useTranslations: () => (key: string) => key,
-    useFormatter: () => ({ dateTime: () => '12:00' }),
+    useFormatter: () => ({ dateTime: () => '12:00', number: (n: number) => String(n) }),
 }));
 
 const initial = {
@@ -73,5 +73,45 @@ it('clears stale previews and does not send a decision for a different release',
     fireEvent.click(screen.getByText('review'));
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect(screen.queryByText('What does Clock do?')).toBeNull();
+    expect(decide).not.toHaveBeenCalled();
+});
+
+it('reports a reviewed job separately from authorization and clears it on a failed refresh', async () => {
+    const active = {
+        ...initial,
+        approval: { sourceRefs: ['a'], consentRef: 'receipt', expiresAt: 2000000000 },
+        progress: {
+            stage: 'preparing',
+            attempt: 1,
+            provider: 'local',
+            reservedUnits: 1024,
+            wiped: false,
+        },
+    };
+    review
+        .mockResolvedValueOnce(active)
+        .mockResolvedValueOnce({
+            ...active,
+            progress: {
+                ...active.progress,
+                stage: 'registered',
+                wiped: true,
+                usage: { units: 50, microUsd: 100 },
+            },
+        })
+        .mockResolvedValueOnce({ ...active, progress: null });
+    render(<WorkSiTrainingReview workId="demo" releaseId="current" />);
+    fireEvent.click(screen.getByText('review'));
+    await screen.findByText('stage.preparing');
+    expect(screen.getByText('reserved')).toBeTruthy();
+    expect(screen.getByText('wipePending')).toBeTruthy();
+    fireEvent.click(screen.getByText('refresh'));
+    await screen.findByText('stage.registered');
+    expect(screen.getByText('measured')).toBeTruthy();
+    expect(screen.getByText('wiped')).toBeTruthy();
+    fireEvent.click(screen.getByText('refresh'));
+    await screen.findByText('unavailable');
+    expect(screen.queryByText('measured')).toBeNull();
+    expect(screen.getByText('withdraw').closest('button')?.disabled).toBe(false);
     expect(decide).not.toHaveBeenCalled();
 });

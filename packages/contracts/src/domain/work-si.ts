@@ -74,7 +74,18 @@ export interface WorkSiTrainingExample {
 	answer: string;
 }
 
+export interface WorkSiTrainingProgress {
+	provider: 'local' | 'customer' | 'runpod' | 'tinker';
+	stage: 'preparing' | 'running' | 'review' | 'registered' | 'cancelled' | 'stopped' | 'expired';
+	attempt: 1 | 2;
+	reservedUnits: number;
+	wiped: boolean;
+	usage?: { units: number; microUsd: number };
+}
+
 export interface WorkSiTrainingView {
+	/** Missing when disabled. Null means no current, verifiable job summary. */
+	progress?: WorkSiTrainingProgress | null;
 	revision: number;
 	digest: string;
 	releaseId: string;
