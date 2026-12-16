@@ -16,6 +16,13 @@ export interface TrainingPolicy {
 }
 
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
+// A newly issued approval must still fit the receiver's strict 24-hour ceiling
+// when the issuer is a few seconds ahead. Earlier license deadlines always win.
+export function trainingApprovalExpiry(licenseExpiry: number) {
+    const clockMarginSeconds = 5;
+    return Math.min(nowSeconds() + 86_400 - clockMarginSeconds, licenseExpiry);
+}
+
 export const validWork = (id: unknown): id is string =>
     typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(id);
 

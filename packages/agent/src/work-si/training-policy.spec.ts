@@ -1,6 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { digest, type Binding } from './bindings';
-import { licensedExamples, nowSeconds, policyFor, TrainingRegistry } from './training-policy';
+import {
+    licensedExamples,
+    nowSeconds,
+    policyFor,
+    trainingApprovalExpiry,
+    TrainingRegistry,
+} from './training-policy';
 
 const work = { id: 'w', userId: 'owner', organizationId: null, tenantId: null };
 const token = randomBytes(32).toString('hex');
@@ -21,6 +27,22 @@ const env = {
 };
 
 describe('Work training rights', () => {
+    it('keeps new approvals inside the receiver limit despite a small clock difference', () => {
+        const receiver = 1_800_000_000;
+        const clock = jest.spyOn(Date, 'now');
+        try {
+            for (const lead of [-5, 0, 1, 2, 5]) {
+                clock.mockReturnValue((receiver + lead) * 1000 + 999);
+                const grant = trainingApprovalExpiry(receiver + 100_000);
+                expect(grant).toBe(receiver + lead + 86_395);
+                expect(grant).toBeLessThanOrEqual(receiver + 86_400);
+                expect(trainingApprovalExpiry(receiver + 60)).toBe(receiver + 60);
+                expect(trainingApprovalExpiry(receiver - 1)).toBe(receiver - 1);
+            }
+        } finally {
+            clock.mockRestore();
+        }
+    });
     it('requires an active, unambiguous grant separate from model access', () => {
         const registry = new TrainingRegistry(env);
         expect(registry.policy(work)).toEqual(plan);

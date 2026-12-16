@@ -6,7 +6,13 @@ import { bad, record } from './evidence';
 import { publicEnabled, type Directory, type DirectoryLoader } from './runtime';
 import { stale, type ReleaseStore } from './store';
 import { trainingProgress } from './training-progress';
-import { TrainingRegistry, licensedExamples, nowSeconds, validWork } from './training-policy';
+import {
+    TrainingRegistry,
+    licensedExamples,
+    nowSeconds,
+    trainingApprovalExpiry,
+    validWork,
+} from './training-policy';
 
 const unavailable = () => new NotFoundException('Training approval is unavailable.');
 
@@ -29,7 +35,7 @@ function selection(view: WorkSiTrainingView, input: unknown) {
     if (chosen.length !== sourceRefs.length) throw bad();
     return {
         consentRef: randomUUID(),
-        expiresAt: Math.min(nowSeconds() + 86400, view.licenseExpiry),
+        expiresAt: trainingApprovalExpiry(view.licenseExpiry),
         sourceRefs: chosen,
     };
 }
