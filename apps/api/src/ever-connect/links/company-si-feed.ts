@@ -8,9 +8,9 @@ import {
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { CompanyIdentity } from './company-si.client';
 
-// A receiver that rejects future observations can be one second behind this host.
+// Only a definitive clock refusal may delay one retry of the same publication.
 export class CatalogClockSkew extends ServiceUnavailableException {
-    constructor() {
+    constructor(readonly seconds: 1 | 2 | 3) {
         super('Catalog delivery could not be verified.');
     }
 }
@@ -139,7 +139,7 @@ export class CompanyCatalog {
             await this.send(this.key, payload);
         } catch (error) {
             if (!(error instanceof CatalogClockSkew)) throw error;
-            await delay(1050);
+            await delay(error.seconds * 1000 + 50);
             await validate?.();
             await this.send(this.key, payload);
         }

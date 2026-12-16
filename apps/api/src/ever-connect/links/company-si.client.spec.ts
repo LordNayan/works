@@ -55,7 +55,7 @@ describe('Company SI client', () => {
         post = jest.fn();
         client = new CompanySiClient(identity, env, post);
     });
-    it('rechecks consent and retries identical bytes once only for a one-second catalog clock lead', async () => {
+    it('keeps the single-second fallback for older catalog receivers', async () => {
         const feed = {
             workId: 'demo',
             itemSlug: 'clock',
@@ -97,6 +97,73 @@ describe('Company SI client', () => {
         await expect(catalog.apply(input, revoked)).rejects.toThrow('Revoked');
         expect(post).toHaveBeenCalledTimes(4);
     }, 10000);
+
+    it('honors one bounded clock refusal only and rechecks the exact publication', async () => {
+        const feed = {
+            workId: 'demo',
+            itemSlug: 'clock',
+            roles: ['editor'],
+            tokenEnv: 'EVER_COMPANY_SI_FEED_A',
+        };
+        const client = new CompanySiClient(
+            identity,
+            {
+                ...env,
+                EVER_COMPANY_SI_FEED_A: 'f'.repeat(48),
+                EVER_COMPANY_SI_BINDINGS: JSON.stringify([{ ...route, feed }]),
+            },
+            post,
+        );
+        const load = jest.fn().mockResolvedValue({ release: 'one', text: 'Approved title' });
+        const catalog = client.catalog(load);
+        const { action, revision, proof } = await catalog.preview(false);
+        const input = { action, revision, proof };
+        const refusal = (seconds: string, code = 'future_observation') =>
+            Response.json(
+                { code },
+                {
+                    status: 422,
+                    headers: {
+                        'retry-after': seconds,
+                        date: new Date(revision - 1000).toUTCString(),
+                    },
+                },
+            );
+        for (const response of [
+            refusal('0'),
+            refusal('-1'),
+            refusal('4'),
+            refusal('2, 1'),
+            refusal('2', 'invalid_input'),
+            refusal('1', 'x'.repeat(1025)),
+        ]) {
+            post.mockClear().mockResolvedValueOnce(response);
+            await expect(catalog.apply(input, valid)).rejects.toThrow();
+            expect(post).toHaveBeenCalledTimes(1);
+        }
+        const check = jest.fn(valid);
+        post.mockClear()
+            .mockResolvedValueOnce(refusal('2'))
+            .mockResolvedValueOnce(Response.json({ accepted: true }));
+        await expect(catalog.apply(input, check)).resolves.toEqual({ action, revision });
+        expect(check).toHaveBeenCalledTimes(3);
+        expect(post).toHaveBeenCalledTimes(2);
+        expect(post.mock.calls[0][1].body).toBe(post.mock.calls[1][1].body);
+
+        post.mockClear().mockResolvedValueOnce(refusal('1')).mockResolvedValueOnce(refusal('1'));
+        await expect(catalog.apply(input, valid)).rejects.toThrow();
+        expect(post).toHaveBeenCalledTimes(2);
+
+        post.mockClear().mockResolvedValueOnce(refusal('1'));
+        const changed = jest
+            .fn(valid)
+            .mockResolvedValueOnce(undefined)
+            .mockImplementationOnce(async () => {
+                load.mockResolvedValue({ release: 'two', text: 'Changed' });
+            });
+        await expect(catalog.apply(input, changed)).rejects.toThrow();
+        expect(post).toHaveBeenCalledTimes(1);
+    }, 15000);
 
     it('never sends traffic for a missing switch, conflicting routes or a mismatched tie', () => {
         expect(
@@ -238,15 +305,27 @@ loopback(
                 throw new Error('Tests require loopback');
         }
         const local = { ...identity, everOrgId: 'org-a', link: 'link-a' };
-        const client = new CompanySiClient(local, {
-            ...env,
-            EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
-            EVER_COMPANY_SI_BINDINGS: JSON.stringify([{ ...route, ...local, platform, service }]),
-        });
-        const result = await client.consult(
-            { question: 'Which company owns the verified catalogue?' },
-            async () => {},
+        const statuses: number[] = [];
+        const client = new CompanySiClient(
+            local,
+            {
+                ...env,
+                EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
+                EVER_COMPANY_SI_BINDINGS: JSON.stringify([
+                    { ...route, ...local, platform, service },
+                ]),
+            },
+            async (url, options) => {
+                const response = await fetch(url, options);
+                statuses.push(response.status);
+                return response;
+            },
         );
+        const result = await client
+            .consult({ question: 'Which company owns the verified catalogue?' }, async () => {})
+            .catch(() => {
+                throw new Error(`Consultation failed after HTTP statuses ${statuses.join(', ')}`);
+            });
         expect(result.answer).toContain('company A');
         expect(result.answer).not.toContain('company B');
         expect(result.evidence[0].recordId).toBe('item1');
@@ -268,7 +347,7 @@ feedLoopback(
                 throw new Error('Tests require loopback');
         }
         const local = { ...identity, everOrgId: 'org-a', link: 'link-a' };
-        const statuses: number[] = [];
+        const attempts: Array<{ status: number; clockLeadMs: number }> = [];
         const feed = {
             workId: 'demo',
             itemSlug: 'clock',
@@ -287,7 +366,11 @@ feedLoopback(
             },
             async (url, options) => {
                 const response = await fetch(url, options);
-                statuses.push(response.status);
+                const observed = JSON.parse(String(options?.body)).observed_at;
+                attempts.push({
+                    status: response.status,
+                    clockLeadMs: observed * 1000 - Date.parse(response.headers.get('date') ?? ''),
+                });
                 return response;
             },
         );
@@ -299,7 +382,7 @@ feedLoopback(
             const { action, revision, proof } = await catalog.preview(withdraw);
             const reply = await catalog
                 .apply({ action, revision, proof }, async () => {})
-                .catch(() => ({ action, failedWith: statuses.at(-1) }));
+                .catch(() => ({ action, attempts }));
             expect(reply).toEqual({ action, revision });
             await new Promise((resolve) => setTimeout(resolve, 10));
         }

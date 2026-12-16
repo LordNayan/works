@@ -96,10 +96,19 @@ function matchesLink(route: CompanyRoute, identity: CompanyIdentity) {
 async function checkCatalogClock(response: Response, endpoint: string, body?: object) {
     if (response.status === 422 && endpoint.endsWith('/v1/ingest/deliveries')) {
         const observed = (body as { observed_at?: number })?.observed_at;
+        if (typeof observed !== 'number' || !Number.isSafeInteger(observed)) return;
+        const wait = response.headers.get('retry-after');
+        if (wait !== null) {
+            if (wait !== '1' && wait !== '2' && wait !== '3') return;
+            const reason = await boundedJson<{ code?: string }>(response, 1024);
+            if (reason?.code !== 'future_observation') throw unavailable();
+            throw new CatalogClockSkew(wait === '1' ? 1 : wait === '2' ? 2 : 3);
+        }
+        // Older receivers can only signal a single second via their HTTP Date header.
         const clock = Date.parse(response.headers.get('date') ?? '');
-        if (typeof observed === 'number' && observed * 1000 === clock + 1000) {
+        if (observed * 1000 === clock + 1000) {
             await response.body?.cancel();
-            throw new CatalogClockSkew();
+            throw new CatalogClockSkew(1);
         }
     }
 }
@@ -111,6 +120,11 @@ async function responseJson<T>(response: Response): Promise<T> {
             throw new ConflictException('Refresh Company SI settings before changing them.');
         throw unavailable();
     }
+    return boundedJson<T>(response, 131072);
+}
+
+async function boundedJson<T>(response: Response, limit: number): Promise<T> {
+    if (!response.body) throw unavailable();
     const reader = response.body.getReader();
     const chunks: Buffer[] = [];
     let size = 0;
@@ -118,7 +132,7 @@ async function responseJson<T>(response: Response): Promise<T> {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.length;
-        if (size > 131072) {
+        if (size > limit) {
             await reader.cancel();
             throw unavailable();
         }
