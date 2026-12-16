@@ -13,6 +13,9 @@ import { KnowledgeBaseService } from '../../services/knowledge-base.service';
 import { MemoryFoldersService } from '../../services/memory-folders.service';
 import type { WorkOwnershipService } from '../../services/work-ownership.service';
 import { IntegrationKbService } from '../../integrations-api/integration-kb.service';
+import { ReleaseStore } from '../../work-si/store';
+import { digest, type Binding } from '../../work-si/bindings';
+import { withSummaries } from '../../work-si/knowledge';
 import { runWithClaimedAggregateVersion } from '../domain-event-context';
 import { KB_EVENT_BODY_MAX_BYTES } from '../domain-event-kb-snapshots';
 import { DomainEventPublisher } from '../domain-event-publisher.service';
@@ -287,6 +290,70 @@ describe('Knowledge Base recording points', () => {
             ActivityActionType.KB_DOCUMENT_UPDATED,
             ActivityActionType.KB_WIKILINK_REWRITTEN,
         ]);
+    });
+
+    it('reconciles an accepted Work SI grant against the real KB writer and its undispatched events', async () => {
+        const doc = await kb.createDocument({
+            workId: WORK,
+            userId: OWNER,
+            path: 'research/exports.md',
+            title: 'Exports',
+            class: KbDocumentClass.RESEARCH,
+            body: 'Private editor notes',
+            description: 'CSV exports.',
+            source: 'agent' as never,
+        });
+        const binding: Binding = {
+            workId: WORK,
+            ownerId: OWNER,
+            tenantId: TENANT,
+            organizationId: ORG_A,
+            scope: 'scoped-test',
+            origin: 'https://directory.example.com',
+            endpoint: '/api/work-si/ask',
+            limit: 3,
+            profiles: [],
+            knowledge: [
+                {
+                    documentId: doc.id,
+                    itemSlug: 'tracker',
+                    revision: 1,
+                    audience: 'public',
+                    expiresAt: Math.floor(Date.now() / 1000) + 3600,
+                },
+            ],
+        };
+        const store = new ReleaseStore(dataSource);
+        expect(await store.knowledge(binding)).toEqual([]);
+        await kb.acceptDocument(WORK, doc.id, OWNER);
+        const approved = await store.knowledge(binding);
+        expect(approved).toMatchObject([{ version: 2, text: 'CSV exports.' }]);
+        const sources = withSummaries(
+            [{ slug: 'tracker', title: 'Tracker', description: 'Time.' }],
+            approved,
+        );
+        expect(JSON.stringify(sources)).not.toContain('Private editor notes');
+        const key = 's'.repeat(40);
+        await store.publish(binding, key, 0, {
+            id: 'catalog',
+            scope: binding.scope,
+            operation: 'op',
+            approvedBy: OWNER,
+            profile: 'q',
+            deployment: 'd',
+            activatedAt: new Date().toISOString(),
+            sources,
+            knowledgeDigest: digest(approved),
+        });
+        expect((await store.read(binding, key)).release?.id).toBe('catalog');
+        await kb.archiveDocument(WORK, doc.id, OWNER);
+        expect((await store.read(binding, key)).release).toBeUndefined();
+        await kb.unarchiveDocument(WORK, doc.id, OWNER);
+        const restored = await store.knowledge(binding);
+        expect(restored).toMatchObject([{ version: 4, text: 'CSV exports.' }]);
+        expect(restored[0].receipt.content).toBe(approved[0].receipt.content);
+        expect(restored[0].receipt.access).not.toBe(approved[0].receipt.access);
+        expect((await new ReleaseStore(dataSource).read(binding, key)).release).toBeUndefined();
     });
 
     it('accept, archive and restore record review_changed, archived and unarchived', async () => {

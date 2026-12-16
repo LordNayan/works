@@ -34,7 +34,7 @@ export function validKnowledge(value: unknown): value is KnowledgeGrant[] {
                         row.correctedAt < row.expiresAt)),
         ) &&
         new Set(value.map((row) => row.itemSlug)).size === value.length &&
-        new Set(value.map((row) => row.documentId)).size === value.length
+        new Set(value.map((row) => row.documentId.toLowerCase())).size === value.length
     );
 }
 
@@ -50,6 +50,9 @@ export type KnowledgeRow = Pick<
     | 'revision'
     | 'version'
     | 'reviewState'
+    | 'locked'
+    | 'lockMode'
+    | 'language'
     | 'kbDocumentClass'
     | 'decision'
     | 'consolidation'
@@ -84,7 +87,7 @@ function eligible(row: KnowledgeRow) {
 /** Export only explicitly released summaries. Never inherit sibling or organization documents. */
 export function publicSummaries(binding: Binding, rows: KnowledgeRow[], now = Date.now()) {
     return (binding.knowledge ?? []).flatMap((grant) => {
-        const row = rows.find((item) => item.id === grant.documentId);
+        const row = rows.find((item) => item.id.toLowerCase() === grant.documentId.toLowerCase());
         if (
             !row ||
             !belongsToWork(row, binding) ||

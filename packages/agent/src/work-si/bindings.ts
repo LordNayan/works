@@ -15,6 +15,8 @@ export interface Profile {
 export interface Binding {
     discoverable?: boolean;
     retrieval?: RetrievalMode;
+    organizationId?: string | null;
+    ownerId?: string;
     tenantId: string | null;
     knowledge?: KnowledgeGrant[];
     workId: string;
@@ -175,6 +177,8 @@ export class SiteRegistry {
             discoverable,
             retrieval,
             tenantId: work.tenantId ?? null,
+            organizationId: work.organizationId ?? null,
+            ownerId: work.userId,
             knowledge,
             origin,
             endpoint,

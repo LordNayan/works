@@ -4,12 +4,13 @@ import {
     HttpException,
     ServiceUnavailableException,
 } from '@nestjs/common';
-import { DataSource, LessThan, In, IsNull } from 'typeorm';
+import { DataSource, LessThan } from 'typeorm';
 import type { WorkSiSource } from '@ever-works/contracts';
 import { WorkSiRelease } from '../entities/work-si-release.entity';
 import { signature, verified } from './evidence';
 import { type Binding, digest } from './bindings';
-import { publicSummaries, type KnowledgeRow } from './knowledge';
+import type { KnowledgeRow } from './knowledge';
+import { replayKnowledge } from './knowledge-feed';
 import { ProposalStore } from './proposals';
 import { TrainingStore } from './training-store';
 import { FeedbackStore } from './feedback';
@@ -47,32 +48,52 @@ export class ReleaseStore {
     }
 
     async knowledge(binding: Binding) {
-        if (!binding.knowledge?.length) return [];
-        const rows = await this.db.getRepository<KnowledgeRow>('WorkKnowledgeDocument').find({
-            where: {
-                workId: binding.workId,
-                tenantId: binding.tenantId ?? IsNull(),
-                organizationId: IsNull(),
-                archivedAt: IsNull(),
-                id: In(binding.knowledge.map((grant) => grant.documentId)),
-            },
-            select: {
-                id: true,
-                workId: true,
-                tenantId: true,
-                organizationId: true,
-                status: true,
-                archivedAt: true,
-                description: true,
-                revision: true,
-                version: true,
-                reviewState: true,
-                kbDocumentClass: true,
-                decision: true,
-                consolidation: true,
-            },
-        });
-        return publicSummaries(binding, rows);
+        if (!binding.knowledge?.length || !binding.ownerId) return [];
+        // The KB writer can leave tenantId null on a Work document. Resolve
+        // it from the actual parent in the same query. Never match a different
+        // non-null tenant, an organization document or a transferred Work.
+        const query = this.db
+            .getRepository<KnowledgeRow>('WorkKnowledgeDocument')
+            .createQueryBuilder('doc')
+            .innerJoin('Work', 'parent', 'parent.id = doc.workId')
+            .select([
+                'doc.id',
+                'doc.workId',
+                'doc.tenantId',
+                'doc.organizationId',
+                'doc.status',
+                'doc.archivedAt',
+                'doc.description',
+                'doc.revision',
+                'doc.version',
+                'doc.reviewState',
+                'doc.language',
+                'doc.locked',
+                'doc.lockMode',
+                'doc.kbDocumentClass',
+                'doc.decision',
+                'doc.consolidation',
+            ])
+            .where('doc.workId = :work', { work: binding.workId })
+            .andWhere('parent.userId = :owner', { owner: binding.ownerId })
+            .andWhere('doc.organizationId IS NULL AND doc.archivedAt IS NULL')
+            .andWhere('(doc.tenantId IS NULL OR doc.tenantId = parent.tenantId)')
+            .andWhere('doc.id IN (:...ids)', {
+                ids: binding.knowledge.map((grant) => grant.documentId.toLowerCase()),
+            });
+        if (binding.tenantId == null) query.andWhere('parent.tenantId IS NULL');
+        else query.andWhere('parent.tenantId = :tenant', { tenant: binding.tenantId });
+        if (binding.organizationId == null) query.andWhere('parent.organizationId IS NULL');
+        else query.andWhere('parent.organizationId = :org', { org: binding.organizationId });
+        const rows = await query.getMany();
+        return replayKnowledge(
+            this.db,
+            binding,
+            rows.map((row) => ({
+                ...row,
+                tenantId: row.tenantId ?? binding.tenantId,
+            })),
+        );
     }
 
     async read(binding: Binding, key: string): Promise<Head> {
@@ -89,7 +110,20 @@ export class ReleaseStore {
             const knowledge = (await this.knowledge(binding)).filter((row) =>
                 selected.has(row.slug),
             );
-            if (digest(knowledge) !== release.knowledgeDigest) return { revision, calls };
+            if (digest(knowledge) !== release.knowledgeDigest) {
+                // A transient denial, followed by recovery or outbox retention, must
+                // never silently revive a release. Retire this exact head only.
+                const next = revision + 1;
+                const mac = signature(key, [workId, next, null]);
+                const retired = await this.db
+                    .getRepository(WorkSiRelease)
+                    .update(
+                        { workId, revision, manifest: row.manifest },
+                        { revision: next, manifest: JSON.stringify({ release: null, mac }) },
+                    );
+                if (retired.affected !== 1) throw stale();
+                return { revision: next, calls };
+            }
         }
         // Scope changes revoke a release without disclosing any prior data to the new owner.
         return { revision, calls, release: release?.scope === binding.scope ? release : undefined };

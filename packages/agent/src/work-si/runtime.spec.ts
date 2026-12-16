@@ -109,7 +109,12 @@ describe('Hosted Work SI', () => {
 
     it('requires a new approval after a metadata-only KB change', async () => {
         const binding = runtime.binding(work);
-        const listed = { slug: 'clock', text: 'Approved entry.', version: 1 };
+        const listed = {
+            slug: 'clock',
+            text: 'Approved entry.',
+            version: 1,
+            receipt: { source: 'source', revision: 2, access: 'approved', content: 'summary' },
+        };
         const kb = jest.spyOn(store, 'knowledge').mockResolvedValue([listed]);
         const original = await runtime.preview(binding, seed);
         kb.mockResolvedValue([{ ...listed, version: 2 }]);
