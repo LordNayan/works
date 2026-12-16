@@ -81,3 +81,60 @@ it('withdraws after a late revoke and can issue a tombstone without rereading a 
     await feed.apply(approval(await feed.preview(true)), check);
     expect(send.mock.calls[2][1].text).toBeNull();
 });
+
+it('checks the exact publication again after the membership lookup before any delivery', async () => {
+    const send = jest.fn();
+    let release = entry.release;
+    const load = async () => ({ ...entry, release });
+    const feed = new CompanyCatalog(identity, grant, env, load, send);
+    const input = approval(await feed.preview(false));
+    await expect(
+        feed.apply(input, async () => {
+            release = 'changed';
+        }),
+    ).rejects.toThrow();
+    expect(send).not.toHaveBeenCalled();
+});
+
+it('refuses a preview that expires during the final authorization check', async () => {
+    const send = jest.fn();
+    const feed = new CompanyCatalog(identity, grant, env, async () => entry, send);
+    const input = approval(await feed.preview(false));
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(input.revision);
+    try {
+        await expect(
+            feed.apply(input, async () => {
+                clock.mockReturnValue(input.revision + 300001);
+            }),
+        ).rejects.toThrow();
+        expect(send).not.toHaveBeenCalled();
+    } finally {
+        clock.mockRestore();
+    }
+});
+
+it('retracts a possibly committed share on a lost response and late revocation without eclipsing newer approvals', async () => {
+    const send = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('response lost'))
+        .mockResolvedValueOnce(undefined);
+    const feed = new CompanyCatalog(identity, grant, env, async () => entry, send);
+    const input = approval(await feed.preview(false));
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(input.revision + 100);
+    try {
+        const recheck = jest
+            .fn(check)
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new Error('revoked'));
+        await expect(feed.apply(input, recheck)).rejects.toThrow('revoked');
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(send.mock.calls[0][1].text).toBe(entry.text);
+        expect(send.mock.calls[1][1]).toMatchObject({
+            text: null,
+            record_id: send.mock.calls[0][1].record_id,
+            revision: input.revision + 1,
+        });
+    } finally {
+        clock.mockRestore();
+    }
+});

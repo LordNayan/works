@@ -159,17 +159,31 @@ export class CompanyCatalog {
             )
                 throw stale();
         };
-        await recheck();
-        await this.deliver(revision, record?.text ?? null, async () => {
+        const beforeSend = async () => {
+            await validate();
+            // The grant may have expired while membership and the current projection were loading.
             confirmation(input);
-            await validate();
-        });
-        try {
-            await validate();
-        } catch (error) {
-            if (record) await this.deliver(Math.max(revision + 1, Date.now()), null);
-            throw error;
-        }
+        };
+        await beforeSend();
+        let possiblyDelivered = true;
+        const beforeRetry = async () => {
+            // A clock refusal is definitive. Only the next attempt can have arrived.
+            possiblyDelivered = false;
+            await beforeSend();
+            possiblyDelivered = true;
+        };
+        const afterAttempt = async () => {
+            // A lost response can conceal a committed write. Check for revocation in both cases.
+            if (!possiblyDelivered) return;
+            try {
+                await validate();
+            } catch (error) {
+                // A delayed cleanup must never supersede a newer, independently approved share.
+                if (record) await this.deliver(revision + 1, null);
+                throw error;
+            }
+        };
+        await this.deliver(revision, record?.text ?? null, beforeRetry).finally(afterAttempt);
         return { action, revision };
     }
 }

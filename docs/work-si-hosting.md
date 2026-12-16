@@ -163,6 +163,12 @@ To let an administrator share a public item, add an optional `feed` object to th
 
 Both a current organization administrator and management access to the matching Work are required for sharing. Review the projected title, description and audience in **Organization settings**. Confirm within five minutes. Any change to the publication, member or roles requires a new preview. The company copy expires after one hour. Revoke it separately with **Review withdrawal** before changing a binding or removing its organization link. Withdrawal works even if the original item is already gone. Sharing never enables automatic synchronization, training or access to the private repository.
 
+The API checks membership and the exact publication again before sending and after a possible delivery,
+including a lost response. If authority or the source changes in flight, it attempts withdrawal at the
+next revision after the original approval. Newer shares retain precedence. A failed transfer can leave
+an uncertain delivery. Recheck the receiving service and confirm withdrawal there. The one-hour lease
+limits retention if the receiver is unavailable. This check cannot retract information already viewed.
+
 ## Verification
 
 Run the agent package tests under `src/work-si`, the API's `work-si.controller.spec.ts` and `company-si.client.spec.ts` and the matching web unit tests. The HTTP test uses a loopback model double by default. To exercise a separately running test gateway set `WORK_SI_TEST_ORIGIN` to a loopback origin and inject a synthetic `WORK_SI_TEST_GRANT` for `work:demo`, profile `pilot`. Use isolated data and a model double that cites `clock`. This verifies routing and authorization. A real model still needs independent quality, cost, data-rights and infrastructure acceptance tests.
