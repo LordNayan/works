@@ -8,10 +8,13 @@ import {
     Param,
     Post,
     Put,
+    Res,
     UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { DataSource } from 'typeorm';
+import type { Response } from 'express';
+import { ScopeContextService } from '../../scope/scope-context.service';
 import { WorkSiService } from '@ever-works/agent/services';
 import { OrganizationMember, EverConnectLink } from '@ever-works/agent/entities';
 import { CurrentUser } from '../../auth/decorators/user.decorator';
@@ -34,6 +37,7 @@ export class CompanySiController {
         private readonly membership: OrganizationMembershipService,
         private readonly connect: EverConnectService,
         private readonly works: WorkSiService,
+        private readonly scope: ScopeContextService,
     ) {}
 
     private async identity(
@@ -66,7 +70,10 @@ export class CompanySiController {
     }
 
     private async session(id: string, user: AuthenticatedUser, admin = false) {
+        const tab = this.scope.getScope();
+        if (tab.organizationId && tab.organizationId !== id) throw unavailable();
         const identity = await this.identity(id, user.userId, admin);
+        if (tab.tenantId && tab.tenantId !== identity.tenantId) throw unavailable();
         const recheck = async () => {
             const current = await this.identity(id, user.userId, admin);
             if (
@@ -168,8 +175,17 @@ export class CompanySiController {
         @Param('orgId') id: string,
         @CurrentUser() user: AuthenticatedUser,
         @Body() input: unknown,
+        @Res({ passthrough: true }) response: Response,
     ) {
-        const { client, recheck } = await this.session(id, user);
-        return client.consult(input, recheck);
+        const disconnect = new AbortController();
+        const close = () => disconnect.abort();
+        response.once('close', close);
+        try {
+            if (response.destroyed) throw unavailable();
+            const { client, recheck } = await this.session(id, user);
+            return await client.consult(input, recheck, disconnect.signal);
+        } finally {
+            response.off('close', close);
+        }
     }
 }

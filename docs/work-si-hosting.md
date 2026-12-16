@@ -212,6 +212,26 @@ automatically and never redirects one to another provider. A terminal answer
 requires another access check. Disabling the switch restores ordinary polling
 for new consultations.
 
+### Cancel a question when a member leaves
+
+For an abortable consultation, set `NEXT_PUBLIC_COMPANY_SI_CANCEL_ENABLED=true`
+alongside `NEXT_PUBLIC_COMPANY_SI_ENABLED=true` when building the web app. Configure
+the public web origin using `NEXT_PUBLIC_WEB_URL` or `WEB_URL`. Keep that origin
+and the per-tab workspace selector intact through the proxy. The optional
+same-origin POST route forwards the explicit question and session bearer.
+It refuses foreign origins, stale workspace selectors, arbitrary input fields,
+redirects and malformed replies. The browser never supplies a service token.
+
+**Clear question and answer**, closing the panel, switching organizations and
+hiding or leaving the page abort the request. The API requests a stop on the
+existing run for both polling and event connections. If a start is already
+in flight, the API tries to finish reading its ID so it can stop that exact
+run. No automatic resubmission follows. Loss of the start response, an expired
+grant or an intermediary that buffers disconnects can prevent a stop from
+arriving. The service timeout and spending limits still apply. Already dispatched
+work can incur usage. With this web option off the existing server action
+remains available and clears the local display when the member leaves.
+
 ### Consult from the Ever SI panel
 
 When `NEXT_PUBLIC_COMPANY_SI_ENABLED=true`, members in an organization workspace can open the participant switcher and select **Company SI** under their organization's name. An eligible link and active membership are required. The personal workspace, hidden panel and pending agent context offer no Company SI target. The member sees the exact question, approved answer and source references. The consultation receives no assistant transcript or attachments. Answers never enter the general assistant, generation pipeline or local chat history.

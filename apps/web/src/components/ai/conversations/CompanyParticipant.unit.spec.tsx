@@ -45,6 +45,8 @@ beforeEach(() => {
 });
 afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
 });
 
 async function open() {
@@ -128,3 +130,54 @@ it.each(['rejected', 'stalled'])(
         expect(mocks.check).toHaveBeenCalledTimes(1);
     },
 );
+
+it.each(['clear', 'close', 'organization', 'hide', 'unmount'])(
+    'cancels the question on %s and never sends it twice',
+    async (action) => {
+        vi.stubEnv('NEXT_PUBLIC_COMPANY_SI_CANCEL_ENABLED', 'true');
+        const transport = vi.fn(
+            (_url: unknown, init: RequestInit) =>
+                new Promise<Response>((_resolve, reject) => {
+                    init.signal?.addEventListener('abort', () => reject(new Error('cancelled')), {
+                        once: true,
+                    });
+                }),
+        );
+        vi.stubGlobal('fetch', transport);
+        const view = await open();
+        fireEvent.click(screen.getByText('ask'));
+        expect(transport).toHaveBeenCalledOnce();
+        const [url, options] = transport.mock.calls[0];
+        expect(url).toBe('/api/ever-connect/company-si');
+        expect(JSON.parse(String(options.body))).toEqual({
+            orgId: 'org-a',
+            question: 'My question',
+        });
+        expect(options.signal?.aborted).toBe(false);
+        await act(async () => {
+            if (action === 'clear') fireEvent.click(screen.getByText('clear'));
+            if (action === 'close') fireEvent.click(screen.getByText('Team A'));
+            if (action === 'organization') {
+                mocks.slug = 'b';
+                view.rerender(<CompanyParticipant className="row" />);
+            }
+            if (action === 'hide') fireEvent(window, new Event('pagehide'));
+            if (action === 'unmount') view.unmount();
+        });
+        expect(options.signal?.aborted).toBe(true);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(mocks.ask).not.toHaveBeenCalled();
+        expect(transport).toHaveBeenCalledOnce();
+    },
+);
+
+it('does not resubmit a refused web request through a server action', async () => {
+    vi.stubEnv('NEXT_PUBLIC_COMPANY_SI_CANCEL_ENABLED', 'true');
+    const transport = vi.fn().mockResolvedValue(new Response(null, { status: 502 }));
+    vi.stubGlobal('fetch', transport);
+    await open();
+    fireEvent.click(screen.getByText('ask'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('askError');
+    expect(transport).toHaveBeenCalledOnce();
+    expect(mocks.ask).not.toHaveBeenCalled();
+});

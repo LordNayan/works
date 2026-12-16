@@ -3,9 +3,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { browserApiFetch } from '@/lib/api/browser-api';
 import { askCompanySi, checkCompanyReply } from '@/app/actions/dashboard/company-si';
 
 type Reply = Awaited<ReturnType<typeof askCompanySi>>;
+
+async function consult(orgId: string, question: string, signal: AbortSignal): Promise<Reply> {
+    if (process.env.NEXT_PUBLIC_COMPANY_SI_CANCEL_ENABLED !== 'true')
+        return askCompanySi(orgId, question);
+    const response = await browserApiFetch('/api/ever-connect/company-si', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orgId, question }),
+    });
+    if (!response.ok) throw new Error('Consultation unavailable');
+    return response.json();
+}
 
 function currentReceipt(result: Reply) {
     const expires = result.receipt?.expiresAt;
@@ -20,19 +37,22 @@ export function CompanyConsultation({ orgId }: { orgId: string }) {
     const [reply, setReply] = useState<Reply>();
     const [error, setError] = useState<'askError' | 'expired'>();
     const sequence = useRef(0);
+    const pending = useRef<AbortController | null>(null);
+    const cancel = useCallback(() => {
+        sequence.current++;
+        pending.current?.abort();
+        pending.current = null;
+    }, []);
 
     const reset = useCallback(() => {
-        sequence.current++;
+        cancel();
         setBusy(false);
         setReply(undefined);
         setQuestion('');
         setError(undefined);
-    }, []);
+    }, [cancel]);
 
     useEffect(() => {
-        const cancel = () => {
-            sequence.current++;
-        };
         const hide = () => {
             if (document.hidden) reset();
         };
@@ -43,7 +63,7 @@ export function CompanyConsultation({ orgId }: { orgId: string }) {
             document.removeEventListener('visibilitychange', hide);
             window.removeEventListener('pagehide', reset);
         };
-    }, [reset]);
+    }, [cancel, reset]);
 
     const expire = useCallback(() => {
         reset();
@@ -53,25 +73,33 @@ export function CompanyConsultation({ orgId }: { orgId: string }) {
 
     async function ask() {
         if (busy || !question.trim()) return;
+        if (pending.current) return;
         const request = ++sequence.current;
+        const controller = new AbortController();
+        pending.current = controller;
         setBusy(true);
         setReply(undefined);
         setError(undefined);
         try {
-            const result = await askCompanySi(orgId, question.trim());
+            const result = await consult(orgId, question.trim(), controller.signal);
             if (request !== sequence.current || document.hidden) return;
             if (!currentReceipt(result)) return expire();
             setReply(result);
         } catch {
             if (request === sequence.current) setError('askError');
         } finally {
-            if (request === sequence.current) setBusy(false);
+            if (request === sequence.current) {
+                pending.current = null;
+                setBusy(false);
+            }
         }
     }
 
     return (
         <div className="min-w-0 space-y-3">
-            <p className="text-sm text-text-secondary dark:text-text-secondary-dark">{t('description')}</p>
+            <p className="text-sm text-text-secondary dark:text-text-secondary-dark">
+                {t('description')}
+            </p>
             <label className="block space-y-2 text-sm font-medium">
                 <span>{t('question')}</span>
                 <textarea

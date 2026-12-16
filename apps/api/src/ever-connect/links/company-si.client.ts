@@ -334,15 +334,20 @@ export class CompanySiClient {
         return receipts.confirm(receipt, groundedResult(run));
     }
 
-    async consult(input: unknown, recheck: () => Promise<void>) {
+    async consult(input: unknown, recheck: () => Promise<void>, disconnect?: AbortSignal) {
         const text = questionText(input);
-        const signal = AbortSignal.timeout(35000);
+        const deadline = AbortSignal.timeout(35000);
+        const signal = disconnect ? AbortSignal.any([deadline, disconnect]) : deadline;
+        if (signal.aborted) throw unavailable();
         const { token, path } = await this.authorize(signal);
         await recheck();
+        if (signal.aborted) throw unavailable();
+        // Once the start is in flight, finish reading its ID even if the caller leaves.
+        // That ID is needed to stop the original run without submitting another question.
         const start = await this.call<{ run: string }>(
             path,
             token,
-            signal,
+            deadline,
             { input: text },
             'POST',
             randomUUID(),
@@ -366,7 +371,9 @@ export class CompanySiClient {
         let terminated = false;
         try {
             for (const resumed of [false, true]) {
+                if (signal.aborted) throw unavailable();
                 await recheck();
+                if (signal.aborted) throw unavailable();
                 if (resumed) {
                     const grant = await this.authorize(signal);
                     token = grant.token;
@@ -414,15 +421,19 @@ export class CompanySiClient {
         let terminated = false;
         try {
             for (let attempt = 0; attempt < 80; attempt++) {
+                if (signal.aborted) throw unavailable();
                 const run = await this.call<Run>(url, token, signal);
                 if (run?.run !== runId) throw unavailable();
                 if (run.status === 'running') {
-                    await delay(350);
+                    await delay(350, undefined, { signal }).catch(() => {
+                        throw unavailable();
+                    });
                     continue;
                 }
                 terminated = true;
                 if (run.status !== 'completed') throw unavailable();
                 await recheck();
+                if (signal.aborted) throw unavailable();
                 return groundedResult(run);
             }
             throw unavailable();
