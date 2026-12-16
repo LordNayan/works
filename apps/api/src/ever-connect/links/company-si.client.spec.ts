@@ -38,7 +38,11 @@ const policy = {
         ],
     },
 };
-const signed = { api_url: route.service, token: 's'.repeat(64) };
+const signed = {
+    api_url: route.service,
+    token: 'sample.' + 's'.repeat(64) + '.test',
+    expires_at: Math.floor(Date.now() / 1000) + 240,
+};
 const result = {
     run: 'run-a',
     status: 'completed',
@@ -315,6 +319,7 @@ loopback(
                 ...env,
                 EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
                 EVER_COMPANY_SI_STREAMS_ENABLED: streaming ? 'true' : undefined,
+                EVER_COMPANY_SI_SDK_TOKENS_ENABLED: process.env.COMPANY_SI_TEST_SDK,
                 EVER_COMPANY_SI_BINDINGS: JSON.stringify([
                     { ...route, ...local, platform, service },
                 ]),

@@ -34,7 +34,7 @@ const makeEnv = (service: string, stream: boolean) => ({
 });
 const question = { question: 'Which entry?' };
 const run = '/v1/app-clients/runs';
-const grant = 't'.repeat(48);
+const grant = 'sample.' + 't'.repeat(48) + '.test';
 
 function deferred() {
     let resolve!: () => void;
@@ -72,7 +72,13 @@ describe('Company SI disconnects', () => {
             const api = 'https://si.example.test';
             const post = jest
                 .fn()
-                .mockResolvedValueOnce(Response.json({ api_url: api, token: grant }))
+                .mockResolvedValueOnce(
+                    Response.json({
+                        api_url: api,
+                        token: grant,
+                        expires_at: Math.floor(Date.now() / 1000) + 240,
+                    }),
+                )
                 .mockImplementationOnce(async (_url, init) => {
                     abort.abort();
                     expect(init.signal.aborted).toBe(false);
@@ -116,7 +122,13 @@ describe('Company SI disconnects', () => {
                 const path = req.url ?? '';
                 paths.push(path);
                 if (path.endsWith('/si-app-tokens'))
-                    return res.end(JSON.stringify({ api_url: api, token: grant }));
+                    return res.end(
+                        JSON.stringify({
+                            api_url: api,
+                            token: grant,
+                            expires_at: Math.floor(Date.now() / 1000) + 240,
+                        }),
+                    );
                 if (req.headers.authorization !== 'Bearer ' + grant)
                     return res.writeHead(401).end();
                 const one = run + '/one';

@@ -9,7 +9,11 @@ const identity = {
 };
 const api = 'https://si.example.test';
 const service = api + '/v1/app-clients/runs';
-const grant = { api_url: api, token: 't'.repeat(40) };
+const grant = {
+    api_url: api,
+    token: 'sample.' + 't'.repeat(40) + '.test',
+    expires_at: Math.floor(Date.now() / 1000) + 240,
+};
 const config = {
     EVER_COMPANY_SI_ENABLED: 'true',
     EVER_COMPANY_SI_STREAMS_ENABLED: 'true',
@@ -96,7 +100,7 @@ describe('Company SI server events', () => {
 
     it('reauthorizes one progress-only resume under the same run with no new start', async () => {
         const { post, client } = setup(events(progress));
-        const other = 'z'.repeat(40);
+        const other = 'sample.' + 'z'.repeat(40) + '.test';
         post.mockResolvedValueOnce(Response.json({ ...grant, token: other })).mockResolvedValueOnce(
             events(answer),
         );

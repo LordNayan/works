@@ -1,3 +1,4 @@
+import { appGrant, sdkAppToken, type AppGrant } from './company-si-authority';
 import { DISPLAY_ONLY_CONTEXT } from '@ever-works/contracts';
 import { readCompanyStream, type Run } from './company-si-stream';
 import {
@@ -311,19 +312,51 @@ export class CompanySiClient {
     }
     private async authorize(signal: AbortSignal) {
         const { platform, link, service, instanceTokenEnv } = this.route;
-        const signed = await this.call<{ api_url: string; token: string }>(
-            platform + '/v1/instances/me/tenant-links/' + link + '/si-app-tokens',
-            this.key(instanceTokenEnv),
-            signal,
-            { person: { local: { member_id: this.identity.memberId } }, scopes: ['si:ask'] },
-        );
-        if (
-            signed?.api_url !== service ||
-            typeof signed.token !== 'string' ||
-            signed.token.length < 32
-        )
-            throw unavailable();
-        return { token: signed.token, path: service + '/v1/app-clients/runs' };
+        const instanceToken = this.key(instanceTokenEnv);
+        const { memberId } = this.identity;
+        if (!id(memberId) || !/^[\x21-\x7e]{32,4096}$/.test(instanceToken)) throw unavailable();
+        let reply: unknown;
+        if (this.env.EVER_COMPANY_SI_SDK_TOKENS_ENABLED === 'true') {
+            reply = await sdkAppToken({
+                platform,
+                link,
+                service,
+                memberId,
+                instanceToken,
+                signal,
+                transport: this.transport,
+            });
+        } else {
+            try {
+                const response = await this.transport(
+                    platform + '/v1/instances/me/tenant-links/' + link + '/si-app-tokens',
+                    {
+                        method: 'POST',
+                        signal,
+                        redirect: 'error',
+                        credentials: 'omit',
+                        cache: 'no-store',
+                        headers: {
+                            Authorization: 'Bearer ' + instanceToken,
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            person: { local: { member_id: memberId } },
+                            scopes: ['si:ask'],
+                        }),
+                    },
+                );
+                if (response.status !== 200 || response.redirected) {
+                    await response.body?.cancel();
+                    throw unavailable();
+                }
+                reply = await boundedJson(response, 32768);
+            } catch {
+                throw unavailable();
+            }
+        }
+        if (signal.aborted) throw unavailable();
+        return appGrant(reply, service);
     }
 
     private receipts() {
@@ -334,11 +367,12 @@ export class CompanySiClient {
         const receipts = this.receipts();
         const receipt = receipts.read(input);
         const signal = AbortSignal.timeout(8000);
-        const { token, path } = await this.authorize(signal);
+        const grant = await this.authorize(signal);
         await recheck();
-        const run = await this.call<Run>(path + '/' + receipt.run, token, signal);
+        const run = await this.call<Run>(grant.path + '/' + receipt.run, grant.bearer(), signal);
         if (run?.run !== receipt.run || run.status !== 'completed') throw unavailable();
         await recheck();
+        grant.requireLive();
         return receipts.confirm(receipt, groundedResult(run));
     }
 
@@ -347,25 +381,25 @@ export class CompanySiClient {
         const deadline = AbortSignal.timeout(35000);
         const signal = disconnect ? AbortSignal.any([deadline, disconnect]) : deadline;
         if (signal.aborted) throw unavailable();
-        const { token, path } = await this.authorize(signal);
+        const grant = await this.authorize(signal);
         await recheck();
         if (signal.aborted) throw unavailable();
         // Once the start is in flight, finish reading its ID even if the caller leaves.
         // That ID is needed to stop the original run without submitting another question.
         const start = await this.call<{ run: string }>(
-            path,
-            token,
+            grant.path,
+            grant.bearer(),
             deadline,
             { input: text },
             'POST',
             randomUUID(),
         );
         if (!id(start?.run)) throw unavailable();
-        const url = path + '/' + start.run;
+        const url = grant.path + '/' + start.run;
         const reply =
             this.env.EVER_COMPANY_SI_STREAMS_ENABLED === 'true'
-                ? await this.follow(url, start.run, token, signal, recheck)
-                : await this.poll(url, start.run, token, signal, recheck);
+                ? await this.follow(url, start.run, grant, signal, recheck)
+                : await this.poll(url, start.run, grant, signal, recheck);
         return {
             handling: DISPLAY_ONLY_CONTEXT,
             ...reply,
@@ -376,7 +410,7 @@ export class CompanySiClient {
     private async follow(
         url: string,
         runId: string,
-        token: string,
+        grant: AppGrant,
         signal: AbortSignal,
         recheck: () => Promise<void>,
     ) {
@@ -387,8 +421,7 @@ export class CompanySiClient {
                 await recheck();
                 if (signal.aborted) throw unavailable();
                 if (resumed) {
-                    const grant = await this.authorize(signal);
-                    token = grant.token;
+                    grant = await this.authorize(signal);
                     await recheck();
                 }
                 // Derive the route from the pinned service and validated run id.
@@ -399,34 +432,42 @@ export class CompanySiClient {
                     credentials: 'omit',
                     cache: 'no-store',
                     headers: {
-                        Authorization: 'Bearer ' + token,
+                        Authorization: 'Bearer ' + grant.bearer(),
                         Accept: 'text/event-stream',
                         ...(resumed ? { 'Last-Event-ID': '1' } : {}),
                     },
                 });
-                const run = await readCompanyStream(response, runId, resumed, recheck);
+                const run = await readCompanyStream(response, runId, resumed, async () => {
+                    await recheck();
+                    grant.requireLive();
+                });
                 if (!run) continue;
                 terminated = true;
                 if (run.status !== 'completed') throw unavailable();
                 await recheck();
                 signal.throwIfAborted();
+                grant.requireLive();
                 return groundedResult(run);
             }
             throw unavailable();
         } catch {
             throw unavailable();
         } finally {
-            if (!terminated)
-                await this.call(url + '/stop', token, AbortSignal.timeout(3000), {}, 'POST').catch(
-                    () => undefined,
-                );
+            if (!terminated && grant.live())
+                await this.call(
+                    url + '/stop',
+                    grant.bearer(),
+                    AbortSignal.timeout(3000),
+                    {},
+                    'POST',
+                ).catch(() => undefined);
         }
     }
 
     private async poll(
         url: string,
         runId: string,
-        token: string,
+        grant: AppGrant,
         signal: AbortSignal,
         recheck: () => Promise<void>,
     ) {
@@ -434,7 +475,7 @@ export class CompanySiClient {
         try {
             for (let attempt = 0; attempt < 80; attempt++) {
                 if (signal.aborted) throw unavailable();
-                const run = await this.call<Run>(url, token, signal);
+                const run = await this.call<Run>(url, grant.bearer(), signal);
                 if (run?.run !== runId) throw unavailable();
                 if (run.status === 'running') {
                     await delay(350, undefined, { signal }).catch(() => {
@@ -446,14 +487,19 @@ export class CompanySiClient {
                 if (run.status !== 'completed') throw unavailable();
                 await recheck();
                 if (signal.aborted) throw unavailable();
+                grant.requireLive();
                 return groundedResult(run);
             }
             throw unavailable();
         } finally {
-            if (!terminated)
-                await this.call(url + '/stop', token, AbortSignal.timeout(3000), {}, 'POST').catch(
-                    () => undefined,
-                );
+            if (!terminated && grant.live())
+                await this.call(
+                    url + '/stop',
+                    grant.bearer(),
+                    AbortSignal.timeout(3000),
+                    {},
+                    'POST',
+                ).catch(() => undefined);
         }
     }
 

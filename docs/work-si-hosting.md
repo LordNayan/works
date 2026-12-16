@@ -196,6 +196,19 @@ In **Organization settings**, administrators can select an approved company prof
 
 ### Follow Company SI events on the server
 
+Works asks the installation service for a credential scoped to one mapped member and
+`si:ask`. Configure an issuer that returns exactly `api_url`, `expires_at` (Unix seconds) and
+`token` (compact signed form). The service origin must match the binding. Keep clocks
+synchronized. Expired and over-five-minute credentials are refused before a question is sent.
+Check expiry again before reading or displaying an answer. The receiver verifies the signature,
+audience, current organization link, membership and scope.
+
+For SDK issuance, first install and verify a Connect SDK with
+`instances.tenantLinks.siAppToken`, then enable `EVER_COMPANY_SI_SDK_TOKENS_ENABLED=true`.
+The original pinned client predates this operation. With the switch off, the existing direct
+installation route uses the same approval and expiry checks. With it on, an unavailable or
+failing SDK stops the request. Never pass an installation key or app credential to the browser.
+
 Set `EVER_COMPANY_SI_STREAMS_ENABLED=true` on the API after the linked service
 supports authenticated run events. Existing installations use status polling by
 default. The browser continues to receive a single answer with its references
