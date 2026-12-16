@@ -5,6 +5,7 @@ import {
     ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { catalogVerifier } from './company-si-feed-receipt';
 import { CompanyReplyReceipt } from './company-si-receipt';
 import {
     CatalogClockSkew,
@@ -94,8 +95,10 @@ function matchesLink(route: CompanyRoute, identity: CompanyIdentity) {
 }
 
 async function checkCatalogClock(response: Response, endpoint: string, body?: object) {
-    if (response.status === 422 && endpoint.endsWith('/v1/ingest/deliveries')) {
-        const observed = (body as { observed_at?: number })?.observed_at;
+    const signed = endpoint.endsWith('/v1/ingest/confirmations');
+    if (response.status === 422 && (signed || endpoint.endsWith('/v1/ingest/deliveries'))) {
+        const delivery = signed ? (body as { delivery?: object })?.delivery : body;
+        const observed = (delivery as { observed_at?: number })?.observed_at;
         if (typeof observed !== 'number' || !Number.isSafeInteger(observed)) return;
         const wait = response.headers.get('retry-after');
         if (wait !== null) {
@@ -104,6 +107,7 @@ async function checkCatalogClock(response: Response, endpoint: string, body?: ob
             if (reason?.code !== 'future_observation') throw unavailable();
             throw new CatalogClockSkew(wait === '1' ? 1 : wait === '2' ? 2 : 3);
         }
+        if (signed) return;
         // Older receivers can only signal a single second via their HTTP Date header.
         const clock = Date.parse(response.headers.get('date') ?? '');
         if (observed * 1000 === clock + 1000) {
@@ -286,13 +290,20 @@ export class CompanySiClient {
     catalog(load: ReadCatalog) {
         const { feed, service } = this.route;
         if (!feed) throw absent();
-        return new CompanyCatalog(this.identity, feed, this.env, load, async (token, body) => {
+        const organization = this.identity.everOrgId;
+        const verify = catalogVerifier(
+            this.env.EVER_COMPANY_SI_FEED_RECEIPTS_ENABLED,
+            feed.receiptKey,
+            organization,
+        );
+        return new CompanyCatalog(this.identity, feed, this.env, load, async (token, delivery) => {
             const result = await this.call<{ accepted: boolean }>(
-                service + '/v1/ingest/deliveries',
+                service + (verify ? '/v1/ingest/confirmations' : '/v1/ingest/deliveries'),
                 token,
                 AbortSignal.timeout(10000),
-                body,
+                verify ? { organization_id: organization, delivery } : delivery,
             );
+            if (verify) return verify(delivery, result);
             if (result?.accepted !== true) throw unavailable();
         });
     }

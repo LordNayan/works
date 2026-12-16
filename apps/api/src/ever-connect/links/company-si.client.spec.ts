@@ -348,7 +348,9 @@ feedLoopback(
         }
         const local = { ...identity, everOrgId: 'org-a', link: 'link-a' };
         const attempts: Array<{ status: number; clockLeadMs: number }> = [];
+        const receiptKey = process.env.COMPANY_SI_TEST_RECEIPT_KEY;
         const feed = {
+            receiptKey,
             workId: 'demo',
             itemSlug: 'clock',
             roles: ['editor'],
@@ -360,13 +362,15 @@ feedLoopback(
                 ...env,
                 EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
                 EVER_COMPANY_SI_FEED_A: process.env.COMPANY_SI_TEST_FEED,
+                EVER_COMPANY_SI_FEED_RECEIPTS_ENABLED: receiptKey ? 'true' : undefined,
                 EVER_COMPANY_SI_BINDINGS: JSON.stringify([
                     { ...route, ...local, platform, service, feed },
                 ]),
             },
             async (url, options) => {
                 const response = await fetch(url, options);
-                const observed = JSON.parse(String(options?.body)).observed_at;
+                const payload = JSON.parse(String(options?.body));
+                const observed = (payload.delivery ?? payload).observed_at;
                 attempts.push({
                     status: response.status,
                     clockLeadMs: observed * 1000 - Date.parse(response.headers.get('date') ?? ''),
@@ -376,14 +380,28 @@ feedLoopback(
         );
         const catalog = client.catalog(async () => ({
             release: 'v1',
-            text: 'Clock tracks working hours.',
+            text: 'Clock tracks working hours ✨.',
         }));
         for (const withdraw of [false, true]) {
             const { action, revision, proof } = await catalog.preview(withdraw);
             const reply = await catalog
                 .apply({ action, revision, proof }, async () => {})
                 .catch(() => ({ action, attempts }));
-            expect(reply).toEqual({ action, revision });
+            if (receiptKey) {
+                expect(reply).toEqual({
+                    action,
+                    revision,
+                    receipt: {
+                        disclosureId: expect.any(String),
+                        signature: expect.any(String),
+                    },
+                });
+                await expect(
+                    catalog.apply({ action, revision, proof }, async () => {}),
+                ).resolves.toEqual(reply);
+            } else {
+                expect(reply).toEqual({ action, revision });
+            }
             await new Promise((resolve) => setTimeout(resolve, 10));
         }
     },

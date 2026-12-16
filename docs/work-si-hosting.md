@@ -206,6 +206,21 @@ To let an administrator share a public item, add an optional `feed` object to th
 
 Both a current organization administrator and management access to the matching Work are required for sharing. Review the projected title, description and audience in **Organization settings**. Confirm within five minutes. Any change to the publication, member or roles requires a new preview. The company copy expires after one hour. Revoke it separately with **Review withdrawal** before changing a binding or removing its organization link. Withdrawal works even if the original item is already gone. Sharing never enables automatic synchronization, training or access to the private repository.
 
+For signed confirmation, enable release history and feed receipts at the receiving Company SI
+service. Give the `works` and `catalog` source its own credential. Set
+`EVER_COMPANY_SI_FEED_RECEIPTS_ENABLED=true` on the Works API and add `receiptKey` to each
+configured feed. Pin the receiver's raw Ed25519 public key in unpadded base64url. Keep the
+signing seed exclusively on the receiver. A missing pin with verification enabled or a pin
+with verification disabled stops that feed. A pin change requires a new preview.
+
+Works sends the paired organization and reviewed delivery to `POST /v1/ingest/confirmations`.
+It verifies the signature over the exact ordered delivery, organization and disclosure ID.
+The admin API returns `receipt.disclosureId` and `receipt.signature` only after successful
+verification. Keep them private with the approval. A signed withdrawal confirms that Company SI
+committed a tombstone. It cannot establish erasure of external copies. A missing or invalid receipt
+leaves delivery uncertain. Check the recipient ledger before taking further action. There is no
+fallback to unsigned delivery. Existing feeds without the switch or pin use the original endpoint.
+
 The receiver rejects future observations. A short clock difference can return HTTP 422 with
 `future_observation` and a `Retry-After` of one to three seconds. Works waits, rechecks approval,
 membership and the current source, then retries the identical bytes once. Older receivers support

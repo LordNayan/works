@@ -6,6 +6,7 @@ import {
     ServiceUnavailableException,
 } from '@nestjs/common';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import type { CatalogDelivery, CatalogReceipt } from './company-si-feed-receipt';
 import type { CompanyIdentity } from './company-si.client';
 
 // Only a definitive clock refusal may delay one retry of the same publication.
@@ -19,6 +20,7 @@ export type CompanyFeed = {
     workId: string;
     itemSlug: string;
     tokenEnv: string;
+    receiptKey?: string;
     roles: string[];
 };
 export type CatalogRecord = { release: string; text: string };
@@ -74,7 +76,10 @@ export class CompanyCatalog {
         private readonly grant: CompanyFeed,
         env: NodeJS.ProcessEnv,
         private readonly load: ReadCatalog,
-        private readonly send: (token: string, body: object) => Promise<void>,
+        private readonly send: (
+            token: string,
+            body: CatalogDelivery,
+        ) => Promise<void | CatalogReceipt>,
     ) {
         if (
             !grant ||
@@ -101,6 +106,7 @@ export class CompanyCatalog {
                     action,
                     revision,
                     this.grant.roles,
+                    ...(this.grant.receiptKey ? [this.grant.receiptKey] : []),
                     record,
                 ]),
             )
@@ -136,12 +142,12 @@ export class CompanyCatalog {
             text,
         };
         try {
-            await this.send(this.key, payload);
+            return await this.send(this.key, payload);
         } catch (error) {
             if (!(error instanceof CatalogClockSkew)) throw error;
             await delay(error.seconds * 1000 + 50);
             await validate?.();
-            await this.send(this.key, payload);
+            return this.send(this.key, payload);
         }
     }
 
@@ -183,7 +189,9 @@ export class CompanyCatalog {
                 throw error;
             }
         };
-        await this.deliver(revision, record?.text ?? null, beforeRetry).finally(afterAttempt);
-        return { action, revision };
+        const receipt = await this.deliver(revision, record?.text ?? null, beforeRetry).finally(
+            afterAttempt,
+        );
+        return { action, revision, ...(receipt ? { receipt } : {}) };
     }
 }
