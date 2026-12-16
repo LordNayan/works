@@ -252,8 +252,10 @@ export class WorkSiService {
     }
 
     async draft(workId: string, user: User, input: unknown) {
-        const { pipeline, source } = selectionRequest(input);
+        const { pipeline, source, releaseId } = selectionRequest(input);
         const { key, work, binding, scope, profile } = await this.reviewScope(workId, user);
+        if (releaseId !== undefined && releaseId !== scope.release)
+            throw new NotFoundException('Work SI release changed.');
         this.runtime.requireCapability(binding, profile, 'directory-draft-v1');
         const items = await this.data.getItems(work, user);
         const evidence = prepareDraft(source, items);

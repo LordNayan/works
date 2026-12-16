@@ -52,6 +52,13 @@ Set `NEXT_PUBLIC_WORK_SI_ENABLED=true` at web build time to offer **Work SI** in
 
 To offer **Also ask Ever SI**, enable `WORK_SI_GLOBAL_ENABLED=true` on the web server and grant both delegation and evidence access for the current public release. The user must check this option. Both models receive the submitted public question in this mode. If either route is unavailable, the request fails without a provider fallback.
 
+The assistant's `askWorkSi` tool defaults to Work SI alone even when joint questions are available.
+For a joint question, ask to include Ever SI. The card names both recipients. Approval covers
+one exact question, its recipients, the target Work and its current release. Draft cards also
+bind the approved release. The tool reads only release metadata before confirmation. A changed
+destination, replacement release or old card requires fresh confirmation. If the joint route is
+disabled, that call stops.
+
 ### Approve a public fine-tuning trial
 
 Publication and model activation grant no training rights. This separate, default-off route is for reviewed public directory examples for this Work alone. It never includes chats, organization answers, draft items, private repositories or entries linked to knowledge summaries. It does not purchase compute, start a job or replace a model.
@@ -141,7 +148,7 @@ An unfinished or failed request blocks a duplicate on that release to avoid char
 | --- | --- | --- |
 | Owner | API feature above | `GET /api/works/:workId/si` and `/preview`, `PUT /release`, `POST /revoke` |
 | Directory | Enabled Work SI in published configuration | `POST /api/work-si/ask` with `question` and optional `locale` and signed `cursor` |
-| Chat tools | Web server `WORK_SI_ENABLED=true` | User confirmation binds each public question or source excerpt to the target Work |
+| Chat tools | Web server `WORK_SI_ENABLED=true` | User confirmation binds the target Work, question and recipients or the exact source excerpt. |
 | Item editor | Web build `NEXT_PUBLIC_WORK_SI_ENABLED=true` | Generate a draft from a clean HTTPS URL and a public excerpt. Approve the proposed fields before saving through the existing form |
 | Global delegation | Web server `WORK_SI_GLOBAL_ENABLED=true` | Use `/global-ask`. Configure per-Work `globalTokenEnv` and `evidenceTokenEnv` on the binding, named with the `WORK_SI_GLOBAL_` and `WORK_SI_EVIDENCE_` prefixes. Register the exact active release and directory with the service |
 

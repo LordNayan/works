@@ -246,7 +246,12 @@ async function checkDraft(admin: string, member: Record<string, string>) {
                 headers: member,
                 body: JSON.stringify(data),
             });
-        const response = await post('/draft', source);
+        const view = await fetch(admin + '/consultation', { headers: member });
+        expect(view.status).toBe(200);
+        const { releaseId } = await view.json();
+        expect(releaseId).toBeTruthy();
+        expect((await post('/draft', { ...source, releaseId: 'stale' })).status).toBe(404);
+        const response = await post('/draft', { ...source, releaseId });
         expect(response.status).toBe(200);
         const draft = await response.json();
         expect(draft.item.name).toBe('Timer');

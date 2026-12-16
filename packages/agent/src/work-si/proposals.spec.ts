@@ -33,6 +33,12 @@ it('permits one correction only for rejected selections on the agent pipeline', 
         'gateway failed',
     );
     expect(extract).toHaveBeenCalledTimes(4);
+    expect(selectionRequest({ ...source, releaseId: 'release-1' })).toMatchObject({
+        source,
+        releaseId: 'release-1',
+    });
+    for (const releaseId of [null, '', 'wrong/path', 3, {}])
+        expect(() => selectionRequest({ ...source, releaseId })).toThrow();
     expect(() => selectionRequest({ ...source, pipeline: 'custom' })).toThrow();
     expect(() => selectionRequest({ ...source, tools: ['publish'] })).toThrow();
 });

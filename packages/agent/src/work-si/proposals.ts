@@ -18,9 +18,15 @@ export function selectionRequest(input: unknown) {
         pipeline = 'standard-pipeline',
         url,
         excerpt,
-    } = record(input, ['pipeline', 'url', 'excerpt']);
+        releaseId,
+    } = record(input, ['pipeline', 'url', 'excerpt', 'releaseId']);
+    if (
+        releaseId !== undefined &&
+        (typeof releaseId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(releaseId))
+    )
+        throw bad();
     if (pipeline !== 'agent-pipeline' && pipeline !== 'standard-pipeline') throw bad();
-    return { pipeline, source: { url, excerpt } };
+    return { pipeline, releaseId, source: { url, excerpt } };
 }
 
 function serialize(key: string, operation: string, evidence: Evidence, result: Draft) {
