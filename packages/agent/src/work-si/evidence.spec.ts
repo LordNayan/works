@@ -60,3 +60,63 @@ describe('Directory evidence limits', () => {
         expect(() => check('Unrelated listing.', ['made-up'])).toThrow();
     });
 });
+
+describe('Release-scoped hybrid retrieval', () => {
+    const catalog = [
+        ...Array.from({ length: 8 }, (_, i) => ({
+            slug: 'generic-' + i,
+            title: 'Desk ' + i,
+            description: 'Team calendar.',
+        })),
+        { slug: 'timer', title: 'Sandglass', description: 'Stopwatch for freelancers.' },
+    ];
+
+    it('can recover a typo outside the lexical window, without adding an unseen source', () => {
+        const query = { question: 'stopwacth' };
+        const before = structuredClone(catalog);
+        expect(retrieve('test', 'v1', catalog, query).some((row) => row.slug === 'timer')).toBe(
+            false,
+        );
+        expect(retrieve('test', 'v1', catalog, query, 'hybrid')[0].slug).toBe('timer');
+        expect(
+            retrieve('test', 'v2', catalog.slice(0, 8), query, 'hybrid').some(
+                (row) => row.slug === 'timer',
+            ),
+        ).toBe(false);
+        expect(catalog).toEqual(before);
+    });
+
+    it('keeps exact product names and falls back to lexical order for empty vectors', () => {
+        expect(
+            retrieve('test', 'v1', catalog, { question: 'Desk 2 stopwatch' }, 'hybrid')[0].slug,
+        ).toBe('generic-2');
+        for (const question of ['2', '🕰️', '字', 'ZZZZZZZZ']) {
+            const query = { question };
+            expect(retrieve('test', 'v1', catalog, query, 'hybrid')).toEqual(
+                retrieve('test', 'v1', catalog, query),
+            );
+        }
+    });
+
+    it('anchors citations in the signed text after Unicode characters and numeric punctuation', () => {
+        const description = '🕰️ Runs locally. · Exports 3.5 hours of payroll. Supports reports.';
+        const source = { slug: 'timer', title: 'Clock', description };
+        const output = JSON.stringify({
+            answer: 'Exports 3.5 hours of payroll.',
+            sources: ['timer'],
+        });
+        const [claim] = groundedAnswer('test', 'v1', [source], output).claims;
+        expect(claim.span?.field).toBe('description');
+        expect(description.slice(claim.span?.start, claim.span?.end)).toBe(
+            'Exports 3.5 hours of payroll.',
+        );
+        expect(() =>
+            groundedAnswer(
+                'test',
+                'v1',
+                [source],
+                JSON.stringify({ answer: 'Exports', sources: ['timer'], span: { start: 5 } }),
+            ),
+        ).toThrow();
+    });
+});

@@ -105,6 +105,16 @@ The gateway may consult `POST /api/work-si/public-evidence` with a separate read
 
 For a public directory that needs additional evidence, an operator may add a `knowledge` list to the binding. Each record requires a Work KB `documentId`, its exact integer `revision`, an existing `itemSlug`, `audience` set to `public` and a Unix `expiresAt` in seconds. Use one approved summary per item, up to 50. Only the active document description is eligible. The owner sees its projected text during review. A changed revision, expiry, archive or removal invalidates an affected release. The service never adds document bodies, organization documents, uploads or inherited memory to public evidence.
 
+### Search and dated corrections
+
+The current KB review must allow every summary. Work SI skips pending reviews, superseded memories and decisions without explicit acceptance. Legacy human-authored entries with no review state still need the explicit grant. The approval digest and the active release check include the KB document version, even when the public text is unchanged. Review and republish existing KB-backed releases after upgrading. A change to a selected document can suspend the release until the next approval. Neither version nor document ID appears in the source text or citation.
+
+The optional per-Work binding field `retrieval` accepts `lexical` (the default) or `hybrid`. Hybrid mode combines exact word ranking and cosine similarity between sparse character trigram vectors using reciprocal rank fusion. It favors explicitly named products. Short queries and empty similarity results keep the original keyword ranking. Similarity is local to the already approved sources for one request. It uses no external model, embedding service or shared visitor cache. Trial it on representative questions for each language. Character overlap helps with spelling variations and cannot establish semantic equivalence.
+
+Changing modes invalidates the previous approval. Review the projection and publish again. Visitors cannot override the choice. Visitor chat, authenticated questions, delegated evidence checks and item drafting use the same setting. The optional claim `span` points into the approved source description using half-open UTF-16 offsets. Check the release and source digest before slicing. It identifies relevant context. A paraphrase may have no exact text match, in which case the span can cover the entire description.
+
+For a reviewed correction, add `correctedAt` (Unix seconds) to the existing public knowledge grant. It must precede `expiresAt`. The current approved summary replaces the stale description in full. Until the correction is effective, and after withdrawal, expiration or revision change, the affected listing is unavailable for new publication. An active release that loses the approved correction is held. A correction cannot silently fall back to the original text. Publish an updated projection after review. Ordinary summaries without this field continue to append context. Corrections and other KB-linked entries remain excluded from automatic training material.
+
 ## Company SI
 
 Enable Ever Connect and organization linking, then set `EVER_COMPANY_SI_ENABLED=true` on the API and `NEXT_PUBLIC_COMPANY_SI_ENABLED=true` at web build time. Set the API-only `EVER_COMPANY_SI_BINDINGS` to an array of approved mappings.

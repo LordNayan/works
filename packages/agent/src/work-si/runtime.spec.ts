@@ -107,6 +107,75 @@ describe('Hosted Work SI', () => {
         await db.destroy();
     });
 
+    it('requires a new approval after a metadata-only KB change', async () => {
+        const binding = runtime.binding(work);
+        const listed = { slug: 'clock', text: 'Approved entry.', version: 1 };
+        const kb = jest.spyOn(store, 'knowledge').mockResolvedValue([listed]);
+        const original = await runtime.preview(binding, seed);
+        kb.mockResolvedValue([{ ...listed, version: 2 }]);
+        const fresh = await runtime.preview(binding, seed);
+        expect(fresh.sources).toEqual(original.sources);
+        expect(fresh.digest).not.toBe(original.digest);
+        await expect(
+            runtime.activate(
+                work,
+                'manager',
+                { ...grant, digest: original.digest },
+                async () => seed,
+            ),
+        ).rejects.toMatchObject({ status: 409 });
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    it('binds retrieval to the approved release and excludes visitor-supplied modes', async () => {
+        await activate();
+        const resolve = (retrieval: unknown) =>
+            new SiteRegistry({
+                ...env,
+                WORK_SI_PUBLIC_BINDINGS: JSON.stringify([{ ...assignment, retrieval }]),
+            });
+        expect(resolve('lexical').resolve(work)?.scope).toEqual(registry.resolve(work)?.scope);
+        expect(resolve('external').resolve(work)).toBeUndefined();
+        const hybrid = resolve('hybrid');
+        const client = new WorkSiRuntime(
+            hybrid,
+            store,
+            new HostedModelGateway(hybrid, post),
+            async () => work,
+        );
+        expect((await client.status(work)).release).toBeUndefined();
+        await expect(runtime.visitor(origin, { ...query, retrieval: 'hybrid' })).rejects.toThrow();
+        const items = [
+            ...Array.from({ length: 7 }, (_, i) => ({
+                slug: 'a' + i,
+                name: 'Desk ' + i,
+                description: 'Calendar',
+            })),
+            { slug: 'clock', name: 'Clock', description: 'Stopwatch for freelancers.' },
+        ];
+        const preview = await client.preview(client.binding(work), items);
+        const activated = await client.activate(
+            work,
+            'manager',
+            {
+                profile: 'pilot',
+                revision: 1,
+                slugs: items.map((item) => item.slug),
+                digest: preview.digest,
+            },
+            async () => items,
+        );
+        if (!('id' in activated)) throw new Error('Missing deployment');
+        const question = 'stopwacth';
+        const proof = await client.publicEvidence('Bearer ' + env.WORK_SI_EVIDENCE_PILOT, {
+            release: activated.id,
+            question,
+        });
+        expect(proof.evidence[0].id).toBe('clock');
+        expect((await client.visitor(origin, { question })).claims[0].source).toBe('clock');
+        expect((await runtime.status(work)).release).toBeUndefined();
+    });
+
     it('keeps discovery opt-in and invalidates earlier consent when enabled', async () => {
         await activate();
         await expect(runtime.manifest(origin)).rejects.toThrow();

@@ -1,3 +1,4 @@
+import { plainPublicText } from './public-text';
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import type {
     WorkSiSource,
@@ -7,6 +8,7 @@ import type {
 } from '@ever-works/contracts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { digest } from './bindings';
+import { hybridRank, type RetrievalMode } from './hybrid';
 import type { Completion } from './gateway';
 
 export const bad = () => new BadRequestException('Invalid Work SI request.');
@@ -61,12 +63,6 @@ function visible(row: Record<string, unknown>) {
         (row.published === undefined || row.published === true) &&
         (row.status === undefined || row.status === 'published' || row.status === 'active') &&
         (row.visibility === undefined || row.visibility === 'public')
-    );
-}
-
-function plainPublicText(text: string) {
-    return !/[\u0000-\u0008\u000b\u000c\u000e-\u001f<>]|https?:\/\/|[\w.+-]+@[\w.-]+|bearer\s|-----BEGIN /i.test(
-        text,
     );
 }
 
@@ -142,15 +138,17 @@ export function retrieve(
     release: string,
     sources: WorkSiSource[],
     query: WorkSiQuestion,
+    mode: RetrievalMode = 'lexical',
 ) {
     const previous = followup(key, release, query.cursor);
     const terms = words(query.question);
-    return sources
+    const lexical = sources
         .map((source) => ({
             source,
             score: relevance(source, terms) + (previous.includes(source.slug) ? 2 : 0),
         }))
-        .sort((a, b) => b.score - a.score)
+        .sort((a, b) => b.score - a.score);
+    return (mode === 'hybrid' ? hybridRank(lexical, query.question) : lexical)
         .slice(0, 6)
         .map((row) => row.source);
 }
@@ -185,6 +183,31 @@ function answerFields(output: string, limit: number) {
     )
         throw bad();
     return { answer, sources };
+}
+
+/** UTF-16 offsets into the approved description. A span identifies evidence,
+ * not a claim that the model quoted the source verbatim. */
+export function citationSpan(source: WorkSiSource, answer: string) {
+    const text = source.description;
+    const terms = words(answer);
+    let start = 0;
+    let end = text.length;
+    let best = 0;
+    let from = 0;
+    // Keep decimals inside a phrase, and separate a KB
+    // summary from the directory entry that precedes it.
+    for (const boundary of text.matchAll(/\s+·\s+|(?<=[.!?。！？])\s+|$/gu)) {
+        const part = text.slice(from, boundary.index);
+        let matches = 0;
+        for (const word of words(part)) if (terms.has(word)) matches++;
+        if (matches > best) {
+            start = from;
+            end = boundary.index;
+            best = matches;
+        }
+        from = boundary.index + boundary[0].length;
+    }
+    return { field: 'description' as const, start, end };
 }
 
 export function groundedAnswer(
@@ -225,6 +248,7 @@ export function groundedAnswer(
             source: row.slug,
             path: cards[i].path,
             digest: digest(row),
+            span: citationSpan(row, parsed.answer),
         })),
         cursor: body + '.' + signature(key, [release, body]),
         canvas:

@@ -96,8 +96,12 @@ export class WorkSiRuntime {
     async preview(binding: Binding, items: unknown[]) {
         const base = candidate(binding.scope, items);
         const knowledge = await this.store.knowledge(binding);
-        const sources = withSummaries(base.sources, knowledge);
-        return { sources, digest: digest([binding.scope, sources]), knowledge };
+        const sources = withSummaries(base.sources, knowledge, binding.knowledge);
+        // Bind metadata-only changes to the approval without disclosing internal KB fields.
+        const visible = new Set(sources.map((source) => source.slug));
+        const active = knowledge.filter((row) => visible.has(row.slug));
+        const proof = active.length ? [digest(active)] : [];
+        return { sources, digest: digest([binding.scope, sources, ...proof]), knowledge: active };
     }
 
     async availableEndpoint(work: Directory) {
@@ -253,6 +257,7 @@ export class WorkSiRuntime {
             head.release.id,
             head.release.sources,
             query,
+            binding.retrieval,
         );
         const evidence = rows.map(({ slug, title, description }) => ({
             id: slug,
@@ -282,7 +287,13 @@ export class WorkSiRuntime {
         const raw = await this.gateway.consult(profile, binding.globalTokenEnv, query.question);
         await this.checkRelease(binding, head, true);
         const response = verifiedConsultation(raw, release.id);
-        const approved = retrieve(this.registry.signingKey!, release.id, release.sources, query);
+        const approved = retrieve(
+            this.registry.signingKey!,
+            release.id,
+            release.sources,
+            query,
+            binding.retrieval,
+        );
         const citations = response.evidence.map((row) => {
             const item = approved.find((candidate) => candidate.slug === row?.id);
             if (
@@ -295,12 +306,18 @@ export class WorkSiRuntime {
                 source: item.slug,
                 path: '/item/' + item.slug,
                 digest: digest(item),
+                span: { field: 'description' as const, start: 0, end: item.description.length },
                 text: row.text,
             };
         });
         return {
             answer: citations.map((row) => row.text).join('\n'),
-            claims: citations.map(({ source, path, digest }) => ({ source, path, digest })),
+            claims: citations.map(({ source, path, digest, span }) => ({
+                source,
+                path,
+                digest,
+                span,
+            })),
             work_si_release: release.id,
         };
     }
@@ -317,9 +334,15 @@ export class WorkSiRuntime {
         if (!release || !profile) throw missing();
         if (options && options.release !== release.id) throw stale();
         const request = prepareDraft(input, items);
-        const examples = retrieve(this.registry.signingKey!, release.id, release.sources, {
-            question: request.excerpt,
-        });
+        const examples = retrieve(
+            this.registry.signingKey!,
+            release.id,
+            release.sources,
+            {
+                question: request.excerpt,
+            },
+            binding.retrieval,
+        );
         await this.current(binding);
         await this.store.reserve(binding, head.revision);
         const completion = draftRequest(request, examples);
@@ -374,7 +397,7 @@ export class WorkSiRuntime {
         const profile = binding.profiles.find((row) => row.id === release.profile);
         if (!profile) throw missing();
         const key = this.registry.signingKey!;
-        const evidence = retrieve(key, release.id, release.sources, query);
+        const evidence = retrieve(key, release.id, release.sources, query, binding.retrieval);
         await this.current(binding, visitor);
         await this.store.reserve(binding, head.revision);
         const result = await this.gateway.complete(

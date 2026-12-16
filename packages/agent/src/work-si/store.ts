@@ -65,6 +65,11 @@ export class ReleaseStore {
                 archivedAt: true,
                 description: true,
                 revision: true,
+                version: true,
+                reviewState: true,
+                kbDocumentClass: true,
+                decision: true,
+                consolidation: true,
             },
         });
         return publicSummaries(binding, rows);

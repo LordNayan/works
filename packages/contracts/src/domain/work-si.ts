@@ -53,7 +53,13 @@ export interface WorkSiQuestion {
 export interface WorkSiAnswer {
 	answer: string;
 	work_si_release: string;
-	claims: { source: string; path: string; digest: string }[];
+	claims: {
+		source: string;
+		path: string;
+		digest: string;
+		/** Half-open UTF-16 offsets into the description of this release's source. */
+		span?: { field: 'description'; start: number; end: number };
+	}[];
 	cursor?: string;
 	canvas?:
 		| { type: 'page'; path: string }

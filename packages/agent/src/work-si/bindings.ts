@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { isDirectoryChatEndpoint } from '@ever-works/contracts';
+import type { RetrievalMode } from './hybrid';
 import type { Work } from '../entities/work.entity';
 import { validKnowledge, type KnowledgeGrant } from './knowledge';
 
@@ -13,6 +14,7 @@ export interface Profile {
 }
 export interface Binding {
     discoverable?: boolean;
+    retrieval?: RetrievalMode;
     tenantId: string | null;
     knowledge?: KnowledgeGrant[];
     workId: string;
@@ -146,7 +148,8 @@ export class SiteRegistry {
             entry;
         if (!approvedProfiles(profiles) || !positive(limit, 1000000) || !positive(epoch))
             return undefined;
-        const { knowledge = [] } = entry;
+        const { knowledge = [], retrieval = 'lexical' } = entry;
+        if (retrieval !== 'lexical' && retrieval !== 'hybrid') return undefined;
         if (!validKnowledge(knowledge)) return undefined;
         const evidenceKey = grantName(evidenceTokenEnv, /^WORK_SI_EVIDENCE_[A-Z0-9_]+$/);
         const globalKey = grantName(globalTokenEnv, /^WORK_SI_GLOBAL_[A-Z0-9_]+$/);
@@ -165,10 +168,12 @@ export class SiteRegistry {
             globalKey,
             knowledge,
             ...(discoverable ? [`manifest-v1`] : []),
+            ...(retrieval === 'hybrid' ? ['hybrid-v1'] : []),
         ]);
         return {
             workId: work.id,
             discoverable,
+            retrieval,
             tenantId: work.tenantId ?? null,
             knowledge,
             origin,
