@@ -1,3 +1,4 @@
+import { readCompanyStream, type Run } from './company-si-stream';
 import {
     BadRequestException,
     ConflictException,
@@ -33,13 +34,6 @@ type Profile = { scope: string; profile: string };
 type Selection = { profiles: Profile[]; links: string[] };
 type Approval = { revision: number; policy: string; selected: Selection };
 type Policy = Approval & { available: Selection };
-type Run = {
-    run: string;
-    status: 'running' | 'failed' | 'completed' | 'stopped';
-    answer?: string;
-    evidence?: Array<{ source: string; record_id: string; observed_at: number }>;
-    unknowns?: string[];
-};
 const invalid = () => new BadRequestException('Invalid Company SI request.');
 const unavailable = () =>
     new ServiceUnavailableException('Company SI could not complete this request.');
@@ -354,8 +348,60 @@ export class CompanySiClient {
             randomUUID(),
         );
         if (!id(start?.run)) throw unavailable();
-        const reply = await this.poll(path + '/' + start.run, start.run, token, signal, recheck);
+        const url = path + '/' + start.run;
+        const reply =
+            this.env.EVER_COMPANY_SI_STREAMS_ENABLED === 'true'
+                ? await this.follow(url, start.run, token, signal, recheck)
+                : await this.poll(url, start.run, token, signal, recheck);
         return { ...reply, receipt: this.receipts().issue(start.run, reply) };
+    }
+
+    private async follow(
+        url: string,
+        runId: string,
+        token: string,
+        signal: AbortSignal,
+        recheck: () => Promise<void>,
+    ) {
+        let terminated = false;
+        try {
+            for (const resumed of [false, true]) {
+                await recheck();
+                if (resumed) {
+                    const grant = await this.authorize(signal);
+                    token = grant.token;
+                    await recheck();
+                }
+                // Derive the route from the pinned service and validated run id.
+                const response = await this.transport(url + '/stream', {
+                    method: 'GET',
+                    signal,
+                    redirect: 'error',
+                    credentials: 'omit',
+                    cache: 'no-store',
+                    headers: {
+                        Authorization: 'Bearer ' + token,
+                        Accept: 'text/event-stream',
+                        ...(resumed ? { 'Last-Event-ID': '1' } : {}),
+                    },
+                });
+                const run = await readCompanyStream(response, runId, resumed, recheck);
+                if (!run) continue;
+                terminated = true;
+                if (run.status !== 'completed') throw unavailable();
+                await recheck();
+                signal.throwIfAborted();
+                return groundedResult(run);
+            }
+            throw unavailable();
+        } catch {
+            throw unavailable();
+        } finally {
+            if (!terminated)
+                await this.call(url + '/stop', token, AbortSignal.timeout(3000), {}, 'POST').catch(
+                    () => undefined,
+                );
+        }
     }
 
     private async poll(

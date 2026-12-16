@@ -194,6 +194,24 @@ Inject separate, expiring credentials for the named link and for changing the ap
 
 In **Organization settings**, administrators can select an approved company profile or disconnect this app. A revision and policy check protects other apps' selections. Members can ask questions there using the approved records for that organization. The browser receives evidence and answer text only. If the organization changes, the panel discards the question and reply.
 
+### Follow Company SI events on the server
+
+Set `EVER_COMPANY_SI_STREAMS_ENABLED=true` on the API after the linked service
+supports authenticated run events. Existing installations use status polling by
+default. The browser continues to receive a single answer with its references
+and short-lived display receipt. Service credentials and model output in
+progress stay on the server.
+
+The API derives the stream address from the configured service and the run ID.
+A progress event triggers a fresh membership check. A complete progress-only
+response allows one reconnection to the same run with a fresh grant and
+`Last-Event-ID: 1`. The original 35-second deadline still applies. An invalid
+event, missing reference, expired grant or incomplete reply fails closed.
+The client attempts to stop unfinished runs, never submits another question
+automatically and never redirects one to another provider. A terminal answer
+requires another access check. Disabling the switch restores ordinary polling
+for new consultations.
+
 ### Consult from the Ever SI panel
 
 When `NEXT_PUBLIC_COMPANY_SI_ENABLED=true`, members in an organization workspace can open the participant switcher and select **Company SI** under their organization's name. An eligible link and active membership are required. The personal workspace, hidden panel and pending agent context offer no Company SI target. The member sees the exact question, approved answer and source references. The consultation receives no assistant transcript or attachments. Answers never enter the general assistant, generation pipeline or local chat history.

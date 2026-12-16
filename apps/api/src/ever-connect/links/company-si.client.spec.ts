@@ -306,11 +306,14 @@ loopback(
         }
         const local = { ...identity, everOrgId: 'org-a', link: 'link-a' };
         const statuses: number[] = [];
+        const streaming = process.env.COMPANY_SI_TEST_STREAMS === 'true';
+        let observedStream = false;
         const client = new CompanySiClient(
             local,
             {
                 ...env,
                 EVER_COMPANY_SI_INSTANCE_A: process.env.COMPANY_SI_TEST_INSTANCE,
+                EVER_COMPANY_SI_STREAMS_ENABLED: streaming ? 'true' : undefined,
                 EVER_COMPANY_SI_BINDINGS: JSON.stringify([
                     { ...route, ...local, platform, service },
                 ]),
@@ -318,6 +321,12 @@ loopback(
             async (url, options) => {
                 const response = await fetch(url, options);
                 statuses.push(response.status);
+                if (String(url).endsWith('/stream')) {
+                    observedStream =
+                        response.headers.get('x-accel-buffering') === 'no' &&
+                        response.headers.get('content-type')?.startsWith('text/event-stream') ===
+                            true;
+                }
                 return response;
             },
         );
@@ -326,6 +335,7 @@ loopback(
             .catch(() => {
                 throw new Error(`Consultation failed after HTTP statuses ${statuses.join(', ')}`);
             });
+        expect(observedStream).toBe(streaming);
         expect(result.answer).toContain('company A');
         expect(result.answer).not.toContain('company B');
         expect(result.evidence[0].recordId).toBe('item1');
