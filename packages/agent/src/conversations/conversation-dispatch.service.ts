@@ -1,3 +1,4 @@
+import { hasDisplayOnlyContext } from '@ever-works/contracts';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { AgentRepository } from '../database/repositories/agent.repository';
 import { AgentRunRepository } from '../database/repositories/agent-run.repository';
@@ -95,6 +96,7 @@ export class ConversationDispatchService {
     }
 
     async dispatch(request: ConversationDispatchRequest): Promise<ConversationReach[]> {
+        if (hasDisplayOnlyContext(request)) return [];
         const targets = this.resolveTargets(request.conversation, request.mentionedAgentIds);
         const reach: ConversationReach[] = [];
         for (const [index, agentId] of targets.entries()) {

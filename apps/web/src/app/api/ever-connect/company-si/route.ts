@@ -1,3 +1,4 @@
+import { DISPLAY_ONLY_CONTEXT } from '@ever-works/contracts';
 import type { askCompanySi } from '@/app/actions/dashboard/company-si';
 import { applyBffWorkspaceScope } from '@/lib/api/bff-scope';
 import { getAuthAccessCookie } from '@/lib/auth/cookies';
@@ -62,6 +63,7 @@ function publicReply(input: unknown) {
     )
         throw new Error('Invalid reply');
     return {
+        handling: DISPLAY_ONLY_CONTEXT,
         answer,
         evidence: evidence.map(({ source, recordId, observedAt }) => {
             if (

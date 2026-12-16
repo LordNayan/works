@@ -196,6 +196,7 @@ describe('Company SI client', () => {
         const recheck = jest.fn(valid);
         const answer = await client.consult(query, recheck);
         expect(answer).toEqual({
+            handling: 'urn:ever:conversation:display-only:v1',
             receipt: expect.objectContaining({
                 run: 'run-a',
                 proof: expect.stringMatching(/^[a-f0-9]{64}$/),

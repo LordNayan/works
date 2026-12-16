@@ -1,3 +1,4 @@
+import { requireOrdinaryChat } from './ordinary-chat.guard';
 import { Injectable, Logger } from '@nestjs/common';
 import { config } from '@ever-works/agent/config';
 import { DemoError } from '@ever-works/agent/demo';
@@ -112,6 +113,7 @@ export class OpenAiCompatService {
         facadeOptions: FacadeOptions,
         context: CompletionContextOptions = {},
     ): Promise<OpenAiChatCompletionResponse> {
+        requireOrdinaryChat(dto);
         const resolved = await this.resolveWorkContext(facadeOptions);
         const baseOptions = this.mapToInternalOptions(dto);
         const options =
@@ -133,6 +135,7 @@ export class OpenAiCompatService {
         facadeOptions: FacadeOptions,
         res: StreamingResponse,
     ): Promise<void> {
+        requireOrdinaryChat(dto);
         const resolved = await this.resolveWorkContext(facadeOptions);
         const baseOptions = this.mapToInternalOptions(dto);
         const options = await this.injectKbContext(baseOptions, resolved);

@@ -122,6 +122,25 @@ describe('ConversationStreamController', () => {
         res.close();
     });
 
+    it('does not forward a display-only result through a later stream poll', async () => {
+        messages.listMessages.mockResolvedValueOnce([]);
+        const res = fakeResponse();
+        await controller.stream(auth, CONVERSATION_ID, res as never, fakeRequest() as never);
+        const row = {
+            id: 'private',
+            content: 'withheld',
+            status: 'sent',
+            parts: [{ handling: 'urn:ever:conversation:display-only:v1' }],
+        };
+        messages.listMessagesAfter.mockResolvedValue([row]);
+        messages.listMessages.mockResolvedValue([row]);
+        messages.listUnsettledMessages.mockResolvedValue([row]);
+        jest.advanceTimersByTime(CONVERSATION_STREAM_POLL_MS);
+        await flush();
+        expect(res.chunks.join('')).not.toContain('withheld');
+        expect(res.chunks.join('')).not.toContain('event: message');
+    });
+
     it('emits new messages and status changes on later polls, and a heartbeat comment', async () => {
         messages.listMessages.mockResolvedValueOnce([{ id: 'm1', status: 'sent' }]);
         const res = fakeResponse();

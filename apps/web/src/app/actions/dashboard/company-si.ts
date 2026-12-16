@@ -1,5 +1,6 @@
 'use server';
 
+import { DISPLAY_ONLY_CONTEXT } from '@ever-works/contracts';
 import { serverFetch, serverMutation } from '@/lib/api/server-api';
 import { getAuthFromCookie } from '@/lib/auth';
 
@@ -36,12 +37,13 @@ export async function setCompanyModel(orgId: string, data: Omit<Assignment, 'pro
 }
 
 export async function askCompanySi(orgId: string, question: string) {
-    return serverMutation<Reply>({
+    const reply = await serverMutation<Reply>({
         endpoint: (await route(orgId)) + '/ask',
         method: 'POST',
         data: { question },
         wrapInData: false,
     });
+    return { ...reply, handling: DISPLAY_ONLY_CONTEXT };
 }
 
 export async function companyConsultationAvailable(orgId: string) {

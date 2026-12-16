@@ -1,3 +1,4 @@
+import { hasDisplayOnlyContext } from '@ever-works/contracts';
 import { Injectable, Logger } from '@nestjs/common';
 import { AiFacadeService, type FacadeOptions } from '@ever-works/agent/facades';
 import { ConversationRepository } from '@ever-works/agent/database';
@@ -19,7 +20,7 @@ export class ConversationTitleService {
      */
     async maybeGenerateTitle(conversationId: string, userId: string): Promise<void> {
         const conversation = await this.conversationRepo.findById(conversationId, userId);
-        if (!conversation) return;
+        if (!conversation || hasDisplayOnlyContext(conversation)) return;
 
         const messageCount = conversation.messages?.length ?? 0;
         if (messageCount < 4 || conversation.metadata?.aiTitle) return;

@@ -60,7 +60,10 @@ it('forwards only the tab scope, server credential and explicit question', async
     const response = await POST(req);
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.json()).toEqual(reply);
+    expect(await response.json()).toEqual({
+        ...reply,
+        handling: 'urn:ever:conversation:display-only:v1',
+    });
     const [url, options] = transport.mock.calls[0];
     expect(url).toBe('https://api.example.test/api/ever-connect/organizations/company/si/ask');
     expect(options).toMatchObject({

@@ -1,3 +1,4 @@
+import { hasDisplayOnlyContext } from '@ever-works/contracts';
 import { Controller, Get, ParseUUIDPipe, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ConversationMessageService, ConversationService } from '@ever-works/agent/conversations';
@@ -115,6 +116,7 @@ export class ConversationStreamController {
 
         type StreamRow = Awaited<ReturnType<ConversationMessageService['listMessages']>>[number];
         const emit = (row: StreamRow) => {
+            if (hasDisplayOnlyContext(row)) return;
             const status = row.status ?? 'sent';
             if (STREAM_UNSETTLED_STATUSES.includes(status as ConversationMessageStatus)) {
                 // Re-inserted, so the set reads most-recently-seen last, and

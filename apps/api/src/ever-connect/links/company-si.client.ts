@@ -1,3 +1,4 @@
+import { DISPLAY_ONLY_CONTEXT } from '@ever-works/contracts';
 import { readCompanyStream, type Run } from './company-si-stream';
 import {
     BadRequestException,
@@ -365,7 +366,11 @@ export class CompanySiClient {
             this.env.EVER_COMPANY_SI_STREAMS_ENABLED === 'true'
                 ? await this.follow(url, start.run, token, signal, recheck)
                 : await this.poll(url, start.run, token, signal, recheck);
-        return { ...reply, receipt: this.receipts().issue(start.run, reply) };
+        return {
+            handling: DISPLAY_ONLY_CONTEXT,
+            ...reply,
+            receipt: this.receipts().issue(start.run, reply),
+        };
     }
 
     private async follow(

@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { DISPLAY_ONLY_CONTEXT, hasDisplayOnlyContext } from '@ever-works/contracts';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, type FindOptionsWhere } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -193,6 +194,7 @@ export class ConversationRepository {
     }
 
     async appendMessage(input: AppendMessageInput): Promise<ConversationMessage> {
+        if (hasDisplayOnlyContext(input)) throw new BadRequestException();
         const message = this.messageRepo.create(withLegacyAuthor(input));
         const saved = await this.messageRepo.save(message);
 
@@ -209,6 +211,7 @@ export class ConversationRepository {
     }
 
     async appendMessages(messages: AppendMessageInput[]): Promise<ConversationMessage[]> {
+        if (hasDisplayOnlyContext(messages)) throw new BadRequestException();
         if (messages.length === 0) return [];
 
         // Save messages sequentially with explicit timestamps to guarantee ordering.
@@ -302,6 +305,7 @@ export class ConversationRepository {
         metadata?: Record<string, unknown>,
         options: { onlyWhenNotUserTitled?: boolean } = {},
     ): Promise<boolean> {
+        if (hasDisplayOnlyContext([title, metadata])) throw new BadRequestException();
         const query = this.conversationRepo
             .createQueryBuilder()
             .update(Conversation)
@@ -477,6 +481,27 @@ export class ConversationRepository {
             .addSelect(`SUBSTR(m.content, 1, ${CONVERSATION_PREVIEW_CHARS})`, 'preview')
             .where('m.conversationId IN (:...conversationIds)', { conversationIds })
             .andWhere('m.authorType = :authorType', { authorType: 'user' })
+            // Test the whole row before truncating a preview, including its serialized tool parts.
+            .andWhere(
+                "(m.content NOT LIKE :displayOnly AND COALESCE(m.parts, '') NOT LIKE :displayOnly)",
+                {
+                    displayOnly: '%' + DISPLAY_ONLY_CONTEXT + '%',
+                },
+            )
+            .andWhere(
+                ['m.content', "COALESCE(m.parts, '')"]
+                    .map(
+                        (field) =>
+                            `NOT (${field} LIKE :receiptProof AND ${field} LIKE :receiptDigest AND ${field} LIKE :receiptExpiry AND ${field} LIKE :receiptRun)`,
+                    )
+                    .join(' AND '),
+                {
+                    receiptProof: '%"proof"%',
+                    receiptDigest: '%"digest"%',
+                    receiptExpiry: '%"expiresAt"%',
+                    receiptRun: '%"run"%',
+                },
+            )
             // Compared inside the database, column to column — the same
             // precision note as `findMessagesPaged`.
             .andWhere(
@@ -661,6 +686,7 @@ export class ConversationRepository {
 
     /** Store one message and move the Conversation's activity forward. */
     async insertMessage(input: InsertConversationMessageInput): Promise<ConversationMessage> {
+        if (hasDisplayOnlyContext(input)) throw new BadRequestException();
         // Explicit millisecond `createdAt`, as `appendMessages` does: a column
         // default can round to the second on some drivers, which would order
         // a reply before the message it answers and blur the unread boundary.

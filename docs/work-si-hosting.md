@@ -300,6 +300,25 @@ route, key or pin can delay withdrawal until the original lease expires. Review 
 ledger on a pending warning. Explicitly withdraw before moving a Work, unlinking or rotating
 credentials. The monitor cannot use a new destination or recover copies that were already read.
 
+### Company replies stay in their own panel
+
+Both the server action and the cancellation route mark each Company SI reply for display only.
+The shared chat contract also recognizes earlier signed display receipts. Keep the label and
+receipt together if adding a new renderer. Neither grants access. The panel still checks the
+current member, link, evidence and expiry. It clears the question and reply on expiry, or when
+the page is hidden. It does not create an ordinary conversation.
+
+Ordinary chat rejects marked requests before reading attachments into memory or calling a
+model, including on the compatibility endpoint with a provider override. A marked result also
+blocks saving the derived turn, generating a title, showing a stored preview or stream event,
+retrying a message and offering it to an agent. The restriction persists when the panel is off.
+Start a new ordinary question in your own words for an agent task.
+
+This check identifies the transport label and signed receipt structure. It cannot recognize
+arbitrary text copied without either one. It does not remove older records or introduce a
+Company SI history archive. An operator investigating a rejected copy should inspect the
+integration path without logging the rejected body.
+
 ## Verification
 
 Run the agent package tests under `src/work-si`, the API's `work-si.controller.spec.ts` and `company-si.client.spec.ts` and the matching web unit tests. The HTTP test uses a loopback model double by default. To exercise a separately running test gateway set `WORK_SI_TEST_ORIGIN` to a loopback origin and inject a synthetic `WORK_SI_TEST_GRANT` for `work:demo`, profile `pilot`. Use isolated data and a model double that cites `clock`. This verifies routing and authorization. A real model still needs independent quality, cost, data-rights and infrastructure acceptance tests.
