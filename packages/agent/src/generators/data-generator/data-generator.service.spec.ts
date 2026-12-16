@@ -1,3 +1,6 @@
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Test, TestingModule } from '@nestjs/testing';
 import { GitFacadeService } from '../../facades/git.facade';
 import { Work } from '../../entities/work.entity';
@@ -54,6 +57,34 @@ describe('DataGeneratorService runtime YAML certification', () => {
 
     afterEach(() => {
         jest.restoreAllMocks();
+    });
+
+    it('writes chat at the root and preserves unrelated website and template settings', async () => {
+        const current = {
+            company_name: 'Existing',
+            custom_menu: { footer: [] },
+            settings: { header: { submit_enabled: true } },
+            aiChat: { showCategories: false, endpoint: '/old', enabled: true },
+        };
+        const dir = await mkdtemp(join(tmpdir(), 'work-website-chat-'));
+        gitFacade.cloneOrPull.mockResolvedValue(dir);
+        Object.assign(gitFacade, { addAll: jest.fn(), commit: jest.fn(), push: jest.fn() });
+        jest.spyOn(service, 'refreshDataCache').mockResolvedValue(null);
+        await (await DataRepository.create(dir)).writeConfig(current);
+
+        const chat = { enabled: false, connection: 'template', position: 'page' } as const;
+        await service.updateWebsiteSettings(work, user, {}, undefined, undefined, undefined, chat);
+        await service.updateWebsiteSettings(work, user, { tags_enabled: true });
+
+        // A fresh instance reads the actual YAML after an unrelated second save.
+        const loaded = await (await DataRepository.create(dir)).getConfig();
+        expect(loaded).toMatchObject({
+            ...current,
+            aiChat: { showCategories: false, ...chat },
+            settings: { ...current.settings, tags_enabled: true },
+        });
+        expect(loaded.aiChat).not.toHaveProperty('endpoint');
+        expect(loaded.settings).not.toHaveProperty('aiChat');
     });
 
     it('stops update generation before the pipeline when the existing corpus is runtime-incompatible', async () => {

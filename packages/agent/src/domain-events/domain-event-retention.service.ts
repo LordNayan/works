@@ -7,6 +7,7 @@ import {
     DomainEventRelayState,
 } from '../entities/domain-event-relay-state.entity';
 import { seqToBigInt } from './domain-event-envelope';
+import { retainKnowledgeFloors } from './knowledge-retention';
 
 /** Rows deleted per statement (portable: select ids, then delete by id). */
 const PURGE_BATCH = 1000;
@@ -46,7 +47,17 @@ export class DomainEventRetentionService {
                 where: { dispatchedAt: LessThan(cutoff), seq: Not(IsNull()) },
                 order: { seq: 'ASC' },
                 take: PURGE_BATCH,
-                select: { outboxSeq: true, seq: true },
+                select: {
+                    outboxSeq: true,
+                    seq: true,
+                    tenantId: true,
+                    organizationId: true,
+                    aggregateType: true,
+                    aggregateId: true,
+                    aggregateVersion: true,
+                    type: true,
+                    visibility: true,
+                },
             });
             if (batch.length === 0) break;
             for (const row of batch) {
@@ -55,6 +66,7 @@ export class DomainEventRetentionService {
             }
             // Raise the floor BEFORE deleting, so a reader never sees a hole the
             // floor does not yet cover.
+            await retainKnowledgeFloors(this.dataSource, batch);
             await this.raiseFloor(maxSeq);
             const result = await events.delete({
                 outboxSeq: In(batch.map((row) => row.outboxSeq)),

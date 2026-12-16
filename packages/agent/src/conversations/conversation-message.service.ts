@@ -1,3 +1,4 @@
+import { hasDisplayOnlyContext } from '@ever-works/contracts';
 import {
     BadRequestException,
     ConflictException,
@@ -156,6 +157,7 @@ export class ConversationMessageService {
             scope,
         );
 
+        if (hasDisplayOnlyContext([conversation, input])) throw new BadRequestException();
         const clientMessageId = input.clientMessageId?.trim() || null;
         if (clientMessageId) {
             const existing = await this.conversations.findByClientMessageId(
@@ -163,6 +165,7 @@ export class ConversationMessageService {
                 clientMessageId,
             );
             if (existing) {
+                if (hasDisplayOnlyContext(existing)) throw new NotFoundException();
                 return this.withAttachments(
                     { message: existing, reach: [], duplicate: true },
                     scope,
@@ -247,6 +250,7 @@ export class ConversationMessageService {
             scope,
         );
         const message = await this.ownFailedMessage(conversation, messageId, userId);
+        if (hasDisplayOnlyContext([conversation, message])) throw new NotFoundException();
         const claimed = await this.conversations.claimFailedMessage(conversation.id, message.id);
         if (!claimed) {
             const current = await this.conversations.findMessageById(conversation.id, message.id);
@@ -296,6 +300,7 @@ export class ConversationMessageService {
             options.limit,
             options.before,
         );
+        if (hasDisplayOnlyContext(messages)) throw new NotFoundException();
         return this.describeAttachments(messages, scope);
     }
 
@@ -320,6 +325,7 @@ export class ConversationMessageService {
             options.after ?? null,
             options.limit,
         );
+        if (hasDisplayOnlyContext(messages)) throw new NotFoundException();
         return this.describeAttachments(messages, scope);
     }
 
@@ -348,12 +354,14 @@ export class ConversationMessageService {
             userId,
             scope,
         );
-        return this.conversations.findUnsettledMessages(
+        const messages = await this.conversations.findUnsettledMessages(
             conversation.id,
             options.statuses,
             options.watchedIds ?? [],
             options.limit,
         );
+        if (hasDisplayOnlyContext(messages)) throw new NotFoundException();
+        return messages;
     }
 
     /**
@@ -389,7 +397,7 @@ export class ConversationMessageService {
      */
     async recordAgentReply(input: RecordAgentReplyInput): Promise<ConversationMessage> {
         const answered = await this.conversations.findMessageByIdUnscoped(input.replyToMessageId);
-        if (!answered) throw new NotFoundException();
+        if (!answered || hasDisplayOnlyContext([answered, input])) throw new NotFoundException();
         const conversation = await this.conversations.findByIdForUser(
             answered.conversationId,
             input.userId,
@@ -469,6 +477,7 @@ export class ConversationMessageService {
             this.conversations.findMessageById(conversation.id, triggeringMessageId),
             this.conversations.findMessagesPaged(conversation.id, REPLY_CONTEXT_MESSAGES),
         ]);
+        if (hasDisplayOnlyContext([conversation, triggering, recent])) return null;
         return {
             conversation: {
                 id: conversation.id,
@@ -487,6 +496,7 @@ export class ConversationMessageService {
 
     /** The resolve-then-strip body an Agent receives for a stored message. */
     async agentVisibleBody(userId: string, body: string, scope?: OwnershipScope): Promise<string> {
+        if (hasDisplayOnlyContext(body)) throw new NotFoundException();
         if (!body.includes('@')) return body;
         const candidates = await this.mentions.loadCandidates(userId, scope);
         return this.mentions.parse(body, candidates).agentVisibleBody;

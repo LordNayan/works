@@ -1,3 +1,4 @@
+import { hasDisplayOnlyContext } from '@ever-works/contracts';
 import { consumeStream, type UIMessage } from 'ai';
 import { after } from 'next/server';
 import { z } from 'zod';
@@ -116,7 +117,13 @@ export async function POST(request: Request) {
 
     let parsed;
     try {
-        parsed = chatBodySchema.safeParse(await request.json(), ZOD3_ERROR_MESSAGES);
+        const payload: unknown = await request.json();
+        if (hasDisplayOnlyContext(payload))
+            return new Response('This reply can only be viewed in its original panel.', {
+                status: 403,
+                headers: { 'Cache-Control': 'no-store' },
+            });
+        parsed = chatBodySchema.safeParse(payload, ZOD3_ERROR_MESSAGES);
     } catch {
         return new Response('invalid JSON body', { status: 400 });
     }

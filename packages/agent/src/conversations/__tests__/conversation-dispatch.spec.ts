@@ -54,6 +54,24 @@ describe('ConversationDispatchService — the reply contract', () => {
         );
     });
 
+    it('does not steer, admit or queue any agent when a protected result reaches dispatch', async () => {
+        const message = {
+            ...MESSAGE,
+            parts: [{ handling: 'urn:ever:conversation:display-only:v1' }],
+        };
+        await expect(
+            service.dispatch(request({ message, mentionedAgentIds: ['a2'] })),
+        ).resolves.toEqual([]);
+        for (const fn of [
+            agents.findByIdAndUser,
+            runs.createQueued,
+            gate.admit,
+            steering.steer,
+            dispatcher.enqueue,
+        ])
+            expect(fn).not.toHaveBeenCalled();
+    });
+
     it('a direct Conversation dispatches its addressed Agent through the reply port', async () => {
         const reach = await service.dispatch(request());
 

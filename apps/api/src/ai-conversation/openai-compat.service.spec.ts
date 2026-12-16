@@ -97,6 +97,33 @@ describe('OpenAiCompatService', () => {
         );
     });
 
+    it('refuses a display-only request before work resolution, knowledge retrieval and both model calls', async () => {
+        const options = { userId: 'user', providerOverride: 'fleet' } as never;
+        const request = {
+            messages: [
+                {
+                    role: 'user',
+                    content: JSON.stringify({ handling: 'urn:ever:conversation:display-only:v1' }),
+                },
+            ],
+        } as never;
+        const res = makeRes();
+        await expect(service.handleCompletion(request, options)).rejects.toMatchObject({
+            status: 403,
+        });
+        await expect(
+            service.handleStreamingCompletion(request, options, res as never),
+        ).rejects.toMatchObject({ status: 403 });
+        for (const fn of [
+            workRepository.findByUser,
+            kbMentionResolver.resolveMentions,
+            aiFacade.createChatCompletion,
+            aiFacade.createStreamingChatCompletion,
+            res.write,
+        ])
+            expect(fn).not.toHaveBeenCalled();
+    });
+
     describe('handleCompletion (non-streaming)', () => {
         it('maps DTO and returns OpenAI-shaped response', async () => {
             aiFacade.createChatCompletion.mockResolvedValue({

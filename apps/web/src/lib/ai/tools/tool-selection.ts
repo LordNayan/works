@@ -296,6 +296,8 @@ export const STATIC_TOOL_DOMAINS: Record<string, string> = {
     getWorkDetails: 'works',
     getStats: 'works',
     getWorkItemsSummary: 'works',
+    askWorkSi: 'works',
+    draftWorkSiItem: 'works',
     getWorkConfig: 'works',
     getGenerationHistory: 'works',
     getScheduleStatus: 'works',

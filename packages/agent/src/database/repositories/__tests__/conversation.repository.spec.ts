@@ -35,6 +35,25 @@ describe('ConversationRepository', () => {
         );
     });
 
+    it('never stores display-only parts or a derived title through any append path', async () => {
+        const handling = 'urn:ever:conversation:display-only:v1';
+        const message = {
+            conversationId: 'c1',
+            role: 'assistant' as const,
+            content: 'protected',
+            parts: [{ handling }],
+        };
+        await expect(service.appendMessage(message)).rejects.toThrow();
+        await expect(
+            service.appendMessages([{ ...message, parts: [] }, message]),
+        ).rejects.toThrow();
+        await expect(service.insertMessage(message as never)).rejects.toThrow();
+        await expect(service.updateTitle('c1', 'u1', 'derived', { handling })).rejects.toThrow();
+        expect(msgRepo.create).not.toHaveBeenCalled();
+        expect(msgRepo.save).not.toHaveBeenCalled();
+        expect(convRepo.update).not.toHaveBeenCalled();
+    });
+
     describe('create', () => {
         it('creates and saves a conversation with the provided input', async () => {
             const created = {} as Conversation;

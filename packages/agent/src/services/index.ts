@@ -1,6 +1,8 @@
 export * from './work-detail.service';
 export * from './work-ownership.service';
 export * from './work-query.service';
+export * from '../work-si/work-si.service';
+export { SiteRegistry as WorkSiSiteRegistry } from '../work-si/bindings';
 export * from './work-lifecycle.service';
 export * from './work-source-repository-refresh.service';
 export * from './work.module';

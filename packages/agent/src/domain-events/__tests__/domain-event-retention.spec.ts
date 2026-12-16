@@ -1,6 +1,8 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { DataSource } from 'typeorm';
 import { DomainEvent } from '../../entities/domain-event.entity';
+import { DomainEventKnowledgeFloor } from '../../entities/domain-event-knowledge-floor.entity';
+import { knowledgeKey, retainKnowledgeFloors } from '../knowledge-retention';
 import { DomainEventRelayState } from '../../entities/domain-event-relay-state.entity';
 import {
     DomainEventCursorExpiredError,
@@ -77,6 +79,59 @@ describe('DomainEventRetentionService', () => {
         ).resolves.toMatchObject({
             events: [],
         });
+    });
+
+    it('keeps the original event and cursor when a floor cannot be raised', async () => {
+        const [row] = await recordMany(dataSource, 1);
+        const events = dataSource.getRepository(DomainEvent);
+        await events.update(row.outboxSeq, {
+            aggregateType: 'kb_document',
+            aggregateVersion: 5,
+            type: 'kb.document.archived',
+            seq: 1,
+            dispatchedAt: new Date(NOW.getTime() - 40 * DAY),
+        });
+        const floors = dataSource.getRepository(DomainEventKnowledgeFloor);
+        const key = knowledgeKey(row.tenantId, row.organizationId, row.aggregateId);
+        await floors.insert({ scopeHash: key, minimumVersion: '2' });
+        const write = jest
+            .spyOn(floors, 'update')
+            .mockResolvedValueOnce({ affected: 0, generatedMaps: [], raw: [] });
+        try {
+            await expect(retention.purge(NOW, 30)).rejects.toThrow(
+                'Unconfirmed knowledge retention floor',
+            );
+        } finally {
+            write.mockRestore();
+        }
+        expect(await events.count()).toBe(1);
+        const relay = await dataSource
+            .getRepository(DomainEventRelayState)
+            .findOneByOrFail({ id: 'relay' });
+        expect(String(relay.retentionFloorSeq)).toBe('0');
+        expect(await retention.purge(NOW, 30)).toEqual({ deleted: 1, floor: '1' });
+        expect(Number((await floors.findOneByOrFail({ scopeHash: key })).minimumVersion)).toBe(6);
+    });
+
+    it('compacts multiple batches and preserves the strongest version in any order', async () => {
+        const batch = Array.from({ length: 431 }, (_, i) => ({
+            aggregateType: 'kb_document',
+            aggregateId: 'k-' + i,
+            tenantId: null,
+            organizationId: ORG_A,
+            type: 'kb.document.updated',
+            aggregateVersion: 2,
+        }));
+        await retainKnowledgeFloors(dataSource, [
+            ...batch,
+            { ...batch[400], visibility: 'private' },
+        ]);
+        await retainKnowledgeFloors(dataSource, [...batch].reverse());
+        const floors = dataSource.getRepository(DomainEventKnowledgeFloor);
+        expect(await floors.count()).toBe(batch.length);
+        const scopeHash = knowledgeKey(null, ORG_A, 'k-400');
+        expect(Number((await floors.findOneByOrFail({ scopeHash })).minimumVersion)).toBe(3);
+        expect(knowledgeKey('', ORG_A, 'k-400')).not.toBe(scopeHash);
     });
 
     it('never lowers the floor', async () => {

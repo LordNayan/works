@@ -44,6 +44,21 @@ export class PipelineOrchestratorService {
         private readonly registry: PluginRegistryService,
     ) {}
 
+    /** Exact match only. A disabled or old pipeline must not spill over to a configured provider. */
+    async generateReviewedItem(
+        workId: string,
+        userId: string,
+        pipeline: string,
+        extract: (repair: boolean) => Promise<boolean>,
+    ) {
+        if (demoPipelineId() || !['standard-pipeline', 'agent-pipeline'].includes(pipeline))
+            throw new Error('Review pipeline unavailable.');
+        const plugin = await this.resolveNamedPipeline(pipeline, workId, userId);
+        if (!plugin || plugin.id !== pipeline || !plugin.generateReviewedItem)
+            throw new Error('Review pipeline unavailable.');
+        return plugin.generateReviewedItem(extract);
+    }
+
     async execute(
         work: WorkReference,
         request: GenerationRequest,

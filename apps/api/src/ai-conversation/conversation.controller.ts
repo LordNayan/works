@@ -1,6 +1,8 @@
+import { OrdinaryChatGuard, requireOrdinaryChat } from './ordinary-chat.guard';
 import {
     BadRequestException,
     Controller,
+    UseGuards,
     Get,
     Post,
     Put,
@@ -247,6 +249,7 @@ class AppendMessagesDto {
 
 @ApiTags('Conversations')
 @ApiBearerAuth('JWT-auth')
+@UseGuards(OrdinaryChatGuard)
 @Controller('api/conversations')
 export class ConversationController {
     constructor(
@@ -388,6 +391,7 @@ export class ConversationController {
     async get(@CurrentUser() auth: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
         const conversation = await this.repo.findById(id, auth.userId);
         if (!conversation) throw new NotFoundException();
+        requireOrdinaryChat(conversation);
         return conversation;
     }
 
@@ -401,6 +405,7 @@ export class ConversationController {
     ) {
         const conversation = await this.repo.findById(id, auth.userId);
         if (!conversation) throw new NotFoundException();
+        requireOrdinaryChat(conversation);
         // Both fields are optional, so each write is guarded independently —
         // a model-only PATCH must not blank the title, and a title-only PATCH
         // (the long-standing shape every existing caller sends) must not clear
@@ -423,7 +428,9 @@ export class ConversationController {
     ) {
         const conversation = await this.repo.findById(id, auth.userId);
         if (!conversation) throw new NotFoundException();
+        requireOrdinaryChat(conversation);
 
+        requireOrdinaryChat(body);
         await this.repo.appendMessages(
             body.messages.map((m) => ({
                 conversationId: id,
@@ -500,6 +507,7 @@ export class ConversationController {
             { limit: pageSize, before },
             this.scope(),
         );
+        requireOrdinaryChat(messages);
         return { messages };
     }
 
@@ -519,6 +527,7 @@ export class ConversationController {
         @Param('id', ParseUUIDPipe) id: string,
         @Body() body: SendConversationMessageDto,
     ) {
+        requireOrdinaryChat(body);
         return this.requireMessages().send(
             auth.userId,
             id,

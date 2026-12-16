@@ -46,6 +46,23 @@ describe('ConversationController', () => {
         );
     });
 
+    it('refuses protected appends, titles and persisted results before replay', async () => {
+        const message = {
+            role: 'user',
+            content: 'private',
+            parts: [{ handling: 'urn:ever:conversation:display-only:v1' }],
+        };
+        repo.findById.mockResolvedValueOnce({ messages: [] } as never);
+        await expect(
+            controller.appendMessages(auth, 'id', { messages: [message] } as never),
+        ).rejects.toMatchObject({ status: 403 });
+        expect(repo.appendMessages).not.toHaveBeenCalled();
+        expect(repo.updateTitle).not.toHaveBeenCalled();
+        expect(titleService.maybeGenerateTitle).not.toHaveBeenCalled();
+        repo.findById.mockResolvedValueOnce({ messages: [message] } as never);
+        await expect(controller.get(auth, 'id')).rejects.toMatchObject({ status: 403 });
+    });
+
     describe('list', () => {
         it('parses limit/offset and forwards to findByUser', async () => {
             repo.findByUser.mockResolvedValue([] as any);

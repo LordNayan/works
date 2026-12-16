@@ -93,6 +93,7 @@ export const AGENT_ENTITY_NAMES: ReadonlyArray<string> = [
     // Domain events (EW-P1-1) — the outbox and the relay's state row.
     'DomainEvent',
     'DomainEventRelayState',
+    'DomainEventKnowledgeFloor',
     'EmailConversation',
     'EmailMessage',
     // Environments (Settings → Environments) — named, reusable runtime

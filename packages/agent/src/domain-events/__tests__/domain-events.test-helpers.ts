@@ -45,6 +45,7 @@ export async function resetDomainEventsTables(dataSource: DataSource): Promise<v
         'domain_events',
         'plugin_event_cursors',
         'domain_event_relay_state',
+        'domain_event_knowledge_floors',
         'teams',
         'tenants',
     ]) {

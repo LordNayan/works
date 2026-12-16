@@ -37,6 +37,11 @@ vi.mock('./CommunityPrSettings', () => ({
 vi.mock('./ProviderRepositorySettings', () => ({
     ProviderRepositorySettings: () => <div data-testid="card-provider-repository" />,
 }));
+vi.mock('./DirectoryChatSettings', () => ({
+    DirectoryChatSettings: ({ workId }: { workId: string }) => (
+        <div data-testid="directory-chat">{workId}</div>
+    ),
+}));
 vi.mock('./WebsiteConfigSettings', () => ({
     WebsiteConfigSettings: () => <div data-testid="card-website-config" />,
 }));
@@ -74,6 +79,19 @@ function makeWork(kind: string): Work {
 }
 
 describe('SettingsForm — cards per Work kind', () => {
+    it.each(['default', 'directory', 'awesome-repo'])('offers chat for %s Works', (kind) => {
+        render(<SettingsForm work={makeWork(kind)} user={USER} initialRepositories={[]} />);
+        expect(screen.getByTestId('directory-chat')).toHaveTextContent('w1');
+    });
+
+    it.each(['project', 'app', 'repo', 'website', 'landing-page', 'blog'])(
+        'omits chat for %s Works',
+        (kind) => {
+            render(<SettingsForm work={makeWork(kind)} user={USER} initialRepositories={[]} />);
+            expect(screen.queryByTestId('directory-chat')).not.toBeInTheDocument();
+        },
+    );
+
     it('mounts the repository-visibility and community-PR cards for a default Work', () => {
         render(<SettingsForm work={makeWork('default')} user={USER} initialRepositories={[]} />);
 
