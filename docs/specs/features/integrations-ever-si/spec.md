@@ -120,7 +120,17 @@ approving service. The operation must have its own approval before any submissio
 
 Only `requestId`, `title` and `description` are accepted in the body. Call the route
 with `?dryRun=true` to see the pending state without writing an Idea. For the actual
-submission omit the query string and supply the request ID as `Idempotency-Key`.
+submission omit the query string, supply the request ID as `Idempotency-Key` and
+return the preview response header `X-Ever-SI-Preview` under the same name.
+Only the trusted transport handles this header. Keep it out of prompts and logs.
+The proof expires after 60 seconds. A retry or a replay with an expired proof needs
+a fresh preview of the same request ID. This does not create another Idea.
+
+Set `EVER_WORKS_SI_PREVIEW_KEY` to an independent random 32-byte secret encoded
+as unpadded base64url. Use the same key on every Works API replica. Rotation
+invalidates outstanding proofs. Without a valid key, preview and submission fail
+closed. Catalog reads and disconnect do not require this secret.
+
 The Idea service records a pending external Idea for local review. The request
 reference commits inside that transaction. The first approval is restricted to the
 connecting administrator's active membership. The key cannot act as another user.

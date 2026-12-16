@@ -28,6 +28,7 @@ import {
     type IdempotentResponse,
 } from '../../integrations-api/v1/integration-idempotency';
 import { principalOf, validationFailed } from '../../integrations-api/v1/integration-request';
+import { PREVIEW_HEADER, previewProof, requirePreview } from './preview';
 import { FeedKeys, isUniqueConflict } from './keys';
 import { digest, refused, type CheckedFeed } from './access';
 
@@ -126,10 +127,14 @@ export class SiFeedController {
         const principal = principalOf(user);
         const request = fields(body);
         const state = await this.keys.check(principal);
-        approved(state, request);
+        const requestHash = approved(state, request);
         if (Object.keys(query).length) {
             if (Object.keys(query).length !== 1 || query.dryRun !== 'true')
                 throw validationFailed('dryRun', 'Expected true or no query.');
+            res.setHeader(
+                PREVIEW_HEADER,
+                previewProof(principal.keyId, state.binding, requestHash),
+            );
             return {
                 title: request.title,
                 description: request.description,
@@ -142,19 +147,22 @@ export class SiFeedController {
         // The approved disclosure is the one permitted operation, even across key rotation.
         if (req.headers?.['idempotency-key'] !== request.requestId)
             throw validationFailed('Idempotency-Key', 'Use the approved request ID.');
+        const proof = req.headers?.[PREVIEW_HEADER];
+        requirePreview(proof, principal.keyId, state.binding, requestHash);
         const reply = await this.keys.write(() =>
             runIdempotent(this.idempotency, principal, req, res, () =>
-                this.submit(principal, request),
+                this.submit(principal, request, proof),
             ),
         );
         approved(await this.keys.check(principal), request);
         return reply;
     }
 
-    private async submit(principal: IntegrationPrincipal, request: RequestFields) {
+    private async submit(principal: IntegrationPrincipal, request: RequestFields, proof: unknown) {
         const feed = await this.keys.check(principal);
         const { organizationId, tenantId, memberId } = feed.grant;
         const hash = approved(feed, request);
+        requirePreview(proof, principal.keyId, feed.binding, hash);
         const id = digest(JSON.stringify([tenantId, organizationId, request.requestId]));
         const previous = await this.db
             .createQueryBuilder()
@@ -204,6 +212,7 @@ export class SiFeedController {
                             })
                             .execute();
                         if (!fresh.valid()) throw refused();
+                        requirePreview(proof, principal.keyId, fresh.binding, hash);
                     },
                 },
             );

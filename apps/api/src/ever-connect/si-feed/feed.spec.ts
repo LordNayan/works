@@ -17,7 +17,8 @@ import { ApiKeyService } from '../../auth/services/api-key.service';
 import { WorkSiController } from '../../works/work-si.controller';
 import { IntegrationIdeasController } from '../../integrations-api/v1/ideas.controller';
 import { IntegrationIdempotencyKey } from '@ever-works/agent/entities';
-import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import { previewProof, requirePreview, PREVIEW_HEADER } from './preview';
+import { generateKeyPairSync, randomUUID, sign, randomBytes } from 'node:crypto';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { open } from 'node:fs/promises';
@@ -106,7 +107,13 @@ const user = (keyId: string) =>
         userId: owner,
     }) as AuthenticatedUser;
 const on = process.env.EVER_WORKS_SI_FEED_ENABLED;
+const previousPreviewKey = process.env.EVER_WORKS_SI_PREVIEW_KEY;
+beforeEach(() => {
+    process.env.EVER_WORKS_SI_PREVIEW_KEY = randomBytes(32).toString('base64url');
+});
 afterEach(() => {
+    if (previousPreviewKey === undefined) delete process.env.EVER_WORKS_SI_PREVIEW_KEY;
+    else process.env.EVER_WORKS_SI_PREVIEW_KEY = previousPreviewKey;
     if (on === undefined) delete process.env.EVER_WORKS_SI_FEED_ENABLED;
     else process.env.EVER_WORKS_SI_FEED_ENABLED = on;
 });
@@ -319,6 +326,7 @@ it('writes exactly one external pending Idea for a reviewed request and rolls ba
     const { db, keys, issue, api, idempotency, permission, onWrite } = await setup();
     try {
         const { keyId } = await keys.redeem(await issue());
+        let token: string | undefined;
         const run = (
             body: unknown = request,
             query: Record<string, unknown> = {},
@@ -328,10 +336,16 @@ it('writes exactly one external pending Idea for a reviewed request and rolls ba
                 user(keyId),
                 body,
                 query,
-                { body, headers: { 'idempotency-key': id } },
-                { status: jest.fn(), setHeader: jest.fn() },
+                { body, headers: { 'idempotency-key': id, [PREVIEW_HEADER]: token } },
+                {
+                    status: jest.fn(),
+                    setHeader: (name: string, value: string) => {
+                        if (name === PREVIEW_HEADER) token = value;
+                    },
+                },
             );
         const rows = () => db.getRepository(WorkProposal).find();
+        await expect(run()).rejects.toMatchObject({ code: 'consent_missing' });
         await expect(run(request, { dryRun: 'true' })).resolves.toMatchObject({
             status: 'pending',
             source: 'external',
@@ -500,6 +514,7 @@ it('serves the narrow HTTP routes through the global principal guard, ending acc
         await app.listen(0, '127.0.0.1');
         const base = (await app.getUrl()) + '/api/integrations/v1/ever-si';
         const read = () => fetch(base + '/catalog', { headers: { 'x-api-key': key } });
+        let preview = '';
         const post = (path: string) =>
             fetch(base + path, {
                 method: 'POST',
@@ -507,13 +522,18 @@ it('serves the narrow HTTP routes through the global principal guard, ending acc
                     'x-api-key': key,
                     'content-type': 'application/json',
                     'idempotency-key': request.requestId,
+                    ...(preview ? { [PREVIEW_HEADER]: preview } : {}),
                 },
                 body: JSON.stringify(request),
             });
         const catalog = await read();
         expect(catalog.status).toBe(200);
         expect(await catalog.json()).toEqual({ ...current, workId: 'demo', itemSlug: 'clock' });
-        expect((await post('/ideas?dryRun=true')).status).toBe(200);
+        expect((await post('/ideas')).status).toBe(403);
+        const dry = await post('/ideas?dryRun=true');
+        expect(dry.status).toBe(200);
+        preview = dry.headers.get(PREVIEW_HEADER) ?? '';
+        expect(Boolean(preview)).toBe(true);
         expect(await db.getRepository(WorkProposal).count()).toBe(0);
         const accepted = await post('/ideas');
         expect(accepted.status).toBe(201);
@@ -521,6 +541,10 @@ it('serves the narrow HTTP routes through the global principal guard, ending acc
         expect(replay.status).toBe(201);
         expect(replay.headers.get('idempotent-replayed')).toBe('true');
         expect(await replay.json()).toEqual(await accepted.json());
+        const original = preview;
+        preview = preview.slice(0, -2) + '!!';
+        expect((await post('/ideas')).status).toBe(403);
+        preview = original;
         permission.si_act_works = [];
         expect((await post('/ideas')).status).toBe(403);
         expect((await read()).status).toBe(200);
@@ -549,5 +573,33 @@ it('blocks a catalog read if projects are withdrawn during source lookup or a st
         await expect(api.catalog(user(keyId))).rejects.toMatchObject({ code: 'consent_missing' });
     } finally {
         await db.destroy();
+    }
+});
+
+it('requires a current server preview for this key, binding and exact request', () => {
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+        const token = previewProof('key', 'scope', requestDigest);
+        const check = () => requirePreview(token, 'key', 'scope', requestDigest);
+        check();
+        expect(() => requirePreview(token, 'other', 'scope', requestDigest)).toThrow();
+        expect(() => requirePreview(token, 'key', 'other', requestDigest)).toThrow();
+        expect(() => requirePreview(token, 'key', 'scope', digest('other'))).toThrow();
+        expect(() => requirePreview([token], 'key', 'scope', requestDigest)).toThrow();
+        clock.mockReturnValue(now - 1);
+        expect(check).toThrow();
+        clock.mockReturnValue(now + 59_999);
+        check();
+        clock.mockReturnValue(now + 60_000);
+        expect(check).toThrow();
+        clock.mockReturnValue(now);
+        process.env.EVER_WORKS_SI_PREVIEW_KEY = randomBytes(32).toString('base64url');
+        expect(check).toThrow();
+        delete process.env.EVER_WORKS_SI_PREVIEW_KEY;
+        expect(check).toThrow();
+        expect(() => previewProof('key', 'scope', requestDigest)).toThrow();
+    } finally {
+        clock.mockRestore();
     }
 });
