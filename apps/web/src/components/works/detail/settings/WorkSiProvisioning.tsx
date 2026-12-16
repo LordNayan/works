@@ -12,6 +12,7 @@ import {
 } from '@/app/actions/dashboard/work-si';
 import { Button } from '@/components/ui/button';
 import { WorkSiTrainingReview } from './WorkSiTrainingReview';
+import { WorkSiReports } from './WorkSiReports';
 import { ReleaseChanges, releaseChanges } from './WorkSiReleaseChanges';
 
 type Step = 'status' | 'review' | 'publish' | 'revoke';
@@ -123,6 +124,13 @@ export function WorkSiProvisioning({
                             </button>
                         )}
                     </div>
+                    {status.feedbackAvailable && status.release && !confirm && !preview && (
+                        <WorkSiReports
+                            key={workId + ':' + status.release.id}
+                            workId={workId}
+                            releaseId={status.release.id}
+                        />
+                    )}
                     <TrainingOption
                         workId={workId}
                         status={status}

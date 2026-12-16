@@ -8,7 +8,7 @@ The source preview compares each currently eligible listing with the active rele
 
 The Works API owns directory access, public data selection and the current release. The model service owns compute selection, model health, metering and model credentials. Works never asks a visitor to provide a model address or a Work ID.
 
-1. Run the API migrations, including `1798360000000-CreateWorkSiReleases`, `1798360001000-CreateWorkSiProposals` and `1798360002000-CreateWorkSiTraining`. Use the same database and signing key on every API replica.
+1. Run the API migrations, including `1798360000000-CreateWorkSiReleases`, `1798360001000-CreateWorkSiProposals`, `1798360002000-CreateWorkSiTraining` and `1798360003000-CreateWorkSiFeedback`. Use the same database and signing key on every API replica.
 2. On the API set `WORK_SI_ENABLED=true`, a high-entropy `WORK_SI_SIGNING_KEY` of at least 32 characters and `WORK_SI_PUBLIC_BINDINGS`. Use verified origins and the actual owner, tenant and organization IDs. Set absent IDs to null. A minimal binding looks like this.
 
 ```json
@@ -143,3 +143,9 @@ Both a current organization administrator and management access to the matching 
 ## Verification
 
 Run the agent package tests under `src/work-si`, the API's `work-si.controller.spec.ts` and `company-si.client.spec.ts` and the matching web unit tests. The HTTP test uses a loopback model double by default. To exercise a separately running test gateway set `WORK_SI_TEST_ORIGIN` to a loopback origin and inject a synthetic `WORK_SI_TEST_GRANT` for `work:demo`, profile `pilot`. Use isolated data and a model double that cites `clock`. This verifies routing and authorization. A real model still needs independent quality, cost, data-rights and infrastructure acceptance tests.
+
+## Member reports
+
+Apply the feedback migration before enabling `WORK_SI_FEEDBACK_ENABLED=true` in the API. This option starts off. A signed-in member can report a wrong answer, outdated information or a citation problem from a Work consultation. The one-use ticket expires in five minutes and binds the member, Work scope, active release, target and cited source identifiers. Anonymous visitor and Company SI responses have no ticket.
+
+Only the Work owner can review or dismiss a report. A page contains up to 25 pending reports for the current release. Each decision refreshes the list. Replacing the release, rotating the signing key or changing ownership makes the old queue inaccessible. Records remain in the database under the operator's retention policy. The report stores a reason, target and cited identifiers with an opaque receipt. It contains no question, answer, member name or free text. Decisions never publish content or add an example to training.

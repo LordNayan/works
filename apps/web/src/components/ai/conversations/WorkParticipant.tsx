@@ -9,6 +9,7 @@ import { useWorkspaceScope } from '@/lib/hooks/use-workspace-scope';
 import { useOrganizations } from '@/lib/hooks/use-organizations';
 import { useChatPanelVisible } from '@/lib/hooks/use-chat-panel';
 import { Button } from '@/components/ui/button';
+import { ReportAnswer } from './ReportAnswer';
 
 type View = NonNullable<Awaited<ReturnType<typeof getWorkConsultation>>>;
 type Answer = Awaited<ReturnType<typeof askWorkConsultation>>;
@@ -193,6 +194,9 @@ function WorkQuestion({ workId, view }: { workId: string; view: View }) {
             </div>
             {error && <p role="alert">{t('error')}</p>}
             {reply && <CitedAnswer reply={reply} origin={view.origin} />}
+            {reply?.feedback && (
+                <ReportAnswer key={reply.feedback.nonce} workId={workId} ticket={reply.feedback} />
+            )}
         </div>
     );
 }

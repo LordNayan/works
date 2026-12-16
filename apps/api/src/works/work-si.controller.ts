@@ -74,6 +74,44 @@ export class WorkSiController {
         return this.si.trainingDecision(id, await this.person(actor, req), input);
     }
 
+    @Post('feedback')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 24, ttl: 60000 } })
+    async submitFeedback(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.submitFeedback(id, await this.person(actor, req), input);
+    }
+
+    @Get('feedback')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 24, ttl: 60000 } })
+    async pendingFeedback(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+    ) {
+        return this.si.pendingFeedback(id, await this.person(actor, req));
+    }
+
+    @Put('feedback')
+    @HttpCode(200)
+    @Header('Cache-Control', 'no-store')
+    @Throttle({ long: { limit: 24, ttl: 60000 } })
+    async resolveFeedback(
+        @Param('workId') id: string,
+        @CurrentUser() actor: AuthenticatedUser,
+        @Req() req: MachinePrincipalRequest,
+        @Body() input: unknown,
+    ) {
+        return this.si.resolveFeedback(id, await this.person(actor, req), input);
+    }
+
     @Get('preview')
     @Header('Cache-Control', 'no-store')
     @Throttle({ long: { limit: 10, ttl: 60000 } })

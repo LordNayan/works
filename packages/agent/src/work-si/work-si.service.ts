@@ -11,6 +11,7 @@ import { WorkSiRuntime } from './runtime';
 import { ReleaseStore } from './store';
 import { Training } from './training';
 import { compareSources } from './comparison';
+import { invite } from './feedback';
 import { record, bad, question } from './evidence';
 import { prepareDraft } from './draft';
 import { selectionRequest, reviewedPipeline } from './proposals';
@@ -60,6 +61,12 @@ export class WorkSiService {
     async status(workId: string, user: User) {
         const work = await this.manager(workId, user);
         const status = await this.runtime.status(work);
+        if (
+            status.release &&
+            user.id === work.userId &&
+            process.env.WORK_SI_FEEDBACK_ENABLED === 'true'
+        )
+            status.feedbackAvailable = true;
         if (status.release?.public && this.training.available(work, user.id))
             status.trainingAvailable = true;
         return status;
@@ -164,10 +171,49 @@ export class WorkSiService {
                   );
         await this.access.ensureCanView(workId, user.id);
         return {
+            feedback:
+                process.env.WORK_SI_FEEDBACK_ENABLED === 'true'
+                    ? invite(
+                          {
+                              key: this.registry.signingKey!,
+                              binding: binding.scope,
+                              release: view.releaseId,
+                          },
+                          user.id,
+                          fields.target,
+                          reply.claims.map((row) => row.source),
+                      )
+                    : undefined,
             answer: reply.answer,
             claims: reply.claims,
             work_si_release: reply.work_si_release,
         };
+    }
+
+    private async feedbackScope(workId: string, user: User, ownerOnly: boolean) {
+        if (process.env.WORK_SI_FEEDBACK_ENABLED !== 'true') throw new NotFoundException();
+        if (ownerOnly) await this.owner(workId, user);
+        const { binding, view } = await this.memberRelease(workId, user);
+        return { key: this.registry.signingKey!, binding: binding.scope, release: view.releaseId };
+    }
+
+    async submitFeedback(workId: string, user: User, input: unknown) {
+        const scope = await this.feedbackScope(workId, user, false);
+        return this.store.feedback.submit(scope, user.id, input);
+    }
+
+    async pendingFeedback(workId: string, user: User) {
+        const scope = await this.feedbackScope(workId, user, true);
+        const reports = await this.store.feedback.pending(scope);
+        const current = await this.feedbackScope(workId, user, true);
+        if (scope.binding !== current.binding || scope.release !== current.release)
+            throw new NotFoundException();
+        return { releaseId: scope.release, reports };
+    }
+
+    async resolveFeedback(workId: string, user: User, input: unknown) {
+        const scope = await this.feedbackScope(workId, user, true);
+        return this.store.feedback.resolve(scope, input);
     }
 
     async ask(workId: string, user: User, input: unknown) {

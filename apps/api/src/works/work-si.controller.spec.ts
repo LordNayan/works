@@ -10,13 +10,19 @@ import type { ExecutionContext } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { WORK_SI_MODEL } from '@ever-works/contracts';
 import { WorkSiService, WorkSiSiteRegistry } from '@ever-works/agent/services';
-import { WorkSiRelease, WorkSiProposal, WorkSiTraining } from '@ever-works/agent/entities';
+import {
+    WorkSiRelease,
+    WorkSiProposal,
+    WorkSiFeedback,
+    WorkSiTraining,
+} from '@ever-works/agent/entities';
 import { WorkSiController, WorkSiVisitorController } from './work-si.controller';
 import { AuthService, AuthSessionGuard } from '../auth';
 import { applicationCors } from './work-si-cors';
 import { CreateWorkSiReleases1798360000000 } from '../migrations/1798360000000-CreateWorkSiReleases';
 import { CreateWorkSiProposals1798360001000 } from '../migrations/1798360001000-CreateWorkSiProposals';
 import { CreateWorkSiTraining1798360002000 } from '../migrations/1798360002000-CreateWorkSiTraining';
+import { CreateWorkSiFeedback1798360003000 } from '../migrations/1798360003000-CreateWorkSiFeedback';
 
 // Load only the serving modules. Git, AI plugins and platform auth are outside this HTTP fixture.
 jest.mock('@ever-works/agent/services', () => ({
@@ -27,6 +33,7 @@ jest.mock('@ever-works/agent/entities', () => ({
     ...jest.requireActual('@src/entities/work-si-release.entity'),
     ...jest.requireActual('@src/entities/work-si-proposal.entity'),
     ...jest.requireActual('@src/entities/work-si-training.entity'),
+    ...jest.requireActual('@src/entities/work-si-feedback.entity'),
 }));
 jest.mock('@src/database/repositories/work.repository', () => ({
     WorkRepository: class WorkRepository {},
@@ -143,6 +150,51 @@ async function checkTraining(
     if (directory) await waitForBroker(directory, 'done');
 }
 
+async function checkFeedback(
+    admin: string,
+    headers: Record<string, string>,
+    ticket: Record<string, unknown>,
+    releaseId: string,
+) {
+    const url = admin + '/feedback';
+    const send = (method: string, body: object, identity = headers) =>
+        fetch(url, { method, headers: identity, body: JSON.stringify(body) });
+    const other = { ...headers, authorization: 'Bearer viewer' };
+    const input = { ticket, reason: 'citation' };
+    expect((await send('POST', { ...input, question: 'PRIVATE_NOTE' })).status).toBe(400);
+    expect((await send('POST', { ...input, reason: 'train' })).status).toBe(400);
+    expect(
+        (await send('POST', { ...input, ticket: { ...ticket, sources: ['other'] } })).status,
+    ).toBe(400);
+    expect((await send('POST', input, other)).status).toBe(400);
+    expect((await fetch(url, { headers: other })).status).toBe(404);
+    expect((await send('POST', input)).status).toBe(200);
+    expect((await send('POST', input)).status).toBe(409);
+    const response = await fetch(url, { headers });
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const page = await response.json();
+    expect(page).toEqual({
+        releaseId,
+        reports: [
+            { id: expect.any(String), reason: 'citation', target: 'work', sources: ['clock'] },
+        ],
+    });
+    const id = page.reports[0].id;
+    const review = { id, decision: 'dismissed' };
+    expect((await send('PUT', review, other)).status).toBe(404);
+    expect((await send('PUT', { id, decision: 'train' })).status).toBe(400);
+    expect((await send('PUT', review)).status).toBe(200);
+    expect((await send('PUT', review)).status).toBe(409);
+    expect((await (await fetch(url, { headers })).json()).reports).toEqual([]);
+    process.env.WORK_SI_FEEDBACK_ENABLED = 'false';
+    try {
+        expect((await fetch(url, { headers })).status).toBe(404);
+        expect((await send('POST', input)).status).toBe(404);
+    } finally {
+        process.env.WORK_SI_FEEDBACK_ENABLED = 'true';
+    }
+}
+
 async function checkMember(admin: string, headers: Record<string, string>, origin: string) {
     const url = admin + '/consultation';
     const view = await (await fetch(url, { headers })).json();
@@ -168,7 +220,9 @@ async function checkMember(admin: string, headers: Record<string, string>, origi
     expect((await ask({ history: ['PRIVATE_NOTE'] })).status).toBe(400);
     const response = await ask({});
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    const answer = await response.json();
+    await checkFeedback(admin, headers, answer.feedback, view.releaseId);
+    expect(answer).toMatchObject({
         work_si_release: view.releaseId,
         claims: [{ source: 'clock' }],
     });
@@ -263,6 +317,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         .digest('hex');
     const env = {
         WORK_SI_TRAINING_ENABLED: 'true',
+        WORK_SI_FEEDBACK_ENABLED: 'true',
         WORK_SI_TRAINING_TOKEN_DEMO: trainingToken,
         WORK_SI_ENABLED: 'true',
         WORK_SI_EVIDENCE_DEMO: process.env.WORK_SI_TEST_EVIDENCE ?? randomBytes(32).toString('hex'),
@@ -299,11 +354,12 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
     const db = new DataSource({
         type: 'better-sqlite3',
         database: ':memory:',
-        entities: [WorkSiRelease, WorkSiProposal, WorkSiTraining],
+        entities: [WorkSiRelease, WorkSiProposal, WorkSiFeedback, WorkSiTraining],
         migrations: [
             CreateWorkSiReleases1798360000000,
             CreateWorkSiProposals1798360001000,
             CreateWorkSiTraining1798360002000,
+            CreateWorkSiFeedback1798360003000,
         ],
     });
     let app: ReturnType<TestingModule['createNestApplication']> | undefined;
@@ -343,15 +399,16 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
             controllers: [WorkSiController, WorkSiVisitorController],
             providers: [
                 { provide: WorkSiService, useValue: service },
-                { provide: AuthService, useValue: { getUser: access } },
+                { provide: AuthService, useValue: { getUser: async (id: string) => ({ id }) } },
             ],
         })
             .overrideGuard(AuthSessionGuard)
             .useValue({
                 canActivate(ctx: ExecutionContext) {
                     const req = ctx.switchToHttp().getRequest();
-                    req.user = { userId: 'owner', authMethod: 'session' };
-                    return req.headers.authorization === 'Bearer member';
+                    const viewer = req.headers.authorization === 'Bearer viewer';
+                    req.user = { userId: viewer ? 'viewer' : 'owner', authMethod: 'session' };
+                    return viewer || req.headers.authorization === 'Bearer member';
                 },
             })
             .compile();
@@ -473,6 +530,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         expect((await ask()).status).toBe(404);
         expect((await fetch(manifestUrl, { headers: { origin } })).status).toBe(404);
         expect((await fetch(admin + '/consultation', { headers: member })).status).toBe(404);
+        expect((await fetch(admin + '/feedback', { headers: member })).status).toBe(404);
     } finally {
         process.env = previous;
         if (app) await app.close();

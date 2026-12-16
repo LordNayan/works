@@ -8843,6 +8843,28 @@
                 },
                 "workSi": {
                     "title": "Hosted Work SI",
+                    "feedback": {
+                        "flag": "Report an issue",
+                        "privacy": "Send the reason and cited entries to the Work owner. Your question and answer stay out of the report.",
+                        "incorrect": "Incorrect answer",
+                        "stale": "Outdated information",
+                        "citation": "Missing or incorrect citation",
+                        "send": "Send report",
+                        "sent": "Report sent to the Work owner.",
+                        "error": "Couldn’t save the report. Ask again for a new answer.",
+                        "queue": "Review answer reports",
+                        "loadingError": "Couldn’t load the current reports. Reload the release and try again.",
+                        "saveError": "Couldn’t update this report. Refresh the list and try again.",
+                        "refresh": "Refresh reports",
+                        "close": "Close reports",
+                        "done": "No open reports for this release.",
+                        "scope": "Only reports for the active release appear here. Reviewing a report doesn’t approve data for training.",
+                        "reviewed": "Mark reviewed",
+                        "dismissed": "Dismiss",
+                        "empty": "No cited entries",
+                        "work": "Work SI",
+                        "global": "Work SI and Ever SI"
+                    },
                     "comparison": {
                         "title": "Changes to the active release",
                         "summary": "{added} new · {changed} updated · {retained} unchanged · {removed} removed",

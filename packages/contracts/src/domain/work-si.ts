@@ -19,6 +19,7 @@ export interface WorkSiCandidate {
 }
 
 export interface WorkSiStatus {
+	feedbackAvailable?: boolean;
 	trainingAvailable?: boolean;
 	discoverable?: boolean;
 	revision: number;
@@ -80,3 +81,22 @@ export interface WorkSiTrainingView {
 export type WorkSiTrainingDecision =
 	| { action: 'withdraw'; revision: number }
 	| { action: 'approve'; revision: number; digest: string; sourceRefs: string[]; confirmRights: true };
+
+export type WorkSiReportReason = 'incorrect' | 'stale' | 'citation';
+export type WorkSiResolution = 'reviewed' | 'dismissed';
+
+/** A short-lived invitation for a signed-in member, never a training grant. */
+export interface WorkSiFeedbackTicket {
+	nonce: string;
+	expiresAt: number;
+	target: 'work' | 'global';
+	sources: string[];
+	mac: string;
+}
+
+export interface WorkSiReport {
+	id: string;
+	target: WorkSiFeedbackTicket['target'];
+	sources: string[];
+	reason: WorkSiReportReason;
+}

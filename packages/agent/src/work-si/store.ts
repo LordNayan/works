@@ -12,6 +12,7 @@ import { type Binding, digest } from './bindings';
 import { publicSummaries, type KnowledgeRow } from './knowledge';
 import { ProposalStore } from './proposals';
 import { TrainingStore } from './training-store';
+import { FeedbackStore } from './feedback';
 
 export interface Release {
     knowledgeDigest?: string;
@@ -38,9 +39,11 @@ export const stale = () =>
 export class ReleaseStore {
     readonly proposals: ProposalStore;
     readonly training: TrainingStore;
+    readonly feedback: FeedbackStore;
     constructor(private readonly db: DataSource) {
         this.proposals = new ProposalStore(db);
         this.training = new TrainingStore(db);
+        this.feedback = new FeedbackStore(db);
     }
 
     async knowledge(binding: Binding) {

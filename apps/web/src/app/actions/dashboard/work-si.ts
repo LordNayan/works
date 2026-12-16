@@ -5,6 +5,10 @@ import { getAuthFromCookie } from '@/lib/auth';
 import type {
     WorkSiAnswer,
     WorkSiTrainingView,
+    WorkSiFeedbackTicket,
+    WorkSiReport,
+    WorkSiReportReason,
+    WorkSiResolution,
     WorkSiTrainingDecision,
     WorkSiActivation,
     WorkSiStatus,
@@ -117,10 +121,47 @@ export async function askWorkConsultation(
 ) {
     if (target === 'global' && process.env.WORK_SI_GLOBAL_ENABLED !== 'true')
         throw new Error('Delegation is disabled');
-    return serverMutation<Pick<WorkSiAnswer, 'answer' | 'claims' | 'work_si_release'>>({
+    return serverMutation<
+        Pick<WorkSiAnswer, 'answer' | 'claims' | 'work_si_release'> & {
+            feedback?: WorkSiFeedbackTicket;
+        }
+    >({
         endpoint: (await path(workId)) + '/consultation',
         method: 'POST',
         wrapInData: false,
         data: { target, releaseId, question },
+    });
+}
+
+export async function reportWorkSiAnswer(
+    workId: string,
+    ticket: WorkSiFeedbackTicket,
+    reason: WorkSiReportReason,
+) {
+    return serverMutation<{ submitted: boolean }>({
+        endpoint: (await path(workId)) + '/feedback',
+        method: 'POST',
+        wrapInData: false,
+        data: { ticket, reason },
+    });
+}
+
+export async function getWorkSiFeedback(workId: string) {
+    return serverFetch<{ releaseId: string; reports: WorkSiReport[] }>(
+        (await path(workId)) + '/feedback',
+        { cache: 'no-store' },
+    );
+}
+
+export async function resolveWorkSiFeedback(
+    workId: string,
+    id: string,
+    decision: WorkSiResolution,
+) {
+    return serverMutation<{ decision: WorkSiResolution }>({
+        endpoint: (await path(workId)) + '/feedback',
+        method: 'PUT',
+        wrapInData: false,
+        data: { id, decision },
     });
 }
