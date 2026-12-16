@@ -192,13 +192,13 @@ of assignments. For example, a single assignment could look like this.
 
 ```json
 [
-  {
-    "workId": "work-id",
-    "userId": "work-creator-id",
-    "tenantId": "tenant-id",
-    "organizationId": "organization-id",
-    "endpoint": "https://chat.example.org/time-tracking/ask"
-  }
+	{
+		"workId": "work-id",
+		"userId": "work-creator-id",
+		"tenantId": "tenant-id",
+		"organizationId": "organization-id",
+		"endpoint": "https://chat.example.org/time-tracking/ask"
+	}
 ]
 ```
 

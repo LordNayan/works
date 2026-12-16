@@ -31,7 +31,10 @@ export function CompanySiCatalog({ orgId }: { orgId: string }) {
         }
     }
     return (
-        <fieldset disabled={busy} className="space-y-3 border-t border-card-border pt-4 text-sm dark:border-border-secondary-dark">
+        <fieldset
+            disabled={busy}
+            className="space-y-3 border-t border-card-border pt-4 text-sm dark:border-border-secondary-dark"
+        >
             <h4 className="font-medium">{t('catalog')}</h4>
             <div className="flex flex-wrap gap-4">
                 <button type="button" className="underline" onClick={() => run('share')}>

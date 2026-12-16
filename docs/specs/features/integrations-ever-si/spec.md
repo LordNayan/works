@@ -58,29 +58,29 @@ Use a new approval ID on a transfer or a new connection approval.
 
 ```json
 {
-  "purpose": "ever-works/si-feed/v1",
-  "tenantId": "local-tenant",
-  "organizationId": "local-organization",
-  "link": "active-platform-link",
-  "everOrgId": "paired-organization",
-  "memberId": "local-approving-membership",
-  "receiverKey": "raw-public-key-of-the-receiver",
-  "approvalId": "connection-approval",
-  "source": {
-    "workId": "work",
-    "itemSlug": "clock",
-    "release": "approved-release",
-    "digest": "sha256-of-exact-public-catalog-text"
-  },
-  "issuedAt": 1000,
-  "expiresAt": 6000,
-  "si_feed_works": ["dt.projects"],
-  "si_act_works": ["act.ideas"],
-  "idea": {
-    "memberId": "local-approving-membership",
-    "requestId": "approved-disclosure-uuid",
-    "digest": "sha256-of-ordered-approval-fields"
-  }
+	"purpose": "ever-works/si-feed/v1",
+	"tenantId": "local-tenant",
+	"organizationId": "local-organization",
+	"link": "active-platform-link",
+	"everOrgId": "paired-organization",
+	"memberId": "local-approving-membership",
+	"receiverKey": "raw-public-key-of-the-receiver",
+	"approvalId": "connection-approval",
+	"source": {
+		"workId": "work",
+		"itemSlug": "clock",
+		"release": "approved-release",
+		"digest": "sha256-of-exact-public-catalog-text"
+	},
+	"issuedAt": 1000,
+	"expiresAt": 6000,
+	"si_feed_works": ["dt.projects"],
+	"si_act_works": ["act.ideas"],
+	"idea": {
+		"memberId": "local-approving-membership",
+		"requestId": "approved-disclosure-uuid",
+		"digest": "sha256-of-ordered-approval-fields"
+	}
 }
 ```
 

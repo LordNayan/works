@@ -63,7 +63,7 @@ function ConnectionFields({
 }) {
     const t = useTranslations('dashboard.workDetail.settings.directoryChat');
     const id = useId();
-    const hostedText=useTranslations('dashboard.workDetail.settings.workSi');
+    const hostedText = useTranslations('dashboard.workDetail.settings.workSi');
     const { connection } = draft;
     const classic = saved.template === 'classic';
     const endpoint = customEndpoint(draft);
@@ -96,7 +96,11 @@ function ConnectionFields({
             {connection === 'work-si' && (
                 <div className={hint} role="status">
                     {!saved.workSiEndpoint ? (
-                        saved.hosted ? hostedText('readyHint') : t('unavailable')
+                        saved.hosted ? (
+                            hostedText('readyHint')
+                        ) : (
+                            t('unavailable')
+                        )
                     ) : (
                         <>
                             {saved.needsReconnect ? t('changed') : t('available')}
