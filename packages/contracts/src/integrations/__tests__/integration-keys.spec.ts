@@ -68,6 +68,8 @@ describe('integration keys — vocabulary v1', () => {
 	it('guards kinds and scopes by value', () => {
 		expect(isIntegrationKind('ever-gauzy')).toBe(true);
 		expect(isIntegrationKind('generic')).toBe(true);
+		expect(isIntegrationKind('ever-si')).toBe(true);
+		expect(integrationActorLabel('ever-si', 'Acme')).toBe('Ever SI (Acme)');
 		expect(isIntegrationKind('gauzy')).toBe(false);
 		expect(isIntegrationScope('tasks:read')).toBe(true);
 		expect(isIntegrationScope(42)).toBe(false);

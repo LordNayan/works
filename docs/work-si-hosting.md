@@ -200,6 +200,12 @@ When `NEXT_PUBLIC_COMPANY_SI_ENABLED=true`, members in an organization workspace
 
 The settings and participant views share a transient question form. Closing the consultation, hiding the page or changing the organization clears the text and discards late results. The reply carries a signed five-minute display receipt scoped to the roster identity, app link, original run and result digest. Every 15 seconds the app checks that receipt using fresh authorization and a read of the original evidence. A failed check clears the answer. No extra generation is started. On a timeout the app attempts to stop the original run. The serving system must independently expire abandoned runs.
 
+### Let Company SI propose a catalog change
+
+The [optional connection](specs/features/integrations-ever-si/spec.md) reads one reviewed
+public entry and files an external pending Idea. The key cannot start a Work, use AI chat,
+request a paid draft, approve or publish a change. The push feed below remains independent.
+
 ### Share one reviewed catalog entry
 
 To let an administrator share a public item, add an optional `feed` object to that organization's binding. Set `workId` and `itemSlug` to one public listing, `roles` to the receiving roles and `tokenEnv` to a dedicated `EVER_COMPANY_SI_FEED_…` secret name. Configure the receiving service for the matching company, source `works` and kind `catalog`. Give this credential ingestion access only. Leave the field absent to disable sharing.

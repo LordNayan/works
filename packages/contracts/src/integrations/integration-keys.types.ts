@@ -40,7 +40,7 @@ export const INTEGRATION_THROTTLE_DEFAULT_WRITES_PER_MIN = 600;
 export const INTEGRATION_THROTTLE_DEFAULT_READS_PER_MIN = 3000;
 
 /** Who the key is for. Drives labels ("Ever Gauzy (<key name>)") and presets. */
-export const INTEGRATION_KINDS = ['ever-gauzy', 'generic'] as const;
+export const INTEGRATION_KINDS = ['ever-gauzy', 'generic', 'ever-si'] as const;
 export type IntegrationKind = (typeof INTEGRATION_KINDS)[number];
 
 /**
@@ -146,7 +146,8 @@ export function isIntegrationKind(value: unknown): value is IntegrationKind {
  * write and shown wherever a record says who made it.
  */
 export function integrationActorLabel(integrationKind: string | null | undefined, keyName: string): string {
-	const product = integrationKind === 'ever-gauzy' ? 'Ever Gauzy' : 'Integration';
+	const product =
+		integrationKind === 'ever-gauzy' ? 'Ever Gauzy' : integrationKind === 'ever-si' ? 'Ever SI' : 'Integration';
 	return `${product} (${keyName})`.slice(0, 120);
 }
 
@@ -167,6 +168,9 @@ export const INTEGRATION_ERROR_CODES = [
 	'validation_failed',
 	'invalid_key',
 	'scope_missing',
+	'never_for_ever_si',
+	'consent_missing',
+	'consent_unavailable',
 	'org_not_pinned',
 	'act_as_forbidden',
 	'not_found',

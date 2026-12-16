@@ -236,8 +236,9 @@ export class WorkSiVisitorController {
         @Headers('origin') origin: string,
         @Headers('authorization') authorization: string,
         @Headers('cookie') cookie: string,
+        @Headers('x-api-key') key?: string,
     ) {
-        if (!origin || authorization || cookie)
+        if (!origin || authorization || cookie || key)
             throw new ForbiddenException('Use anonymous directory discovery.');
         return this.si.manifest(origin);
     }
@@ -252,8 +253,9 @@ export class WorkSiVisitorController {
         @Headers('origin') origin: string,
         @Headers('cookie') cookie: string,
         @Body() input: unknown,
+        @Headers('x-api-key') key?: string,
     ) {
-        if (origin || cookie) throw new ForbiddenException('Server requests only.');
+        if (origin || cookie || key) throw new ForbiddenException('Server requests only.');
         return this.si.trainingMaterial(authorization, input);
     }
 
@@ -267,8 +269,9 @@ export class WorkSiVisitorController {
         @Headers('origin') origin: string,
         @Headers('cookie') cookie: string,
         @Body() input: unknown,
+        @Headers('x-api-key') key?: string,
     ) {
-        if (origin || cookie) throw new ForbiddenException('Server requests only.');
+        if (origin || cookie || key) throw new ForbiddenException('Server requests only.');
         return this.si.publicEvidence(authorization, input);
     }
 
@@ -282,8 +285,9 @@ export class WorkSiVisitorController {
         @Headers('authorization') authorization: string,
         @Headers('cookie') cookie: string,
         @Body() input: unknown,
+        @Headers('x-api-key') key?: string,
     ) {
-        if (!origin || authorization || cookie)
+        if (!origin || authorization || cookie || key)
             throw new ForbiddenException('Use anonymous directory chat.');
         return this.si.visitor(origin, input);
     }

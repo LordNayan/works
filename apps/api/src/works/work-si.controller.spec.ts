@@ -458,6 +458,12 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         });
         await checkMember(admin, member, origin);
         const manifestUrl = base + '/api/work-si/manifest';
+        const machineHeaders = { origin, 'x-api-key': 'ew_int_' + '0'.repeat(64) };
+        expect((await fetch(manifestUrl, { headers: machineHeaders })).status).toBe(403);
+        expect(
+            (await fetch(base + '/api/work-si/ask', { method: 'POST', headers: machineHeaders }))
+                .status,
+        ).toBe(403);
         const manifest = await fetch(manifestUrl, { headers: { origin } });
         expect(manifest.headers.get('access-control-allow-origin')).toBe(origin);
         expect(manifest.headers.has('access-control-allow-credentials')).toBe(false);
