@@ -10,6 +10,7 @@ import { HostedModelGateway } from './gateway';
 import { WorkSiRuntime } from './runtime';
 import { ReleaseStore } from './store';
 import { Training } from './training';
+import { compareSources } from './comparison';
 import { record, bad, question } from './evidence';
 import { prepareDraft } from './draft';
 import { selectionRequest, reviewedPipeline } from './proposals';
@@ -94,10 +95,12 @@ export class WorkSiService {
         const binding = this.runtime.binding(work);
         const items = await this.data.getItems(work, user);
         const { sources, digest } = await this.runtime.preview(binding, items);
+        const head = await this.store.read(binding, this.registry.signingKey!);
+        const comparison = compareSources(head, sources);
         const current = this.runtime.binding(await this.manager(workId, user));
         if (current.scope !== binding.scope)
             throw new NotFoundException('Work SI release changed.');
-        return { sources, digest };
+        return { sources, digest, comparison };
     }
 
     async activate(workId: string, user: User, input: unknown) {

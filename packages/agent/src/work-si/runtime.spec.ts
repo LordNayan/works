@@ -7,6 +7,7 @@ import { candidate, groundedAnswer } from './evidence';
 import { HostedModelGateway } from './gateway';
 import { WorkSiRuntime } from './runtime';
 import { ReleaseStore } from './store';
+import { compareSources } from './comparison';
 
 const origin = 'https://directory.example.com';
 const endpoint = 'https://api.example.com/api/work-si/ask';
@@ -159,6 +160,22 @@ describe('Hosted Work SI', () => {
         await runtime.visitor(origin, { ...query, cursor: result.cursor });
         await expect(runtime.visitor(origin, query)).rejects.toMatchObject({ status: 429 });
         expect(post).toHaveBeenCalledTimes(4);
+    });
+
+    it('compares the current projection without returning retired text or identifiers', async () => {
+        const active = await activate();
+        const head = await store.read(runtime.binding(work), env.WORK_SI_SIGNING_KEY);
+        const projection = head.release!.sources;
+        expect(compareSources(head, projection)).toEqual({
+            revision: 1,
+            releaseId: active.id,
+            retained: ['clock'],
+            changed: [],
+        });
+        expect(
+            compareSources(head, [{ ...projection[0], description: 'Updated.' }]).changed,
+        ).toEqual(['clock']);
+        expect(JSON.stringify(compareSources(head, []))).not.toMatch(/clock|Tracks time/);
     });
 
     it('delegates public questions using separate grants and rechecks every exact quote', async () => {

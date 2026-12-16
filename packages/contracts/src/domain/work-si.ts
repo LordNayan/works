@@ -8,6 +8,12 @@ export interface WorkSiSource {
 }
 
 export interface WorkSiCandidate {
+	comparison?: {
+		revision: number;
+		releaseId?: string;
+		retained: string[];
+		changed: string[];
+	};
 	digest: string;
 	sources: WorkSiSource[];
 }

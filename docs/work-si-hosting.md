@@ -4,6 +4,8 @@ Both integrations start disabled. They require an operator to approve the model 
 
 ## Work SI
 
+The source preview compares each currently eligible listing with the active release. Operators can see how many listings their selection adds, updates, keeps or removes. An unchecked listing leaves the model release when it is replaced. Its directory record is unaffected. Retired listings contribute only to the count. The comparison never contains their old text or identifiers. A changed release requires another review.
+
 The Works API owns directory access, public data selection and the current release. The model service owns compute selection, model health, metering and model credentials. Works never asks a visitor to provide a model address or a Work ID.
 
 1. Run the API migrations, including `1798360000000-CreateWorkSiReleases`, `1798360001000-CreateWorkSiProposals` and `1798360002000-CreateWorkSiTraining`. Use the same database and signing key on every API replica.

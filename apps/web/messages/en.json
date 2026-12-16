@@ -8843,6 +8843,16 @@
                 },
                 "workSi": {
                     "title": "Hosted Work SI",
+                    "comparison": {
+                        "title": "Changes to the active release",
+                        "summary": "{added} new · {changed} updated · {retained} unchanged · {removed} removed",
+                        "profile": "The model will run on a different profile.",
+                        "removeHint": "Any previously approved listing left unchecked will be removed from Work SI. Its directory page will stay published.",
+                        "added": "New",
+                        "changed": "Updated",
+                        "retained": "Unchanged",
+                        "stale": "The release changed. Reload the current release and review the sources again."
+                    },
                     "member": {
                         "title": "Work SI",
                         "question": "Question about this directory",

@@ -73,6 +73,17 @@ async function checkTraining(
             body: JSON.stringify({ workId, consentRef: id }),
         });
     const first = await (await fetch(url, { headers: member })).json();
+    for (const [route, body] of [
+        ['training-material', { workId: 'demo', consentRef: 'nothing' }],
+        ['public-evidence', { release: first.releaseId, question: 'What is Clock?' }],
+    ] as const) {
+        const denied = await fetch(base + '/api/work-si/' + route, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        expect(denied.status).toBe(404);
+    }
     expect((await read('nothing')).status).toBe(404);
     const example = {
         sourceRef,
@@ -397,6 +408,12 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         });
         expect(published.status).toBe(200);
         await checkTraining(base, admin, member, trainingToken, sourceRef);
+        const nextPreview = await (await fetch(admin + '/preview', { headers: member })).json();
+        expect(nextPreview.comparison).toMatchObject({
+            revision: 1,
+            retained: ['clock'],
+            changed: [],
+        });
         await checkMember(admin, member, origin);
         const manifestUrl = base + '/api/work-si/manifest';
         const manifest = await fetch(manifestUrl, { headers: { origin } });

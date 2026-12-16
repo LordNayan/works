@@ -12,6 +12,7 @@ import {
 } from '@/app/actions/dashboard/work-si';
 import { Button } from '@/components/ui/button';
 import { WorkSiTrainingReview } from './WorkSiTrainingReview';
+import { ReleaseChanges, releaseChanges } from './WorkSiReleaseChanges';
 
 type Step = 'status' | 'review' | 'publish' | 'revoke';
 
@@ -148,12 +149,16 @@ export function WorkSiProvisioning({
                             selection={selection}
                             busy={busy}
                             pending={pending}
-                            setSelection={setSelection}
+                            setSelection={(value) => {
+                                setSelection(value);
+                                setPending(false);
+                            }}
                             chooseProfile={(value) => {
                                 setProfile(value);
                                 setPending(false);
                             }}
                             publish={() => run('publish')}
+                            reload={() => run('status')}
                         />
                     )}
                 </>
@@ -196,6 +201,7 @@ function SourceReview({
     setSelection,
     chooseProfile,
     publish,
+    reload,
 }: {
     status: WorkSiStatus;
     preview: WorkSiCandidate;
@@ -206,9 +212,20 @@ function SourceReview({
     setSelection: (value: string[]) => void;
     chooseProfile: (value: string) => void;
     publish: () => void;
+    reload: () => void;
 }) {
     const t = useTranslations('dashboard.workDetail.settings.workSi');
     const id = useId();
+    const changes = releaseChanges(status, preview, selection);
+    if (changes === 'stale')
+        return (
+            <p role="alert">
+                {t('comparison.stale')}{' '}
+                <button type="button" className="underline" onClick={reload}>
+                    {t('reload')}
+                </button>
+            </p>
+        );
     return (
         <div className="space-y-3">
             <label htmlFor={id} className="block font-medium">
@@ -266,11 +283,17 @@ function SourceReview({
                                 />
                                 <span className="min-w-0 break-words">
                                     <b>{item.title}</b> · {item.slug}
+                                    {changes && status.release && (
+                                        <span className="ml-1 font-medium">
+                                            {t(`comparison.${changes.state(item.slug)}`)}
+                                        </span>
+                                    )}
                                     <span className="mt-1 block">{item.description}</span>
                                 </span>
                             </label>
                         ))}
                     </div>
+                    <ReleaseChanges changes={changes} previous={status.release} profile={profile} />
                     <Button
                         type="button"
                         disabled={!selection.length || !profile || selection.length > 2000}
