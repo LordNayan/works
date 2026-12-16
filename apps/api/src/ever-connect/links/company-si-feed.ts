@@ -25,6 +25,19 @@ export type CompanyFeed = {
 };
 export type CatalogRecord = { release: string; text: string };
 export type ReadCatalog = (workId: string, slug: string) => Promise<CatalogRecord>;
+export type CatalogLease = {
+    id: string;
+    subject: string;
+    actor: string;
+    fingerprint: string;
+    revision: string;
+};
+export type CatalogTracker = {
+    actor: string;
+    register: (lease: CatalogLease) => Promise<() => Promise<void>>;
+};
+const fingerprint = (proof: string) => createHash('sha256').update(proof).digest('hex');
+
 interface Confirmation {
     action: 'share' | 'withdraw';
     revision: number;
@@ -80,6 +93,7 @@ export class CompanyCatalog {
             token: string,
             body: CatalogDelivery,
         ) => Promise<void | CatalogReceipt>,
+        private readonly verifiedService?: string,
     ) {
         if (
             !grant ||
@@ -111,6 +125,47 @@ export class CompanyCatalog {
                 ]),
             )
             .digest('hex');
+    }
+
+    private lease(actor: string, revision: number, hash: string): CatalogLease {
+        if (!this.verifiedService || !this.grant.receiptKey || !actor || actor.length > 128)
+            throw unavailable();
+        const subject = JSON.stringify(this.identity);
+        const id = createHmac('sha256', this.key)
+            .update(
+                JSON.stringify([
+                    'works:catalog-watch:v1',
+                    this.verifiedService,
+                    this.grant.receiptKey,
+                    this.recordId,
+                    subject,
+                    actor,
+                    revision,
+                    hash,
+                ]),
+            )
+            .digest('hex');
+        return { id, actor, subject, revision: String(revision), fingerprint: hash };
+    }
+
+    /** Reconstruct only the original route. Never use a stored URL or a replacement credential. */
+    monitored(lease: CatalogLease) {
+        const revision = Number(lease.revision);
+        if (!Number.isSafeInteger(revision) || revision <= 0 || String(revision) !== lease.revision)
+            throw unavailable();
+        const expected = this.lease(lease.actor, revision, lease.fingerprint);
+        if (lease.subject !== expected.subject || lease.id !== expected.id) throw unavailable();
+        const { workId, itemSlug } = this.grant;
+        return {
+            current: async () => {
+                const record = await this.load(workId, itemSlug);
+                return fingerprint(this.tag('share', revision, record)) === lease.fingerprint;
+            },
+            withdraw: async () => {
+                const receipt = await this.deliver(revision + 1, null);
+                if (!receipt) throw unavailable();
+            },
+        };
     }
 
     async preview(withdraw: boolean) {
@@ -151,7 +206,7 @@ export class CompanyCatalog {
         }
     }
 
-    async apply(input: unknown, recheck: () => Promise<void>) {
+    async apply(input: unknown, recheck: () => Promise<void>, tracker?: CatalogTracker) {
         const { action, revision, proof } = confirmation(input);
         const { workId, itemSlug } = this.grant;
         const record = action === 'share' ? await this.load(workId, itemSlug) : null;
@@ -171,6 +226,12 @@ export class CompanyCatalog {
             confirmation(input);
         };
         await beforeSend();
+        // Write ahead of any outbound bytes, even if the response is lost or this process dies.
+        const invalidate =
+            record && tracker
+                ? await tracker.register(this.lease(tracker.actor, revision, fingerprint(proof)))
+                : undefined;
+        if (invalidate) await beforeSend();
         let possiblyDelivered = true;
         const beforeRetry = async () => {
             // A clock refusal is definitive. Only the next attempt can have arrived.
@@ -185,7 +246,14 @@ export class CompanyCatalog {
                 await validate();
             } catch (error) {
                 // A delayed cleanup must never supersede a newer, independently approved share.
-                if (record) await this.deliver(revision + 1, null);
+                if (record) {
+                    // Try immediate cleanup even if the database became unavailable.
+                    try {
+                        await invalidate?.();
+                    } finally {
+                        await this.deliver(revision + 1, null);
+                    }
+                }
                 throw error;
             }
         };

@@ -277,6 +277,29 @@ next revision after the original approval. Newer shares retain precedence. A fai
 an uncertain delivery. Recheck the receiving service and confirm withdrawal there. The one-hour lease
 limits retention if the receiver is unavailable. This check cannot retract information already viewed.
 
+### Monitor a signed share for access changes
+
+Apply `CreateCompanySiWatches1798360006000` and configure signed receipts first. Set
+`EVER_COMPANY_SI_CATALOG_WITHDRAWALS_ENABLED=true` on all Works API replicas alongside
+Company SI and organization links. With this option off, the existing manual flow continues.
+The monitor only covers new signed shares. It records the approving account and link identifiers,
+an approval fingerprint, a keyed route check, revision and retry state before sending.
+The row contains no summary, key, destination or reusable approval. It expires with the one-hour
+share. Keep the monitor running through expiry before disabling it.
+
+Every five seconds each replica can claim up to 32 due approvals in groups of four. A claim
+expires after 30 seconds. A monitor checks administrator status, organization membership, the
+active link, Work management rights, the current publication and audience. Failure to confirm
+them starts withdrawal. The monitor sends only a null record at the original revision plus one.
+It retries an unconfirmed withdrawal even if the original item reappears. A transfer requires
+a new approval in the receiving organization. A later independently approved revision takes
+precedence. Only aggregate counts of pending and confirmed withdrawals enter the log.
+
+Polling can miss a change that reverses between checks. Backlogs, service outages or a replaced
+route, key or pin can delay withdrawal until the original lease expires. Review the receiver's
+ledger on a pending warning. Explicitly withdraw before moving a Work, unlinking or rotating
+credentials. The monitor cannot use a new destination or recover copies that were already read.
+
 ## Verification
 
 Run the agent package tests under `src/work-si`, the API's `work-si.controller.spec.ts` and `company-si.client.spec.ts` and the matching web unit tests. The HTTP test uses a loopback model double by default. To exercise a separately running test gateway set `WORK_SI_TEST_ORIGIN` to a loopback origin and inject a synthetic `WORK_SI_TEST_GRANT` for `work:demo`, profile `pilot`. Use isolated data and a model double that cites `clock`. This verifies routing and authorization. A real model still needs independent quality, cost, data-rights and infrastructure acceptance tests.

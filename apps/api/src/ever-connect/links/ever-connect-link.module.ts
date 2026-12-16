@@ -15,6 +15,7 @@ import { OrganizationsModule } from '../../organizations/organizations.module';
 import { EverConnectModule } from '../ever-connect.module';
 import { isLinkCodesEnabled } from '../ever-connect.switches';
 import { EverConnectLinkController } from './ever-connect-link.controller';
+import { CompanySiMonitor } from './company-si-monitor';
 import { CompanySiController } from './company-si.controller';
 import { EverConnectLinkService } from './ever-connect-link.service';
 import { OrganizationLinkAdminGuard } from './organization-link-admin.guard';
@@ -50,6 +51,10 @@ const feedEnabled =
         SessionOnlyGuard,
         OrganizationLinkAdminGuard,
         EverConnectLinkService,
+        ...(process.env.EVER_COMPANY_SI_ENABLED === 'true' &&
+        process.env.EVER_COMPANY_SI_CATALOG_WITHDRAWALS_ENABLED === 'true'
+            ? [CompanySiMonitor]
+            : []),
         ...(feedEnabled
             ? [
                   FeedKeys,

@@ -449,6 +449,20 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
             }),
         });
         expect(published.status).toBe(200);
+        // The withdrawal monitor must read the live Work with the approving actor, even if a
+        // membership cache still reports management access after a transfer.
+        const catalog = () => service.catalogItem('demo', 'clock', 'org-a', 'tenant', 'owner');
+        await expect(catalog()).resolves.toMatchObject({ text: 'Clock — Tracks time' });
+        for (const change of [
+            { organizationId: 'org-b' },
+            { tenantId: 'other' },
+            { userId: 'next-owner' },
+        ]) {
+            const original = { ...work };
+            Object.assign(work, change);
+            await expect(catalog()).rejects.toThrow();
+            Object.assign(work, original);
+        }
         await checkTraining(base, admin, member, trainingToken, sourceRef);
         const nextPreview = await (await fetch(admin + '/preview', { headers: member })).json();
         expect(nextPreview.comparison).toMatchObject({

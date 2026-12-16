@@ -290,16 +290,23 @@ export class CompanySiClient {
             feed.receiptKey,
             organization,
         );
-        return new CompanyCatalog(this.identity, feed, this.env, load, async (token, delivery) => {
-            const result = await this.call<{ accepted: boolean }>(
-                service + (verify ? '/v1/ingest/confirmations' : '/v1/ingest/deliveries'),
-                token,
-                AbortSignal.timeout(10000),
-                verify ? { organization_id: organization, delivery } : delivery,
-            );
-            if (verify) return verify(delivery, result);
-            if (result?.accepted !== true) throw unavailable();
-        });
+        return new CompanyCatalog(
+            this.identity,
+            feed,
+            this.env,
+            load,
+            async (token, delivery) => {
+                const result = await this.call<{ accepted: boolean }>(
+                    service + (verify ? '/v1/ingest/confirmations' : '/v1/ingest/deliveries'),
+                    token,
+                    AbortSignal.timeout(10000),
+                    verify ? { organization_id: organization, delivery } : delivery,
+                );
+                if (verify) return verify(delivery, result);
+                if (result?.accepted !== true) throw unavailable();
+            },
+            verify ? service : undefined,
+        );
     }
     private async authorize(signal: AbortSignal) {
         const { platform, link, service, instanceTokenEnv } = this.route;

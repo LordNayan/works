@@ -5,6 +5,7 @@ import {
     Header,
     HttpCode,
     NotFoundException,
+    Optional,
     Param,
     Post,
     Put,
@@ -16,7 +17,8 @@ import { DataSource } from 'typeorm';
 import type { Response } from 'express';
 import { ScopeContextService } from '../../scope/scope-context.service';
 import { WorkSiService } from '@ever-works/agent/services';
-import { OrganizationMember, EverConnectLink } from '@ever-works/agent/entities';
+import { resolveCompanyIdentity } from './company-si-identity';
+import { CompanySiMonitor } from './company-si-monitor';
 import { CurrentUser } from '../../auth/decorators/user.decorator';
 import { SessionOnlyGuard } from '../../auth/guards/session-only.guard';
 import { SiSessionGuard } from '../../auth/guards/si-session.guard';
@@ -38,6 +40,7 @@ export class CompanySiController {
         private readonly connect: EverConnectService,
         private readonly works: WorkSiService,
         private readonly scope: ScopeContextService,
+        @Optional() private readonly monitor?: CompanySiMonitor,
     ) {}
 
     private async identity(
@@ -45,28 +48,14 @@ export class CompanySiController {
         userId: string,
         admin: boolean,
     ): Promise<CompanyIdentity> {
-        const org = admin
-            ? await this.membership.ensureRoleAdmin(organizationId, userId)
-            : await this.membership.ensureMember(organizationId, userId);
-        if (!org.tenantId || (await this.connect.status()).status !== 'active') throw unavailable();
-        const tenantId = org.tenantId;
-        const [member, links] = await Promise.all([
-            this.db
-                .getRepository(OrganizationMember)
-                .findOneBy({ tenantId, organizationId, userId }),
-            this.db
-                .getRepository(EverConnectLink)
-                .find({ where: { tenantId, organizationId, status: 'active' }, take: 2 }),
-        ]);
-        const link = links.length === 1 ? links[0] : undefined;
-        if (!member?.id || !link?.platformLinkId || !link.everOrgId) throw unavailable();
-        return {
+        return resolveCompanyIdentity(
+            this.db,
+            this.membership,
+            this.connect,
             organizationId,
-            tenantId,
-            memberId: member.id,
-            link: link.platformLinkId,
-            everOrgId: link.everOrgId,
-        };
+            userId,
+            admin,
+        );
     }
 
     private async session(id: string, user: AuthenticatedUser, admin = false) {
@@ -142,7 +131,10 @@ export class CompanySiController {
         @Body() input: unknown,
     ) {
         const { feed, recheck } = await this.catalog(id, user);
-        return feed.apply(input, recheck);
+        if (process.env.EVER_COMPANY_SI_CATALOG_WITHDRAWALS_ENABLED !== 'true')
+            return feed.apply(input, recheck);
+        if (!this.monitor) throw unavailable();
+        return feed.apply(input, recheck, this.monitor.tracker(user.userId));
     }
 
     @Get('consultation')
