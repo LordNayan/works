@@ -23,6 +23,7 @@ export interface ModelGateway {
         deployment: string,
         operation: string,
         request: Completion,
+        schema: 'directory-answer-v1' | 'directory-draft-v1',
     ): Promise<string>;
 }
 
@@ -103,6 +104,7 @@ export class HostedModelGateway implements ModelGateway {
             {
                 scope: `work:${workId}`,
                 profile: profile.id,
+                work_policy: profile.workPolicy,
                 model: WORK_SI_MODEL,
             },
             { 'Idempotency-Key': operation },
@@ -130,12 +132,14 @@ export class HostedModelGateway implements ModelGateway {
         id: string,
         operation: string,
         request: Completion,
+        schema: 'directory-answer-v1' | 'directory-draft-v1',
     ): Promise<string> {
         const result = await this.call(
             profile,
             '/v1/chat/completions',
             {
                 model: WORK_SI_MODEL,
+                work_call: { payer: profile.workPolicy.payer, schema, operation },
                 messages: [
                     { role: 'system', content: request.system },
                     { role: 'user', content: request.input },

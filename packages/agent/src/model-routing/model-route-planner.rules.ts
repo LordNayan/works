@@ -73,3 +73,44 @@ export function decideModelSelection(input: ModelSelectionInput): ModelSelection
     }
     return { source: agentProvider || agentModel ? 'agent' : 'default' };
 }
+
+// A hosted Work release already pins the provider, account and Qwen checkpoint.
+// It must never enter plugin discovery, demo overrides or model escalation.
+export const WORK_SI_ROUTER = 'WORK_SI_ROUTER';
+export const WORK_SCHEMAS = [
+    'directory-answer-v1',
+    'directory-draft-v1',
+    'public-evidence-v1',
+] as const;
+export type WorkSchema = (typeof WORK_SCHEMAS)[number];
+export type WorkPayer = 'platform' | 'workspace';
+export interface WorkPolicy {
+    payer: WorkPayer;
+    schemas: WorkSchema[];
+}
+export interface WorkRoute {
+    payer?: WorkPayer;
+    policy?: WorkPolicy;
+    schema: WorkSchema;
+}
+
+export function validWorkPolicy(input: unknown): input is WorkPolicy {
+    if (!input || typeof input !== 'object') return false;
+    const { payer, schemas } = input as WorkPolicy;
+    return (
+        Object.keys(input).every((key) => key === 'payer' || key === 'schemas') &&
+        (payer === 'workspace' || payer === 'platform') &&
+        Array.isArray(schemas) &&
+        schemas.length > 0 &&
+        schemas.length <= WORK_SCHEMAS.length &&
+        new Set(schemas).size === schemas.length &&
+        schemas.every((item) => WORK_SCHEMAS.includes(item))
+    );
+}
+
+export function planWorkSi({ payer, policy, schema }: WorkRoute): boolean {
+    return validWorkPolicy(policy) && policy.payer === payer && policy.schemas.includes(schema);
+}
+export interface WorkSiRouter {
+    planWorkSi(request: WorkRoute): boolean;
+}

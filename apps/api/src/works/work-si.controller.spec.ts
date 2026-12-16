@@ -254,6 +254,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                 tenantId: work.tenantId,
                 organizationId: work.organizationId,
                 epoch: 1,
+                payer: 'workspace',
                 discoverable: true,
                 evidenceTokenEnv: 'WORK_SI_EVIDENCE_DEMO',
                 globalTokenEnv: 'WORK_SI_GLOBAL_DEMO',
@@ -267,7 +268,20 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                 origin,
                 endpoint,
                 profiles: [
-                    { id: 'pilot', label: 'Pilot', gateway: url, tokenEnv: 'WORK_SI_TOKEN_PILOT' },
+                    {
+                        id: 'pilot',
+                        label: 'Pilot',
+                        gateway: url,
+                        tokenEnv: 'WORK_SI_TOKEN_PILOT',
+                        workPolicy: {
+                            payer: 'workspace',
+                            schemas: [
+                                'directory-answer-v1',
+                                'directory-draft-v1',
+                                'public-evidence-v1',
+                            ],
+                        },
+                    },
                 ],
             },
         ]),
@@ -317,6 +331,7 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
                 ],
             } as never,
             new ReleaseStore(db),
+            jest.requireActual('@src/model-routing/model-route-planner.rules'),
         );
         const mod = await Test.createTestingModule({
             controllers: [WorkSiController, WorkSiVisitorController],

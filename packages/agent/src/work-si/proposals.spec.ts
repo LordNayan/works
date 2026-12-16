@@ -80,6 +80,7 @@ it.each(['accepted', 'rejected'])(
             expect(results.some((r) => r.status === 'fulfilled')).toBe(true);
             const proposal = await run();
             expect(proposal.item).toEqual(draft.item);
+            expect(generate).toHaveBeenCalledWith(proposal.operation);
             expect(generate).toHaveBeenCalledTimes(1);
             const row = await db
                 .getRepository(WorkSiProposal)

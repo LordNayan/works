@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { isDirectoryChatEndpoint } from '@ever-works/contracts';
+import {
+    validWorkPolicy,
+    type WorkPolicy,
+    type WorkPayer,
+} from '../model-routing/model-route-planner.rules';
 import type { RetrievalMode } from './hybrid';
 import type { Work } from '../entities/work.entity';
 import { validKnowledge, type KnowledgeGrant } from './knowledge';
@@ -11,12 +16,14 @@ export interface Profile {
     label: string;
     gateway: string;
     tokenEnv: string;
+    workPolicy: WorkPolicy;
 }
 export interface Binding {
     discoverable?: boolean;
     retrieval?: RetrievalMode;
     organizationId?: string | null;
     ownerId?: string;
+    payer?: WorkPayer;
     tenantId: string | null;
     knowledge?: KnowledgeGrant[];
     workId: string;
@@ -70,13 +77,14 @@ function originOnly(value: unknown): value is string {
 
 function isProfile(value: unknown): value is Profile {
     if (!value || typeof value !== 'object') return false;
-    const { id, label, gateway, tokenEnv } = value as Profile;
+    const { id, label, gateway, tokenEnv, workPolicy } = value as Profile;
     return (
         typeof id === 'string' &&
         /^[a-zA-Z0-9_-]{1,64}$/.test(id) &&
         typeof label === 'string' &&
         label.length > 0 &&
         label.length <= 100 &&
+        validWorkPolicy(workPolicy) &&
         originOnly(gateway) &&
         typeof tokenEnv === 'string' &&
         /^WORK_SI_TOKEN_[A-Z0-9_]+$/.test(tokenEnv)
@@ -150,7 +158,9 @@ export class SiteRegistry {
             entry;
         if (!approvedProfiles(profiles) || !positive(limit, 1000000) || !positive(epoch))
             return undefined;
-        const { knowledge = [], retrieval = 'lexical' } = entry;
+        const { knowledge = [], retrieval = 'lexical', payer } = entry;
+        if (payer !== 'workspace' && payer !== 'platform') return undefined;
+        if (profiles.some((profile) => profile.workPolicy.payer !== payer)) return undefined;
         if (retrieval !== 'lexical' && retrieval !== 'hybrid') return undefined;
         if (!validKnowledge(knowledge)) return undefined;
         const evidenceKey = grantName(evidenceTokenEnv, /^WORK_SI_EVIDENCE_[A-Z0-9_]+$/);
@@ -164,6 +174,7 @@ export class SiteRegistry {
             origin,
             endpoint,
             epoch,
+            payer,
             profiles,
             limit,
             evidenceKey,
@@ -179,6 +190,7 @@ export class SiteRegistry {
             tenantId: work.tenantId ?? null,
             organizationId: work.organizationId ?? null,
             ownerId: work.userId,
+            payer,
             knowledge,
             origin,
             endpoint,

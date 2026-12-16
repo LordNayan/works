@@ -22,12 +22,17 @@ The Works API owns directory access, public data selection and the current relea
     "endpoint": "https://api.example.com/api/work-si/ask",
     "epoch": 1,
     "limit": 500,
+    "payer": "workspace",
     "profiles": [
       {
         "id": "pilot",
         "label": "Approved GPU",
         "gateway": "https://inference.example.com",
-        "tokenEnv": "WORK_SI_TOKEN_DEMO"
+        "tokenEnv": "WORK_SI_TOKEN_DEMO",
+        "workPolicy": {
+          "payer": "workspace",
+          "schemas": ["directory-answer-v1", "directory-draft-v1", "public-evidence-v1"]
+        }
       }
     ]
   }
@@ -97,7 +102,11 @@ An unfinished or failed request blocks a duplicate on that release to avoid char
 | Item editor | Web build `NEXT_PUBLIC_WORK_SI_ENABLED=true` | Generate a draft from a clean HTTPS URL and a public excerpt. Approve the proposed fields before saving through the existing form |
 | Global delegation | Web server `WORK_SI_GLOBAL_ENABLED=true` | Use `/global-ask`. Configure per-Work `globalTokenEnv` and `evidenceTokenEnv` on the binding, named with the `WORK_SI_GLOBAL_` and `WORK_SI_EVIDENCE_` prefixes. Register the exact active release and directory with the service |
 
-The gateway accepts `POST /v1/model-deployments` with `scope`, `profile`, `model` and an idempotency header. It returns an opaque `id`, `status` and the model identifier. `GET /v1/model-deployments/:id` verifies readiness. `POST /v1/chat/completions` uses that deployment in `X-Ever-Deployment`, a unique `Idempotency-Key` and two messages. The approved base is `Qwen/Qwen4-35B-A3B`. A missing grant, wrong base, redirect or invalid reply fails closed. Each provider can host its own adapter behind this interface. The item form accepts up to 6,000 characters. Chat tools limit excerpts to 400 so the approval card can display the full URL and text.
+The hosted binding needs a `payer` of `workspace` or `platform`. Every profile must match it. Include `directory-answer-v1` for publication and chat. Grant `directory-draft-v1` for reviewable extraction and `public-evidence-v1` for delegation only where approved. The server checks permissions before reserving a request, including each agent repair. A missing grant cannot select another account or provider. These are output contracts enforced by the application. They do not imply native constrained decoding.
+
+For upgrades, configure the same payer and ordered schemas on the serving grant before replacing the hosted binding. A profile without this policy is unavailable. Reapprove the release. Simple endpoint-only assignments and ordinary plugin routing are unchanged.
+
+The gateway accepts `POST /v1/model-deployments` with `scope`, `profile`, `model`, `work_policy` (the profile’s `workPolicy`) and an idempotency header. It returns an opaque `id`, `status` and the model identifier. `GET /v1/model-deployments/:id` verifies readiness. `POST /v1/chat/completions` uses that deployment in `X-Ever-Deployment`, a unique `Idempotency-Key`, two messages and `work_call` containing the approved `payer`, `schema` and `operation`. The operation is the same 32 lowercase hexadecimal characters as the header. Reuse it for delivery retries of the same request. The approved base is `Qwen/Qwen4-35B-A3B`. A missing grant, wrong base, redirect or invalid reply fails closed. Each provider can host its own adapter behind this interface. The item form accepts up to 6,000 characters. Chat tools limit excerpts to 400 so the approval card can display the full URL and text.
 
 The gateway may consult `POST /api/work-si/public-evidence` with a separate read-only bearer and `{question,release}`. This endpoint checks that the public release remains active. Global replies are reduced to matching quoted text and paths from the same release. Private Company SI answers stay outside this flow.
 

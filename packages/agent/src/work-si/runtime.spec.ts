@@ -16,8 +16,13 @@ const profile = {
     label: 'Self-hosted',
     gateway: 'http://127.0.0.1:7311',
     tokenEnv: 'WORK_SI_TOKEN_PILOT',
+    workPolicy: {
+        payer: 'workspace',
+        schemas: ['directory-answer-v1', 'directory-draft-v1', 'public-evidence-v1'],
+    },
 };
 const assignment = {
+    payer: 'workspace',
     workId: 'w1',
     userId: 'u1',
     tenantId: 't1',
@@ -214,6 +219,76 @@ describe('Hosted Work SI', () => {
         expect((await runtime.status(work)).release).toBeUndefined();
     });
 
+    it('rejects unknown schemas and unconfirmed or mismatched payers before provisioning', () => {
+        for (const delta of [
+            { payer: 'platform' },
+            { payer: 'unconfirmed' },
+            { payer: undefined },
+            ...[
+                undefined,
+                { payer: 'workspace', schemas: [] },
+                { payer: 'workspace', schemas: ['unreviewed'] },
+                { payer: 'workspace', schemas: ['directory-answer-v1', 'directory-answer-v1'] },
+            ].map((workPolicy) => ({ profiles: [{ ...profile, workPolicy }] })),
+        ]) {
+            const registry = new SiteRegistry({
+                ...env,
+                WORK_SI_PUBLIC_BINDINGS: JSON.stringify([{ ...assignment, ...delta }]),
+            });
+            expect(registry.resolve(work)).toBeUndefined();
+        }
+        expect(post).not.toHaveBeenCalled();
+    });
+
+    it('blocks drafting and delegation before reserving a call on an answer-only deployment', async () => {
+        const limited = new SiteRegistry({
+            ...env,
+            WORK_SI_PUBLIC_BINDINGS: JSON.stringify([
+                {
+                    ...assignment,
+                    profiles: [
+                        {
+                            ...profile,
+                            workPolicy: { payer: 'workspace', schemas: ['directory-answer-v1'] },
+                        },
+                    ],
+                },
+            ]),
+        });
+        const client = new WorkSiRuntime(
+            limited,
+            store,
+            new HostedModelGateway(limited, post),
+            async () => work,
+        );
+        const binding = client.binding(work);
+        const preview = await client.preview(binding, seed);
+        await client.activate(
+            work,
+            'manager',
+            { ...grant, digest: preview.digest },
+            async () => seed,
+        );
+        await expect(
+            client.draft(
+                binding,
+                {
+                    url: 'https://demo.example.com',
+                    excerpt: 'Timer helps people record working hours.',
+                },
+                seed,
+            ),
+        ).rejects.toMatchObject({ status: 503 });
+        await expect(client.consult(binding, { question: 'What is Clock?' })).rejects.toMatchObject(
+            { status: 503 },
+        );
+        expect(post).toHaveBeenCalledTimes(2);
+        expect((await store.read(binding, env.WORK_SI_SIGNING_KEY)).calls).toBe(0);
+        await expect(client.visitor(origin, query)).resolves.toMatchObject({
+            answer: 'It tracks time.',
+        });
+    });
+
     it('serves only approved public fields, stays idempotent and consumes a signed follow-up', async () => {
         const active = await activate();
         expect(await activate()).toEqual(active);
@@ -222,12 +297,20 @@ describe('Hosted Work SI', () => {
             scope: 'work:w1',
             model: WORK_SI_MODEL,
             profile: 'pilot',
+            work_policy: profile.workPolicy,
         });
         const result = await runtime.visitor(origin, query);
         expect(result.canvas).toEqual({ type: 'page', path: '/item/clock' });
         expect(result.work_si_release).toEqual(active.id);
         const init = post.mock.calls[2][1];
         expect(init.redirect).toBe('error');
+        const call = JSON.parse(init.body).work_call;
+        expect(call).toEqual({
+            payer: 'workspace',
+            schema: 'directory-answer-v1',
+            operation: init.headers['Idempotency-Key'],
+        });
+        expect(call.operation).toMatch(/^[a-f0-9]{32}$/);
         expect(init.headers['X-Ever-Deployment']).toBe('m1');
         expect(init.body).not.toMatch(/internal|private|Another application|org1|draft/);
         expect(JSON.stringify(await runtime.status(work))).not.toContain('WORK_SI_TOKEN');
@@ -306,7 +389,13 @@ describe('Hosted Work SI', () => {
         const draft = await runtime.draft(runtime.binding(work), input, seed);
         expect(draft.release).toBe(release.id);
         expect(draft.item.name).toBe('Timer');
-        expect(post.mock.calls[2][1].body).not.toMatch(
+        const payload = JSON.parse(post.mock.calls[2][1].body);
+        expect(payload.work_call).toEqual({
+            payer: 'workspace',
+            schema: 'directory-draft-v1',
+            operation: post.mock.calls[2][1].headers['Idempotency-Key'],
+        });
+        expect(JSON.stringify(payload.messages)).not.toMatch(
             /internal|private|Another application|org1|draft/,
         );
         expect((await runtime.status(work)).release.sourceCount).toBe(1);

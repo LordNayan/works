@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { WORK_SI_ROUTER, type WorkSiRouter } from '../model-routing/model-route-planner.rules';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { canConfigureDirectoryChat } from '@ever-works/contracts';
 import { WorkRepository } from '../database/repositories/work.repository';
 import { WorkOwnershipService } from '../services/work-ownership.service';
@@ -27,6 +28,7 @@ export class WorkSiService {
         private readonly access: WorkOwnershipService,
         private readonly data: DataGeneratorService,
         private readonly store: ReleaseStore,
+        @Inject(WORK_SI_ROUTER) routing: WorkSiRouter,
     ) {
         this.training = new Training(this.registry, store, async (id) =>
             this.directory(await this.works.findByIdForAccess(id)),
@@ -36,6 +38,7 @@ export class WorkSiService {
             store,
             new HostedModelGateway(this.registry),
             async (id) => this.directory(await this.works.findByIdForAccess(id)),
+            routing,
         );
     }
 
@@ -241,12 +244,14 @@ export class WorkSiService {
             work,
             binding,
             scope: { binding: binding.scope, actor: user.id, release: release.id },
+            profile: release.profile,
         };
     }
 
     async draft(workId: string, user: User, input: unknown) {
         const { pipeline, source } = selectionRequest(input);
-        const { key, work, binding, scope } = await this.reviewScope(workId, user);
+        const { key, work, binding, scope, profile } = await this.reviewScope(workId, user);
+        this.runtime.requireCapability(binding, profile, 'directory-draft-v1');
         const items = await this.data.getItems(work, user);
         const evidence = prepareDraft(source, items);
         const recheck = async () => {
@@ -255,7 +260,7 @@ export class WorkSiService {
                 throw new NotFoundException('Work SI release changed.');
         };
         await recheck();
-        const result = await this.store.proposals.once(key, scope, evidence, () =>
+        const result = await this.store.proposals.once(key, scope, evidence, (operation) =>
             reviewedPipeline(
                 pipeline,
                 (tool) => this.data.generateReviewedItem(workId, user.id, pipeline, tool),
@@ -263,6 +268,7 @@ export class WorkSiService {
                     await recheck();
                     return this.runtime.draft(binding, source, items, {
                         release: scope.release,
+                        operation,
                         repair,
                     });
                 },

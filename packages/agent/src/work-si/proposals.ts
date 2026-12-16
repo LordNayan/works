@@ -51,7 +51,12 @@ function restore(
 export class ProposalStore {
     constructor(private readonly db: DataSource) {}
 
-    async once(key: string, scope: Scope, evidence: Evidence, generate: () => Promise<Draft>) {
+    async once(
+        key: string,
+        scope: Scope,
+        evidence: Evidence,
+        generate: (operation: string) => Promise<Draft>,
+    ) {
         const actor = owner(key, scope);
         // Equal inputs share one slot even if the caller switches pipelines or repeats a request.
         const operation = signature(key, ['review-v1', actor, evidence.source, evidence.excerpt]);
@@ -68,7 +73,7 @@ export class ProposalStore {
             };
         }
         try {
-            const draft = await generate();
+            const draft = await generate(operation);
             if (draft.release !== scope.release) throw changed();
             const selection = serialize(key, operation, evidence, draft);
             const result = await table.update(

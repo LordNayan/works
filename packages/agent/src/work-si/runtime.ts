@@ -13,6 +13,11 @@ import {
     retrieve,
     visitorRequest,
 } from './evidence';
+import {
+    planWorkSi,
+    type WorkSiRouter,
+    type WorkSchema,
+} from '../model-routing/model-route-planner.rules';
 import type { ModelGateway } from './gateway';
 import { type Head, type ReleaseStore, stale } from './store';
 
@@ -81,7 +86,20 @@ export class WorkSiRuntime {
         private readonly store: Pick<ReleaseStore, 'read' | 'publish' | 'reserve' | 'knowledge'>,
         private readonly gateway: ModelGateway,
         private readonly load: DirectoryLoader,
+        private readonly routing: WorkSiRouter = { planWorkSi },
     ) {}
+
+    requireCapability(binding: Binding, profileId: string, schema: WorkSchema) {
+        const profile = binding.profiles.find((item) => item.id === profileId);
+        if (
+            !profile ||
+            !this.routing.planWorkSi({ payer: binding.payer, policy: profile.workPolicy, schema })
+        ) {
+            throw new ServiceUnavailableException(
+                'The assigned model and payer do not support this operation.',
+            );
+        }
+    }
 
     binding(work: Directory) {
         const binding = this.registry.resolve(work);
@@ -169,6 +187,7 @@ export class WorkSiRuntime {
         const request = activated(input);
         const profile = binding.profiles.find((row) => row.id === request.profile);
         if (!profile || !this.registry.token(profile)) throw missing();
+        this.requireCapability(binding, profile.id, 'directory-answer-v1');
         const operation = digest([
             binding.scope,
             actor,
@@ -252,6 +271,7 @@ export class WorkSiRuntime {
             throw missing();
         const head = await this.head(binding);
         if (!head.release || fields.release !== head.release.id) throw missing();
+        this.requireCapability(binding, head.release.profile, 'public-evidence-v1');
         const rows = retrieve(
             this.registry.signingKey!,
             head.release.id,
@@ -282,6 +302,7 @@ export class WorkSiRuntime {
             query.question.length > 1000
         )
             throw missing();
+        this.requireCapability(binding, profile.id, 'public-evidence-v1');
         await this.current(binding, true);
         await this.store.reserve(binding, head.revision);
         const raw = await this.gateway.consult(profile, binding.globalTokenEnv, query.question);
@@ -326,13 +347,14 @@ export class WorkSiRuntime {
         binding: Binding,
         input: unknown,
         items: unknown[],
-        options?: { release: string; repair: boolean },
+        options?: { release: string; operation: string; repair: boolean },
     ) {
         const head = await this.head(binding);
         const release = head.release;
         const profile = binding.profiles.find((row) => row.id === release?.profile);
         if (!release || !profile) throw missing();
         if (options && options.release !== release.id) throw stale();
+        this.requireCapability(binding, profile.id, 'directory-draft-v1');
         const request = prepareDraft(input, items);
         const examples = retrieve(
             this.registry.signingKey!,
@@ -352,8 +374,11 @@ export class WorkSiRuntime {
         const result = await this.gateway.complete(
             profile,
             release.deployment,
-            randomUUID(),
+            options
+                ? digest(['draft-v1', release.id, options.operation, options.repair]).slice(0, 32)
+                : randomUUID().replaceAll('-', ''),
             completion,
+            'directory-draft-v1',
         );
         await this.checkRelease(binding, head, false);
         return reviewedDraft(release.id, request, result);
@@ -397,14 +422,16 @@ export class WorkSiRuntime {
         const profile = binding.profiles.find((row) => row.id === release.profile);
         if (!profile) throw missing();
         const key = this.registry.signingKey!;
+        this.requireCapability(binding, profile.id, 'directory-answer-v1');
         const evidence = retrieve(key, release.id, release.sources, query, binding.retrieval);
         await this.current(binding, visitor);
         await this.store.reserve(binding, head.revision);
         const result = await this.gateway.complete(
             profile,
             release.deployment,
-            randomUUID(),
+            randomUUID().replaceAll('-', ''),
             visitorRequest(query, evidence),
+            'directory-answer-v1',
         );
         await this.checkRelease(binding, head, visitor);
         return groundedAnswer(key, release.id, evidence, result);
