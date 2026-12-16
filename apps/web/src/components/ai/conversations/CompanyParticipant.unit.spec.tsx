@@ -106,3 +106,25 @@ it('discards a late reply on organization switch, panel close or page hide', asy
     view.rerender(<CompanyParticipant className="row" />);
     expect(screen.queryByText('Team B')).toBeNull();
 });
+
+it.each(['rejected', 'stalled'])(
+    'clears the answer if a permission check is %s',
+    async (outcome) => {
+        await open();
+        vi.useFakeTimers();
+        if (outcome === 'rejected') mocks.check.mockRejectedValueOnce(new Error('unavailable'));
+        else mocks.check.mockReturnValueOnce(new Promise(() => {}));
+        await act(async () => {
+            fireEvent.click(screen.getByText('ask'));
+        });
+        expect(screen.getByText('Approved answer')).toBeTruthy();
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(outcome === 'rejected' ? 15001 : 30001);
+        });
+        expect(screen.queryByText('Approved answer')).toBeNull();
+        expect(screen.getByRole('alert')).toHaveTextContent('expired');
+        expect(screen.getByLabelText('question')).toHaveValue('');
+        expect(mocks.ask).toHaveBeenCalledTimes(1);
+        expect(mocks.check).toHaveBeenCalledTimes(1);
+    },
+);

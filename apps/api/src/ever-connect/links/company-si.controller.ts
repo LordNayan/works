@@ -16,6 +16,7 @@ import { WorkSiService } from '@ever-works/agent/services';
 import { OrganizationMember, EverConnectLink } from '@ever-works/agent/entities';
 import { CurrentUser } from '../../auth/decorators/user.decorator';
 import { SessionOnlyGuard } from '../../auth/guards/session-only.guard';
+import { SiSessionGuard } from '../../auth/guards/si-session.guard';
 import type { AuthenticatedUser } from '../../auth/types/auth.types';
 import { OrganizationOwnershipGuard } from '../../organizations/guards/organization-ownership.guard';
 import { OrganizationMembershipService } from '../../organizations/organization-membership.service';
@@ -26,7 +27,7 @@ import { CompanySiClient, type CompanyIdentity } from './company-si.client';
 const unavailable = () => new NotFoundException('Organization is not connected to Company SI.');
 
 @Controller('api/ever-connect/organizations/:orgId/si')
-@UseGuards(SessionOnlyGuard, OrganizationOwnershipGuard)
+@UseGuards(SessionOnlyGuard, SiSessionGuard, OrganizationOwnershipGuard)
 export class CompanySiController {
     constructor(
         private readonly db: DataSource,

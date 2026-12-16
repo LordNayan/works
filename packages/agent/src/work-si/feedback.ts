@@ -33,6 +33,14 @@ export function invite(
     return { ...ticket, mac: signature(scope.key, material(scope, member, ticket)) };
 }
 
+function validSources(input: unknown): input is string[] {
+    return (
+        Array.isArray(input) &&
+        input.length <= 20 &&
+        input.every((slug) => typeof slug === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(slug))
+    );
+}
+
 function validateTicket(scope: Scope, member: string, input: unknown) {
     const { nonce, expiresAt, target, sources, mac } = record(input, [
         'nonce',
@@ -50,13 +58,7 @@ function validateTicket(scope: Scope, member: string, input: unknown) {
         expiresAt > now + lifetime
     )
         throw bad();
-    if (
-        (target !== 'work' && target !== 'global') ||
-        !Array.isArray(sources) ||
-        sources.length > 20 ||
-        !sources.every((x) => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(x))
-    )
-        throw bad();
+    if ((target !== 'work' && target !== 'global') || !validSources(sources)) throw bad();
     const ticket: Ticket = { nonce, expiresAt, target, sources };
     if (!verified(scope.key, material(scope, member, ticket), mac)) throw bad();
     return {

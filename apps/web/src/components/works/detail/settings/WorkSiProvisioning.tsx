@@ -124,14 +124,7 @@ export function WorkSiProvisioning({
                             </button>
                         )}
                     </div>
-                    {status.feedbackAvailable && status.release && !confirm && !preview && (
-                        <WorkSiReports
-                            key={workId + ':' + status.release.id}
-                            workId={workId}
-                            releaseId={status.release.id}
-                        />
-                    )}
-                    <TrainingOption
+                    <OwnerOptions
                         workId={workId}
                         status={status}
                         confirming={confirm}
@@ -319,7 +312,7 @@ function SourceReview({
     );
 }
 
-function TrainingOption({
+function OwnerOptions({
     workId,
     status,
     confirming,
@@ -330,12 +323,21 @@ function TrainingOption({
     confirming: boolean;
     preview?: WorkSiCandidate;
 }) {
-    if (!status.trainingAvailable || !status.release?.public || confirming || preview) return null;
+    if (!status.release || confirming || preview) return null;
+    const releaseId = status.release.id;
+    const key = workId + ':' + releaseId;
     return (
-        <WorkSiTrainingReview
-            key={workId + ':' + status.release.id}
-            workId={workId}
-            releaseId={status.release.id}
-        />
+        <>
+            {status.feedbackAvailable && (
+                <WorkSiReports key={'reports:' + key} workId={workId} releaseId={releaseId} />
+            )}
+            {status.trainingAvailable && status.release.public && (
+                <WorkSiTrainingReview
+                    key={'training:' + key}
+                    workId={workId}
+                    releaseId={releaseId}
+                />
+            )}
+        </>
     );
 }

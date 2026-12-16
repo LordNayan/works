@@ -149,3 +149,9 @@ Run the agent package tests under `src/work-si`, the API's `work-si.controller.s
 Apply the feedback migration before enabling `WORK_SI_FEEDBACK_ENABLED=true` in the API. This option starts off. A signed-in member can report a wrong answer, outdated information or a citation problem from a Work consultation. The one-use ticket expires in five minutes and binds the member, Work scope, active release, target and cited source identifiers. Anonymous visitor and Company SI responses have no ticket.
 
 Only the Work owner can review or dismiss a report. A page contains up to 25 pending reports for the current release. Each decision refreshes the list. Replacing the release, rotating the signing key or changing ownership makes the old queue inaccessible. Records remain in the database under the operator's retention policy. The report stores a reason, target and cited identifiers with an opaque receipt. It contains no question, answer, member name or free text. Decisions never publish content or add an example to training.
+
+## Member authentication
+
+The dashboard server reads its session and forwards a single bearer token to the API. Work SI and Company SI member routes require a verified interactive session and reject Cookie headers, including requests carrying both a token and a cookie. Keep ambient browser cookies at the web tier. A credentialed CORS origin alone cannot authorize an SI operation. The anonymous visitor routes and server-only material and evidence routes have their own authentication contracts.
+
+A failed Company SI display check clears the question and answer. A stalled check clears both at the next interval. Five minutes is the maximum receipt lifetime. Reloading or reconnecting requires a new question.

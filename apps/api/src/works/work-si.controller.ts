@@ -13,6 +13,7 @@ import {
     ForbiddenException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { SiSessionGuard } from '../auth/guards/si-session.guard';
 import { WorkSiService } from '@ever-works/agent/services';
 import { AuthService, AuthSessionGuard, CurrentUser, Public } from '../auth';
 import type { AuthenticatedUser } from '../auth/types/auth.types';
@@ -22,7 +23,7 @@ import {
 } from '../auth/machine-principal';
 
 @Controller('api/works/:workId/si')
-@UseGuards(AuthSessionGuard)
+@UseGuards(AuthSessionGuard, SiSessionGuard)
 export class WorkSiController {
     constructor(
         private readonly si: WorkSiService,

@@ -19,6 +19,7 @@ import {
 import { WorkSiController, WorkSiVisitorController } from './work-si.controller';
 import { AuthService, AuthSessionGuard } from '../auth';
 import { applicationCors } from './work-si-cors';
+import { checkMember } from '../../test/work-si-member';
 import { CreateWorkSiReleases1798360000000 } from '../migrations/1798360000000-CreateWorkSiReleases';
 import { CreateWorkSiProposals1798360001000 } from '../migrations/1798360001000-CreateWorkSiProposals';
 import { CreateWorkSiTraining1798360002000 } from '../migrations/1798360002000-CreateWorkSiTraining';
@@ -148,84 +149,6 @@ async function checkTraining(
     expect((await write({ action: 'withdraw', revision: 1 })).status).toBe(200);
     expect((await read(consentRef)).status).toBe(404);
     if (directory) await waitForBroker(directory, 'done');
-}
-
-async function checkFeedback(
-    admin: string,
-    headers: Record<string, string>,
-    ticket: Record<string, unknown>,
-    releaseId: string,
-) {
-    const url = admin + '/feedback';
-    const send = (method: string, body: object, identity = headers) =>
-        fetch(url, { method, headers: identity, body: JSON.stringify(body) });
-    const other = { ...headers, authorization: 'Bearer viewer' };
-    const input = { ticket, reason: 'citation' };
-    expect((await send('POST', { ...input, question: 'PRIVATE_NOTE' })).status).toBe(400);
-    expect((await send('POST', { ...input, reason: 'train' })).status).toBe(400);
-    expect(
-        (await send('POST', { ...input, ticket: { ...ticket, sources: ['other'] } })).status,
-    ).toBe(400);
-    expect((await send('POST', input, other)).status).toBe(400);
-    expect((await fetch(url, { headers: other })).status).toBe(404);
-    expect((await send('POST', input)).status).toBe(200);
-    expect((await send('POST', input)).status).toBe(409);
-    const response = await fetch(url, { headers });
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    const page = await response.json();
-    expect(page).toEqual({
-        releaseId,
-        reports: [
-            { id: expect.any(String), reason: 'citation', target: 'work', sources: ['clock'] },
-        ],
-    });
-    const id = page.reports[0].id;
-    const review = { id, decision: 'dismissed' };
-    expect((await send('PUT', review, other)).status).toBe(404);
-    expect((await send('PUT', { id, decision: 'train' })).status).toBe(400);
-    expect((await send('PUT', review)).status).toBe(200);
-    expect((await send('PUT', review)).status).toBe(409);
-    expect((await (await fetch(url, { headers })).json()).reports).toEqual([]);
-    process.env.WORK_SI_FEEDBACK_ENABLED = 'false';
-    try {
-        expect((await fetch(url, { headers })).status).toBe(404);
-        expect((await send('POST', input)).status).toBe(404);
-    } finally {
-        process.env.WORK_SI_FEEDBACK_ENABLED = 'true';
-    }
-}
-
-async function checkMember(admin: string, headers: Record<string, string>, origin: string) {
-    const url = admin + '/consultation';
-    const view = await (await fetch(url, { headers })).json();
-    expect(view).toEqual({
-        releaseId: expect.any(String),
-        organizationId: 'org-a',
-        origin,
-        global: true,
-    });
-    const ask = (patch: object) =>
-        fetch(url, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-                question: 'What is Clock?',
-                target: 'work',
-                releaseId: view.releaseId,
-                ...patch,
-            }),
-        });
-    expect((await ask({ target: 'company' })).status).toBe(400);
-    expect((await ask({ releaseId: 'stale' })).status).toBe(400);
-    expect((await ask({ history: ['PRIVATE_NOTE'] })).status).toBe(400);
-    const response = await ask({});
-    expect(response.status).toBe(200);
-    const answer = await response.json();
-    await checkFeedback(admin, headers, answer.feedback, view.releaseId);
-    expect(answer).toMatchObject({
-        work_si_release: view.releaseId,
-        claims: [{ source: 'clock' }],
-    });
 }
 
 async function startGateway(grant: string) {
@@ -420,6 +343,11 @@ it('migrates, publishes, serves and revokes across the anonymous and authenticat
         const visitor = base + '/api/work-si/ask';
         const admin = base + '/api/works/demo/si';
         const member = { authorization: 'Bearer member', 'content-type': 'application/json' };
+        const mixed = { ...member, cookie: 'ambient=1' };
+        expect((await fetch(admin, { headers: mixed })).status).toBe(403);
+        expect(
+            (await fetch(admin + '/revoke', { method: 'POST', headers: mixed, body: '{}' })).status,
+        ).toBe(403);
         const question = { question: 'What is Clock?' };
         const ask = (site = origin, headers = {}) =>
             fetch(visitor, {
