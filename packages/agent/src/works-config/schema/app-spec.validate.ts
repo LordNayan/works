@@ -77,6 +77,7 @@ import {
     type AppSpecIssueCode,
     type AppSpecSeverity,
     type AppSpecSourceRelation,
+    type AppSpecV2Reading,
     type AppSpecValidationMode,
     type AppSpecValidationStatus,
 } from '@ever-works/contracts';
@@ -99,6 +100,12 @@ import {
 } from './app-spec.rules';
 import { APP_SPEC_ISSUE_ROOT } from './app-spec.refs';
 import { appSpecSchema, stripExtensionKeys } from './app-spec.schema';
+import {
+    appSpecV2FactsOf,
+    productIssuesOf,
+    readAppSpecV2,
+    readAppSpecV2Switch,
+} from './v2/app-spec-v2.read';
 
 // ---------------------------------------------------------------------------
 // Versions, modes and the context
@@ -215,6 +222,13 @@ export interface AppSpecValidationResult {
      * which"). Empty when nothing was suppressed.
      */
     readonly suppressedRules: readonly string[];
+    /**
+     * APW-18 T4: the `appSpecVersion` the file declares, present only when the version 2 reader read it. A version 1
+     * result has neither this nor {@link AppSpecValidationResult.appSpecV2}, so it stays as it was (FR-2).
+     */
+    readonly appSpecVersion?: number;
+    /** APW-18 T4: the version 2 reading — every problem as the shared rules give it, and the typed document. */
+    readonly appSpecV2?: AppSpecV2Reading;
 }
 
 /** What {@link validateAppSpecDocument} and {@link validateAppSpecObject} accept. */
@@ -232,6 +246,11 @@ export interface AppSpecValidationOptions {
      * the comparison is skipped, exactly as an unknown context field is.
      */
     readonly rootKind?: string | null;
+    /**
+     * APW-18 T4: read a file that declares a newer `appSpecVersion` with the version 2 reader. Absent or `null`: the
+     * switch `EVER_WORKS_APP_SPEC_V2_ENABLED`, read now (off by default).
+     */
+    readonly appSpecV2?: boolean | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1772,6 +1791,59 @@ function positionFor(
 }
 
 // ---------------------------------------------------------------------------
+// Version 2 (APW-18 T4)
+// ---------------------------------------------------------------------------
+
+/**
+ * The version a block declares when the version 2 reader takes it: a number above
+ * {@link APP_SPEC_SUPPORTED_VERSION} — exactly the files that are `newer_version_not_effective` with the switch off —
+ * and the switch on. `null` sends the file to the version 1 pipeline, unchanged.
+ */
+function version2Of(specBlock: unknown, options: AppSpecValidationOptions): number | null {
+    const declared = versionOf(specBlock);
+    if (declared === null || declared <= APP_SPEC_SUPPORTED_VERSION) return null;
+    const on = options.appSpecV2 ?? readAppSpecV2Switch();
+    return on ? declared : null;
+}
+
+/**
+ * The result of a version 2 file. Counts and status cover every problem of the reading; `spec` stays `null`, so the
+ * evaluation keeps the last effective version until it knows version 2 (T7).
+ */
+function version2Result(
+    document: Readonly<Record<string, unknown>>,
+    declaredVersion: number,
+    lookup: AppSpecRulePositionLookup | null,
+    leading: readonly StructuralFinding[],
+    options: AppSpecValidationOptions,
+): AppSpecValidationResult {
+    const { reading, errorCount, warningCount, truncated } = readAppSpecV2({
+        document,
+        declaredVersion,
+        facts: appSpecV2FactsOf(options.context, normaliseMode(options.mode)),
+        positionOf: (pointer) => positionFor(pointer, lookup),
+        fileProblems: leading.map((item) => ({
+            code: item.code,
+            pointer: item.pointer,
+            ...describeIssue(item.code, item.params ?? {}),
+            ...(item.params === undefined ? {} : { params: item.params }),
+        })),
+    });
+    return {
+        status: errorCount > 0 ? 'invalid' : warningCount > 0 ? 'valid_with_warnings' : 'valid',
+        issues: productIssuesOf(reading),
+        errorCount,
+        warningCount,
+        truncated,
+        spec: null,
+        rulesRan: true,
+        suppressedRules: [],
+        appSpecVersion: declaredVersion,
+        appSpecV2: reading,
+    };
+}
+
+// ---------------------------------------------------------------------------
 // The two entry points
 // ---------------------------------------------------------------------------
 
@@ -2010,6 +2082,9 @@ export function validateAppSpecDocument(
         );
     }
 
+    const version2 = version2Of(raw['spec'], options);
+    if (version2 !== null) return version2Result(raw, version2, lookup, leading, options);
+
     return runPipeline(
         {
             specBlock: raw['spec'],
@@ -2077,6 +2152,12 @@ export function validateAppSpecObject(
     const rootKind = asDocument
         ? (kindOf(obj) ?? options.rootKind ?? null)
         : (options.rootKind ?? null);
+
+    const version2 = version2Of(specBlock, options);
+    if (version2 !== null) {
+        const document = asDocument ? (obj as Record<string, unknown>) : { spec: specBlock };
+        return version2Result(document, version2, null, [], options);
+    }
 
     return runPipeline({ specBlock, lookup: null, rootKind, fatal: null, leading: [] }, options);
 }
