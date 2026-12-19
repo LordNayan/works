@@ -193,6 +193,7 @@ test.describe('Agent-template catalog — HTTP surface + @Public semantics (deep
         expect(allowed.status()).toBe(204);
         const headers = allowed.headers();
         expect(headers['access-control-allow-origin']).toBe(origin);
+        expect(headers.vary?.toLowerCase().split(/,\s*/)).toContain('origin');
         expect(headers['access-control-allow-methods']?.split(/,\s*/)).toContain('GET');
         expect(headers['access-control-allow-headers']?.toLowerCase().split(/,\s*/)).toContain(
             'authorization',
@@ -200,7 +201,8 @@ test.describe('Agent-template catalog — HTTP surface + @Public semantics (deep
 
         const untrusted = 'https://untrusted.example';
         const denied = await preflight(untrusted);
-        expect(denied.status()).toBeLessThan(500);
+        // Denied preflights fall through to Nest. The catalog only has a GET route.
+        expect(denied.status()).toBe(404);
         expect(denied.headers()['access-control-allow-origin']).toBeUndefined();
         expect(denied.headers()['access-control-allow-credentials']).toBeUndefined();
         expect(denied.headers().vary ?? '').not.toContain(untrusted);
