@@ -58,7 +58,9 @@ const PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
 	// Security: GitHub fine-grained PAT (github_pat_) — the default GitHub
 	// token format since 2022; the legacy ghp_ pattern above did not match it.
 	{ name: 'github_fine_grained_pat', re: /\bgithub_pat_[A-Za-z0-9_]{30,}\b/g },
-	{ name: 'gitlab_pat', re: /\bglpat-[A-Za-z0-9_-]{20,}\b/g },
+	// `(?:\b|(?!\w))` here and on the Google key: a token of the minimum length
+	// may END in `-`, where a plain `\b` finds no boundary and misses it.
+	{ name: 'gitlab_pat', re: /\bglpat-[A-Za-z0-9_-]{20,}(?:\b|(?!\w))/g },
 	{ name: 'slack_token', re: /\bxox[bp]-[A-Za-z0-9-]{10,}\b/g },
 	{ name: 'generic_pat', re: /\bpat_[A-Za-z0-9]{30,}\b/g },
 	// Security: PEM private-key block — the leak the scanner is documented to
@@ -72,7 +74,7 @@ const PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
 		re: /-----BEGIN ((?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY)-----(?:[\s\S]*?-----END \1-----)?/g
 	},
 	// Security: Google API key (AIza…) — fixed 4-char prefix + 35 chars.
-	{ name: 'google_api_key', re: /\bAIza[0-9A-Za-z_-]{35}\b/g },
+	{ name: 'google_api_key', re: /\bAIza[0-9A-Za-z_-]{35}(?:\b|(?!\w))/g },
 	// Security: Stripe secret/restricted keys — the underscore form (sk_live_…)
 	// is NOT caught by the generic sk- prefix above.
 	{ name: 'stripe_secret_key', re: /\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b/g },
