@@ -420,6 +420,45 @@ interface GoldenCase {
     request: AppRenderInputRequest;
 }
 
+/** The fakes' answers for one App. */
+function fixtureOf(app: AppCase): Fixture {
+    return {
+        spec: app.spec,
+        secrets: app.secrets ?? {},
+        hosts: app.hosts ?? PLAIN_HOSTS,
+        egress: app.egress ?? [],
+        addresses: app.addresses ?? {},
+    };
+}
+
+/** The target's settings with the App's own on top; `null` when neither has any. */
+function settingsOf(app: AppCase, target: TargetCase): AppRenderTargetSettings | null {
+    if (!target.settings && !app.settings) return null;
+
+    return { ...(target.settings ?? {}), ...(app.settings ?? {}) };
+}
+
+/** What `build` is asked with for one pair. */
+function requestOf(app: AppCase, target: TargetCase): AppRenderInputRequest {
+    return {
+        workId: WORK_ID,
+        workSlug: WORK_SLUG,
+        ref: {
+            workId: WORK_ID,
+            namespace: LIVE_NAMESPACE,
+            target: target.target,
+            kubeContext: 'kind-app-runtime',
+            clusterFingerprint: 'sha256:fixture-cluster-fingerprint',
+        },
+        deploymentId: DEPLOYMENT_ID,
+        buildId: BUILD_ID,
+        isFirstDeploymentOnCluster: true,
+        skipPreDeployJobs: false,
+        targetSettings: settingsOf(app, target),
+        ...(app.request ?? {}),
+    };
+}
+
 function goldenCases(): GoldenCase[] {
     const cases: GoldenCase[] = [];
 
@@ -427,38 +466,11 @@ function goldenCases(): GoldenCase[] {
         for (const [targetName, target] of Object.entries(TARGETS)) {
             if (LEFT_OUT.has(`${appName}@${targetName}`)) continue;
 
-            const settings =
-                target.settings || app.settings
-                    ? { ...(target.settings ?? {}), ...(app.settings ?? {}) }
-                    : null;
-
             cases.push({
                 name: `${appName}.${targetName}`,
                 verification: app.verification === true,
-                fixture: {
-                    spec: app.spec,
-                    secrets: app.secrets ?? {},
-                    hosts: app.hosts ?? PLAIN_HOSTS,
-                    egress: app.egress ?? [],
-                    addresses: app.addresses ?? {},
-                },
-                request: {
-                    workId: WORK_ID,
-                    workSlug: WORK_SLUG,
-                    ref: {
-                        workId: WORK_ID,
-                        namespace: LIVE_NAMESPACE,
-                        target: target.target,
-                        kubeContext: 'kind-app-runtime',
-                        clusterFingerprint: 'sha256:fixture-cluster-fingerprint',
-                    },
-                    deploymentId: DEPLOYMENT_ID,
-                    buildId: BUILD_ID,
-                    isFirstDeploymentOnCluster: true,
-                    skipPreDeployJobs: false,
-                    targetSettings: settings,
-                    ...(app.request ?? {}),
-                },
+                fixture: fixtureOf(app),
+                request: requestOf(app, target),
             });
         }
     }
