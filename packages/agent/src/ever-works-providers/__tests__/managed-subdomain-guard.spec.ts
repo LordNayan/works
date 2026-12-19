@@ -33,7 +33,14 @@ describe('managed-subdomain-guard', () => {
         });
 
         it('reserves the names where releases are fetched', () => {
-            for (const label of ['update', 'updates', 'download', 'downloads', 'releases', 'desktop']) {
+            for (const label of [
+                'update',
+                'updates',
+                'download',
+                'downloads',
+                'releases',
+                'desktop',
+            ]) {
                 expect(isReservedSubdomainLabel(label)).toBe(true);
             }
             expect(isReservedSubdomainLabel('my-updates')).toBe(false);
