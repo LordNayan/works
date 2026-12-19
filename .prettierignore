@@ -82,3 +82,8 @@ docs/specs/features/app-works/_build-artifacts/apw-03-schema/app-spec.schema.jso
 docs/specs/features/app-works/_build-artifacts/templates-catalog/ever-works-templates/schema/templates-manifest.schema.json
 docs/specs/features/app-works/_build-artifacts/expected-outputs/golden/.generated-files.json
 docs/specs/features/app-works/_build-artifacts/expected-outputs/golden/__negative-control__/.variants.json
+
+# APW-15 T2: the deploy input and the objects of today, written by their specs (tabs, one key per line)
+# and compared byte for byte; Prettier's JSON printer would collapse short arrays and break that.
+packages/agent/src/app-runtime/__tests__/golden
+packages/plugins/k8s/src/app/__tests__/fixtures/today

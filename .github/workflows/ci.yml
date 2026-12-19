@@ -216,6 +216,9 @@ jobs:
       - name: Platform demo Trigger.dev guard unit tests
         run: node --test scripts/ci/trigger-demo-guard.test.mjs
 
+      - name: Golden-apart check unit tests
+        run: node --test scripts/ci/golden-apart.test.mjs
+
       # Belt and braces: the publishers run this same gate themselves before
       # they build (ci.yml does not run on `develop` pushes, and no publisher
       # depends on it), so a bad merge cannot reach a pushed image first.
