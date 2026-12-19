@@ -93,6 +93,10 @@ module.exports = {
         '^@ever-works/plugin/(.*)$': '<rootDir>/../../../packages/plugin/src/$1/index.ts',
         '^@ever-works/contracts$': '<rootDir>/../../../packages/contracts/src/index.ts',
         '^@ever-works/contracts/(.*)$': '<rootDir>/../../../packages/contracts/src/$1/index.ts',
+        // The pinned copy of the shared app rules inside the contracts source imports its sibling
+        // package by name (`packages/contracts/tsconfig.json` `paths`); resolve it the same way.
+        '^@ever-co/app-route$':
+            '<rootDir>/../../../packages/contracts/src/vendor/primitives/app-route/index.ts',
         '^@ever-works/agent$': '<rootDir>/../../../packages/agent/src/index.ts',
         '^@ever-works/agent/(.*)$': '<rootDir>/../../../packages/agent/src/$1/index.ts',
         '^@ever-works/monitoring$': '<rootDir>/../../../packages/monitoring/src/index.ts',

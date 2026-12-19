@@ -1,6 +1,13 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+	resolve: {
+		// The pinned copy of the shared app rules imports its sibling package by name (tsconfig.json `paths`).
+		alias: {
+			'@ever-co/app-route': fileURLToPath(new URL('./src/vendor/primitives/app-route/index.ts', import.meta.url))
+		}
+	},
 	test: {
 		// CI-load resilience: unit specs doing cold `await import()` /
 		// vi.resetModules() or real file parsing can drift past vitest's 5s

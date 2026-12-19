@@ -1,0 +1,1493 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "App document, version 2",
+  "description": "Describes one app: how it is built, how it runs, what it needs and who may open it.",
+  "type": "object",
+  "properties": {
+    "version": {"description": "Version of the file around the app."},
+    "kind": {"const": "app", "description": "Always `app`."},
+    "name": {"type": "string", "description": "Name of the app."},
+    "title": {"type": "string", "description": "Title of the app."},
+    "spec": {
+      "type": "object",
+      "description": "The app.",
+      "properties": {
+        "kind": {"const": "app", "description": "Always `app`."},
+        "appSpecVersion": {"type": "integer", "description": "Version of this format. Without it the document has version 1.", "minimum": 1, "maximum": 1000},
+        "source": {
+          "type": "object",
+          "description": "Where the code comes from.",
+          "properties": {
+            "relation": {"description": "How this repository relates to the project it comes from.", "enum": ["fork", "private-copy", "link"]},
+            "upstream": {
+              "type": "object",
+              "description": "The project it comes from.",
+              "properties": {
+                "repo": {"type": "string", "description": "Owner and name.", "pattern": "^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$"},
+                "defaultBranch": {"$ref": "#/$defs/gitBranch", "description": "Main branch of that project."}
+              },
+              "required": ["repo"],
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            },
+            "branch": {"$ref": "#/$defs/gitBranch", "description": "Branch to deploy."}
+          },
+          "required": ["relation"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "blueprint": {
+          "type": "object",
+          "description": "The template that the document was made from.",
+          "properties": {
+            "id": {"type": "string", "description": "Id of the template.", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"},
+            "version": {"type": "string", "description": "Version of the template.", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+            "repo": {"type": "string", "description": "Repository of the template.", "pattern": "^ever-works/[a-z0-9-]+$", "x-code": "blueprint_repo_outside_org"},
+            "sha": {"type": "string", "description": "Commit of the template.", "pattern": "^[0-9a-f]{40}$"}
+          },
+          "required": ["id", "version", "repo", "sha"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "license": {
+          "type": "object",
+          "description": "The licence of the code.",
+          "properties": {
+            "spdx": {"type": "string", "description": "Expression in the notation of SPDX.", "maxLength": 200},
+            "class": {"description": "What the licence allows.", "enum": ["green", "amber", "red", "unknown"]},
+            "source": {"description": "Where the statement comes from.", "enum": ["detected", "blueprint", "user"]},
+            "notice": {"type": "string", "description": "Text to show with the app.", "maxLength": 500},
+            "sourceOfferUrl": {"type": "string", "description": "Address of the source code.", "maxLength": 500, "pattern": "^https://"}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "display": {
+          "type": "object",
+          "description": "How the app is shown.",
+          "properties": {
+            "name": {"type": "string", "description": "Name for people.", "minLength": 1, "maxLength": 80},
+            "protectedPaths": {
+              "type": "array",
+              "description": "Files that no automatic change may touch.",
+              "items": {"$ref": "#/$defs/protectedPath"},
+              "maxItems": 50
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "build": {"$ref": "#/$defs/build"},
+        "runtime": {"$ref": "#/$defs/runtime", "x-since": 2},
+        "components": {
+          "type": "array",
+          "description": "Containers of the app.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/name", "description": "Name of the container."},
+              "role": {"description": "`web` answers requests, `worker` does not.", "enum": ["web", "worker"]},
+              "command": {"$ref": "#/$defs/command", "description": "Command instead of the one in the image."},
+              "args": {"type": "array", "description": "Arguments of the command.", "items": {"type": "string", "maxLength": 1000}, "maxItems": 50},
+              "target": {"$ref": "#/$defs/stageName", "description": "Stage of the Dockerfile for this container."},
+              "port": {"type": "integer", "description": "Port that the container listens on.", "minimum": 1, "maximum": 65535},
+              "replicas": {"$ref": "#/$defs/replicas"},
+              "writableRootFilesystem": {"type": "boolean", "description": "The container may write outside its volumes."},
+              "runAsUser": {"type": "integer", "description": "Number of the user that runs the process.", "minimum": 1, "maximum": 4294967294},
+              "probes": {
+                "type": "object",
+                "description": "How to see that the container works.",
+                "properties": {
+                  "startup": {"$ref": "#/$defs/probe", "description": "Asked until the container has started."},
+                  "readiness": {"$ref": "#/$defs/probe", "description": "Asked before it gets requests."},
+                  "liveness": {"$ref": "#/$defs/probe", "description": "Asked to find out whether it must be restarted."}
+                },
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              },
+              "resources": {"$ref": "#/$defs/resources"},
+              "volumes": {
+                "type": "array",
+                "description": "Folders that outlive the container.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {"$ref": "#/$defs/name", "description": "Name of the volume."},
+                    "path": {"type": "string", "description": "Where it appears in the container.", "maxLength": 255, "pattern": "^/"},
+                    "size": {"$ref": "#/$defs/memory", "description": "Size, such as `10Gi`."},
+                    "backup": {"type": "boolean", "description": "Include it in backups."}
+                  },
+                  "required": ["name", "path", "size"],
+                  "additionalProperties": false,
+                  "patternProperties": {"^x-": true}
+                },
+                "maxItems": 5
+              }
+            },
+            "required": ["name", "role"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true}
+          },
+          "maxItems": 10
+        },
+        "dependencies": {
+          "type": "object",
+          "description": "Short form of the most common needs.",
+          "properties": {
+            "postgres": {
+              "type": "object",
+              "description": "A PostgreSQL database.",
+              "properties": {
+                "version": {"description": "Major version.", "enum": ["14", "15", "16", "17"]},
+                "directUrl": {"type": "boolean", "description": "Also give an address without a pool."},
+                "extensions": {"type": "array", "description": "Extensions.", "items": {"type": "string", "pattern": "^[a-z0-9_]{1,63}$"}, "maxItems": 10}
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            },
+            "redis": {
+              "type": "object",
+              "description": "A cache that speaks the Redis protocol.",
+              "properties": {
+                "version": {"description": "Major version.", "enum": ["7"]},
+                "maxmemoryPolicy": {
+                  "description": "What is dropped when memory is full.",
+                  "enum": ["noeviction", "allkeys-lru", "volatile-lru", "allkeys-lfu", "volatile-lfu"]
+                },
+                "persistence": {"type": "boolean", "description": "Keep the data over a restart."}
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            },
+            "objectStorage": {
+              "type": "object",
+              "description": "Buckets for files.",
+              "properties": {
+                "buckets": {"type": "array", "description": "Names of the buckets.", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "maxItems": 10},
+                "publicBuckets": {"type": "array", "description": "Buckets that everybody may read.", "items": {"$ref": "#/$defs/name"}, "maxItems": 10}
+              },
+              "required": ["buckets"],
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            },
+            "smtp": {
+              "type": "object",
+              "description": "A server for outgoing mail.",
+              "properties": {"required": {"type": "boolean", "description": "The app does not start without it."}},
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "needs": {
+          "type": "array",
+          "description": "Everything that the app needs around it.",
+          "items": {"$ref": "#/$defs/need"},
+          "maxItems": 50,
+          "x-since": 2
+        },
+        "env": {"type": "array", "description": "Settings of the app.", "items": {"$ref": "#/$defs/setting"}, "maxItems": 200},
+        "jobs": {
+          "type": "array",
+          "description": "Work around a release.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/name", "description": "Name of the job."},
+              "when": {"description": "When it runs.", "enum": ["pre-deploy", "first-deploy", "post-deploy"]},
+              "component": {"$ref": "#/$defs/name", "description": "Container whose image and settings it uses."},
+              "command": {"$ref": "#/$defs/command", "description": "Command to run."},
+              "http": {"$ref": "#/$defs/httpCall", "description": "Request to send instead of a command."},
+              "timeoutSeconds": {"type": "integer", "description": "When it is stopped.", "minimum": 10, "maximum": 3600},
+              "retries": {"type": "integer", "description": "How often it is tried again.", "minimum": 0, "maximum": 3}
+            },
+            "required": ["name", "when"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true}
+          },
+          "maxItems": 10
+        },
+        "cron": {
+          "type": "array",
+          "description": "Work on a schedule.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/name", "description": "Name of the schedule."},
+              "schedule": {"$ref": "#/$defs/schedule", "description": "Five fields: minute, hour, day, month, weekday."},
+              "component": {"$ref": "#/$defs/name", "description": "Container whose image and settings it uses."},
+              "command": {"$ref": "#/$defs/command", "description": "Command to run."},
+              "http": {"$ref": "#/$defs/httpCall", "description": "Request to send instead of a command."},
+              "timeoutSeconds": {"type": "integer", "description": "When it is stopped.", "minimum": 10, "maximum": 3600},
+              "concurrency": {"description": "Whether a run may start while the last one is still running.", "enum": ["forbid", "allow"]},
+              "enabled": {"type": "boolean", "description": "Whether the schedule runs. On unless switched off.", "x-since": 2}
+            },
+            "required": ["name", "schedule"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true}
+          },
+          "maxItems": 20
+        },
+        "domains": {
+          "type": "object",
+          "description": "How the app learns its address.",
+          "properties": {
+            "primaryComponent": {"$ref": "#/$defs/name", "description": "Container that people reach."},
+            "publicUrlEnv": {"type": "array", "description": "Settings that hold the public address.", "items": {"$ref": "#/$defs/envName"}, "maxItems": 10},
+            "onChange": {"description": "What a new address needs.", "enum": ["restart", "rebuild"]},
+            "needsHairpin": {"type": "boolean", "description": "The app calls itself by its public address."}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "access": {
+          "type": "object",
+          "description": "Who may open the app. A proposal: the person decides.",
+          "properties": {
+            "default": {"description": "Who may open the app.", "enum": ["members", "invited", "signed-in", "public"]},
+            "publicRoutes": {
+              "type": "array",
+              "description": "Paths that need no sign-in.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "An exact path, or everything below one when it ends with `/*`.",
+                    "maxLength": 512,
+                    "pattern": "^/"
+                  },
+                  "methods": {
+                    "type": "array",
+                    "description": "Methods that are public. Without it `GET` and `HEAD`.",
+                    "items": {"description": "Method.", "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]},
+                    "minItems": 1,
+                    "maxItems": 7
+                  },
+                  "tokenOnly": {"type": "boolean", "description": "For other systems. No session is looked at, the app checks the caller itself."}
+                },
+                "required": ["path"],
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              },
+              "maxItems": 100
+            },
+            "roles": {
+              "type": "array",
+              "description": "Roles besides `user` and `admin`.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {"$ref": "#/$defs/name", "description": "Name of the role."},
+                  "description": {"type": "string", "description": "What it allows.", "minLength": 1, "maxLength": 300}
+                },
+                "required": ["name", "description"],
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              },
+              "maxItems": 20
+            },
+            "signIn": {
+              "type": "object",
+              "description": "How the app learns who the person is.",
+              "properties": {
+                "mode": {
+                  "description": "A signed token, named header fields, OpenID Connect, or accounts of its own.",
+                  "enum": ["identity", "headers", "oidc", "own"]
+                },
+                "headers": {
+                  "type": "object",
+                  "description": "Names of the header fields for the mode `headers`.",
+                  "properties": {
+                    "user": {"type": "string", "description": "Field with the id of the person.", "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$"},
+                    "email": {"type": "string", "description": "Field with the mail address.", "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$"},
+                    "name": {"type": "string", "description": "Field with the name.", "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$"},
+                    "roles": {"type": "string", "description": "Field with the roles.", "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$"}
+                  },
+                  "required": ["user"],
+                  "additionalProperties": false,
+                  "patternProperties": {"^x-": true}
+                },
+                "oidc": {
+                  "type": "object",
+                  "description": "Settings for the mode `oidc`.",
+                  "properties": {
+                    "env": {
+                      "type": "object",
+                      "description": "Names of the settings that the app reads.",
+                      "properties": {
+                        "issuer": {"$ref": "#/$defs/envName", "description": "Address of the issuer."},
+                        "clientId": {"$ref": "#/$defs/envName", "description": "Id of the client."},
+                        "clientSecret": {"$ref": "#/$defs/envName", "description": "Secret of the client."},
+                        "redirectPath": {"$ref": "#/$defs/envName", "description": "Path that the person returns to."}
+                      },
+                      "required": ["issuer", "clientId", "clientSecret"],
+                      "additionalProperties": false,
+                      "patternProperties": {"^x-": true}
+                    }
+                  },
+                  "required": ["env"],
+                  "additionalProperties": false,
+                  "patternProperties": {"^x-": true}
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            },
+            "foreignOrigins": {"type": "array", "description": "Other sites whose pages may call the app.", "items": {"$ref": "#/$defs/webOrigin"}, "maxItems": 10},
+            "cors": {"description": "Who answers the question of a browser before a request from another site.", "enum": ["gateway", "app"]},
+            "frameable": {
+              "type": "array",
+              "description": "Other sites that may show the app in a frame.",
+              "items": {"$ref": "#/$defs/webOrigin"},
+              "maxItems": 10
+            },
+            "resourcePolicy": {"description": "Whether other sites may load files of the app.", "enum": ["same-origin", "cross-origin"]},
+            "adminsMayOpen": {"type": "boolean", "description": "Administrators of the workspace may open the app without being asked for a reason."}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true},
+          "x-since": 2
+        },
+        "ai": {
+          "type": "object",
+          "description": "Models that the app uses.",
+          "properties": {
+            "classes": {
+              "type": "array",
+              "description": "Classes of models. The person chooses the model.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "description": "Class of the model.",
+                    "enum": ["chat", "fast", "reasoning", "embeddings", "speech-to-text", "text-to-speech", "image"]
+                  },
+                  "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+                  "required": {"type": "boolean", "description": "The app does not work without it."},
+                  "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."}
+                },
+                "required": ["name"],
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              },
+              "maxItems": 7
+            },
+            "suggestedMonthlyLimit": {
+              "type": "object",
+              "description": "A suggestion. The person sets the real limit.",
+              "properties": {
+                "amount": {"type": "number", "description": "Amount for one month.", "minimum": 0, "maximum": 1000000},
+                "currency": {"type": "string", "description": "Currency, such as `USD`.", "pattern": "^[A-Z]{3}$"}
+              },
+              "required": ["amount", "currency"],
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true},
+          "x-since": 2
+        },
+        "connections": {
+          "type": "array",
+          "description": "Accounts at other services that the app acts with.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {"type": "string", "description": "The other service.", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+              "scopes": {
+                "type": "array",
+                "description": "What the app may do there.",
+                "items": {"type": "string", "minLength": 1, "maxLength": 200},
+                "maxItems": 50
+              },
+              "as": {"description": "Act for the person or for the app itself.", "enum": ["person", "app"]},
+              "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+              "optional": {"type": "boolean", "description": "The app works without it."},
+              "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."}
+            },
+            "required": ["provider"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true}
+          },
+          "maxItems": 50,
+          "x-since": 2
+        },
+        "tools": {
+          "type": "object",
+          "description": "What agents can do with the app.",
+          "properties": {
+            "openapi": {"$ref": "#/$defs/repositoryPath", "description": "Description of the interface as OpenAPI."},
+            "include": {
+              "type": "array",
+              "description": "Operations that become tools. Without it all.",
+              "items": {"type": "string", "minLength": 1, "maxLength": 200},
+              "maxItems": 200
+            },
+            "mcp": {"$ref": "#/$defs/httpPath", "description": "Path of the MCP server in the app."},
+            "cli": {"type": "boolean", "description": "Offer the tools on the command line too."}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true},
+          "x-since": 2
+        },
+        "events": {
+          "type": "object",
+          "description": "Events between apps.",
+          "properties": {
+            "emits": {
+              "type": "array",
+              "description": "Events that the app sends.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {"$ref": "#/$defs/eventName", "description": "Name of the event."},
+                  "schema": {"$ref": "#/$defs/repositoryPath", "description": "JSON Schema of its data."}
+                },
+                "required": ["name"],
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              },
+              "maxItems": 100
+            },
+            "listens": {
+              "type": "array",
+              "description": "Events that the app wants to get.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {"$ref": "#/$defs/eventName", "description": "Name of the event."},
+                  "path": {"$ref": "#/$defs/httpPath", "description": "Path that gets the event."}
+                },
+                "required": ["name", "path"],
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              },
+              "maxItems": 100
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true},
+          "x-since": 2
+        },
+        "mail": {
+          "type": "object",
+          "description": "Mail of the app.",
+          "properties": {
+            "sends": {"type": "boolean", "description": "The app sends mail."},
+            "receives": {
+              "type": "object",
+              "description": "The app gets mail.",
+              "properties": {"path": {"$ref": "#/$defs/httpPath", "description": "Path that gets the mail."}},
+              "required": ["path"],
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true},
+          "x-since": 2
+        },
+        "desktop": {
+          "type": "object",
+          "description": "The app in a window of its own.",
+          "properties": {
+            "icon": {"$ref": "#/$defs/repositoryPath", "description": "Square PNG with 1024 pixels."},
+            "window": {
+              "type": "object",
+              "description": "The first window.",
+              "properties": {
+                "width": {"type": "integer", "description": "Width.", "minimum": 200, "maximum": 10000},
+                "height": {"type": "integer", "description": "Height.", "minimum": 200, "maximum": 10000},
+                "minWidth": {"type": "integer", "description": "Least width.", "minimum": 200, "maximum": 10000},
+                "minHeight": {"type": "integer", "description": "Least height.", "minimum": 200, "maximum": 10000},
+                "titleBar": {"description": "Look of the title bar.", "enum": ["normal", "compact"]}
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            },
+            "abilities": {
+              "type": "array",
+              "description": "What the app may do on the computer. The person is asked at first use.",
+              "items": {
+                "description": "Ability.",
+                "enum": [
+                  "notifications",
+                  "files.open",
+                  "files.save",
+                  "clipboard.write",
+                  "shortcut",
+                  "autostart",
+                  "microphone.transcribe",
+                  "system-audio.transcribe",
+                  "microphone.record",
+                  "system-audio.record",
+                  "insert-text",
+                  "window",
+                  "open-link"
+                ]
+              },
+              "maxItems": 13
+            },
+            "shortcuts": {
+              "type": "array",
+              "description": "Keys that work in every program.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {"$ref": "#/$defs/name", "description": "Name of the shortcut in the code."},
+                  "default": {
+                    "type": "string",
+                    "description": "Keys, such as `Ctrl+Shift+Space`. The person may change them.",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "description": {"type": "string", "description": "What it does.", "minLength": 1, "maxLength": 300}
+                },
+                "required": ["id", "default", "description"],
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              },
+              "maxItems": 20
+            },
+            "local": {
+              "type": "object",
+              "description": "The app on this computer, without a server.",
+              "properties": {
+                "supported": {"type": "boolean", "description": "The app can run on this computer."},
+                "data": {"description": "Where its data is kept.", "enum": ["local"]}
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true},
+          "x-since": 2
+        },
+        "catalog": {
+          "type": "object",
+          "description": "How the app is presented in a catalogue.",
+          "properties": {
+            "summary": {"type": "string", "description": "One sentence about the app.", "minLength": 1, "maxLength": 160},
+            "description": {"$ref": "#/$defs/repositoryPath", "description": "Markdown file with the long text."},
+            "categories": {
+              "type": "array",
+              "description": "Where people find the app.",
+              "items": {"type": "string", "minLength": 1, "maxLength": 60},
+              "maxItems": 10
+            },
+            "screenshots": {"type": "array", "description": "Pictures of the app.", "items": {"$ref": "#/$defs/repositoryPath"}, "maxItems": 20},
+            "homepage": {"$ref": "#/$defs/webAddress", "description": "Website of the app."},
+            "support": {
+              "type": "string",
+              "description": "Where people get help: an address or a mail address.",
+              "maxLength": 500,
+              "pattern": "^(https://[^\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|[^@:\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+@[^@:\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+)$"
+            },
+            "changelog": {"$ref": "#/$defs/fileOrAddress", "description": "List of changes: a file or an address."},
+            "privacy": {"$ref": "#/$defs/fileOrAddress", "description": "What happens with personal data: a file or an address."},
+            "translations": {
+              "type": "object",
+              "description": "The texts in other languages, by language such as `de`.",
+              "patternProperties": {"^x-": true},
+              "propertyNames": {"pattern": "^([a-z]{2,3}(-[A-Za-z0-9]{2,8})*|x-.*)$"},
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "summary": {"type": "string", "description": "One sentence about the app.", "minLength": 1, "maxLength": 160},
+                  "description": {"$ref": "#/$defs/repositoryPath", "description": "Markdown file with the long text."}
+                },
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              }
+            }
+          },
+          "required": ["summary"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true},
+          "x-since": 2
+        },
+        "targets": {
+          "type": "object",
+          "description": "What is different on one kind of target.",
+          "properties": {
+            "edge-cloud": {"$ref": "#/$defs/target", "description": "An edge cloud."},
+            "kubernetes": {"$ref": "#/$defs/target", "description": "A cluster."},
+            "node": {"$ref": "#/$defs/target", "description": "A server."},
+            "local": {"$ref": "#/$defs/target", "description": "This computer."}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true},
+          "x-since": 2
+        },
+        "environments": {
+          "type": "object",
+          "description": "What is different in one environment, by its name.",
+          "patternProperties": {"^x-": true},
+          "propertyNames": {"pattern": "^([a-z]([-a-z0-9]{0,30}[a-z0-9])?|x-.*)$"},
+          "additionalProperties": {"$ref": "#/$defs/environment"},
+          "x-since": 2
+        },
+        "smoke": {
+          "type": "array",
+          "description": "Requests that must succeed before a release goes live.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/name", "description": "Name of the test."},
+              "http": {
+                "type": "object",
+                "description": "The request.",
+                "properties": {
+                  "method": {"description": "Method of the request.", "enum": ["GET", "HEAD", "POST"]},
+                  "path": {"$ref": "#/$defs/httpPath", "description": "Path of the request."},
+                  "body": {"description": "Body of the request, sent as JSON."}
+                },
+                "required": ["path"],
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              },
+              "component": {"$ref": "#/$defs/name", "description": "Container to ask."},
+              "expect": {
+                "type": "object",
+                "description": "What counts as success.",
+                "properties": {
+                  "status": {"$ref": "#/$defs/statusList"},
+                  "bodyContains": {
+                    "type": "array",
+                    "description": "Texts that must be in the answer.",
+                    "items": {"type": "string", "maxLength": 200},
+                    "maxItems": 5
+                  },
+                  "bodyNotContains": {
+                    "type": "array",
+                    "description": "Texts that must not be in the answer.",
+                    "items": {"type": "string", "maxLength": 200},
+                    "maxItems": 5
+                  },
+                  "maxLatencyMs": {"type": "integer", "description": "Most milliseconds until the answer.", "minimum": 100, "maximum": 60000}
+                },
+                "additionalProperties": false,
+                "patternProperties": {"^x-": true}
+              },
+              "when": {"description": "Test each release or the first one only.", "enum": ["always", "first-deploy"]}
+            },
+            "required": ["name", "http"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true}
+          },
+          "maxItems": 20
+        },
+        "checks": {
+          "type": "array",
+          "description": "Commands that a change must pass.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/name", "description": "Name of the check."},
+              "command": {
+                "type": "string",
+                "description": "Command to run.",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "^[^\\u0000-\\u001f\\u007f]*[^\\u0000-\\u001f\\u007f\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff][^\\u0000-\\u001f\\u007f]*$"
+              },
+              "required": {"type": "boolean", "description": "A change that fails is not merged."},
+              "timeoutSeconds": {"type": "integer", "description": "When it is stopped.", "minimum": 60, "maximum": 7200}
+            },
+            "required": ["name", "command"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true}
+          },
+          "maxItems": 20
+        },
+        "agents": {
+          "type": "object",
+          "description": "Rules for agents that change the code.",
+          "properties": {
+            "instructionFiles": {"type": "array", "description": "Files with instructions for them.", "items": {"$ref": "#/$defs/repositoryPath"}, "maxItems": 10},
+            "maxPullRequestChangedLines": {"type": "integer", "description": "Most changed lines in one change.", "minimum": 50, "maximum": 5000},
+            "maxPullRequestChangedFiles": {"type": "integer", "description": "Most changed files in one change.", "minimum": 1, "maximum": 500},
+            "requireHumanMergePaths": {"type": "array", "description": "Files whose change a person must merge.", "items": {"$ref": "#/$defs/protectedPath"}, "maxItems": 50}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "upstreamSync": {
+          "type": "object",
+          "description": "Take over changes of the project it comes from.",
+          "properties": {
+            "enabled": {"type": "boolean", "description": "Whether it is on."},
+            "schedule": {"$ref": "#/$defs/schedule", "description": "Five fields: minute, hour, day, month, weekday."},
+            "mode": {"description": "How changes are taken over.", "enum": ["merge"]},
+            "branch": {"$ref": "#/$defs/gitBranch", "description": "Branch to follow."}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "upstreamPullRequests": {
+          "type": "object",
+          "description": "Offer own changes to the project it comes from.",
+          "properties": {
+            "enabled": {"type": "boolean", "description": "Whether it is on."},
+            "requireApproval": {"type": "boolean", "description": "A person must agree first."},
+            "maxOpen": {"type": "integer", "description": "Most open offers at a time.", "minimum": 1, "maximum": 10}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "provisioning": {
+          "type": "object",
+          "description": "How the app is set up.",
+          "properties": {"autoReprovision": {"type": "boolean", "description": "Set it up again when the document changes."}},
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    }
+  },
+  "required": ["spec"],
+  "$defs": {
+    "assets": {
+      "type": "object",
+      "description": "Files that are served without starting the app.",
+      "properties": {
+        "dir": {"$ref": "#/$defs/repositoryPath", "description": "Folder with the files after the build."},
+        "notFound": {
+          "description": "What an unknown path gets: the start page, the page `404.html`, or nothing so that the app decides.",
+          "enum": ["index", 404, "404", "none"]
+        },
+        "runWorkerFirst": {
+          "type": "array",
+          "description": "Paths that always start the worker, also where a file exists.",
+          "items": {"$ref": "#/$defs/httpPath"},
+          "maxItems": 100
+        }
+      },
+      "required": ["dir"],
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    },
+    "build": {
+      "type": "object",
+      "description": "How the app is built.",
+      "properties": {
+        "strategy": {"description": "Where the build comes from. `auto` finds it out, `none` builds nothing.", "enum": ["dockerfile", "image", "auto", "none"]},
+        "command": {
+          "type": "string",
+          "description": "The command that builds the app, run in the folder of the repository.",
+          "minLength": 1,
+          "maxLength": 1000,
+          "x-since": 2
+        },
+        "dockerfile": {"$ref": "#/$defs/repositoryPath", "description": "The Dockerfile."},
+        "context": {"$ref": "#/$defs/repositoryPath", "description": "The folder that the build can see."},
+        "target": {"$ref": "#/$defs/stageName", "description": "The stage of the Dockerfile to build."},
+        "image": {"$ref": "#/$defs/image", "description": "A finished image to use instead of a build."},
+        "args": {
+          "type": "array",
+          "description": "Values given to the build. They end up in the image, so none may be secret.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/envName", "description": "Name of the build argument."},
+              "value": {"type": "string", "description": "A fixed value.", "maxLength": 1000},
+              "fromEnv": {"$ref": "#/$defs/envName", "description": "Take the value of this entry of `env`."}
+            },
+            "required": ["name"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true}
+          },
+          "maxItems": 50
+        },
+        "services": {
+          "type": "array",
+          "description": "Services that run beside the build only.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/name", "description": "Host name of the service during the build."},
+              "image": {"$ref": "#/$defs/image", "description": "Image of the service."},
+              "port": {"type": "integer", "description": "Port of the service.", "minimum": 1, "maximum": 65535},
+              "env": {
+                "type": "array",
+                "description": "Settings of the service.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {"type": "string", "description": "Name of the setting."},
+                    "value": {"type": "string", "description": "Value of the setting."}
+                  },
+                  "required": ["name", "value"],
+                  "additionalProperties": false,
+                  "patternProperties": {"^x-": true}
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["name", "image"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true}
+          },
+          "maxItems": 5
+        },
+        "resources": {
+          "type": "object",
+          "description": "What the build may use.",
+          "properties": {
+            "cpu": {"type": "number", "description": "Number of processors.", "minimum": 1, "maximum": 16},
+            "memory": {"$ref": "#/$defs/memory", "description": "Memory, such as `4Gi`."},
+            "timeoutMinutes": {"type": "integer", "description": "When the build is stopped.", "minimum": 5, "maximum": 180}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    },
+    "className": {"type": "string", "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,127}$"},
+    "command": {"type": "array", "items": {"type": "string", "maxLength": 1000}, "maxItems": 20},
+    "cpu": {"type": "string", "pattern": "^([0-9]+m|[0-9]+(\\.[0-9]+)?)$"},
+    "envName": {"type": "string", "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"},
+    "environment": {
+      "type": "object",
+      "properties": {
+        "env": {"type": "array", "description": "Other values there.", "items": {"$ref": "#/$defs/setting"}, "maxItems": 200},
+        "access": {
+          "type": "object",
+          "description": "Who may open the app there.",
+          "properties": {"default": {"description": "Only narrower than in the document.", "enum": ["members", "invited", "signed-in", "public"]}},
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true},
+          "x-unknown": "override_not_allowed"
+        },
+        "components": {
+          "type": "array",
+          "description": "Other resources there.",
+          "items": {
+            "type": "object",
+            "properties": {"name": {"$ref": "#/$defs/name", "description": "Name of the entry that is changed."}, "resources": {"$ref": "#/$defs/resources"}},
+            "required": ["name"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true},
+            "x-unknown": "override_not_allowed"
+          },
+          "maxItems": 10
+        },
+        "cron": {
+          "type": "array",
+          "description": "Schedules that are on or off there.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/name", "description": "Name of the entry that is changed."},
+              "enabled": {"type": "boolean", "description": "Whether the schedule runs."}
+            },
+            "required": ["name", "enabled"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true},
+            "x-unknown": "override_not_allowed"
+          },
+          "maxItems": 20
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true},
+      "x-unknown": "override_not_allowed"
+    },
+    "eventName": {"type": "string", "maxLength": 100, "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z0-9_-]+)*$"},
+    "fileOrAddress": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^(https://[^\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|[^:]+)$",
+      "not": {"pattern": "^/|^[A-Za-z]:|\\\\|[\\u0000-\\u001f\\u007f-\\u009f]|(^|/)\\.\\.(/|$)|(^|/)(\\.[Gg][Ii][Tt]|[Gg][Ii][Tt]~1)[ .]*(:|/|$)"},
+      "x-code": "path_outside_repository"
+    },
+    "form": {"description": "The form in which the app runs.", "enum": ["container", "worker", "static"]},
+    "gitBranch": {"type": "string", "minLength": 1, "maxLength": 255, "not": {"pattern": "\\.\\.|//|\\.lock$"}},
+    "group": {"type": "string", "minLength": 1, "maxLength": 40},
+    "httpCall": {
+      "type": "object",
+      "description": "A request to the app.",
+      "properties": {
+        "method": {"description": "Method of the request.", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]},
+        "path": {"$ref": "#/$defs/httpPath", "description": "Path of the request."},
+        "body": {"description": "Body of the request, sent as JSON."},
+        "authEnv": {"$ref": "#/$defs/envName", "description": "Secret of `env` that is sent in `Authorization`."},
+        "authScheme": {"description": "Send the secret as a bearer token or as it is.", "enum": ["bearer", "raw"]},
+        "expect": {
+          "type": "object",
+          "description": "What counts as success.",
+          "properties": {"status": {"$ref": "#/$defs/statusList"}},
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        }
+      },
+      "required": ["path"],
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    },
+    "httpPath": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^/[^\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*$"
+    },
+    "image": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^([A-Za-z0-9][A-Za-z0-9._-]*(:[0-9]+)?/)?[a-z0-9]+([._/-][a-z0-9]+)*(:[A-Za-z0-9._-]+)?(@sha256:[0-9a-f]{64})?$"
+    },
+    "memory": {"type": "string", "pattern": "^[0-9]+(Mi|Gi)$"},
+    "name": {"type": "string", "pattern": "^[a-z]([-a-z0-9]{0,30}[a-z0-9])?$"},
+    "need": {
+      "description": "One thing that the app needs.",
+      "discriminator": {"propertyName": "type"},
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "A database with SQL.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "sql", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "engines": {
+              "type": "array",
+              "description": "Engines that the app works with, in order of preference. `any` means that it uses no dialect of its own.",
+              "items": {"description": "Engine.", "enum": ["sqlite", "postgres", "mysql", "any"]},
+              "minItems": 1,
+              "maxItems": 4
+            },
+            "version": {"type": "string", "description": "Least version of the engine.", "maxLength": 20, "pattern": "^[0-9]+(\\.[0-9]+){0,2}$"},
+            "extensions": {
+              "type": "array",
+              "description": "Extensions of the engine.",
+              "items": {"type": "string", "pattern": "^[a-z0-9_]{1,63}$"},
+              "maxItems": 10
+            },
+            "migrations": {
+              "type": "object",
+              "description": "Changes of the tables.",
+              "properties": {
+                "dir": {"$ref": "#/$defs/repositoryPath", "description": "Folder with the migrations, run in the order of their names."},
+                "command": {
+                  "type": "string",
+                  "description": "A command that runs the migrations instead, in the container of the app.",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "contract": {
+                  "type": "array",
+                  "description": "Migrations that the previous release cannot run with.",
+                  "items": {"$ref": "#/$defs/repositoryPath"},
+                  "maxItems": 1000
+                },
+                "commandPhase": {
+                  "description": "Whether the previous release can run after the command (`expand`) or not (`contract`).",
+                  "enum": ["expand", "contract"]
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            }
+          },
+          "required": ["name", "type", "engines"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "A place for files.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "files", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "public": {"type": "boolean", "description": "Everybody may read the files."},
+            "maxObjectMb": {"type": "integer", "description": "Size of the largest file in MB.", "minimum": 1, "maximum": 5000000}
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "Values under keys.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "keyValue", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "consistency": {"description": "Whether a new value is seen at once (`strong`) or after a while.", "enum": ["eventual", "strong"]}
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "Messages that are worked on later.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "queue", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "maxRetries": {"type": "integer", "description": "How often a failed message is tried again.", "minimum": 0, "maximum": 100},
+            "deadLetter": {"type": "boolean", "description": "Keep messages that failed for good."},
+            "consumer": {
+              "type": "object",
+              "description": "How messages reach an app that is no worker.",
+              "properties": {"path": {"$ref": "#/$defs/httpPath", "description": "Path that gets the messages."}},
+              "required": ["path"],
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            }
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "Objects with their own state, one instance for each key. For the form `worker`.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "state", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "classes": {
+              "type": "array",
+              "description": "Names of the classes that the module exports.",
+              "items": {"$ref": "#/$defs/className"},
+              "minItems": 1,
+              "maxItems": 20
+            }
+          },
+          "required": ["name", "type", "classes"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "A cache in memory.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "cache", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "protocol": {"description": "Protocol that the app speaks.", "enum": ["redis"]},
+            "version": {"type": "string", "description": "Least version.", "maxLength": 20, "pattern": "^[0-9]+(\\.[0-9]+){0,2}$"}
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "An index for vectors.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "vectors", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "dimensions": {"type": "integer", "description": "Length of a vector.", "minimum": 1, "maximum": 100000},
+            "metric": {"description": "How two vectors are compared.", "enum": ["cosine", "euclidean", "dot-product"]}
+          },
+          "required": ["name", "type", "dimensions"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "A browser without a window that the app may drive.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "browser", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."}
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "Long jobs of several steps that survive a restart. For the form `worker`.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "steps", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "classes": {
+              "type": "array",
+              "description": "Names of the classes that the module exports.",
+              "items": {"$ref": "#/$defs/className"},
+              "minItems": 1,
+              "maxItems": 20
+            }
+          },
+          "required": ["name", "type", "classes"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "Conversion of images.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "images", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."}
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "The address of another app.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "app", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "health": {"$ref": "#/$defs/httpPath", "description": "Path of the other app that answers 200 without a sign-in."},
+            "suggest": {"$ref": "#/$defs/name", "description": "Entry of the catalogue that is offered first."}
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "Measured values over time that the app writes and reads.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "metrics", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."}
+          },
+          "required": ["name", "type"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        {
+          "type": "object",
+          "description": "Hosts that the app calls.",
+          "properties": {
+            "name": {"$ref": "#/$defs/name", "description": "Name of the need. The app finds it under this name."},
+            "type": {"const": "outbound", "description": "Kind of the need."},
+            "optional": {"type": "boolean", "description": "The app works without it. The person is asked."},
+            "external": {"description": "The person may give the address of an own one instead.", "enum": ["allowed"]},
+            "group": {"$ref": "#/$defs/group", "description": "Entries of one group are asked for and switched off together."},
+            "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."},
+            "hosts": {
+              "type": "array",
+              "description": "The hosts. They are shown to the person who installs the app.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "Host.",
+                    "maxLength": 253,
+                    "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
+                  },
+                  {
+                    "type": "object",
+                    "description": "Host with its own reason.",
+                    "properties": {
+                      "host": {
+                        "type": "string",
+                        "description": "Host.",
+                        "maxLength": 253,
+                        "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
+                      },
+                      "purpose": {"$ref": "#/$defs/purpose", "description": "What the app does with it."}
+                    },
+                    "required": ["host"],
+                    "additionalProperties": false,
+                    "patternProperties": {"^x-": true}
+                  }
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 100
+            }
+          },
+          "required": ["name", "type", "hosts"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        }
+      ]
+    },
+    "probe": {
+      "type": "object",
+      "properties": {
+        "http": {"$ref": "#/$defs/httpPath", "description": "Path that answers with success."},
+        "tcp": {"description": "Only open a connection to the port.", "enum": [true]},
+        "periodSeconds": {"type": "integer", "description": "Seconds between two tries.", "minimum": 1, "maximum": 300},
+        "timeoutSeconds": {"type": "integer", "description": "Seconds until a try has failed.", "minimum": 1, "maximum": 60},
+        "initialDelaySeconds": {"type": "integer", "description": "Seconds before the first try.", "minimum": 0, "maximum": 600},
+        "failureThreshold": {"type": "integer", "description": "Failed tries in a row that count as a failure.", "minimum": 1, "maximum": 120}
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    },
+    "protectedPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "not": {"pattern": "^/|^[A-Za-z]:|\\\\|[\\u0000-\\u001f\\u007f-\\u009f]|(^|/)\\.\\.(/|$)|(^|/)(\\.[Gg][Ii][Tt]|[Gg][Ii][Tt]~1)[ .]*(:|/|$)"},
+      "x-code": "path_outside_repository"
+    },
+    "purpose": {"type": "string", "minLength": 1, "maxLength": 300},
+    "replicas": {"type": "integer", "description": "Number of copies.", "minimum": 0, "maximum": 10},
+    "repositoryPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "not": {"pattern": "^/|^[A-Za-z]:|\\\\|[\\u0000-\\u001f\\u007f-\\u009f]|(^|/)\\.\\.(/|$)|(^|/)(\\.[Gg][Ii][Tt]|[Gg][Ii][Tt]~1)[ .]*(:|/|$)"},
+      "x-code": "path_outside_repository"
+    },
+    "resources": {
+      "type": "object",
+      "description": "What one copy may use.",
+      "properties": {
+        "cpu": {"$ref": "#/$defs/cpu", "description": "Processor time that is kept free for it, such as `250m`."},
+        "memory": {"$ref": "#/$defs/memory", "description": "Memory that is kept free for it, such as `512Mi`."},
+        "cpuLimit": {"$ref": "#/$defs/cpu", "description": "Most processor time."},
+        "memoryLimit": {"$ref": "#/$defs/memory", "description": "Most memory."}
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    },
+    "runtime": {
+      "type": "object",
+      "description": "The form in which the app runs.",
+      "properties": {
+        "form": {"$ref": "#/$defs/form"},
+        "worker": {"$ref": "#/$defs/worker"},
+        "static": {"$ref": "#/$defs/staticFiles"},
+        "alternatives": {
+          "type": "array",
+          "description": "Other forms of the same app, in order of preference. A target takes the first one that it supports.",
+          "items": {
+            "type": "object",
+            "properties": {"form": {"$ref": "#/$defs/form"}, "worker": {"$ref": "#/$defs/worker"}, "static": {"$ref": "#/$defs/staticFiles"}},
+            "required": ["form"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true}
+          },
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    },
+    "schedule": {
+      "type": "string",
+      "pattern": "^[\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*[^\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+([\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+[^\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+){4}[\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*$",
+      "x-code": "cron_invalid"
+    },
+    "setting": {
+      "type": "object",
+      "properties": {
+        "name": {"$ref": "#/$defs/envName", "description": "Name of the setting."},
+        "secret": {"type": "boolean", "description": "Keep the value secret."},
+        "phase": {"description": "When the app needs it.", "enum": ["runtime", "build", "both"]},
+        "description": {"type": "string", "description": "What the setting is for.", "maxLength": 300},
+        "value": {"type": "string", "description": "A fixed value. Never write a secret here.", "maxLength": 4096},
+        "from": {"type": "string", "description": "A value of the platform or of a need, such as `${app.url}`."},
+        "template": {"type": "string", "description": "Text with such values inside.", "maxLength": 2048},
+        "generate": {
+          "type": "object",
+          "description": "Let the platform make the value once.",
+          "properties": {
+            "kind": {"description": "Kind of the value.", "enum": ["base64", "hex", "chars", "uuid", "keypair"]},
+            "bytes": {"type": "integer", "description": "Number of random bytes.", "minimum": 16, "maximum": 128},
+            "length": {"type": "integer", "description": "Number of characters.", "minimum": 16, "maximum": 256},
+            "alphabet": {"description": "Characters to choose from.", "enum": ["alnum", "alnum-symbols", "hex-lower", "base64url"]},
+            "keypair": {
+              "type": "object",
+              "description": "Kind and format of a pair of keys.",
+              "properties": {
+                "type": {"description": "Kind of the keys.", "enum": ["ed25519", "ec-p256", "rsa-2048", "rsa-4096"]},
+                "format": {"description": "How the keys are written.", "enum": ["pem", "base64url-raw", "pkcs12"]},
+                "passwordEnv": {"$ref": "#/$defs/envName", "description": "Secret of `env` that protects the private key."}
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^x-": true}
+            },
+            "rotate": {"description": "Whether the value is renewed.", "enum": ["never"]}
+          },
+          "required": ["kind"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "validate": {
+          "type": "object",
+          "description": "What a value must look like.",
+          "properties": {
+            "length": {"type": "integer", "description": "Exact number of characters.", "minimum": 1, "maximum": 65536},
+            "minLength": {"type": "integer", "description": "Least number of characters.", "minimum": 1, "maximum": 65536},
+            "maxLength": {"type": "integer", "description": "Most characters.", "minimum": 1, "maximum": 65536},
+            "pattern": {"type": "string", "description": "Regular expression that is found in the value. Write `^` and `$` for the whole value.", "maxLength": 500}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        },
+        "prompt": {
+          "type": "object",
+          "description": "Ask the person who installs the app.",
+          "properties": {
+            "description": {"type": "string", "description": "What to enter and where to find it.", "minLength": 1, "maxLength": 300},
+            "required": {"type": "boolean", "description": "The app does not start without it."},
+            "example": {"type": "string", "description": "An example, never a real secret.", "maxLength": 200},
+            "group": {"type": "string", "description": "Settings with the same group are asked for together.", "maxLength": 40}
+          },
+          "required": ["description"],
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        }
+      },
+      "required": ["name"],
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    },
+    "stageName": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$"},
+    "staticFiles": {
+      "type": "object",
+      "description": "Files only, no code at run time.",
+      "properties": {
+        "dir": {"$ref": "#/$defs/repositoryPath", "description": "Folder with the files after the build."},
+        "notFound": {"description": "What an unknown path gets: the start page or the page `404.html`.", "enum": ["index", 404, "404", "none"]}
+      },
+      "required": ["dir"],
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    },
+    "statusList": {
+      "type": "array",
+      "description": "Status codes that are fine.",
+      "items": {"type": "integer", "description": "Status code.", "minimum": 100, "maximum": 599},
+      "minItems": 1,
+      "maxItems": 10
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "supported": {"type": "boolean", "description": "False when the app cannot run there."},
+        "reason": {"type": "string", "description": "Why not, for the person who chooses a target.", "minLength": 1, "maxLength": 300},
+        "runtime": {"$ref": "#/$defs/runtime", "description": "Another form there."},
+        "build": {"$ref": "#/$defs/build", "description": "Another build there."},
+        "needs": {
+          "type": "array",
+          "description": "Other engines there.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/name", "description": "Name of the entry that is changed."},
+              "engines": {
+                "type": "array",
+                "description": "Engines in order of preference.",
+                "items": {"description": "Engine.", "enum": ["sqlite", "postgres", "mysql", "any"]},
+                "minItems": 1,
+                "maxItems": 4
+              }
+            },
+            "required": ["name", "engines"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true},
+            "x-unknown": "override_not_allowed"
+          },
+          "maxItems": 50
+        },
+        "components": {
+          "type": "array",
+          "description": "Other resources and copies there.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"$ref": "#/$defs/name", "description": "Name of the entry that is changed."},
+              "resources": {"$ref": "#/$defs/resources"},
+              "replicas": {"$ref": "#/$defs/replicas"}
+            },
+            "required": ["name"],
+            "additionalProperties": false,
+            "patternProperties": {"^x-": true},
+            "x-unknown": "override_not_allowed"
+          },
+          "maxItems": 10
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true},
+      "x-unknown": "override_not_allowed"
+    },
+    "webAddress": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^https://[^\\u0009-\\u000d\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+$"
+    },
+    "webOrigin": {"type": "string", "maxLength": 300, "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$"},
+    "worker": {
+      "type": "object",
+      "description": "A JavaScript module that answers requests.",
+      "properties": {
+        "entry": {"$ref": "#/$defs/repositoryPath", "description": "The module after the build. It exports a `fetch` handler."},
+        "assets": {"$ref": "#/$defs/assets"},
+        "compatibilityDate": {
+          "type": "string",
+          "description": "The date that fixes the behaviour of the runtime, such as `2026-01-31`. Never moved by itself.",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "nodeCompatibility": {"type": "boolean", "description": "Offer the modules of Node.js. On unless switched off."},
+        "limits": {
+          "type": "object",
+          "description": "What one request may use. Compared with the target.",
+          "properties": {
+            "cpuMs": {"type": "integer", "description": "Milliseconds of processor time.", "minimum": 1, "maximum": 300000},
+            "memory": {"$ref": "#/$defs/memory", "description": "Memory, such as `128Mi`."}
+          },
+          "additionalProperties": false,
+          "patternProperties": {"^x-": true}
+        }
+      },
+      "required": ["entry", "compatibilityDate"],
+      "additionalProperties": false,
+      "patternProperties": {"^x-": true}
+    }
+  }
+}

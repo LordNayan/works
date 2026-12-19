@@ -1,0 +1,3742 @@
+{
+ "resolved": [
+  {
+   "note": "nowhere",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     },
+     "targets": {
+      "node": {
+       "runtime": {
+        "form": "container"
+       },
+       "build": {
+        "strategy": "dockerfile"
+       },
+       "needs": [
+        {
+         "name": "db",
+         "engines": [
+          "postgres"
+         ]
+        }
+       ],
+       "components": [
+        {
+         "name": "queue",
+         "replicas": 2
+        },
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "1"
+         },
+         "replicas": 3
+        }
+       ],
+       "x-note": 1
+      },
+      "local": {
+       "supported": false,
+       "reason": "Any."
+      }
+     },
+     "environments": {
+      "staging": {
+       "env": [
+        {
+         "name": "C",
+         "value": "3"
+        },
+        {
+         "name": "B",
+         "prompt": {
+          "description": "Other."
+         }
+        }
+       ],
+       "access": {
+        "default": "invited"
+       },
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "memory": "2Gi"
+         }
+        }
+       ],
+       "cron": [
+        {
+         "name": "tidy",
+         "enabled": false
+        }
+       ]
+      },
+      "open": {
+       "access": {
+        "default": "public"
+       }
+      },
+      "large": {
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "2"
+         }
+        }
+       ]
+      },
+      "x-note": {
+       "env": [
+        {
+         "name": "A",
+         "value": "9"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {},
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "a target",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     },
+     "targets": {
+      "node": {
+       "runtime": {
+        "form": "container"
+       },
+       "build": {
+        "strategy": "dockerfile"
+       },
+       "needs": [
+        {
+         "name": "db",
+         "engines": [
+          "postgres"
+         ]
+        }
+       ],
+       "components": [
+        {
+         "name": "queue",
+         "replicas": 2
+        },
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "1"
+         },
+         "replicas": 3
+        }
+       ],
+       "x-note": 1
+      },
+      "local": {
+       "supported": false,
+       "reason": "Any."
+      }
+     },
+     "environments": {
+      "staging": {
+       "env": [
+        {
+         "name": "C",
+         "value": "3"
+        },
+        {
+         "name": "B",
+         "prompt": {
+          "description": "Other."
+         }
+        }
+       ],
+       "access": {
+        "default": "invited"
+       },
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "memory": "2Gi"
+         }
+        }
+       ],
+       "cron": [
+        {
+         "name": "tidy",
+         "enabled": false
+        }
+       ]
+      },
+      "open": {
+       "access": {
+        "default": "public"
+       }
+      },
+      "large": {
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "2"
+         }
+        }
+       ]
+      },
+      "x-note": {
+       "env": [
+        {
+         "name": "A",
+         "value": "9"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "container"
+     },
+     "build": {
+      "strategy": "dockerfile",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 3,
+       "resources": {
+        "cpu": "1",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker",
+       "replicas": 2
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     }
+    }
+   },
+   "origins": {
+    "/spec/runtime": "/spec/targets/node/runtime",
+    "/spec/build/strategy": "/spec/targets/node/build/strategy",
+    "/spec/needs/1/engines": "/spec/targets/node/needs/0/engines",
+    "/spec/components/1/replicas": "/spec/targets/node/components/0/replicas",
+    "/spec/components/0/resources/cpu": "/spec/targets/node/components/1/resources/cpu",
+    "/spec/components/0/replicas": "/spec/targets/node/components/1/replicas"
+   }
+  },
+  {
+   "note": "an environment",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     },
+     "targets": {
+      "node": {
+       "runtime": {
+        "form": "container"
+       },
+       "build": {
+        "strategy": "dockerfile"
+       },
+       "needs": [
+        {
+         "name": "db",
+         "engines": [
+          "postgres"
+         ]
+        }
+       ],
+       "components": [
+        {
+         "name": "queue",
+         "replicas": 2
+        },
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "1"
+         },
+         "replicas": 3
+        }
+       ],
+       "x-note": 1
+      },
+      "local": {
+       "supported": false,
+       "reason": "Any."
+      }
+     },
+     "environments": {
+      "staging": {
+       "env": [
+        {
+         "name": "C",
+         "value": "3"
+        },
+        {
+         "name": "B",
+         "prompt": {
+          "description": "Other."
+         }
+        }
+       ],
+       "access": {
+        "default": "invited"
+       },
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "memory": "2Gi"
+         }
+        }
+       ],
+       "cron": [
+        {
+         "name": "tidy",
+         "enabled": false
+        }
+       ]
+      },
+      "open": {
+       "access": {
+        "default": "public"
+       }
+      },
+      "large": {
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "2"
+         }
+        }
+       ]
+      },
+      "x-note": {
+       "env": [
+        {
+         "name": "A",
+         "value": "9"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "staging"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "2Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "prompt": {
+        "description": "Other."
+       },
+       "secret": true
+      },
+      {
+       "name": "C",
+       "value": "3"
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       },
+       "enabled": false
+      }
+     ],
+     "access": {
+      "default": "invited",
+      "adminsMayOpen": false
+     }
+    }
+   },
+   "origins": {
+    "/spec/env/2": "/spec/environments/staging/env/0",
+    "/spec/env/1": "/spec/environments/staging/env/1",
+    "/spec/env/1/secret": "/spec/env/1/secret",
+    "/spec/access/default": "/spec/environments/staging/access/default",
+    "/spec/components/0/resources/memory": "/spec/environments/staging/components/0/resources/memory",
+    "/spec/cron/0/enabled": "/spec/environments/staging/cron/0/enabled"
+   }
+  },
+  {
+   "note": "the environment has the last word",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     },
+     "targets": {
+      "node": {
+       "runtime": {
+        "form": "container"
+       },
+       "build": {
+        "strategy": "dockerfile"
+       },
+       "needs": [
+        {
+         "name": "db",
+         "engines": [
+          "postgres"
+         ]
+        }
+       ],
+       "components": [
+        {
+         "name": "queue",
+         "replicas": 2
+        },
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "1"
+         },
+         "replicas": 3
+        }
+       ],
+       "x-note": 1
+      },
+      "local": {
+       "supported": false,
+       "reason": "Any."
+      }
+     },
+     "environments": {
+      "staging": {
+       "env": [
+        {
+         "name": "C",
+         "value": "3"
+        },
+        {
+         "name": "B",
+         "prompt": {
+          "description": "Other."
+         }
+        }
+       ],
+       "access": {
+        "default": "invited"
+       },
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "memory": "2Gi"
+         }
+        }
+       ],
+       "cron": [
+        {
+         "name": "tidy",
+         "enabled": false
+        }
+       ]
+      },
+      "open": {
+       "access": {
+        "default": "public"
+       }
+      },
+      "large": {
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "2"
+         }
+        }
+       ]
+      },
+      "x-note": {
+       "env": [
+        {
+         "name": "A",
+         "value": "9"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node",
+    "environment": "large"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "container"
+     },
+     "build": {
+      "strategy": "dockerfile",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 3,
+       "resources": {
+        "cpu": "2",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker",
+       "replicas": 2
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     }
+    }
+   },
+   "origins": {
+    "/spec/runtime": "/spec/targets/node/runtime",
+    "/spec/build/strategy": "/spec/targets/node/build/strategy",
+    "/spec/needs/1/engines": "/spec/targets/node/needs/0/engines",
+    "/spec/components/1/replicas": "/spec/targets/node/components/0/replicas",
+    "/spec/components/0/resources/cpu": "/spec/environments/large/components/0/resources/cpu",
+    "/spec/components/0/replicas": "/spec/targets/node/components/1/replicas"
+   }
+  },
+  {
+   "note": "both",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     },
+     "targets": {
+      "node": {
+       "runtime": {
+        "form": "container"
+       },
+       "build": {
+        "strategy": "dockerfile"
+       },
+       "needs": [
+        {
+         "name": "db",
+         "engines": [
+          "postgres"
+         ]
+        }
+       ],
+       "components": [
+        {
+         "name": "queue",
+         "replicas": 2
+        },
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "1"
+         },
+         "replicas": 3
+        }
+       ],
+       "x-note": 1
+      },
+      "local": {
+       "supported": false,
+       "reason": "Any."
+      }
+     },
+     "environments": {
+      "staging": {
+       "env": [
+        {
+         "name": "C",
+         "value": "3"
+        },
+        {
+         "name": "B",
+         "prompt": {
+          "description": "Other."
+         }
+        }
+       ],
+       "access": {
+        "default": "invited"
+       },
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "memory": "2Gi"
+         }
+        }
+       ],
+       "cron": [
+        {
+         "name": "tidy",
+         "enabled": false
+        }
+       ]
+      },
+      "open": {
+       "access": {
+        "default": "public"
+       }
+      },
+      "large": {
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "2"
+         }
+        }
+       ]
+      },
+      "x-note": {
+       "env": [
+        {
+         "name": "A",
+         "value": "9"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node",
+    "environment": "staging"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "container"
+     },
+     "build": {
+      "strategy": "dockerfile",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 3,
+       "resources": {
+        "cpu": "1",
+        "memory": "2Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker",
+       "replicas": 2
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "prompt": {
+        "description": "Other."
+       },
+       "secret": true
+      },
+      {
+       "name": "C",
+       "value": "3"
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       },
+       "enabled": false
+      }
+     ],
+     "access": {
+      "default": "invited",
+      "adminsMayOpen": false
+     }
+    }
+   },
+   "origins": {
+    "/spec/runtime": "/spec/targets/node/runtime",
+    "/spec/build/strategy": "/spec/targets/node/build/strategy",
+    "/spec/needs/1/engines": "/spec/targets/node/needs/0/engines",
+    "/spec/components/1/replicas": "/spec/targets/node/components/0/replicas",
+    "/spec/components/0/resources/cpu": "/spec/targets/node/components/1/resources/cpu",
+    "/spec/components/0/replicas": "/spec/targets/node/components/1/replicas",
+    "/spec/env/2": "/spec/environments/staging/env/0",
+    "/spec/env/1": "/spec/environments/staging/env/1",
+    "/spec/env/1/secret": "/spec/env/1/secret",
+    "/spec/access/default": "/spec/environments/staging/access/default",
+    "/spec/components/0/resources/memory": "/spec/environments/staging/components/0/resources/memory",
+    "/spec/cron/0/enabled": "/spec/environments/staging/cron/0/enabled"
+   }
+  },
+  {
+   "note": "a target that cannot run the app",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     },
+     "targets": {
+      "node": {
+       "runtime": {
+        "form": "container"
+       },
+       "build": {
+        "strategy": "dockerfile"
+       },
+       "needs": [
+        {
+         "name": "db",
+         "engines": [
+          "postgres"
+         ]
+        }
+       ],
+       "components": [
+        {
+         "name": "queue",
+         "replicas": 2
+        },
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "1"
+         },
+         "replicas": 3
+        }
+       ],
+       "x-note": 1
+      },
+      "local": {
+       "supported": false,
+       "reason": "Any."
+      }
+     },
+     "environments": {
+      "staging": {
+       "env": [
+        {
+         "name": "C",
+         "value": "3"
+        },
+        {
+         "name": "B",
+         "prompt": {
+          "description": "Other."
+         }
+        }
+       ],
+       "access": {
+        "default": "invited"
+       },
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "memory": "2Gi"
+         }
+        }
+       ],
+       "cron": [
+        {
+         "name": "tidy",
+         "enabled": false
+        }
+       ]
+      },
+      "open": {
+       "access": {
+        "default": "public"
+       }
+      },
+      "large": {
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "2"
+         }
+        }
+       ]
+      },
+      "x-note": {
+       "env": [
+        {
+         "name": "A",
+         "value": "9"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "local"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "places that the document does not name",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     },
+     "targets": {
+      "node": {
+       "runtime": {
+        "form": "container"
+       },
+       "build": {
+        "strategy": "dockerfile"
+       },
+       "needs": [
+        {
+         "name": "db",
+         "engines": [
+          "postgres"
+         ]
+        }
+       ],
+       "components": [
+        {
+         "name": "queue",
+         "replicas": 2
+        },
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "1"
+         },
+         "replicas": 3
+        }
+       ],
+       "x-note": 1
+      },
+      "local": {
+       "supported": false,
+       "reason": "Any."
+      }
+     },
+     "environments": {
+      "staging": {
+       "env": [
+        {
+         "name": "C",
+         "value": "3"
+        },
+        {
+         "name": "B",
+         "prompt": {
+          "description": "Other."
+         }
+        }
+       ],
+       "access": {
+        "default": "invited"
+       },
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "memory": "2Gi"
+         }
+        }
+       ],
+       "cron": [
+        {
+         "name": "tidy",
+         "enabled": false
+        }
+       ]
+      },
+      "open": {
+       "access": {
+        "default": "public"
+       }
+      },
+      "large": {
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "2"
+         }
+        }
+       ]
+      },
+      "x-note": {
+       "env": [
+        {
+         "name": "A",
+         "value": "9"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "kubernetes",
+    "environment": "production"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "a note is no environment",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     },
+     "targets": {
+      "node": {
+       "runtime": {
+        "form": "container"
+       },
+       "build": {
+        "strategy": "dockerfile"
+       },
+       "needs": [
+        {
+         "name": "db",
+         "engines": [
+          "postgres"
+         ]
+        }
+       ],
+       "components": [
+        {
+         "name": "queue",
+         "replicas": 2
+        },
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "1"
+         },
+         "replicas": 3
+        }
+       ],
+       "x-note": 1
+      },
+      "local": {
+       "supported": false,
+       "reason": "Any."
+      }
+     },
+     "environments": {
+      "staging": {
+       "env": [
+        {
+         "name": "C",
+         "value": "3"
+        },
+        {
+         "name": "B",
+         "prompt": {
+          "description": "Other."
+         }
+        }
+       ],
+       "access": {
+        "default": "invited"
+       },
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "memory": "2Gi"
+         }
+        }
+       ],
+       "cron": [
+        {
+         "name": "tidy",
+         "enabled": false
+        }
+       ]
+      },
+      "open": {
+       "access": {
+        "default": "public"
+       }
+      },
+      "large": {
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "2"
+         }
+        }
+       ]
+      },
+      "x-note": {
+       "env": [
+        {
+         "name": "A",
+         "value": "9"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "x-note"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "wider access has no effect",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     },
+     "targets": {
+      "node": {
+       "runtime": {
+        "form": "container"
+       },
+       "build": {
+        "strategy": "dockerfile"
+       },
+       "needs": [
+        {
+         "name": "db",
+         "engines": [
+          "postgres"
+         ]
+        }
+       ],
+       "components": [
+        {
+         "name": "queue",
+         "replicas": 2
+        },
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "1"
+         },
+         "replicas": 3
+        }
+       ],
+       "x-note": 1
+      },
+      "local": {
+       "supported": false,
+       "reason": "Any."
+      }
+     },
+     "environments": {
+      "staging": {
+       "env": [
+        {
+         "name": "C",
+         "value": "3"
+        },
+        {
+         "name": "B",
+         "prompt": {
+          "description": "Other."
+         }
+        }
+       ],
+       "access": {
+        "default": "invited"
+       },
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "memory": "2Gi"
+         }
+        }
+       ],
+       "cron": [
+        {
+         "name": "tidy",
+         "enabled": false
+        }
+       ]
+      },
+      "open": {
+       "access": {
+        "default": "public"
+       }
+      },
+      "large": {
+       "components": [
+        {
+         "name": "web",
+         "resources": {
+          "cpu": "2"
+         }
+        }
+       ]
+      },
+      "x-note": {
+       "env": [
+        {
+         "name": "A",
+         "value": "9"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "open"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "runtime": {
+      "form": "worker",
+      "worker": {
+       "entry": "a.js",
+       "compatibilityDate": "2026-10-01"
+      }
+     },
+     "build": {
+      "strategy": "none",
+      "command": "make"
+     },
+     "components": [
+      {
+       "name": "web",
+       "role": "web",
+       "port": 80,
+       "replicas": 1,
+       "resources": {
+        "cpu": "100m",
+        "memory": "1Gi"
+       }
+      },
+      {
+       "name": "queue",
+       "role": "worker"
+      }
+     ],
+     "needs": [
+      {
+       "name": "store",
+       "type": "files"
+      },
+      {
+       "name": "db",
+       "type": "sql",
+       "engines": [
+        "sqlite",
+        "postgres"
+       ]
+      }
+     ],
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "B",
+       "secret": true,
+       "prompt": {
+        "description": "Any."
+       }
+      }
+     ],
+     "cron": [
+      {
+       "name": "tidy",
+       "schedule": "0 1 * * *",
+       "http": {
+        "path": "/tidy"
+       }
+      }
+     ],
+     "access": {
+      "default": "signed-in",
+      "adminsMayOpen": false
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "members without a word",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "environments": {
+      "a": {
+       "access": {
+        "default": "invited"
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": {
+      "default": "invited"
+     }
+    }
+   },
+   "origins": {
+    "/spec/access/default": "/spec/environments/a/access/default"
+   }
+  },
+  {
+   "note": "not more than members without a word",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "environments": {
+      "a": {
+       "access": {
+        "default": "signed-in"
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "nor here",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": {
+      "cors": "app"
+     },
+     "environments": {
+      "a": {
+       "access": {
+        "default": "public"
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": {
+      "cors": "app"
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "the same access",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": {
+      "default": "public"
+     },
+     "environments": {
+      "a": {
+       "access": {
+        "default": "public"
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": {
+      "default": "public"
+     }
+    }
+   },
+   "origins": {
+    "/spec/access/default": "/spec/environments/a/access/default"
+   }
+  },
+  {
+   "note": "access that nobody knows",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": {
+      "default": "all"
+     },
+     "environments": {
+      "a": {
+       "access": {
+        "default": "invited"
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": {
+      "default": "all"
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "nor this one",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": {
+      "default": "public"
+     },
+     "environments": {
+      "a": {
+       "access": {
+        "default": "none"
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": {
+      "default": "public"
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "access that is no block",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": 1,
+     "environments": {
+      "a": {
+       "access": {
+        "default": "invited"
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "access": 1
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "the first setting without any in the document",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      }
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a/env/0"
+   }
+  },
+  {
+   "note": "the first entry with a name counts on both sides",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {
+       "name": "A",
+       "value": "1"
+      }
+     ],
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "2"
+        },
+        {
+         "name": "A",
+         "value": "3"
+        },
+        {}
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "2"
+      },
+      {
+       "name": "A",
+       "value": "1"
+      },
+      {}
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a/env/0",
+    "/spec/env/2": "/spec/environments/a/env/2"
+   }
+  },
+  {
+   "note": "settings that are no list",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      }
+     ],
+     "environments": {
+      "a": {
+       "env": 1
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      },
+      null
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/1": "/spec/environments/a/env"
+   }
+  },
+  {
+   "note": "settings of the document that are no list",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": 1,
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": 1
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "nor null",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": null,
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": null
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "an empty list changes nothing",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "environments": {
+      "a": {
+       "env": []
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": []
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "a setting that is a secret stays one",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "2"
+      },
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      }
+     ],
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      },
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      }
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a/env/0",
+    "/spec/env/0/secret": "/spec/env/1/secret"
+   }
+  },
+  {
+   "note": "a setting that is made stays a secret",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "generate": {
+        "kind": "hex"
+       }
+      }
+     ],
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      }
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a/env/0",
+    "/spec/env/0/secret": "/spec/env/0/generate"
+   }
+  },
+  {
+   "note": "a generated one that says it is none",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "generate": {
+        "kind": "hex"
+       },
+       "secret": false
+      }
+     ],
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      }
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a/env/0",
+    "/spec/env/0/secret": "/spec/env/0/generate"
+   }
+  },
+  {
+   "note": "an environment cannot show it",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      }
+     ],
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1",
+         "secret": false
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      }
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a/env/0",
+    "/spec/env/0/secret": "/spec/env/0/secret"
+   }
+  },
+  {
+   "note": "a secret in both",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      }
+     ],
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1",
+         "secret": true
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      }
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a/env/0"
+   }
+  },
+  {
+   "note": "a secret only there",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      }
+     ],
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1",
+         "secret": true
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": true
+      }
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a/env/0"
+   }
+  },
+  {
+   "note": "a mark of a wrong kind counts",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": 1
+      }
+     ],
+     "environments": {
+      "a": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1",
+       "secret": 1
+      }
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a/env/0",
+    "/spec/env/0/secret": "/spec/env/0/secret"
+   }
+  },
+  {
+   "note": "a build",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "build": {
+      "strategy": "auto",
+      "resources": {
+       "memory": "2Gi",
+       "cpu": 1
+      },
+      "args": [
+       {
+        "name": "A",
+        "value": "1"
+       },
+       {
+        "name": "B",
+        "value": "2"
+       }
+      ],
+      "services": [
+       {
+        "name": "db",
+        "image": "db:1",
+        "port": 1
+       }
+      ]
+     },
+     "targets": {
+      "node": {
+       "build": {
+        "command": "make",
+        "resources": {
+         "memory": "4Gi"
+        },
+        "args": [
+         {
+          "name": "C",
+          "value": "3"
+         },
+         {
+          "name": "A",
+          "fromEnv": "X"
+         }
+        ],
+        "services": [
+         {
+          "name": "db",
+          "image": "db:2"
+         }
+        ],
+        "x-why": 1
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "build": {
+      "strategy": "auto",
+      "command": "make",
+      "resources": {
+       "memory": "4Gi",
+       "cpu": 1
+      },
+      "args": [
+       {
+        "name": "A",
+        "fromEnv": "X"
+       },
+       {
+        "name": "B",
+        "value": "2"
+       },
+       {
+        "name": "C",
+        "value": "3"
+       }
+      ],
+      "services": [
+       {
+        "name": "db",
+        "image": "db:2"
+       }
+      ]
+     }
+    }
+   },
+   "origins": {
+    "/spec/build/command": "/spec/targets/node/build/command",
+    "/spec/build/resources/memory": "/spec/targets/node/build/resources/memory",
+    "/spec/build/args/0": "/spec/targets/node/build/args/1",
+    "/spec/build/args/2": "/spec/targets/node/build/args/0",
+    "/spec/build/services/0": "/spec/targets/node/build/services/0"
+   }
+  },
+  {
+   "note": "a build that the document does not have",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "targets": {
+      "node": {
+       "build": {
+        "command": "make",
+        "resources": {
+         "memory": "4Gi"
+        },
+        "args": [
+         {
+          "name": "C",
+          "value": "3"
+         },
+         {
+          "name": "A",
+          "fromEnv": "X"
+         }
+        ],
+        "services": [
+         {
+          "name": "db",
+          "image": "db:2"
+         }
+        ],
+        "x-why": 1
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "build": {
+      "command": "make",
+      "resources": {
+       "memory": "4Gi"
+      },
+      "args": [
+       {
+        "name": "C",
+        "value": "3"
+       },
+       {
+        "name": "A",
+        "fromEnv": "X"
+       }
+      ],
+      "services": [
+       {
+        "name": "db",
+        "image": "db:2"
+       }
+      ],
+      "x-why": 1
+     }
+    }
+   },
+   "origins": {
+    "/spec/build": "/spec/targets/node/build"
+   }
+  },
+  {
+   "note": "a change of another kind than the field",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "build": {
+      "strategy": "auto",
+      "resources": {
+       "memory": "2Gi",
+       "cpu": 1
+      },
+      "args": [
+       {
+        "name": "A",
+        "value": "1"
+       },
+       {
+        "name": "B",
+        "value": "2"
+       }
+      ],
+      "services": [
+       {
+        "name": "db",
+        "image": "db:1",
+        "port": 1
+       }
+      ]
+     },
+     "runtime": {},
+     "targets": {
+      "node": {
+       "build": {
+        "resources": 1,
+        "strategy": {}
+       },
+       "runtime": 1
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "build": {
+      "strategy": {},
+      "resources": {
+       "memory": "2Gi",
+       "cpu": 1
+      },
+      "args": [
+       {
+        "name": "A",
+        "value": "1"
+       },
+       {
+        "name": "B",
+        "value": "2"
+       }
+      ],
+      "services": [
+       {
+        "name": "db",
+        "image": "db:1",
+        "port": 1
+       }
+      ]
+     },
+     "runtime": 1
+    }
+   },
+   "origins": {
+    "/spec/build/strategy": "/spec/targets/node/build/strategy",
+    "/spec/runtime": "/spec/targets/node/runtime"
+   }
+  },
+  {
+   "note": "changes that nobody may make",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "targets": {
+      "node": {
+       "access": {
+        "default": "public"
+       },
+       "env": []
+      }
+     },
+     "environments": {
+      "a": {
+       "build": {},
+       "access": {
+        "publicRoutes": []
+       }
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node",
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "signs in a name",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "environments": {
+      "a/b~c": {
+       "env": [
+        {
+         "name": "A",
+         "value": "1"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "environment": "a/b~c"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "env": [
+      {
+       "name": "A",
+       "value": "1"
+      }
+     ]
+    }
+   },
+   "origins": {
+    "/spec/env/0": "/spec/environments/a~1b~0c/env/0"
+   }
+  },
+  {
+   "note": "entries that the document does not have",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "needs": [
+      1,
+      {
+       "name": "db"
+      }
+     ],
+     "targets": {
+      "node": {
+       "needs": [
+        {
+         "name": "no",
+         "engines": []
+        },
+        1,
+        {
+         "name": "db",
+         "x-a": 1
+        }
+       ],
+       "components": [
+        {
+         "name": "web",
+         "replicas": 2
+        }
+       ]
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "needs": [
+      1,
+      {
+       "name": "db"
+      }
+     ]
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "places that are no blocks",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2,
+     "targets": {
+      "node": 1
+     },
+     "environments": []
+    }
+   },
+   "place": {
+    "target": "node",
+    "environment": "a"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 2
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "a newer version",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 3,
+     "targets": {
+      "node": {
+       "build": {}
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 3,
+     "build": {}
+    }
+   },
+   "origins": {
+    "/spec/build": "/spec/targets/node/build"
+   }
+  },
+  {
+   "note": "version 1 has no places",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "targets": {
+      "node": {
+       "build": {}
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "targets": {
+      "node": {
+       "build": {}
+      }
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "also when it says so",
+   "document": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 1,
+     "targets": {
+      "node": {
+       "build": {}
+      }
+     }
+    }
+   },
+   "place": {
+    "target": "node"
+   },
+   "resolved": {
+    "kind": "app",
+    "name": "Notes",
+    "x-own": 1,
+    "spec": {
+     "appSpecVersion": 1,
+     "targets": {
+      "node": {
+       "build": {}
+      }
+     }
+    }
+   },
+   "origins": {}
+  },
+  {
+   "note": "a document without its block",
+   "document": {
+    "kind": "app"
+   },
+   "place": {
+    "target": "node"
+   },
+   "resolved": {
+    "kind": "app"
+   },
+   "origins": {}
+  },
+  {
+   "note": "a document that is no block",
+   "document": [
+    1
+   ],
+   "place": {
+    "target": "node"
+   },
+   "resolved": [
+    1
+   ],
+   "origins": {}
+  },
+  {
+   "note": "nothing",
+   "document": null,
+   "place": {
+    "target": "node"
+   },
+   "resolved": null,
+   "origins": {}
+  }
+ ],
+ "origins": {
+  "/spec/env/1": "/spec/environments/a/env/0",
+  "/spec/env/10": "/spec/environments/a/env/3",
+  "/spec/access/default": "/spec/environments/a/access/default"
+ },
+ "places": [
+  [
+   "/spec/env/1",
+   "/spec/environments/a/env/0"
+  ],
+  [
+   "/spec/env/1/value",
+   "/spec/environments/a/env/0/value"
+  ],
+  [
+   "/spec/env/10/value",
+   "/spec/environments/a/env/3/value"
+  ],
+  [
+   "/spec/env/11",
+   "/spec/env/11"
+  ],
+  [
+   "/spec/env",
+   "/spec/env"
+  ],
+  [
+   "/spec/access",
+   "/spec/access"
+  ],
+  [
+   "/spec/access/default",
+   "/spec/environments/a/access/default"
+  ],
+  [
+   "/spec/access/defaults",
+   "/spec/access/defaults"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "/",
+   "/"
+  ],
+  [
+   "/spec/env/1/",
+   "/spec/environments/a/env/0/"
+  ]
+ ]
+}
