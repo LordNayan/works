@@ -526,21 +526,98 @@ describe('ACC-03-02 — an unknown key, an extension key and a newer spec versio
 
     it('turns the unknown-key report into a warning when appSpecVersion is newer', () => {
         const result = validateAppSpecDocument(unknownKeyDocument(2));
-        expect(codesOf(result)).toEqual(['unknown_field_newer_version']);
+        expect(codesOf(result)).toEqual([
+            'newer_version_not_effective',
+            'unknown_field_newer_version',
+        ]);
         const issue = issueWith(result, 'unknown_field_newer_version');
         expect(issue.severity).toBe('warning');
         expect(issue.message).toContain('Unknown field `futureField`.');
-        expect(result.status).toBe('valid_with_warnings');
-        // Every other rule still applies (§2:77), and a warning does not stop the
-        // spec from being usable (FR-20).
-        expect(result.spec).not.toBeNull();
-        expect(result.errorCount).toBe(0);
+        // Every other rule still applies (§2:77), but since APW-18 (FR-6, FR-65)
+        // the newer version itself is one error: the document never comes into
+        // force on a reader that does not know its version.
+        expect(result.status).toBe('invalid');
+        expect(result.spec).toBeNull();
+        expect(result.errorCount).toBe(1);
     });
 
     it('keeps the error severity when appSpecVersion is the supported one', () => {
         const result = validateAppSpecDocument(unknownKeyDocument(1));
         expect(codesOf(result)).toEqual(['unknown_field']);
         expect(result.status).toBe('invalid');
+    });
+});
+
+// ---------------------------------------------------------------------------
+// APW-18 ACC-18-27 — a reader without version 2 never runs a version 2 file
+// ---------------------------------------------------------------------------
+
+describe('ACC-18-27 — a document of a newer version never comes into force here', () => {
+    /** A container App of version 2 that says who may open it: the case FR-65 closes. */
+    const VERSION_2_CONTAINER = documentOf(
+        '    appSpecVersion: 2',
+        '    source: { relation: fork, upstream: { repo: example-org/helpdesk } }',
+        '    build: { strategy: dockerfile, dockerfile: Dockerfile }',
+        '    components: [{ name: web, role: web, port: 3000 }]',
+        '    access:',
+        '        default: members',
+        '        publicRoutes: [{ path: /share/*, methods: [GET] }]',
+    );
+
+    it('is the error newer_version_not_effective at appSpecVersion, with both versions', () => {
+        const result = validateAppSpecDocument(VERSION_2_CONTAINER);
+        const issue = issueWith(result, 'newer_version_not_effective');
+        expect(issue.severity).toBe('error');
+        expect(issue.pointer).toBe('/spec/appSpecVersion');
+        expect(issue.displayPath).toBe('appSpecVersion');
+        expect(issue.line).toBe(positionOf(VERSION_2_CONTAINER, 'appSpecVersion').line);
+        expect(issue.params).toEqual({ appSpecVersion: 2, supported: 1 });
+        expect(issue.message).toContain('`appSpecVersion: 2`');
+        expect(issue.message).toContain('reads version 1');
+    });
+
+    it('gives no spec, so the last effective version keeps running', () => {
+        const result = validateAppSpecDocument(VERSION_2_CONTAINER);
+        expect(result.status).toBe('invalid');
+        expect(result.errorCount).toBe(1);
+        expect(result.spec).toBeNull();
+    });
+
+    it('still lists the blocks it does not know, as warnings a person can read', () => {
+        const result = validateAppSpecDocument(VERSION_2_CONTAINER);
+        const unknown = result.issues.filter(
+            (issue) => issue.code === 'unknown_field_newer_version',
+        );
+        expect(unknown.map((issue) => issue.displayPath)).toEqual(['access']);
+        expect(unknown.every((issue) => issue.severity === 'warning')).toBe(true);
+    });
+
+    it('says the same for every version above the supported one, and nothing for version 1', () => {
+        for (const version of [2, 3, 17]) {
+            const result = validateAppSpecDocument(unknownKeyDocument(version));
+            expect(issueWith(result, 'newer_version_not_effective').params).toEqual({
+                appSpecVersion: version,
+                supported: 1,
+            });
+            expect(result.spec).toBeNull();
+        }
+        const supported = validateAppSpecDocument(
+            documentOf(
+                '    appSpecVersion: 1',
+                '    source: { relation: fork, upstream: { repo: example-org/helpdesk } }',
+            ),
+        );
+        expect(codesOf(supported)).not.toContain('newer_version_not_effective');
+        expect(supported.spec).not.toBeNull();
+    });
+
+    it('holds for the object entry point too', () => {
+        const result = validateAppSpecObject({
+            appSpecVersion: 2,
+            source: { relation: 'fork', upstream: { repo: 'example-org/helpdesk' } },
+        });
+        expect(codesOf(result)).toEqual(['newer_version_not_effective']);
+        expect(result.spec).toBeNull();
     });
 });
 

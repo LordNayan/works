@@ -1,5 +1,6 @@
 import { APP_SPEC_ISSUE_CODES, type AppSpecIssueCode } from '@ever-works/contracts';
 import {
+    APP_SPEC_APPENDED_ISSUE_CODES,
     APP_SPEC_DESCRIBED_ISSUE_CODES,
     APP_SPEC_ISSUE_PARAM_NAMES,
     APP_SPEC_SERVER_ONLY_ISSUE_CODES,
@@ -40,11 +41,18 @@ describe('the §23 code catalogue, split the way the validator needs it', () => 
         ]);
     });
 
-    it('places the five server-only codes at the end of the contract tuple', () => {
-        expect(APP_SPEC_ISSUE_CODES.slice(-APP_SPEC_SERVER_ONLY_ISSUE_CODES.length)).toEqual([
-            ...APP_SPEC_SERVER_ONLY_ISSUE_CODES,
-        ]);
+    it('places the five server-only codes at the end of the contract tuple, before the appended ones', () => {
+        const end = APP_SPEC_ISSUE_CODES.length - APP_SPEC_APPENDED_ISSUE_CODES.length;
+        expect(
+            APP_SPEC_ISSUE_CODES.slice(end - APP_SPEC_SERVER_ONLY_ISSUE_CODES.length, end),
+        ).toEqual([...APP_SPEC_SERVER_ONLY_ISSUE_CODES]);
         expect(APP_SPEC_SERVER_ONLY_ISSUE_CODES).toHaveLength(5);
+    });
+
+    it('ends the contract tuple with the codes appended after the server-only ones', () => {
+        expect(APP_SPEC_ISSUE_CODES.slice(-APP_SPEC_APPENDED_ISSUE_CODES.length)).toEqual([
+            ...APP_SPEC_APPENDED_ISSUE_CODES,
+        ]);
     });
 
     it('carries every code of §23 exactly once across the two lists plus the rule codes', () => {

@@ -413,18 +413,19 @@ describe('kind: app — routed through the App spec validator (APW-03 T7, ACC-03
     /**
      * §2:76-77 — a newer `appSpecVersion` turns `unknown_field` into the warning
      * `unknown_field_newer_version`. Warnings must not become errors on the way
-     * through this function, and the document stays usable.
+     * through this function. Since APW-18 (FR-6, FR-65) the newer version itself
+     * is one error, `newer_version_not_effective`, so the document is not used.
      */
-    it('maps App warnings into `warnings` and still returns the document', () => {
+    it('maps App warnings into `warnings`, and a newer version is one error', () => {
         const result = validateWorksConfig({
             ...APP_DOCUMENT,
             spec: { ...APP_DOCUMENT.spec, appSpecVersion: 2, futureKey: 1 },
         });
 
-        expect(result.errors).toEqual([]);
+        expect(result.errors.map(pathOf)).toEqual(['spec.appSpecVersion']);
         expect(result.warnings.map(pathOf)).toEqual(['spec.futureKey']);
         expect(result.warnings[0]).toMatch(/newer|Unknown field/i);
-        expect(result.data?.spec).toMatchObject({ futureKey: 1 });
+        expect(result.data).toBeUndefined();
     });
 
     it('keeps errors and warnings apart within one document', () => {
@@ -443,7 +444,10 @@ describe('kind: app — routed through the App spec validator (APW-03 T7, ACC-03
             },
         });
 
-        expect(result.errors.map(pathOf)).toEqual(['spec.components[0].port']);
+        expect(result.errors.map(pathOf)).toEqual([
+            'spec.appSpecVersion',
+            'spec.components[0].port',
+        ]);
         expect(result.warnings.map(pathOf)).toEqual(['spec.futureKey']);
         expect(result.data).toBeUndefined();
     });

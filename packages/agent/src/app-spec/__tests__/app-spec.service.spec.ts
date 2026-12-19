@@ -489,6 +489,39 @@ describe('AppSpecService (APW-03 T12)', () => {
             expect(read?.spec).toBeNull();
         });
 
+        it('keeps the effective spec when the head declares a newer appSpecVersion (APW-18 ACC-18-27)', async () => {
+            await seedState();
+            await service.evaluate(WORK);
+            const before = await stored();
+
+            // A container App of version 2 that narrows who may open it. Read as
+            // version 1 it would lose `access` and run open to everybody.
+            setBranch(
+                'main',
+                SHA_B,
+                validDocument({
+                    appSpecVersion: 2,
+                    access: { default: 'members', publicRoutes: [{ path: '/share/*' }] },
+                } as unknown as Partial<AppSpec>),
+            );
+
+            const outcome = await service.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('invalid');
+            expect(outcome.applied).toBe(false);
+            const after = await stored();
+            expect(after.headCommitSha).toBe(SHA_B);
+            expect(after.effectiveCommitSha).toBe(before.effectiveCommitSha);
+            expect(after.effectiveSpecHash).toBe(before.effectiveSpecHash);
+            expect(after.effectiveSpec).toEqual(before.effectiveSpec);
+            expect(after.issues?.map((issue) => issue.code)).toEqual(
+                expect.arrayContaining([
+                    'newer_version_not_effective',
+                    'unknown_field_newer_version',
+                ]),
+            );
+        });
+
         it('records app.spec.invalid once, as FAILED, with the problem count', async () => {
             await seedState();
             setBranch(

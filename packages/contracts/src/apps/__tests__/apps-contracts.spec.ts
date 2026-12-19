@@ -128,7 +128,7 @@ import { APP_BLUEPRINT_APPLY_STATUSES, buildAppSpecLineLink, type WorkAppSpecSta
  */
 describe('App Works contract surface (APW-03 T1)', () => {
 	describe('APP_SPEC_ISSUE_CODES — the append-only catalogue (schema.md §22–§23)', () => {
-		it('is exactly the 61 codes of schema.md §23:538-543 and §22:455-488, in that order', () => {
+		it('is exactly the 61 codes of schema.md §23:538-543 and §22:455-488, in that order, then the codes APW-18 appends', () => {
 			// A snapshot on purpose: appending a code is a two-file edit, and
 			// removing one is a breaking change (schema.md:536, Constitution X).
 			expect(APP_SPEC_ISSUE_CODES).toEqual([
@@ -195,7 +195,9 @@ describe('App Works contract surface (APW-03 T1)', () => {
 				'blueprint_unknown',
 				'build_strategy_unavailable',
 				'dependency_unavailable',
-				'tracked_branch_missing'
+				'tracked_branch_missing',
+				// Appended by APW-18 (App spec version 2)
+				'newer_version_not_effective'
 			]);
 		});
 

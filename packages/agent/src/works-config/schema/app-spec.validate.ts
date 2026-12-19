@@ -1638,6 +1638,23 @@ function runPipeline(
         ...(input.envelope === null || input.envelope === undefined ? [] : [input.envelope]),
         ...input.leading,
     ];
+    // APW-18 FR-6, FR-65: a document that declares a newer version than this
+    // reader knows never comes into force by itself. Read as version 1 it would
+    // lose every block this reader does not know (a version 2 file's `access`
+    // among them), so the one error below keeps the last effective version, while
+    // its unknown keys stay warnings and the rest is still checked, for a person
+    // to read.
+    if (mapping.newerVersion !== null) {
+        structural.push({
+            code: 'newer_version_not_effective',
+            severity: 'error',
+            pointer: pointerOf(['appSpecVersion']),
+            params: {
+                appSpecVersion: mapping.newerVersion,
+                supported: APP_SPEC_SUPPORTED_VERSION,
+            },
+        });
+    }
     const parsed = appSpecSchema.safeParse(stripped);
     if (!parsed.success) {
         for (const issue of parsed.error.issues) {
