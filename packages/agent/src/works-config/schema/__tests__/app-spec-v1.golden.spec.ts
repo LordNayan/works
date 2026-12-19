@@ -128,6 +128,10 @@ describe('golden record of the App spec reader (APW-18 T2)', () => {
     const now = answers();
 
     if (process.env.APP_SPEC_GOLDEN === 'write') {
+        // Rewriting the record is a deliberate local step; in CI it would hide every difference.
+        if (process.env.CI) {
+            throw new Error('APP_SPEC_GOLDEN=write rewrites the golden record; never in CI.');
+        }
         // One line per case, so that a difference shows as the line of its case.
         const lines = Object.entries(now).map(
             ([name, answer]) => `${JSON.stringify(name)}: ${JSON.stringify(answer)}`,
@@ -137,8 +141,11 @@ describe('golden record of the App spec reader (APW-18 T2)', () => {
     const golden = JSON.parse(readFileSync(goldenFile, 'utf8')) as Record<string, unknown>;
 
     it('has the same cases as the record', () => {
-        expect(Object.keys(now)).toEqual(Object.keys(golden));
-        expect(Object.keys(golden).length).toBeGreaterThan(400);
+        const names = Object.keys(golden);
+        expect(Object.keys(now)).toEqual(names);
+        // The five example Blueprints in two modes, and every row of the pinned shared documents.
+        expect(names.filter((name) => name.startsWith('blueprint '))).toHaveLength(10);
+        expect(names.filter((name) => name.startsWith('vector '))).toHaveLength(431);
     });
 
     it.each(Object.keys(golden).map((name) => [name]))('%s', (name) => {
