@@ -104,12 +104,18 @@
 **Mitigation**.
 
 1. **Secret scan on EVERY write** of: agent MD files, skill bodies, Task descriptions, chat messages. The scan is the existing regex from the AI Conversation feature (`\b(sk-|key-|token-|Bearer\s+)[A-Za-z0-9_-]{10,}\b`) plus additions:
-    - `AKIA[A-Z0-9]{16}`
-    - `ghp_[A-Za-z0-9]{36,}`
-    - `gho_[A-Za-z0-9]{36,}`
-    - `glpat-[A-Za-z0-9\-_]{20,}`
-    - `xox[bp]-[A-Za-z0-9-]{10,}`
-    - `pat_[A-Za-z0-9]{30,}`
+    - AWS access key ids: `AKIA…`, `ASIA…`
+    - GitHub tokens: `ghp_…`, `gho_…`, `ghs_…`, `ghu_…`, `ghr_…`, `github_pat_…`
+    - GitLab: `glpat-…`; other `pat_…` tokens
+    - Slack tokens (`xoxb-…`, `xoxp-…`, `xapp-1-…` and the rest of the family) and webhook URLs
+    - Google API keys (`AIza…`) and OAuth client secrets (`GOCSPX-…`)
+    - Stripe keys (`sk_live_…`, `rk_test_…`) and webhook signing secrets (`whsec_…`)
+    - SendGrid (`SG.….…`), Twilio (`SK…`), npm (`npm_…`), HuggingFace (`hf_…`), Docker Hub (`dckr_pat_…`)
+    - JWTs and PEM private-key blocks
+    - The password in `scheme://user:password@host` (only the password; placeholders such as `user:password@`, `${DB_PASSWORD}` or `postgres:postgres@` are skipped)
+
+    The exact expressions and length floors live in one place, `packages/contracts/src/secret/secret-patterns.ts`.
+
 2. **Two modes per surface**:
     - **Hard-reject** (agent files, skill bodies): save fails with a precise error pointing at the matched pattern.
     - **Redact** (Task descriptions, chat messages): the matched span is replaced with `[redacted secret]` before storage, with an inline warning toast to the writer.

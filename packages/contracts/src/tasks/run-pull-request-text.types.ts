@@ -61,7 +61,7 @@
  */
 
 import { composeFleetTaskCommitMessage, neutralizeCiSkipDirectives } from '../fleet/fleet-commit-message.types.js';
-import { redactSecrets } from '../secret/secret-patterns.js';
+import { containsSecret, redactSecrets } from '../secret/secret-patterns.js';
 
 /** The marker a run's final message ends with to name its pull request. */
 export const RUN_PULL_REQUEST_TITLE_MARKER = 'PR-TITLE:';
@@ -259,7 +259,9 @@ export function redactRunSummarySecrets(text: string | null | undefined): string
 	// No pattern below matches fewer characters; tiny pieces (a word between
 	// two code spans) cost nothing.
 	if (text.length < 8) return text;
-	let out = redactSecrets(text).cleaned;
+	// URL credentials go first: the shared scanner masks only the password of a
+	// URL, and the user name in front of it can be a token as well.
+	let out = redactSecrets(redactUrlUserinfo(text)).cleaned;
 	// A secret split by Markdown is the secret once RENDERED: by escapes
 	// (`ghp\_…`), or by emphasis or a code span in the middle (`ghp_A1**b2**C3`
 	// reads `ghp_A1b2C3`). Each view is tried in turn, and only when it reveals
@@ -268,15 +270,11 @@ export function redactRunSummarySecrets(text: string | null | undefined): string
 	const decoded = out.replace(MARKDOWN_ESCAPE, '$1');
 	for (const view of [decoded, decoded.replace(RENDERED_AWAY, '')]) {
 		if (view === out) continue;
-		const again = redactSecrets(view);
-		if (again.redactions > 0) {
-			out = again.cleaned;
+		if (containsSecret(view)) {
+			out = redactSecrets(redactUrlUserinfo(view)).cleaned;
 			break;
 		}
 	}
-	out = out.replace(URL_USERINFO, (match, scheme: string, userinfo: string) =>
-		userinfo.includes(':') || userinfo.length >= 16 ? `${scheme}[redacted secret]@` : match
-	);
 	out = out.replace(AUTHORIZATION_VALUE, '$1[redacted secret]');
 	out = out.replace(NAMED_VALUE, (match, name: string, separator: string, value: string) => {
 		// Punctuation that ends a statement is not part of the value
@@ -290,6 +288,13 @@ export function redactRunSummarySecrets(text: string | null | undefined): string
 			: match;
 	});
 	return out;
+}
+
+/** `https://user:pass@host` and `https://<token>@host`, all of it before the `@`. */
+function redactUrlUserinfo(text: string): string {
+	return text.replace(URL_USERINFO, (match, scheme: string, userinfo: string) =>
+		userinfo.includes(':') || userinfo.length >= 16 ? `${scheme}[redacted secret]@` : match
+	);
 }
 
 /** Markdown a renderer shows as nothing between two halves of a word: emphasis and code-span marks. */
