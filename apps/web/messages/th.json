@@ -6115,6 +6115,7 @@
                         "pattern": "`{key}` ไม่ตรงกับรูปแบบที่ต้องการ",
                         "unknownField": "ไม่พบฟิลด์ `{key}`",
                         "newerVersionNotEffective": "สเปกประกาศ `appSpecVersion: {appSpecVersion}` แต่การติดตั้งนี้อ่านเวอร์ชัน {supported} เวอร์ชันนี้จึงไม่มีผลบังคับใช้ และเวอร์ชันล่าสุดที่มีผลยังคงทำงานต่อไป",
+                        "specNotChecked": "ไม่สามารถตรวจสอบสเปกได้ จึงไม่มีผลบังคับใช้ โปรดลองอีกครั้งในภายหลัง",
                         "unknownFieldNewerVersion": "ไม่พบฟิลด์ `{key}` ข้อมูลจำเพาะประกาศ `appSpecVersion: {appSpecVersion}` ในขณะที่การสร้างนี้อ่าน {supported} ดังนั้นคีย์อาจถูกกำหนดไว้ที่นั่น",
                         "blueprintModeForbiddenKey": "คีย์นี้ไม่อนุญาตในโหมด blueprint",
                         "patternUnsupported": "`{entry}` ใช้ `validate.pattern` ที่ตัวแก้ไขไม่สามารถรันได้",

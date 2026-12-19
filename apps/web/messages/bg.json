@@ -6189,6 +6189,7 @@
                         "pattern": "`{key}` не съответства на изисквания формат.",
                         "unknownField": "Непознато поле `{key}`.",
                         "newerVersionNotEffective": "Спецификацията декларира `appSpecVersion: {appSpecVersion}`, но тази инсталация чете версия {supported}. Тази версия не влиза в сила; последната действаща версия продължава да работи.",
+                        "specNotChecked": "Спецификацията не можа да бъде проверена, затова не влиза в сила. Опитайте отново по-късно.",
                         "unknownFieldNewerVersion": "Непознато поле `{key}`. Спецът декларира `appSpecVersion: {appSpecVersion}`, докато тази компилация чете {supported}, така че ключът може да е дефиниран там.",
                         "blueprintModeForbiddenKey": "Този ключ не е разрешен в режим на шаблон.",
                         "patternUnsupported": "`{entry}` използва `validate.pattern`, който резолверът не може да изпълни.",

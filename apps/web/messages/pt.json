@@ -6115,6 +6115,7 @@
                         "pattern": "`{key}` não corresponde ao formato exigido.",
                         "unknownField": "Campo desconhecido `{key}`.",
                         "newerVersionNotEffective": "A especificação declara `appSpecVersion: {appSpecVersion}`, mas esta instalação lê a versão {supported}. Esta versão não entra em vigor; a última versão em vigor continua em execução.",
+                        "specNotChecked": "Não foi possível verificar a especificação, por isso ela não entra em vigor. Tente novamente mais tarde.",
                         "unknownFieldNewerVersion": "Campo desconhecido `{key}`. A especificação declara `appSpecVersion: {appSpecVersion}` enquanto esta compilação lê {supported}, então a chave pode ser definida lá.",
                         "blueprintModeForbiddenKey": "Esta chave não é permitida no modo blueprint.",
                         "patternUnsupported": "`{entry}` usa um `validate.pattern` que o resolvedor não pode executar.",

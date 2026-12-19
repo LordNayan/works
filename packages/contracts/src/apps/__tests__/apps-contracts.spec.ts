@@ -201,6 +201,8 @@ describe('App Works contract surface (APW-03 T1)', () => {
 				'tracked_branch_missing',
 				// Appended by APW-18 (App spec version 2)
 				'newer_version_not_effective',
+				// Appended by APW-18 T5: this product's own, the file could not be checked
+				'spec_not_checked',
 				// Appended by APW-18 T5: the other codes of the shared rules
 				'override_not_allowed',
 				'needs_spec_version_2',
@@ -238,6 +240,10 @@ describe('App Works contract surface (APW-03 T1)', () => {
 			const product = new Set<string>(APP_SPEC_ISSUE_CODES);
 			expect(shared.filter((code) => !product.has(code))).toEqual([]);
 			expect(shared.length).toBeGreaterThan(0);
+		});
+
+		it('keeps spec_not_checked as this product’s own code, not one of the shared rules', () => {
+			expect(appRules.map((rule) => rule.code)).not.toContain('spec_not_checked');
 		});
 
 		it('reaches the package root unchanged', () => {

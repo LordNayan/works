@@ -6115,6 +6115,7 @@
                         "pattern": "`{key}`가 필수 형식을 충족하지 않습니다.",
                         "unknownField": "알 수 없는 필드 `{key}`입니다.",
                         "newerVersionNotEffective": "사양은 `appSpecVersion: {appSpecVersion}`을(를) 선언하지만 이 설치는 버전 {supported}을(를) 읽습니다. 이 버전은 적용되지 않으며, 마지막으로 적용된 버전이 계속 실행됩니다.",
+                        "specNotChecked": "사양을 확인할 수 없어 적용되지 않습니다. 나중에 다시 시도하세요.",
                         "unknownFieldNewerVersion": "알 수 없는 필드 `{key}`입니다. 사양은 `appSpecVersion: {appSpecVersion}`을 선언하지만 이 빌드는 {supported}을 읽으므로 해당 위치에 키가 정의될 수 있습니다.",
                         "blueprintModeForbiddenKey": "이 키는 블루프린트 모드에서 허용되지 않습니다.",
                         "patternUnsupported": "`{entry}`가 해결 프로그램이 실행할 수 없는 `validate.pattern`을 사용합니다.",

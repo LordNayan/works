@@ -8448,6 +8448,7 @@
                         "pattern": "`{key}` does not match the required format.",
                         "unknownField": "Unknown field `{key}`.",
                         "newerVersionNotEffective": "The spec declares `appSpecVersion: {appSpecVersion}`, but this installation reads version {supported}. This version does not come into force; the last version in force keeps running.",
+                        "specNotChecked": "The spec could not be checked, so it does not come into force. Try again later.",
                         "unknownFieldNewerVersion": "Unknown field `{key}`. The spec declares `appSpecVersion: {appSpecVersion}` while this build reads {supported}, so the key may be defined there.",
                         "blueprintModeForbiddenKey": "This key is not allowed in blueprint mode.",
                         "patternUnsupported": "`{entry}` uses a `validate.pattern` the resolver cannot run.",

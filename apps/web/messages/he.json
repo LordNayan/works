@@ -6189,6 +6189,7 @@
                         "pattern": "`{key}` אינו תואם את הפורמט הנדרש.",
                         "unknownField": "שדה לא ידוע `{key}`.",
                         "newerVersionNotEffective": "המפרט מצהיר `appSpecVersion: {appSpecVersion}`, אך התקנה זו קוראת גרסה {supported}. גרסה זו לא נכנסת לתוקף; הגרסה האחרונה שבתוקף ממשיכה לפעול.",
+                        "specNotChecked": "לא ניתן היה לבדוק את המפרט, ולכן הוא לא נכנס לתוקף. נסה שוב מאוחר יותר.",
                         "unknownFieldNewerVersion": "שדה לא ידוע `{key}`. ה-spec מצהיר על `appSpecVersion: {appSpecVersion}` בעוד שבנייה זו קוראת {supported}, כך שהמפתח עשוי להיות מוגדר שם.",
                         "blueprintModeForbiddenKey": "מפתח זה אינו מותר במצב blueprint.",
                         "patternUnsupported": "`{entry}` משתמש ב-`validate.pattern` שה-resolver אינו יכול להריץ.",

@@ -112,7 +112,7 @@ export const APP_SPEC_SERVER_ONLY_ISSUE_CODES: readonly AppSpecIssueCode[] = [
 
 /**
  * The codes of the shared rules (`@ever-co/app-spec`) that T5 appended after
- * `newer_version_not_effective`, in the order of their catalogue. Their English
+ * `spec_not_checked`, in the order of their catalogue. Their English
  * sentences are the shared catalogue's own (see {@link describeIssue}), so the
  * two never drift apart.
  */
@@ -152,6 +152,7 @@ export const APP_SPEC_SHARED_ISSUE_CODES: readonly AppSpecIssueCode[] = [
  */
 export const APP_SPEC_APPENDED_ISSUE_CODES: readonly AppSpecIssueCode[] = [
     'newer_version_not_effective',
+    'spec_not_checked',
     ...APP_SPEC_SHARED_ISSUE_CODES,
 ];
 
@@ -522,6 +523,13 @@ const DESCRIBERS: Readonly<Record<string, (p?: AppSpecIssueParams) => AppSpecIss
             numeric(p, 'supported') ?? '?'
         }, so this version does not come into force.`,
         hint: 'The last version in force keeps running. Write the supported `appSpecVersion`, or update the installation to one that reads this version.',
+    }),
+    // Fail closed (APW-18 T5): the shared rules failed while checking the file. The
+    // sentence never quotes what failed: that text is not the user's and may hold
+    // anything the file held.
+    spec_not_checked: () => ({
+        message: 'The spec could not be checked, so it does not come into force.',
+        hint: 'Nothing in the file is known to be wrong: the check itself failed. Try again later.',
     }),
     unknown_field_newer_version: (p) => {
         const suggestion = quoted(p, 'suggestion');

@@ -166,8 +166,9 @@ export interface AppSpecIssue {
  * schema.md §23:538-543 first (in the order that list writes them), then the
  * rule codes of §22 in rule order R1→R27, then the five server-only codes of
  * §22:483-488, then the codes APW-18 appends: `newer_version_not_effective`,
- * and the other codes of the shared rules (`@ever-co/app-spec`), so every code
- * the shared rules report is one of this list.
+ * `spec_not_checked` (the shared rules could not check a file), and the other
+ * codes of the shared rules (`@ever-co/app-spec`), so every code the shared
+ * rules report is one of this list.
  *
  * This includes `keypair_format_unsupported` (R25, schema.md:479) and
  * `keypair_password_invalid` (R26, schema.md:480) — the two the `env[].generate.keypair`
@@ -248,6 +249,11 @@ export const APP_SPEC_ISSUE_CODES = [
 	// keys stay the warning `unknown_field_newer_version`, and this one error
 	// keeps the last effective version running. Same code as `@ever-co/app-spec`.
 	'newer_version_not_effective',
+	// Appended by APW-18 T5, this product's own: the shared rules failed while
+	// checking a version 2 file. It is one error at the root of the file, so a
+	// file nobody could check never reads as valid (fail closed). Its sentence
+	// never quotes what failed.
+	'spec_not_checked',
 	// Appended by APW-18 T5: every other code of the shared rules (`@ever-co/app-spec`,
 	// vendored under `src/vendor/primitives/app-spec/`), in the order of their catalogue,
 	// so a version 2 reading's errors and warnings all have a code of this list. The

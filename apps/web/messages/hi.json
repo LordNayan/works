@@ -6115,6 +6115,7 @@
                         "pattern": "`{key}` आवश्यक प्रारूप से मेल नहीं खाता है।",
                         "unknownField": "अज्ञात फ़ील्ड `{key}`।",
                         "newerVersionNotEffective": "स्पेक `appSpecVersion: {appSpecVersion}` घोषित करता है, लेकिन यह इंस्टॉलेशन संस्करण {supported} पढ़ता है। यह संस्करण लागू नहीं होता; अंतिम लागू संस्करण चलता रहता है।",
+                        "specNotChecked": "स्पेक की जाँच नहीं की जा सकी, इसलिए यह लागू नहीं होता। बाद में फिर से प्रयास करें।",
                         "unknownFieldNewerVersion": "अज्ञात फ़ील्ड `{key}`। स्पेक `appSpecVersion: {appSpecVersion}` घोषित करता है जबकि यह बिल्ड {supported} पढ़ता है, इसलिए कुंजी वहां परिभाषित हो सकती है।",
                         "blueprintModeForbiddenKey": "ब्लूप्रिंट मोड में यह कुंजी अनुमत नहीं है।",
                         "patternUnsupported": "`{entry}` एक `validate.pattern` का उपयोग करता है जिसे रिज़ॉल्वर चला नहीं सकता है।",

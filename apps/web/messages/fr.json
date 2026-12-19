@@ -6189,6 +6189,7 @@
                         "pattern": "`{key}` ne correspond pas au format requis.",
                         "unknownField": "Champ inconnu `{key}`.",
                         "newerVersionNotEffective": "La spécification déclare `appSpecVersion: {appSpecVersion}`, mais cette installation lit la version {supported}. Cette version n'entre pas en vigueur ; la dernière version en vigueur continue de fonctionner.",
+                        "specNotChecked": "La spécification n’a pas pu être vérifiée, elle n’entre donc pas en vigueur. Réessayez plus tard.",
                         "unknownFieldNewerVersion": "Champ inconnu `{key}`. La spécification déclare `appSpecVersion: {appSpecVersion}` tandis que cette construction lit {supported}, donc la clé peut y être définie.",
                         "blueprintModeForbiddenKey": "Cette clé n'est pas autorisée en mode blueprint.",
                         "patternUnsupported": "`{entry}` utilise un `validate.pattern` que le résolveur ne peut pas exécuter.",

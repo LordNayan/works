@@ -6115,6 +6115,7 @@
                         "pattern": "`{key}` 不符合必需的格式。",
                         "unknownField": "未知的字段 `{key}`。",
                         "newerVersionNotEffective": "规范声明 `appSpecVersion: {appSpecVersion}`，但此安装读取版本 {supported}。此版本不会生效；最后生效的版本继续运行。",
+                        "specNotChecked": "无法检查该规范，因此它不会生效。请稍后重试。",
                         "unknownFieldNewerVersion": "未知的字段 `{key}`。规范声明 `appSpecVersion: {appSpecVersion}`，而此构建读取 {supported}，因此该键可能在那里定义。",
                         "blueprintModeForbiddenKey": "在此蓝图模式下不允许使用此键。",
                         "patternUnsupported": "`{entry}` 使用了解析器无法运行的 `validate.pattern`。",

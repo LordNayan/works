@@ -6115,6 +6115,7 @@
                         "pattern": "`{key}` tidak cocok dengan format yang disyaratkan.",
                         "unknownField": "Bidang tidak dikenal `{key}`.",
                         "newerVersionNotEffective": "Spesifikasi menyatakan `appSpecVersion: {appSpecVersion}`, tetapi instalasi ini membaca versi {supported}. Versi ini tidak berlaku; versi terakhir yang berlaku tetap berjalan.",
+                        "specNotChecked": "Spesifikasi tidak dapat diperiksa, jadi tidak berlaku. Coba lagi nanti.",
                         "unknownFieldNewerVersion": "Bidang tidak dikenal `{key}`. Spesifikasi mendeklarasikan `appSpecVersion: {appSpecVersion}` sementara build ini membaca {supported}, jadi kunci tersebut mungkin didefinisikan di sana.",
                         "blueprintModeForbiddenKey": "Kunci ini tidak diizinkan dalam mode blueprint.",
                         "patternUnsupported": "`{entry}` menggunakan `validate.pattern` yang tidak dapat dijalankan oleh resolver.",

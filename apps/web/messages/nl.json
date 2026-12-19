@@ -6115,6 +6115,7 @@
                         "pattern": "`{key}` komt niet overeen met het vereiste formaat.",
                         "unknownField": "Onbekend veld `{key}`.",
                         "newerVersionNotEffective": "De specificatie declareert `appSpecVersion: {appSpecVersion}`, maar deze installatie leest versie {supported}. Deze versie treedt niet in werking; de laatst geldende versie blijft draaien.",
+                        "specNotChecked": "De specificatie kon niet worden gecontroleerd en treedt daarom niet in werking. Probeer het later opnieuw.",
                         "unknownFieldNewerVersion": "Onbekend veld `{key}`. De specificatie declareert `appSpecVersion: {appSpecVersion}` terwijl deze build {supported} leest, dus de sleutel kan daar gedefinieerd zijn.",
                         "blueprintModeForbiddenKey": "Deze sleutel is niet toegestaan in blueprint-modus.",
                         "patternUnsupported": "`{entry}` gebruikt een `validate.pattern` die de resolver niet kan uitvoeren.",
