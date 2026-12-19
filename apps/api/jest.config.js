@@ -158,6 +158,10 @@ module.exports = {
         // controllers, load-env). Same answer as `p-map`: one stub, mapped here.
         // Specs that `jest.mock('github-slugger', …)` themselves still win.
         '^github-slugger$': '<rootDir>/../test/jest-mocks/github-slugger.ts',
+        // The pinned copy of the shared app rules has `rights.ts` beside `rights.json` and `rules.ts` beside
+        // `rules.json`; the rule below would turn `./rules.js` into `./rules`, which finds the JSON first
+        // (`moduleFileExtensions`), so these two name their TypeScript file (as `packages/agent` does).
+        '^(\\.{1,2}/(?:.*/)?(?:rights|rules))\\.js$': '$1.ts',
         // Handle .js extension in ESM-style imports (resolve to .ts)
         '^(\\.{1,2}/.*)\\.js$': '$1',
     },

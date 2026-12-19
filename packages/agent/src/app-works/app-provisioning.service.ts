@@ -20,7 +20,10 @@ import { AGENT_RUN_CANCELLER, type AgentRunCanceller } from '../agents/agent-run
 import { AgentRunRepository } from '../database/repositories/agent-run.repository';
 import { getOptionalProvider } from '../utils/optional-provider.util';
 import { fenceUntrusted } from '../utils/untrusted-content';
-import { validateAppSpecDocument } from '../works-config/schema/app-spec.validate';
+import {
+    appSpecProblemsOf,
+    validateAppSpecDocument,
+} from '../works-config/schema/app-spec.validate';
 import { PROVISION_LABEL } from './app-change-guard';
 import type { AppProvisionEventsPort as AppForkProvisionEventsPort } from './app-fork-readiness.service';
 import {
@@ -1232,7 +1235,7 @@ function validateDraft(text: string): {
         });
         return {
             valid: result.errorCount === 0 && result.spec !== null,
-            issues: result.issues
+            issues: appSpecProblemsOf(result)
                 .filter((issue) => issue.severity === 'error')
                 .slice(0, 20)
                 .map((issue) => ({

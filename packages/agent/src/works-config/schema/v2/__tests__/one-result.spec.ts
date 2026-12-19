@@ -10,10 +10,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { AppSpecV2Issue } from '@ever-works/contracts';
+import { APP_SPEC_ISSUE_CODES, type AppSpecV2Issue } from '@ever-works/contracts';
 import type { AppFacts } from '@ever-works/contracts/app-spec';
 
-import { validateAppSpecDocument, validateAppSpecObject } from '../../app-spec.validate';
+import {
+    appSpecProblemsOf,
+    validateAppSpecDocument,
+    validateAppSpecObject,
+} from '../../app-spec.validate';
+import { validateWorksConfig } from '../../works-config.schema';
 import { appSpecV2FactsOf, readAppSpecV2, readAppSpecV2Switch } from '../app-spec-v2.read';
 
 const vectorsDir = join(
@@ -280,5 +285,48 @@ describe('what the product tells the shared rules (facts)', () => {
         expect(facts.requirePinnedImage).toBe(true);
         expect(facts.licenseClass?.('MIT')).toBe('green');
         expect(facts.licenseClass?.('Other')).toBeUndefined();
+    });
+});
+
+describe('a caller that decides on problems sees every problem of a version 2 file', () => {
+    const known: ReadonlySet<string> = new Set(APP_SPEC_ISSUE_CODES);
+    // A file whose only errors carry codes of the shared rules that `APP_SPEC_ISSUE_CODES` does not have yet (T5).
+    const item = cases.find(
+        ({ row, document }) =>
+            row.facts === undefined &&
+            !hasHole(document) &&
+            row.issues.some((issue) => (issue as { level: string }).level === 'error') &&
+            row.issues.every((issue) => !known.has((issue as { code: string }).code)),
+    );
+    const saved = process.env.EVER_WORKS_APP_SPEC_V2_ENABLED;
+    afterEach(() => {
+        if (saved === undefined) delete process.env.EVER_WORKS_APP_SPEC_V2_ENABLED;
+        else process.env.EVER_WORKS_APP_SPEC_V2_ENABLED = saved;
+    });
+
+    it('has such a shared document', () => {
+        expect(item).toBeDefined();
+    });
+
+    it('counts it invalid, and lists its problems in the reading', () => {
+        const result = validateAppSpecObject(item?.document, { appSpecV2: true });
+        expect(result.status).toBe('invalid');
+        expect(result.issues).toEqual([]);
+        expect(appSpecProblemsOf(result).map((issue) => issue.code)).toEqual(
+            item?.row.issues.map((issue) => (issue as { code: string }).code),
+        );
+    });
+
+    it('is refused by the check of the whole works.yml', () => {
+        process.env.EVER_WORKS_APP_SPEC_V2_ENABLED = 'true';
+        const document = { version: 2, kind: 'app', ...(item?.document as object) };
+        const result = validateWorksConfig(document);
+        expect(result.errors.length).toBeGreaterThan(0);
+        expect(result.data).toBeUndefined();
+    });
+
+    it('gives the version 1 list for a version 1 file', () => {
+        const result = validateAppSpecDocument('spec:\n  components: 3\n');
+        expect(appSpecProblemsOf(result)).toBe(result.issues);
     });
 });
