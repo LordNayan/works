@@ -301,6 +301,134 @@ describe('PrReviewService', () => {
         });
     });
 
+    /**
+     * The review is a PUBLIC comment. On ever-co/gauzy#12453 it quoted, in
+     * full, the API key the pull request was removing.
+     */
+    describe('a credential the model quotes is never posted', () => {
+        const MASK = '[redacted secret]';
+        // Built at run time, so no key-shaped text sits in this file.
+        const googleKey = ['AI', 'za', 'Sy', 'x1'.repeat(16), 'Q'].join('');
+        const openAiKey = ['sk', 'proj', 'a1b2'.repeat(8)].join('-');
+
+        const reply = async (content: string, finishReason: 'stop' | 'length' = 'stop') => {
+            aiFacade.createChatCompletion.mockResolvedValue({
+                id: 'c1',
+                model: 'm',
+                created: 0,
+                choices: [{ index: 0, message: { role: 'assistant', content }, finishReason }],
+            });
+            const result = await build().reviewPullRequest({
+                userId: 'user-1',
+                owner: 'octo',
+                repo: 'site',
+                prNumber: 7,
+                noteFailureOnPr: true,
+            });
+            expect(gitFacade.createPullRequestComment).toHaveBeenCalledTimes(1);
+            const body = gitFacade.createPullRequestComment.mock.calls[0][3] as string;
+            return { result, body };
+        };
+
+        /** No run of the key long enough to be of use to anybody. */
+        const expectNoTraceOf = (key: string, text: string) => {
+            for (let at = 0; at + 12 <= key.length; at++) {
+                expect(text).not.toContain(key.slice(at, at + 12));
+            }
+        };
+
+        it('⭐ in the summary and in a file note', async () => {
+            const { result, body } = await reply(
+                JSON.stringify({
+                    summary: `Removes the exposed key \`${googleKey}\`.`,
+                    comments: [
+                        { path: 'src/map.ts', comment: `Revoke ${openAiKey} as well.` },
+                        { path: `src/${googleKey}.ts`, comment: 'Rename this.' },
+                    ],
+                }),
+            );
+            expectNoTraceOf(googleKey, body);
+            expectNoTraceOf(openAiKey, body);
+            expect(body).toContain(`Removes the exposed key \`${MASK}\`.`);
+            expect(body).toContain(`- \`src/map.ts\` — Revoke ${MASK} as well.`);
+            // Still recognised as the platform's own comment.
+            expect(isPrReviewComment(body)).toBe(true);
+            // Neither the caller nor the Activity / Memory record gets it.
+            expect(result.status).toBe('posted');
+            for (const kept of [result, eventIngest.ingest.mock.calls]) {
+                expectNoTraceOf(googleKey, JSON.stringify(kept));
+                expectNoTraceOf(openAiKey, JSON.stringify(kept));
+            }
+        });
+
+        it('in a plain-text review', async () => {
+            const { body } = await reply(`The key ${googleKey} was committed.`);
+            expect(body).toContain(`The key ${MASK} was committed.`);
+            expectNoTraceOf(googleKey, body);
+        });
+
+        it('⭐ in a plain-text review whose length cut falls inside the key', async () => {
+            const { body } = await reply(`${'a '.repeat(1_985)}${googleKey} was committed.`);
+            expectNoTraceOf(googleKey, body);
+        });
+
+        it.each([
+            ['after an escaped line break', (key: string) => `\\n${key}\\n`],
+            ['after a carriage return', (key: string) => `\\r${key}\\r`],
+            ['after a line break by code', (key: string) => `\\u000a${key}\\u000a`],
+            ['after an escaped equals sign', (key: string) => `?key\\u003d${key}`],
+            ['in escaped curly quotes', (key: string) => `\\u201c${key}\\u201d`],
+            ['after half of an escaped emoji', (key: string) => `\\ud83d${key}`],
+            ['where the quote is cut', (key: string) => `${'a '.repeat(735)}${key}`],
+        ])('⭐ in the quote of an unreadable reply, %s', async (_label, quoted) => {
+            const { body } = await reply(`{"summary":"Found ${quoted(googleKey)}`);
+            expect(body).toContain('could not be read');
+            expectNoTraceOf(googleKey, body);
+        });
+
+        it('the quote of an unreadable reply reads as text, not as JSON escapes', async () => {
+            const { body } = await reply(
+                '{"summary":"Verdict: \\u201cfine\\u201d \\ud83d\\udd34\\nSee \\"src\\/a.ts\\"\\u0000\\ud83d',
+            );
+            expect(body).toContain('{"summary":"Verdict: “fine” 🔴\nSee "src/a.ts"  \n```');
+        });
+
+        it('in the note that no review came', async () => {
+            const { result, body } = await reply(`{"summary":"Found ${googleKey}`, 'length');
+            expect(result.status).toBe('failed');
+            expect(body).toContain('no review this time');
+            expectNoTraceOf(googleKey, body);
+        });
+
+        it('⭐ whatever else put it in the body: both posts are masked at the call', async () => {
+            // The repository and Work names are the only other text in a body;
+            // neither goes through the parsing that masks the model's answer.
+            workRepository.findByUser.mockResolvedValue([{ ...WORK, name: `Acme ${googleKey}` }]);
+            const review = await reply(reviewJson());
+            expect(review.body).toContain(`Work: Acme ${MASK}`);
+            expectNoTraceOf(googleKey, review.body);
+
+            gitFacade.createPullRequestComment.mockClear();
+            aiFacade.createChatCompletion.mockRejectedValue(new Error('provider down'));
+            await build().reviewPullRequest({
+                userId: 'user-1',
+                owner: 'octo',
+                repo: googleKey,
+                prNumber: 7,
+                noteFailureOnPr: true,
+            });
+            const note = gitFacade.createPullRequestComment.mock.calls[0][3] as string;
+            expect(note).toContain(`\`octo/${MASK}#7\`:** no review this time`);
+            expectNoTraceOf(googleKey, note);
+        });
+
+        it('tells the model not to write one in the first place', async () => {
+            await reply(reviewJson());
+            const system = aiFacade.createChatCompletion.mock.calls[0][0].messages[0].content;
+            expect(system).toContain('Never write a credential');
+        });
+    });
+
     it('lands a github.pr.review ingest envelope with the PR sourceUrl', async () => {
         const service = build();
         await service.reviewPullRequest({

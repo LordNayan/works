@@ -62,6 +62,15 @@ describe('redactSecrets', () => {
 		expect(cleaned).toContain('[redacted secret]');
 	});
 
+	it.each([
+		['Google API key', `AIza${'b'.repeat(34)}-`],
+		['GitLab PAT', `glpat-${'b'.repeat(19)}-`]
+	])('redacts a minimum-length %s that ends in a dash', (_label, key) => {
+		for (const after of ['', ' ', '`', '"', '.']) {
+			expect(redactSecrets(`key=${key}${after}`).cleaned).toBe(`key=[redacted secret]${after}`);
+		}
+	});
+
 	it('is a no-op on clean prose and on legitimate Unicode', () => {
 		expect(redactSecrets('clean prose')).toEqual({ cleaned: 'clean prose', redactions: 0 });
 		const family = 'Team \u{1F468}‍\u{1F469}‍\u{1F467} shipped ＡＢＣ today.';
