@@ -169,13 +169,26 @@ export interface AppSpecV2ReadResult {
  * Read a version 2 file. The shared rules run once on the document as it stands (no target, no environment: those
  * readings come with the comparison, T10 to T12).
  */
+/** The typed document of a file the shared rules found no error in, or `null`. Never throws (FR-8). */
+function typedDocumentOf(
+    document: Readonly<Record<string, unknown>>,
+): AppSpecV2Reading['document'] {
+    try {
+        return readDocument(document) ?? null;
+    } catch {
+        return null;
+    }
+}
+
 export function readAppSpecV2(input: AppSpecV2ReadInput): AppSpecV2ReadResult {
     let shared: readonly AppIssue[];
+    let checked = true;
     try {
         shared = checkDocument(input.document, input.facts);
     } catch {
         // FR-8: the file of a user must not take the reader down. Never expected: the shared rules do not throw.
         shared = [];
+        checked = false;
     }
     const all = [
         ...(input.fileProblems ?? []).map((problem) => fileIssueOf(problem, input)),
@@ -183,7 +196,8 @@ export function readAppSpecV2(input: AppSpecV2ReadInput): AppSpecV2ReadResult {
     ];
     const errorCount = all.filter((issue) => issue.severity === 'error').length;
     const warningCount = all.filter((issue) => issue.severity === 'warning').length;
-    const document = errorCount === 0 ? (readDocument(input.document) ?? null) : null;
+    // Only a file the shared rules checked, without an error, has a typed document.
+    const document = checked && errorCount === 0 ? typedDocumentOf(input.document) : null;
     return {
         reading: {
             appSpecVersion: input.declaredVersion,

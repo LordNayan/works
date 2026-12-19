@@ -139,7 +139,9 @@ const cases = vectors.rows.flatMap((row, index) => {
 
 describe('spike 4 — the version 2 reader gives the recorded problems (FR-10, ACC-18-02)', () => {
     it('reads every shared document that declares a newer version', () => {
-        // The rows of the four shared documents whose `appSpecVersion` is a number above 1.
+        // The rows of the four shared documents whose `appSpecVersion` is a number above 1. The count is
+        // pinned on purpose: a new vendored copy of the shared vectors changes it, and whoever brings
+        // that copy checks the new rows here (and the count below of documents without facts).
         expect(cases).toHaveLength(181);
     });
 
