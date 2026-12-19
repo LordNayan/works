@@ -70,7 +70,7 @@ overrides:
   cross-spawn@>=7.0.0 <7.1.2: '>=7.1.2 <8.0.0'
   markdown-it@<14.3.3: '>=14.3.3 <15.0.0'
   tar@<7.5.24: '>=7.5.24 <8.0.0'
-  next@>=16.0.0 <16.4.1: '>=16.4.3 <17.0.0'
+  next@>=16.0.0 <16.5.3: '>=16.5.3 <17.0.0'
   launch-editor@<2.14.2: '>=2.14.2 <3.0.0'
   js-yaml@>=4.0.0 <4.3.2: '>=4.3.2 <5.0.0'
   js-yaml@>=3.0.0 <3.15.2: '>=3.15.2 <4.0.0'
@@ -269,7 +269,7 @@ importers:
         version: 6.0.0
       better-auth:
         specifier: ^1.7.29
-        version: 1.7.29(@opentelemetry/api@1.9.1)(mysql2@3.26.1(@types/node@26.6.11))(next@16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.13)(vitest@5.1.2)
+        version: 1.7.29(@opentelemetry/api@1.9.1)(mysql2@3.26.1(@types/node@26.6.11))(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.13)(vitest@5.1.2)
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
@@ -991,14 +991,14 @@ importers:
         specifier: ^1.13.1
         version: 1.13.1
       next:
-        specifier: 16.5.0
-        version: 16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 16.5.3
+        version: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-intl:
         specifier: ^4.16.3
-        version: 4.16.3(@swc/helpers@0.5.24)(@types/react@19.3.3)(next@16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 4.16.3(@swc/helpers@0.5.24)(@types/react@19.3.3)(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       nextjs-toploader:
         specifier: ^3.9.17
-        version: 3.9.17(next@16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 3.9.17(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       path-to-regexp:
         specifier: ^8.4.2
         version: 8.4.2
@@ -1100,8 +1100,8 @@ importers:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)
       eslint-config-next:
-        specifier: 16.5.0
-        version: 16.5.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: 16.5.3
+        version: 16.5.3(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@napi-rs/canvas@0.1.80)(@noble/hashes@2.2.0)
@@ -2767,7 +2767,7 @@ importers:
         version: 26.6.11
       inngest:
         specifier: ^4.27.0
-        version: 4.27.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(encoding@0.1.13)(express@5.3.0)(hono@4.13.14)(next@16.5.0(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(zod@4.6.7)
+        version: 4.27.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(encoding@0.1.13)(express@5.3.0)(hono@4.13.14)(next@16.5.3(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(zod@4.6.7)
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(@swc/core@1.16.30(@swc/helpers@0.5.24))(jiti@2.7.0)(postcss@8.5.34)(typescript@5.9.3)(yaml@2.9.1)
@@ -8478,11 +8478,11 @@ packages:
       '@nestjs/platform-socket.io':
         optional: true
 
-  '@next/env@16.5.0':
-    resolution: {integrity: sha512-OjJ76ZNpTqioAHu8DI2MEx5J0hmHwaRHq/rN7KHb0HkjNiryFwvcQ+6hg3WrrFaIBrA7CyyeYm0Sbsy2FQw5uA==}
+  '@next/env@16.5.3':
+    resolution: {integrity: sha512-nbG6LWUHzmaOmclRdHMWDlSUXqnCcYGlnDjSWCWt5YeuKNsRec3GQaBuG6mdK1lDYPnGTm6eurl7qbI4rwadwA==}
 
-  '@next/eslint-plugin-next@16.5.0':
-    resolution: {integrity: sha512-WpkNiHa3W2b04siR9xO6cqeR93bn5KKxEL8Rilm2XY5Gd6+XPM9jewGhAbXknYlnehQ87nhbTDsbkcJcYXoCtw==}
+  '@next/eslint-plugin-next@16.5.3':
+    resolution: {integrity: sha512-n4h3UnNTOGCuab2o9msLmXKU/mWU8dkUeNzsVdq0tgRBgY3vvhR1W01vE3TfUkqvZdDnLQPd9WW4WjVgGRiqpw==}
 
   '@next/safe-image-optimization-darwin-arm64@0.0.5':
     resolution: {integrity: sha512-eLmNqQUXb15/Rxdax/VJAgumutFqlSs5pcWYFYv/34UXaI9uTaguhBcPCkSlJWzrpmtLhDWR/iF86efmmcglJA==}
@@ -8551,54 +8551,54 @@ packages:
       '@next/safe-image-optimization-wasm32':
         optional: true
 
-  '@next/swc-darwin-arm64@16.5.0':
-    resolution: {integrity: sha512-Bi33Vc53rj+ufWkp6cNQJZF0ipyBgSytN1+Be7DMO0z1XQndl51W8t2gVbxAMQCebpaVLbDvUKDSRIkJ+mT96Q==}
+  '@next/swc-darwin-arm64@16.5.3':
+    resolution: {integrity: sha512-xo53+fVGnnL/jeFeLj0UvT9b1DV7g7MMok5prtyeyfZTITRXwEJCTZbD1i1GMB/imHrhgdRHoPyo7fZKxmIb4w==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [darwin]
 
-  '@next/swc-darwin-x64@16.5.0':
-    resolution: {integrity: sha512-FRX4oVXdMblWYQNhJF3/tSd4yDtDIcJs4Kogt50kFoSbz/DnU9QGOAw4Imtv25SPs9o33rP7xcFwRG2o9LlnzQ==}
+  '@next/swc-darwin-x64@16.5.3':
+    resolution: {integrity: sha512-UvvF2wy1pJ/wWflVN5JyfGv2LZjJis9DkubPA3sEtEs6VQ6iYYycmCo4E90BluPY18QVm6cBgRShrpMAKpzzkA==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [darwin]
 
-  '@next/swc-linux-arm64-gnu@16.5.0':
-    resolution: {integrity: sha512-brm9ei8qi+z3LyWsdZOSjOLxdhq0ohUYL1aDG7ERwawJECCPeejMzVGEVrG6L40A5JHpkARq4gl/PBUzaRizmw==}
+  '@next/swc-linux-arm64-gnu@16.5.3':
+    resolution: {integrity: sha512-WkT2WuWhFtTstXYxzg+v3tHkZb/+9ju4+ymnkUfcVGEFq7/gMFHTkgytLeirT8H9F3sHPvruCqIvrjfDoK2zTg==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@next/swc-linux-arm64-musl@16.5.0':
-    resolution: {integrity: sha512-FflgsUED69t0wt5+Iu0nnQXEvRYum9A8KvJgZCelvILYMke4W/XkZ/uVBcGvLw29kan/n0jCEhCQ7qsUBovXLg==}
+  '@next/swc-linux-arm64-musl@16.5.3':
+    resolution: {integrity: sha512-SE6N1V+VNpyubI5A0ubBsFs2KLqyUoGLWdR79Wbm5K1xyzOO/37LbYREyQ+8DZtkZajTqDd0trj/9WMV7NNb7g==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@next/swc-linux-x64-gnu@16.5.0':
-    resolution: {integrity: sha512-v7d+ytOVCwFs4cFUwkpl0naczJw1WeML23JUUPf5Db7Q0bqGAAh5bmdQJTDyYmCUMkH3x8YY9wVkJCQR35Wmww==}
+  '@next/swc-linux-x64-gnu@16.5.3':
+    resolution: {integrity: sha512-a4NaZ57dpkNJdm82l+tzHht5LzPuM5zlHQ1dQfBAP2WMNSREJc9DGI34QHCHuKb6i5CrrvtG0nyaeTTdZoMLMA==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@next/swc-linux-x64-musl@16.5.0':
-    resolution: {integrity: sha512-WPirUqmwM9WcBn7J1hVNrr4/Gfm0XOw1Lgbir2xGYOPEJXSOgIGMdDCIfoQr90VL65SwIZcx3ms+IqJO4xf5Gg==}
+  '@next/swc-linux-x64-musl@16.5.3':
+    resolution: {integrity: sha512-fTRp3ylpYTflgPS0mK5JI0zQVpux2wO8plcuXA/NUb1QsvfGejG4uQREWtiGLwYePQy12UL/QbtUEUXPEbCC1Q==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@next/swc-win32-arm64-msvc@16.5.0':
-    resolution: {integrity: sha512-xVIZ30JBomw8NbR4EYAAUNtgA62AAvrYA1R4f280tcC/tXspirpg2v/Gj8Q9NPnC5vARwJsC2uGjqTNds2Q8cw==}
+  '@next/swc-win32-arm64-msvc@16.5.3':
+    resolution: {integrity: sha512-zcyCKbHd5ICLWYVSxZlbexmkMsnMk0p+1n7/ZU2YiVOQ1A/hYBuxcJJxNBzb+DyTn09hxSpFiO7psgbBT0dxNg==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [win32]
 
-  '@next/swc-win32-x64-msvc@16.5.0':
-    resolution: {integrity: sha512-oYw8PhjiF/vs0EMowkzmCvkZ906dNI3rnTLt2NipsDVJLBtytyvexUQMHc0koRaSNcteSlMuaiRXhU8y6TZvBw==}
+  '@next/swc-win32-x64-msvc@16.5.3':
+    resolution: {integrity: sha512-TwnpMTU8jLdN/bPCQpCebVV/8piHpVtp8hbKWoowMWNJnclFgWAgO9kfdqiFTes8E7CofNZSgOL6rgHh8NodUA==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [win32]
@@ -15496,8 +15496,8 @@ packages:
     resolution: {integrity: sha512-/veY75JbMK4j1yjvuUxuVsiS/hr/4iHs9FTT6cgTexxdE0Ly/glccBAkloH/DofkjRbZU3bnoj38mOmhkZ0lHw==}
     engines: {node: '>=12'}
 
-  eslint-config-next@16.5.0:
-    resolution: {integrity: sha512-pbRlBDIGWDWhvE2FoWTHB/HfcHpFH9Jku5+JA7YWQyXlQ0dWoNt72tMx4gTgbN9s4fwY8qmxjLtRg+Jph6+Jvw==}
+  eslint-config-next@16.5.3:
+    resolution: {integrity: sha512-MItL1xNBNFF9dakKh/m9JVb6vq767G7nN3YgpWSZ2zohvj6ihlXSrz94r0GUMBGuohEgyM1MxxUgDLNHM96ySA==}
     peerDependencies:
       eslint: '>=9.0.0'
       typescript: '>=4.8.4 <6.1.0'
@@ -18672,8 +18672,8 @@ packages:
       '@types/react':
         optional: true
 
-  next@16.5.0:
-    resolution: {integrity: sha512-L3GsRCRxyxzQS7TSkr/rHY65hUg7v/GdHEhyHuXJ0SSFkCTbL492gk2OUUVZc6+2hIUIdn6WTaFuTH+LogRFNw==}
+  next@16.5.3:
+    resolution: {integrity: sha512-B70cRnJcU6bYtTNOp3dA2kQypTQ1hLvqUvKqK/nsuRDXOj6dMpsC3KLk2AFCE3ZAM22/9ZRRbnOkuonQN4k1tA==}
     engines: {node: '>=20.9.0'}
     hasBin: true
     peerDependencies:
@@ -28292,9 +28292,9 @@ snapshots:
       rxjs: 7.8.2
       tslib: 2.8.1
 
-  '@next/env@16.5.0': {}
+  '@next/env@16.5.3': {}
 
-  '@next/eslint-plugin-next@16.5.0(eslint@10.16.0(jiti@2.7.0))':
+  '@next/eslint-plugin-next@16.5.3(eslint@10.16.0(jiti@2.7.0))':
     dependencies:
       '@eslint-community/eslint-utils': 4.9.1(eslint@10.16.0(jiti@2.7.0))
       fast-glob: 3.3.1
@@ -28348,28 +28348,28 @@ snapshots:
       '@next/safe-image-optimization-win32-arm64-msvc': 0.0.5
       '@next/safe-image-optimization-win32-x64-msvc': 0.0.5
 
-  '@next/swc-darwin-arm64@16.5.0':
+  '@next/swc-darwin-arm64@16.5.3':
     optional: true
 
-  '@next/swc-darwin-x64@16.5.0':
+  '@next/swc-darwin-x64@16.5.3':
     optional: true
 
-  '@next/swc-linux-arm64-gnu@16.5.0':
+  '@next/swc-linux-arm64-gnu@16.5.3':
     optional: true
 
-  '@next/swc-linux-arm64-musl@16.5.0':
+  '@next/swc-linux-arm64-musl@16.5.3':
     optional: true
 
-  '@next/swc-linux-x64-gnu@16.5.0':
+  '@next/swc-linux-x64-gnu@16.5.3':
     optional: true
 
-  '@next/swc-linux-x64-musl@16.5.0':
+  '@next/swc-linux-x64-musl@16.5.3':
     optional: true
 
-  '@next/swc-win32-arm64-msvc@16.5.0':
+  '@next/swc-win32-arm64-msvc@16.5.3':
     optional: true
 
-  '@next/swc-win32-x64-msvc@16.5.0':
+  '@next/swc-win32-x64-msvc@16.5.3':
     optional: true
 
   '@noble/ciphers@1.3.0': {}
@@ -33821,7 +33821,7 @@ snapshots:
 
   before-after-hook@4.0.0: {}
 
-  better-auth@1.7.29(@opentelemetry/api@1.9.1)(mysql2@3.26.1(@types/node@26.6.11))(next@16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.13)(vitest@5.1.2):
+  better-auth@1.7.29(@opentelemetry/api@1.9.1)(mysql2@3.26.1(@types/node@26.6.11))(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.13)(vitest@5.1.2):
     dependencies:
       '@better-auth/core': 1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.3.0)
       '@better-auth/drizzle-adapter': 1.7.29(@better-auth/core@1.7.29(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.0)(kysely@0.29.9)(nanostores@1.3.0))(@better-auth/utils@0.5.1)
@@ -33842,7 +33842,7 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       mysql2: 3.26.1(@types/node@26.6.11)
-      next: 16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       pg: 8.23.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -35937,9 +35937,9 @@ snapshots:
 
   escape-string-regexp@5.0.0: {}
 
-  eslint-config-next@16.5.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3):
+  eslint-config-next@16.5.3(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3):
     dependencies:
-      '@next/eslint-plugin-next': 16.5.0(eslint@10.16.0(jiti@2.7.0))
+      '@next/eslint-plugin-next': 16.5.3(eslint@10.16.0(jiti@2.7.0))
       eslint: 10.16.0(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@10.16.0(jiti@2.7.0)))(eslint@10.16.0(jiti@2.7.0))
@@ -37728,7 +37728,7 @@ snapshots:
 
   inline-style-parser@0.2.7: {}
 
-  inngest@4.27.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(encoding@0.1.13)(express@5.3.0)(hono@4.13.14)(next@16.5.0(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(zod@4.6.7):
+  inngest@4.27.0(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(encoding@0.1.13)(express@5.3.0)(hono@4.13.14)(next@16.5.3(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(zod@4.6.7):
     dependencies:
       '@bufbuild/protobuf': 2.12.0
       '@inngest/ai': 0.1.7
@@ -37756,7 +37756,7 @@ snapshots:
     optionalDependencies:
       express: 5.3.0(supports-color@10.2.2)
       hono: 4.13.14
-      next: 16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       typescript: 5.9.3
     transitivePeerDependencies:
@@ -40064,7 +40064,7 @@ snapshots:
 
   next-intl-swc-plugin-extractor@4.15.1: {}
 
-  next-intl@4.16.3(@swc/helpers@0.5.24)(@types/react@19.3.3)(next@16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  next-intl@4.16.3(@swc/helpers@0.5.24)(@types/react@19.3.3)(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
       '@eloqnt/config': 0.1.2
       '@eloqnt/extractor': 0.1.0(@swc/helpers@0.5.24)
@@ -40076,7 +40076,7 @@ snapshots:
       '@swc/core': 1.16.30(@swc/helpers@0.5.24)
       icu-minify: 4.15.3
       negotiator: 1.0.0
-      next: 16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-intl-swc-plugin-extractor: 4.15.1
       react: 19.3.1
       use-intl: 4.15.1(@types/react@19.3.3)(react@19.3.1)
@@ -40085,9 +40085,9 @@ snapshots:
     transitivePeerDependencies:
       - '@swc/helpers'
 
-  next@16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
-      '@next/env': 16.5.0
+      '@next/env': 16.5.3
       '@next/safe-image-optimization': 0.0.5
       '@swc/helpers': 0.5.24
       baseline-browser-mapping: 2.11.34
@@ -40097,14 +40097,14 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       styled-jsx: 5.1.6(@babel/core@7.29.7)(react@19.3.1)
     optionalDependencies:
-      '@next/swc-darwin-arm64': 16.5.0
-      '@next/swc-darwin-x64': 16.5.0
-      '@next/swc-linux-arm64-gnu': 16.5.0
-      '@next/swc-linux-arm64-musl': 16.5.0
-      '@next/swc-linux-x64-gnu': 16.5.0
-      '@next/swc-linux-x64-musl': 16.5.0
-      '@next/swc-win32-arm64-msvc': 16.5.0
-      '@next/swc-win32-x64-msvc': 16.5.0
+      '@next/swc-darwin-arm64': 16.5.3
+      '@next/swc-darwin-x64': 16.5.3
+      '@next/swc-linux-arm64-gnu': 16.5.3
+      '@next/swc-linux-arm64-musl': 16.5.3
+      '@next/swc-linux-x64-gnu': 16.5.3
+      '@next/swc-linux-x64-musl': 16.5.3
+      '@next/swc-win32-arm64-msvc': 16.5.3
+      '@next/swc-win32-x64-msvc': 16.5.3
       '@opentelemetry/api': 1.9.1
       '@playwright/test': 1.65.2
       sharp: 0.35.6(@types/node@26.6.11)
@@ -40114,9 +40114,9 @@ snapshots:
       - '@types/node'
       - babel-plugin-macros
 
-  nextjs-toploader@3.9.17(next@16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  nextjs-toploader@3.9.17(next@16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
-      next: 16.5.0(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nprogress: 0.2.0
       prop-types: 15.8.1
       react: 19.3.1
