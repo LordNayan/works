@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { appGrant } from './company-si-authority';
 import { CompanySiClient } from './company-si.client';
 
@@ -136,6 +137,7 @@ it('uses only the trusted installation, person and service for the SDK operation
 });
 
 it('never falls back to direct issuance when the selected SDK is missing, throws or returns a stale grant', async () => {
+    const warn = jest.spyOn(Logger, 'warn').mockImplementation(() => {});
     for (const issue of [
         undefined,
         jest.fn().mockRejectedValue(new Error('private upstream text')),
@@ -148,4 +150,8 @@ it('never falls back to direct issuance when the selected SDK is missing, throws
         );
         expect(post).not.toHaveBeenCalled();
     }
+    expect(warn.mock.calls).toEqual([
+        ['Company SI SDK capability check failed.', 'CompanySiClient'],
+        ['Company SI SDK exchange failed.', 'CompanySiClient'],
+    ]);
 });

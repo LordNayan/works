@@ -184,3 +184,18 @@ so a reviewer sees it:
   [`openapi/README.md`](./openapi/README.md) §2 as "route named at `file:line`, schema to be derived".
 - **No second source of truth for the App spec.** The `.works/works.yml` schema is APW-03's
   (`../APW-03-app-spec-and-catalog/schema.md`), not an OpenAPI schema.
+
+## 8. Shared contracts of the second programme (S1 to S6)
+
+These six documents are the shapes the epics of the second programme share; each epic refers to them and repeats none of
+them. They were brought in with [APW-18](../APW-18-app-spec-v2/spec.md) T1. S1 is App spec version 2; version 1 stays
+APW-03's.
+
+| Contract                                                             | What it fixes                                                                                                                                                 |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [S1 — App spec, version 2](./S1-app-spec.md)                         | one document per app: runtime form, needs, access, overrides, rules across fields, the capability report of a target, drafting, proof                         |
+| [S2 — Gateway protocol](./S2-gateway-protocol.md)                    | what every gateway does in front of every app: addresses, the life of a request, sign-in and sessions, the identity token, the policy document, errors, audit |
+| [S3 — App services API](./S3-app-services.md)                        | what an app may ask of the gateway: models, connections, people, events, mail, usage                                                                          |
+| [S4 — Tools](./S4-tools.md)                                          | one MCP address for the tools of every app, their effects, grants and approvals                                                                               |
+| [S5 — Desktop bridge and native helper](./S5-desktop-bridge.md)      | what a web app may do inside a product's desktop shell, who may call, the native helper                                                                       |
+| [S6 — App package, release and catalogue entry](./S6-app-package.md) | the package format, the life of a release, the ledger, the catalogue entry                                                                                    |

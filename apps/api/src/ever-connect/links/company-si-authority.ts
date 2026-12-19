@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { getBuildInfo } from '../../health/build-info';
 import { versionAndChannel } from '../../instance-stats/instance-stats.mapping';
 
@@ -23,6 +23,7 @@ interface Authority {
 
 /** Never silently downgrade when the selected SDK lacks the app credential operation. */
 export async function sdkAppToken(input: Authority) {
+    let phase = 'initialization';
     try {
         input.signal.throwIfAborted();
         const { createEverPlatformClient } = await import('@ever-co/connect-sdk');
@@ -51,7 +52,9 @@ export async function sdkAppToken(input: Authority) {
         const links: { siAppToken?: TokenSource } = client.instances.tenantLinks as {
             siAppToken?: TokenSource;
         };
+        phase = 'capability check';
         if (typeof links.siAppToken !== 'function') throw denied();
+        phase = 'exchange';
         const result = await links.siAppToken(
             input.link,
             { local: { member_id: input.memberId } },
@@ -60,6 +63,9 @@ export async function sdkAppToken(input: Authority) {
         input.signal.throwIfAborted();
         return result;
     } catch {
+        // An SDK error can include the issuer response or a request credential.
+        if (!input.signal.aborted)
+            Logger.warn(`Company SI SDK ${phase} failed.`, 'CompanySiClient');
         throw denied();
     }
 }

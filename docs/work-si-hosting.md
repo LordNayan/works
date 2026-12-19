@@ -218,11 +218,19 @@ synchronized. Expired and over-five-minute credentials are refused before a ques
 Check expiry again before reading or displaying an answer. The receiver verifies the signature,
 audience, current organization link, membership and scope.
 
-For SDK issuance, first install and verify a Connect SDK with
-`instances.tenantLinks.siAppToken`, then enable `EVER_COMPANY_SI_SDK_TOKENS_ENABLED=true`.
-The original pinned client predates this operation. With the switch off, the existing direct
-installation route uses the same approval and expiry checks. With it on, an unavailable or
-failing SDK stops the request. Never pass an installation key or app credential to the browser.
+The API uses the direct installation route by default. Keep
+`EVER_COMPANY_SI_SDK_TOKENS_ENABLED` off with the pinned Connect SDK 1.0.0-rc.8.
+The published rc.10 package also lacks `instances.tenantLinks.siAppToken`.
+Verify the actual package against the local exchange test before enabling SDK issuance.
+Both paths check the service and expiry. A missing operation or failed SDK exchange
+stops the request. The API logs only the failed step, without issuer text or credentials.
+Never pass an installation key or app credential to the browser.
+
+From `apps/api`, run `pnpm exec jest --runInBand --runTestsByPath
+src/ever-connect/links/company-si-sdk.spec.ts`. Set `TEST_COMPANY_SI_SDK=true`
+in the test process to require both the installed SDK and the direct path to pass.
+Only the network transport is simulated. The test checks the issuer, member, scope,
+question destination, credential isolation and refusal of a misdirected grant.
 
 Set `EVER_COMPANY_SI_STREAMS_ENABLED=true` on the API after the linked service
 supports authenticated run events. Existing installations use status polling by
