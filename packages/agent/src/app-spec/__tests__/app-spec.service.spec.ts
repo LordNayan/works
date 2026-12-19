@@ -649,6 +649,111 @@ describe('AppSpecService (APW-03 T12)', () => {
 
     // ── the ordering guard ──────────────────────────────────────────────────
 
+    describe('the version 2 state (APW-18 T7, option b)', () => {
+        const SWITCH = 'EVER_WORKS_APP_SPEC_V2_ENABLED';
+        const saved = process.env[SWITCH];
+        afterEach(() => {
+            if (saved === undefined) delete process.env[SWITCH];
+            else process.env[SWITCH] = saved;
+        });
+
+        /** A container App of version 2 that the shared rules accept. */
+        const version2Document =
+            'version: 2\nkind: app\nname: notes\nspec:\n    appSpecVersion: 2\n    runtime: { form: container }\n';
+
+        it('records version 1 and a present file for a valid version 1 head', async () => {
+            await seedState();
+            await service.evaluate(WORK);
+            const row = await stored();
+            expect(row.appSpecVersion).toBe(1);
+            expect(row.fileState).toBe('present');
+            expect(row.specPath).toBe('.works/works.yml');
+        });
+
+        it('records the declared version of a newer file the version 1 reader refuses (switch off)', async () => {
+            delete process.env[SWITCH];
+            await seedState();
+            await service.evaluate(WORK);
+            const before = await stored();
+            setBranch('main', SHA_B, version2Document);
+
+            const outcome = await service.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('invalid');
+            const after = await stored();
+            expect(after.appSpecVersion).toBe(2);
+            expect(after.fileState).toBe('present');
+            expect(after.effectiveCommitSha).toBe(before.effectiveCommitSha);
+        });
+
+        it('reads a valid version 2 head without bringing it into force: the last version 1 spec stays', async () => {
+            process.env[SWITCH] = 'true';
+            await seedState();
+            await service.evaluate(WORK);
+            const before = await stored();
+            expect(emitted).toHaveLength(1);
+            setBranch('main', SHA_B, version2Document);
+
+            const outcome = await service.evaluate(WORK);
+
+            expect(outcome.errorCount).toBe(0);
+            expect(outcome.validationStatus).not.toBe('invalid');
+            expect(outcome.applied).toBe(false);
+            expect(outcome.effectiveCommitSha).toBe(before.effectiveCommitSha);
+            const after = await stored();
+            expect(after.headCommitSha).toBe(SHA_B);
+            expect(after.appSpecVersion).toBe(2);
+            expect(after.fileState).toBe('present');
+            expect(after.effectiveCommitSha).toBe(before.effectiveCommitSha);
+            expect(after.effectiveSpecHash).toBe(before.effectiveSpecHash);
+            expect(after.effectiveSpec).toEqual(before.effectiveSpec);
+            expect(emitted).toHaveLength(1);
+            expect(activityActions()).not.toContain(APP_SPEC_ACTIVITY_ACTIONS.invalid);
+        });
+
+        it('cannot tell the version of a version 1 file with errors, and keeps the file present', async () => {
+            await seedState();
+            setBranch(
+                'main',
+                SHA_B,
+                validDocument({ build: { strategy: 'image' } }, ['components']),
+            );
+            await service.evaluate(WORK);
+            expect(await stored()).toMatchObject({
+                validationStatus: 'invalid',
+                fileState: 'present',
+                appSpecVersion: null,
+            });
+        });
+
+        it('records a missing file, then present again when it comes back', async () => {
+            await seedState();
+            await service.evaluate(WORK);
+            setBranch('main', SHA_B, null);
+
+            await service.evaluate(WORK);
+            expect(await stored()).toMatchObject({ fileState: 'missing', appSpecVersion: null });
+
+            setBranch('main', SHA_C, validDocument());
+            await service.evaluate(WORK);
+            expect(await stored()).toMatchObject({ fileState: 'present', appSpecVersion: 1 });
+        });
+
+        it('leaves the file state and version alone when the file cannot be read', async () => {
+            await seedState();
+            await service.evaluate(WORK);
+            setBranch('main', SHA_B, null);
+            await service.evaluate(WORK);
+
+            setBranch('main', SHA_C, validDocument());
+            getFileContent.mockRejectedValueOnce(new Error('rate limited'));
+            const outcome = await service.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('unreadable');
+            expect(await stored()).toMatchObject({ fileState: 'missing', appSpecVersion: null });
+        });
+    });
+
     describe('ordering — an older evaluation never overwrites a newer result (FR-22, ACC-03-12)', () => {
         it('writes nothing, records nothing and emits nothing when its sequence has been superseded', async () => {
             await seedState();

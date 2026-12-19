@@ -8,6 +8,7 @@ import {
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from 'typeorm';
+import { APP_SPEC_DEFAULT_PATH } from '@ever-works/contracts';
 import type {
     AppBlueprintApplyRef,
     AppBlueprintApplyStatus,
@@ -16,6 +17,7 @@ import type {
     AppLicenseEvidence,
     AppSpec,
     AppSpecEvaluationTrigger,
+    AppSpecFileState,
     AppSpecIssue,
     AppSpecValidationStatus,
     BlueprintMatchSource,
@@ -111,7 +113,9 @@ import { PortableDateColumn } from './_types';
  * ## R-25 (workspace backup)
  *
  * Exported as `data/works/app-spec-states.jsonl`, reached through the parent
- * Work ids; the three `*Hash` columns are benign digests (plan §3:395).
+ * Work ids; the three `*Hash` columns are benign digests (plan §3:395), and so
+ * is APW-18's `acceptedNewerHash` (a digest of a file in the member's own
+ * repository). APW-18's version 2 columns are record-only state of the same row.
  */
 @Entity({ name: 'work_app_spec_states' })
 @Index('uq_work_app_spec_states_work', ['workId'], { unique: true })
@@ -296,6 +300,40 @@ export class WorkAppSpecState {
     /** When the latest run was claimed — a claim older than the stale window can be retaken. */
     @PortableDateColumn({ nullable: true })
     blueprintUpgradeRequestedAt?: Date | null;
+
+    // ── App spec version 2 (APW-18 T7, plan §3, migration `1798400000000`) ───────
+    //
+    // Version 2 is read and recorded here, but the effective spec stays version 1:
+    // `effectiveSpec` keeps the last version 1 spec in force until the runtime reads
+    // version 2 (APW-15). A valid version 2 head is read, not in force yet.
+
+    /** The file of this App (`APP_SPEC_DEFAULT_PATH`). */
+    @Column({ type: 'varchar', length: 200, default: APP_SPEC_DEFAULT_PATH })
+    specPath: string;
+
+    /**
+     * The `appSpecVersion` of the head as read: the declared one, `1` for a valid
+     * version 1 file that declares none, `null` when it could not be told (no file,
+     * an unreadable head, or a version 1 file too broken to read its version).
+     */
+    @Column({ type: 'int', nullable: true })
+    appSpecVersion?: number | null;
+
+    /** FR-6: the hash of a newer file a manager accepted as it is read (T6). */
+    @Column({ type: 'varchar', length: 64, nullable: true })
+    acceptedNewerHash?: string | null;
+
+    /** The last result per target id: problems and report time (T10 to T12). */
+    @Column({ type: 'simple-json', nullable: true })
+    comparison?: Readonly<Record<string, unknown>> | null;
+
+    /** `present` · `missing` · `asked` (`APP_SPEC_FILE_STATES`, FR-42). */
+    @Column({ type: 'varchar', length: 16, default: 'present' })
+    fileState: AppSpecFileState;
+
+    /** The origin per line and the left-out list of a draft, until the first valid file. */
+    @Column({ type: 'simple-json', nullable: true })
+    draft?: Readonly<Record<string, unknown>> | null;
 
     // ── Licence (plan §2.6, §3.1:433-449) ──────────────────────────────────
 
