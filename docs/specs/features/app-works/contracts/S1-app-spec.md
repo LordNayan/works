@@ -236,48 +236,17 @@ its public address may be refused.
 
 One shape in both products. The driver fills it, the check compares a document with it, and the plan shows the result.
 
+<!-- prettier-ignore -->
 ```json
-{
-	"target": "tgt_…",
-	"kind": "edge-cloud",
-	"forms": ["worker", "static"],
-	"needs": {
-		"sql": {
-			"available": true,
-			"engines": ["sqlite"],
-			"versions": { "sqlite": "3.50" },
-			"extensions": { "sqlite": [] },
-			"limits": { "maxGb": 10 },
-			"region": "kept"
-		},
-		"keyValue": { "available": true, "options": { "consistency": ["eventual"] }, "region": "kept" },
-		"cache": { "available": false }
-	},
-	"helpers": [],
-	"domain": { "own": true, "wildcard": false, "freeAddress": true },
-	"plan": {
-		"name": "free",
-		"workers": 100,
-		"cpuMs": 10,
-		"requestsPerDay": 100000,
-		"schedules": 5,
-		"bundleBytes": 66000000,
-		"startMs": 1000,
-		"memoryMb": 128
-	},
-	"assets": { "files": 20000, "fileBytes": 26214400 },
-	"regions": ["auto"],
-	"gradualStart": false,
-	"services": {
-		"mail": false,
-		"mailIn": false,
-		"eventRetries": false,
-		"websocket": "relay",
-		"requestBody": "collected"
-	},
-	"privateNetwork": true,
-	"checkedAt": "2026-12-18T12:00:00Z"
-}
+{ "target": "tgt_…", "kind": "edge-cloud", "forms": ["worker", "static"],
+  "needs": { "sql": { "available": true, "engines": ["sqlite"], "versions": { "sqlite": "3.50" }, "extensions": { "sqlite": [] }, "limits": { "maxGb": 10 }, "region": "kept" },
+             "keyValue": { "available": true, "options": { "consistency": ["eventual"] }, "region": "kept" }, "cache": { "available": false } },
+  "helpers": [],
+  "domain": { "own": true, "wildcard": false, "freeAddress": true },
+  "plan": { "name": "free", "workers": 100, "cpuMs": 10, "requestsPerDay": 100000, "schedules": 5, "bundleBytes": 66000000, "startMs": 1000, "memoryMb": 128 },
+  "assets": { "files": 20000, "fileBytes": 26214400 }, "regions": ["auto"], "gradualStart": false,
+  "services": { "mail": false, "mailIn": false, "eventRetries": false, "websocket": "relay", "requestBody": "collected" },
+  "privateNetwork": true, "checkedAt": "2026-12-18T12:00:00Z" }
 ```
 
 **What the report says about a need.** `versions` has the newest version of each engine (`redis` for a cache) and `extensions` the list of each engine. `options` has for each option of §3.2 the

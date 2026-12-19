@@ -190,33 +190,17 @@ The control plane gives the gateway one signed document, by push or by the gatew
 One gateway belongs to one workspace on one target. One program may run many gateways; then each has its own keys, its own store
 space and its own document, and a request reaches only the gateway of its host.
 
+<!-- prettier-ignore -->
 ```json
-{
-	"protocol": 1,
-	"gateway": "gtw_…",
-	"version": 412,
-	"localSeen": { "number": 17, "id": "lch_…" },
-	"issuedAt": "...",
-	"staleAfter": "PT24H",
-	"refuseAfter": "P30D",
-	"workspace": "wks_…",
-	"owner": "cp_…",
-	"apps": [
-		{
-			"id": "app_…",
-			"environment": "production",
-			"host": "notes.example.com",
-			"route": {},
-			"access": { "default": "members", "publicRoutes": [], "roles": [] },
-			"grants": [{ "subject": "grp_…", "role": "editor" }],
-			"services": { "ai": {}, "connections": [], "tools": [] }
-		}
-	],
-	"people": [{ "id": "per_…", "status": "active", "groups": ["members", "grp_…"] }],
-	"groups": [{ "id": "grp_…", "name": "Editors", "claim": "editors" }],
-	"limits": {},
-	"signIn": {}
-}
+{ "protocol": 1, "gateway": "gtw_…", "version": 412, "localSeen": { "number": 17, "id": "lch_…" }, "issuedAt": "...", "staleAfter": "PT24H", "refuseAfter": "P30D",
+  "workspace": "wks_…", "owner": "cp_…",
+  "apps": [{ "id": "app_…", "environment": "production", "host": "notes.example.com", "route": {},
+    "access": { "default": "members", "publicRoutes": [], "roles": [] },
+    "grants": [{ "subject": "grp_…", "role": "editor" }],
+    "services": { "ai": {}, "connections": [], "tools": [] } }],
+  "people": [{ "id": "per_…", "status": "active", "groups": ["members", "grp_…"] }],
+  "groups": [{ "id": "grp_…", "name": "Editors", "claim": "editors" }],
+  "limits": {}, "signIn": {} }
 ```
 
 **Fields of an app.** `id`, `environment`, `host`; `route` with exactly one of `binding`, `inner`, `service`, `port`; `access` with `default`, `publicRoutes`, `roles`, `foreignOrigins`, `frameable`,

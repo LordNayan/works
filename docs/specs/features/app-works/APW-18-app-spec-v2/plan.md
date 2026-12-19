@@ -26,7 +26,7 @@
 | API           | `apps/api/src/works/work-app-spec.controller.ts`, `apps/api/src/onboarding/works-schema.controller.ts`                                 | State, validate, Blueprint runs; two public schema routes                                                     | New routes below                                                              |
 | Screen        | `apps/web/src/components/works/detail/settings/app-spec/AppSpecPageClient.tsx`, `AppSpecSections.tsx`, `AppSpecProblemsList.tsx`       | Read-only sections and problems                                                                               | New sections, edit mode, requests                                             |
 
-**Facts that decide the design**
+**Facts that decide the design:**
 
 1. Version 1 meaning lives in four modules with about 5,000 lines. Changing them in place cannot be proven safe. So version 2 is built beside them and the only edits in
    shared files are the dispatch and optional parameters.

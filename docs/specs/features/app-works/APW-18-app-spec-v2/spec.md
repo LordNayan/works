@@ -15,7 +15,7 @@ APW-20 (desktop block), APW-21 (starters, command line), APW-22 (entry data)
 
 > **Gate.** Spike 4 must pass before any task after T4 starts: one document gives one result in the TypeScript and the Rust form of the
 > rules ([`contracts/S1-app-spec.md`](../contracts/S1-app-spec.md) §8). Its other half, one package with one digest, is APW-16 T3. It freezes both contracts.
-
+>
 > **Additive-only (program rule #1, R-26).** Version 1 stays supported without an end date. Every App Work that has a
 > version 1 App spec today keeps the same result, the same problems, the same hash and the same Deployment. No file in a
 > user's repository is changed unless a person asks.
