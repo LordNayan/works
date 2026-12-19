@@ -1845,9 +1845,10 @@ function version2Result(
 }
 
 /**
- * Every problem of a result: the version 2 reading's own list when there is one, else `issues`. Until T5 appends the
- * codes of the shared rules to `APP_SPEC_ISSUE_CODES`, `issues` of a version 2 result holds only the problems whose
- * code is already there, so a caller that decides on problems, or shows them, uses this.
+ * Every problem of a result: the version 2 reading's own list when there is one, else `issues`. Since T5 every code
+ * of the shared rules is in `APP_SPEC_ISSUE_CODES`, so for a version 2 result the two lists agree on the errors and
+ * warnings; the reading's own list adds the notes (`info`) and each problem's `rule` and `fix`, which is why a caller
+ * that shows problems still uses this.
  */
 export function appSpecProblemsOf(
     result: AppSpecValidationResult,

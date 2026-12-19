@@ -49,6 +49,7 @@ import {
     APP_SPEC_SUGGESTION_MAX_DISTANCE,
     type AppSpecIssueCode,
 } from '@ever-works/contracts';
+import { appRules, type AppRule } from '@ever-works/contracts/app-spec';
 
 export { APP_SPEC_ISSUE_CODES };
 export type { AppSpecIssueCode };
@@ -110,12 +111,48 @@ export const APP_SPEC_SERVER_ONLY_ISSUE_CODES: readonly AppSpecIssueCode[] = [
 ];
 
 /**
+ * The codes of the shared rules (`@ever-co/app-spec`) that T5 appended after
+ * `newer_version_not_effective`, in the order of their catalogue. Their English
+ * sentences are the shared catalogue's own (see {@link describeIssue}), so the
+ * two never drift apart.
+ */
+export const APP_SPEC_SHARED_ISSUE_CODES: readonly AppSpecIssueCode[] = [
+    'override_not_allowed',
+    'needs_spec_version_2',
+    'exactly_one_of',
+    'form_forbids_field',
+    'public_route_too_wide',
+    'public_access_proposed',
+    'purpose_missing',
+    'secret_in_document',
+    'reserved_name',
+    'need_declared_twice',
+    'environment_wider_access',
+    'category_unknown',
+    'override_unknown_name',
+    'environment_shows_secret',
+    'target_excluded',
+    'form_unavailable',
+    'sql_engine_unavailable',
+    'settled_engine_unavailable',
+    'need_unavailable',
+    'need_option_missing',
+    'sqlite_one_copy',
+    'sign_in_mode_unavailable',
+    'limit_above_target',
+    'service_unavailable',
+    'rights_waiting',
+    'preview_rights_withheld',
+];
+
+/**
  * The codes appended to the contract tuple after the five server-only ones, in
  * that order. APW-18 (App spec version 2) appends here and in the contract
  * tuple in the same edit; the list is append-only like the tuple.
  */
 export const APP_SPEC_APPENDED_ISSUE_CODES: readonly AppSpecIssueCode[] = [
     'newer_version_not_effective',
+    ...APP_SPEC_SHARED_ISSUE_CODES,
 ];
 
 // ---------------------------------------------------------------------------
@@ -197,6 +234,19 @@ export const APP_SPEC_ISSUE_PARAM_NAMES = [
     'expected',
     'allowed',
     'skippedRules',
+    // the parameters of the shared rules' codes (APW-18 T5): names, places and
+    // the scalar facts a target offers, never a value of the document
+    'first',
+    'second',
+    'found',
+    'form',
+    'covers',
+    'other',
+    'ending',
+    'what',
+    'offered',
+    'engine',
+    'wanted',
 ] as const;
 
 /** One name of {@link APP_SPEC_ISSUE_PARAM_NAMES}. */
@@ -344,6 +394,46 @@ function named(
 ): string {
     return quoted(params, name) ?? fallback;
 }
+
+const PARAM_NAMES: ReadonlySet<string> = new Set(APP_SPEC_ISSUE_PARAM_NAMES);
+const PLACEHOLDER = /\{([A-Za-z]+)\}/g;
+
+/** A parameter of the closed list, or `null`: a name outside {@link APP_SPEC_ISSUE_PARAM_NAMES} is never read. */
+function closedText(params: AppSpecIssueParams | undefined, name: string): string | null {
+    return PARAM_NAMES.has(name) ? text(params, name as AppSpecIssueParamName) : null;
+}
+
+/**
+ * The describer of a code of the shared rules: the catalogue's own sentence, with its parameters filled from the
+ * closed list. A missing parameter of the message reads `?`, as in the hand-written describers; the hint, as in the
+ * shared rules, is there only when every parameter it names is.
+ */
+function sharedDescriber(rule: AppRule): (p?: AppSpecIssueParams) => AppSpecIssueText {
+    return (p) => {
+        const message = rule.message.replace(
+            PLACEHOLDER,
+            (_whole, name: string) => closedText(p, name) ?? '?',
+        );
+        if (rule.hint === undefined) return { message };
+        const wanted = [...rule.hint.matchAll(PLACEHOLDER)].map((match) => match[1]);
+        if (wanted.some((name) => closedText(p, name) === null)) return { message };
+        return {
+            message,
+            hint: rule.hint.replace(
+                PLACEHOLDER,
+                (_whole, name: string) => closedText(p, name) ?? '?',
+            ),
+        };
+    };
+}
+
+/** The shared catalogue's rule of each code of {@link APP_SPEC_SHARED_ISSUE_CODES}. */
+const SHARED_DESCRIBERS: Readonly<Record<string, (p?: AppSpecIssueParams) => AppSpecIssueText>> =
+    Object.fromEntries(
+        appRules
+            .filter((rule) => APP_SPEC_SHARED_ISSUE_CODES.includes(rule.code as AppSpecIssueCode))
+            .map((rule) => [rule.code, sharedDescriber(rule)]),
+    );
 
 /**
  * The English `message` and `hint` for one code.
@@ -707,6 +797,8 @@ const DESCRIBERS: Readonly<Record<string, (p?: AppSpecIssueParams) => AppSpecIss
         message: `The tracked branch ${named(p, 'branch', 'declared by the spec')} does not exist.`,
         hint: 'Push the branch, or point `source.branch` at one that exists.',
     }),
+    // ── the shared rules' codes (APW-18 T5): the catalogue's own sentences ──
+    ...SHARED_DESCRIBERS,
 };
 
 /**

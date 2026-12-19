@@ -165,7 +165,9 @@ export interface AppSpecIssue {
  * Every code the App spec validator may report — the structural codes of
  * schema.md §23:538-543 first (in the order that list writes them), then the
  * rule codes of §22 in rule order R1→R27, then the five server-only codes of
- * §22:483-488.
+ * §22:483-488, then the codes APW-18 appends: `newer_version_not_effective`,
+ * and the other codes of the shared rules (`@ever-co/app-spec`), so every code
+ * the shared rules report is one of this list.
  *
  * This includes `keypair_format_unsupported` (R25, schema.md:479) and
  * `keypair_password_invalid` (R26, schema.md:480) — the two the `env[].generate.keypair`
@@ -245,7 +247,37 @@ export const APP_SPEC_ISSUE_CODES = [
 	// reads never comes into force by itself (APW-18 FR-6, FR-65): its unknown
 	// keys stay the warning `unknown_field_newer_version`, and this one error
 	// keeps the last effective version running. Same code as `@ever-co/app-spec`.
-	'newer_version_not_effective'
+	'newer_version_not_effective',
+	// Appended by APW-18 T5: every other code of the shared rules (`@ever-co/app-spec`,
+	// vendored under `src/vendor/primitives/app-spec/`), in the order of their catalogue,
+	// so a version 2 reading's errors and warnings all have a code of this list. The
+	// codes of the shared rules that were already here keep their place.
+	'override_not_allowed',
+	'needs_spec_version_2',
+	'exactly_one_of',
+	'form_forbids_field',
+	'public_route_too_wide',
+	'public_access_proposed',
+	'purpose_missing',
+	'secret_in_document',
+	'reserved_name',
+	'need_declared_twice',
+	'environment_wider_access',
+	'category_unknown',
+	'override_unknown_name',
+	'environment_shows_secret',
+	'target_excluded',
+	'form_unavailable',
+	'sql_engine_unavailable',
+	'settled_engine_unavailable',
+	'need_unavailable',
+	'need_option_missing',
+	'sqlite_one_copy',
+	'sign_in_mode_unavailable',
+	'limit_above_target',
+	'service_unavailable',
+	'rights_waiting',
+	'preview_rights_withheld'
 ] as const;
 
 /** Union derived from {@link APP_SPEC_ISSUE_CODES}. */

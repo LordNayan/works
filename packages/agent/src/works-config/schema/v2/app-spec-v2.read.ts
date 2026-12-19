@@ -200,9 +200,10 @@ const PRODUCT_CODES: ReadonlySet<string> = new Set(APP_SPEC_ISSUE_CODES);
 
 /**
  * The errors and warnings of a reading whose code is one of {@link APP_SPEC_ISSUE_CODES}, as the result's `issues`.
- * The other codes of the shared rules are appended to that list, with their sentences in every language, by T5;
- * until then they are in `appSpecV2.issues` only, and counted in the result either way. Notes (`info`) have no place
- * in the version 1 list.
+ * Since T5 every code of the shared rules is in that list (a contracts test holds it), so this keeps every error and
+ * warning; the filter only matters for a code that a newer copy of the shared rules adds before the list has it,
+ * which then stays in `appSpecV2.issues` and is counted in the result either way. Notes (`info`) have no place in the
+ * version 1 list.
  */
 export function productIssuesOf(reading: AppSpecV2Reading): readonly AppSpecIssue[] {
     return reading.issues.flatMap((issue): AppSpecIssue[] => {

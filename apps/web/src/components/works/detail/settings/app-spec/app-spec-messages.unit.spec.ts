@@ -203,6 +203,22 @@ const ISSUE_ALWAYS_PARAMS: Partial<Record<(typeof APP_SPEC_ISSUE_CODES)[number],
     blueprint_unknown: 'id',
     build_strategy_unavailable: 'strategy',
     dependency_unavailable: 'kind',
+    // The codes of the shared rules (APW-18 T5): the `parameters` of each code in the
+    // vendored catalogue `packages/contracts/src/vendor/primitives/app-spec/rules.json`,
+    // which the shared rules send on every finding of the code. A code with none is absent.
+    override_not_allowed: 'name allowed',
+    needs_spec_version_2: 'name',
+    exactly_one_of: 'first second found',
+    form_forbids_field: 'form',
+    reserved_name: 'other',
+    need_declared_twice: 'other',
+    environment_wider_access: 'limit',
+    override_unknown_name: 'what',
+    form_unavailable: 'what',
+    settled_engine_unavailable: 'engine',
+    need_unavailable: 'type',
+    limit_above_target: 'limit wanted offered',
+    service_unavailable: 'what',
 };
 
 /** Every key of `NAMESPACE` the P1 surfaces read. */

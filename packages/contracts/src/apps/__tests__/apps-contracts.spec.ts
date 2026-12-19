@@ -39,8 +39,11 @@ import {
 	APP_SPEC_VALIDATION_MODES,
 	APP_SPEC_VALIDATION_STATUSES,
 	APP_SPEC_YAML_MAX_ALIASES,
-	type AppSpecIssue
+	type AppSpecIssue,
+	type AppSpecIssueCode
 } from '../app-spec-issues.js';
+
+import { appRules } from '../../app-spec/index.js';
 
 import {
 	APP_SPEC_BLOCK_DEFAULTS,
@@ -197,8 +200,44 @@ describe('App Works contract surface (APW-03 T1)', () => {
 				'dependency_unavailable',
 				'tracked_branch_missing',
 				// Appended by APW-18 (App spec version 2)
-				'newer_version_not_effective'
+				'newer_version_not_effective',
+				// Appended by APW-18 T5: the other codes of the shared rules
+				'override_not_allowed',
+				'needs_spec_version_2',
+				'exactly_one_of',
+				'form_forbids_field',
+				'public_route_too_wide',
+				'public_access_proposed',
+				'purpose_missing',
+				'secret_in_document',
+				'reserved_name',
+				'need_declared_twice',
+				'environment_wider_access',
+				'category_unknown',
+				'override_unknown_name',
+				'environment_shows_secret',
+				'target_excluded',
+				'form_unavailable',
+				'sql_engine_unavailable',
+				'settled_engine_unavailable',
+				'need_unavailable',
+				'need_option_missing',
+				'sqlite_one_copy',
+				'sign_in_mode_unavailable',
+				'limit_above_target',
+				'service_unavailable',
+				'rights_waiting',
+				'preview_rights_withheld'
 			]);
+		});
+
+		it('holds every code of the shared rules, so a version 2 reading keeps all its errors and warnings', () => {
+			// A compile-time check as well: a code the shared rules gain in a newer
+			// vendored copy and this list lacks fails the type check here.
+			const shared: readonly AppSpecIssueCode[] = appRules.map((rule) => rule.code);
+			const product = new Set<string>(APP_SPEC_ISSUE_CODES);
+			expect(shared.filter((code) => !product.has(code))).toEqual([]);
+			expect(shared.length).toBeGreaterThan(0);
 		});
 
 		it('reaches the package root unchanged', () => {
