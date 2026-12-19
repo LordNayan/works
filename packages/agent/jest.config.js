@@ -18,7 +18,10 @@ module.exports = {
                     // The library is strictly type-checked and tested in its own
                     // package, which is the right place for it; re-checking it
                     // here under weaker settings only produces false failures.
-                    exclude: ['**/agent-plugins/src/**'],
+                    //
+                    // The plugin's git layer is here for the same reason: a spec that runs the real
+                    // `GitOperations` (website-update.concurrent.spec.ts) loads its source.
+                    exclude: ['**/agent-plugins/src/**', '**/plugin/src/git/**'],
                 },
             },
         ],

@@ -107,6 +107,7 @@ function harness(options: {
         ),
         getLocalDir: jest.fn().mockReturnValue('/tmp/website'),
         replaceRemote: jest.fn().mockResolvedValue(undefined),
+        removeLocalDir: jest.fn().mockResolvedValue(undefined),
         push: jest.fn().mockResolvedValue(undefined),
         updateRepository: jest.fn().mockResolvedValue({}),
         listBranches: jest
