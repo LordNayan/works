@@ -374,12 +374,23 @@ describe('PrReviewService', () => {
 
         it.each([
             ['after an escaped line break', (key: string) => `\\n${key}\\n`],
-            ['after an escaped character', (key: string) => `?key\\u003d${key}`],
+            ['after a carriage return', (key: string) => `\\r${key}\\r`],
+            ['after a line break by code', (key: string) => `\\u000a${key}\\u000a`],
+            ['after an escaped equals sign', (key: string) => `?key\\u003d${key}`],
+            ['in escaped curly quotes', (key: string) => `\\u201c${key}\\u201d`],
+            ['after half of an escaped emoji', (key: string) => `\\ud83d${key}`],
             ['where the quote is cut', (key: string) => `${'a '.repeat(735)}${key}`],
         ])('⭐ in the quote of an unreadable reply, %s', async (_label, quoted) => {
             const { body } = await reply(`{"summary":"Found ${quoted(googleKey)}`);
             expect(body).toContain('could not be read');
             expectNoTraceOf(googleKey, body);
+        });
+
+        it('the quote of an unreadable reply reads as text, not as JSON escapes', async () => {
+            const { body } = await reply(
+                '{"summary":"Verdict: \\u201cfine\\u201d \\ud83d\\udd34\\nSee \\"src\\/a.ts\\"\\u0000\\ud83d',
+            );
+            expect(body).toContain('{"summary":"Verdict: “fine” 🔴\nSee "src/a.ts"  \n```');
         });
 
         it('in the note that no review came', async () => {

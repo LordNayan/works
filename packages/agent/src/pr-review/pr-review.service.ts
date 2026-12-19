@@ -273,19 +273,29 @@ function maskSecrets(text: string): string {
     return redactSecrets(text).cleaned;
 }
 
-/** JSON string escapes: printable ASCII by code, and the one-character ones. */
-const JSON_ESCAPE = /\\(?:u00([2-7][0-9a-fA-F])|([nrt"\\/]))/g;
-const JSON_ESCAPED_SPACE: Record<string, string> = { n: '\n', r: '\n', t: '\t' };
+/** Every JSON string escape: by code unit, and the one-character ones. */
+const JSON_ESCAPE = /\\(?:u([0-9a-fA-F]{4})|([bfnrt"\\/]))/g;
+const JSON_ESCAPED_CONTROL: Record<string, string> = {
+    b: '\b',
+    f: '\f',
+    n: '\n',
+    r: '\r',
+    t: '\t',
+};
+/** Control characters other than line breaks and tabs, and unpaired surrogates. */
+const UNPRINTABLE = /(?![\t\n\r])\p{Cc}|\p{Cs}/gu;
 
 /**
- * Raw JSON text with its string escapes decoded. In raw JSON a key on its own
- * line has the `n` of the escaped line break right before it, which hides the
- * start of the key from the secret patterns.
+ * Raw JSON text with its string escapes decoded. An escape ends in a letter
+ * or digit (a line break in `n`, a curly quote in `201c`), so a key right
+ * after one has no visible start for the secret patterns to find.
  */
 function decodeJsonEscapes(text: string): string {
-    return text.replace(JSON_ESCAPE, (_match, code: string | undefined, char: string) =>
-        code ? String.fromCharCode(parseInt(code, 16)) : (JSON_ESCAPED_SPACE[char] ?? char),
-    );
+    return text
+        .replace(JSON_ESCAPE, (_match, code: string | undefined, char: string) =>
+            code ? String.fromCharCode(parseInt(code, 16)) : (JSON_ESCAPED_CONTROL[char] ?? char),
+        )
+        .replace(UNPRINTABLE, ' ');
 }
 
 /** Short plain-text review for a reply that could not be read, with a capped, fenced quote. */
