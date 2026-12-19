@@ -39,6 +39,13 @@ const INFRASTRUCTURE_LABELS = [
     'ns1',
     'ns2',
     'lb',
+    // Where programs and people get our releases.
+    'update',
+    'updates',
+    'download',
+    'downloads',
+    'releases',
+    'desktop',
 ] as const;
 
 /**

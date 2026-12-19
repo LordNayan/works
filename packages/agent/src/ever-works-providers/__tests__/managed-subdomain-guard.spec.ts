@@ -32,6 +32,20 @@ describe('managed-subdomain-guard', () => {
             }
         });
 
+        it('reserves the names where releases are fetched', () => {
+            for (const label of [
+                'update',
+                'updates',
+                'download',
+                'downloads',
+                'releases',
+                'desktop',
+            ]) {
+                expect(isReservedSubdomainLabel(label)).toBe(true);
+            }
+            expect(isReservedSubdomainLabel('my-updates')).toBe(false);
+        });
+
         it('reserves mcp and lb', () => {
             expect(RESERVED_SUBDOMAIN_LABELS.has('mcp')).toBe(true);
             expect(RESERVED_SUBDOMAIN_LABELS.has('lb')).toBe(true);
