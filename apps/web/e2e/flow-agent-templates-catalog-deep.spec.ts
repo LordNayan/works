@@ -174,13 +174,34 @@ test.describe('Agent-template catalog — HTTP surface + @Public semantics (deep
         expect(Array.isArray(await res.json())).toBe(true);
     });
 
-    /**
-     * The catalog is fetched by the web app (SSR + potentially the browser), so
-     * the CORS preflight must succeed. Probed: OPTIONS → 204.
-     */
-    test('CORS preflight (OPTIONS) on the catalog returns 204', async ({ request }) => {
-        const res = await request.fetch(CATALOG_PATH, { method: 'OPTIONS' });
-        expect(res.status()).toBe(204);
+    test('CORS preflight on the catalog allows a trusted GET and denies other origins', async ({
+        request,
+    }) => {
+        // A bare OPTIONS request has no browser origin for the API to authorise.
+        const preflight = (origin: string) =>
+            request.fetch(CATALOG_PATH, {
+                method: 'OPTIONS',
+                headers: {
+                    Origin: origin,
+                    'Access-Control-Request-Method': 'GET',
+                    'Access-Control-Request-Headers': 'authorization',
+                },
+            });
+
+        const origin = 'http://localhost:3000';
+        const allowed = await preflight(origin);
+        expect(allowed.status()).toBe(204);
+        const headers = allowed.headers();
+        expect(headers['access-control-allow-origin']).toBe(origin);
+        expect(headers['access-control-allow-methods']?.split(/,\s*/)).toContain('GET');
+        expect(headers['access-control-allow-headers']?.toLowerCase().split(/,\s*/)).toContain(
+            'authorization',
+        );
+
+        const denied = await preflight('https://untrusted.example');
+        expect(denied.status()).toBeLessThan(500);
+        expect(denied.headers()['access-control-allow-origin']).toBeUndefined();
+        expect(denied.headers()['access-control-allow-credentials']).toBeUndefined();
     });
 
     /**
