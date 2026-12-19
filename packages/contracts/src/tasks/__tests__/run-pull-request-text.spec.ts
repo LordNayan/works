@@ -1058,6 +1058,13 @@ describe('credentials never leave in a run summary', () => {
 		expect(redactRunSummarySecrets('https://u:p4ss@h.example/x')).toBe('https://[redacted secret]@h.example/x');
 		expect(redactRunSummarySecrets(null)).toBe('');
 	});
+
+	it('masks the user name of a URL with the password, also when Markdown splits it', () => {
+		const masked = 'https://[redacted secret]@h.example/x';
+		const token = 'Zq8'.repeat(6);
+		expect(redactRunSummarySecrets(`https://${token}:p4ssw0rd@h.example/x`)).toBe(masked);
+		expect(redactRunSummarySecrets(`https\\://${token}:p4ssw0rd@h.example/x`)).toBe(masked);
+	});
 });
 
 /**
