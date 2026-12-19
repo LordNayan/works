@@ -1,3 +1,4 @@
+import { hasDisplayOnlyContext } from '@ever-works/contracts';
 import 'server-only';
 import type { UIMessage } from 'ai';
 import { serverFetch } from '@/lib/api/server-api';
@@ -28,6 +29,8 @@ export async function saveConversationMessages({
     model,
     usage,
 }: SaveMessagesOptions): Promise<void> {
+    // A derived assistant turn can be sensitive even when the original part was omitted from the diff.
+    if (hasDisplayOnlyContext([originalMessages, allMessages])) return;
     const existingIds = new Set(originalMessages.map((m) => m.id));
     const newMessages = allMessages.filter(
         (m) => !existingIds.has(m.id) && !isProviderErrorMessage(m),

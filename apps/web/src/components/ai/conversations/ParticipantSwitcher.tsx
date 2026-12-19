@@ -9,6 +9,8 @@ import { listAgentOptionsAction } from '@/app/actions/agents';
 import { listNamedConversations } from '@/app/actions/dashboard/conversations';
 import { cn } from '@/lib/utils/cn';
 import { useChatContext } from '../ChatProvider';
+import { CompanyParticipant } from './CompanyParticipant';
+import { WorkParticipant } from './WorkParticipant';
 import { formatActivityTime } from './ConversationListPanel';
 
 /** Agent statuses that can answer a message right now. */
@@ -148,6 +150,12 @@ export function ParticipantSwitcher() {
                     </button>
                 )}
 
+                {!pending && process.env.NEXT_PUBLIC_WORK_SI_ENABLED === 'true' && (
+                    <WorkParticipant className={rowClass} />
+                )}
+                {!pending && process.env.NEXT_PUBLIC_COMPANY_SI_ENABLED === 'true' && (
+                    <CompanyParticipant className={rowClass} />
+                )}
                 <p className="mt-3 mb-1 px-2 text-[10px] font-semibold tracking-wide text-text-muted uppercase dark:text-text-muted-dark">
                     {t('panel.agents')}
                 </p>

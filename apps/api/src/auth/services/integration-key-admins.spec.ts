@@ -165,6 +165,34 @@ describe('integration keys and organization admins (EW-P2-6)', () => {
                 organizationIds,
             }) as never;
 
+        it('never returns a connector secret from the general key form', async () => {
+            const { service, apiKeys } = setup();
+            await expect(
+                service.create(ADMIN, {
+                    name: 'Ever SI',
+                    integrationKind: 'ever-si',
+                    organizationIds: [ORG_A],
+                    scopes: ['ideas:write'],
+                }),
+            ).rejects.toThrow('organization connection');
+            expect(apiKeys.create).not.toHaveBeenCalled();
+        });
+        it('rejects adding another organization to a connector key', async () => {
+            const service = new IntegrationKeyService(
+                {
+                    findById: async () => ({
+                        kind: 'integration',
+                        integrationKind: 'ever-si',
+                        organizationIds: [ORG_A],
+                    }),
+                } as never,
+                tenants as never,
+                {} as never,
+                {} as never,
+            );
+            await expect(service.assertPinCapacity('k', ORG_B)).rejects.toThrow();
+        });
+
         it('an admin creates a key pinned to the Organizations they administer', async () => {
             const { service, apiKeys } = setup();
             await service.create(ADMIN, input([ORG_A]));

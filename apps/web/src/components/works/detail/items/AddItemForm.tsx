@@ -22,6 +22,7 @@ import { CategoriesField } from './CategoriesField';
 import { useItemsContext } from './ItemsContext';
 import { ScreenshotProviderDialog } from './ScreenshotProviderDialog';
 import { MarkdownBodyField } from './MarkdownBodyField';
+import { WorkSiDraft } from './WorkSiDraft';
 
 export interface ItemFormData {
     name: string;
@@ -296,6 +297,16 @@ export const AddItemForm = memo(function AddItemForm({
                         {t('sourceUrlHelp')}
                     </p>
                 </div>
+
+                {process.env.NEXT_PUBLIC_WORK_SI_ENABLED === 'true' && workId && (
+                    <WorkSiDraft
+                        key={workId + '-' + formData.source_url}
+                        workId={workId}
+                        url={formData.source_url}
+                        disabled={isPending || isExtracting}
+                        onApply={(item) => setFormData((prev) => ({ ...prev, ...item }))}
+                    />
+                )}
 
                 {/* Name */}
                 <Input

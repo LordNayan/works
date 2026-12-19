@@ -2,6 +2,10 @@ export * from './api-key.entity';
 export * from './work.entity';
 export * from './work-advanced-prompts.entity';
 export * from './work-custom-domain.entity';
+export * from './work-si-release.entity';
+export * from './work-si-proposal.entity';
+export * from './work-si-training.entity';
+export * from './work-si-feedback.entity';
 export * from './work-deployment.entity';
 export * from './work-member.entity';
 export * from './work-invitation.entity';
@@ -286,6 +290,7 @@ export * from './ever-stats-lease.entity';
 // feed-position state, and the per-plugin delivery cursors.
 export * from './domain-event.entity';
 export * from './domain-event-relay-state.entity';
+export * from './domain-event-knowledge-floor.entity';
 export * from './plugin-event-cursor.entity';
 export * from './external-record-link.entity';
 export * from './integration-idempotency-key.entity';

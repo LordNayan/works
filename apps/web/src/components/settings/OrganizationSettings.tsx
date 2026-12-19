@@ -12,6 +12,7 @@ import { MergePolicyCard } from '@/components/policy/MergePolicyCard';
 import { browserApiFetch } from '@/lib/api/browser-api';
 import { useOrganizations } from '@/lib/hooks/use-organizations';
 import { OrganizationMembersSection } from './OrganizationMembersSection';
+import { CompanySiSettings } from './CompanySiSettings';
 
 /**
  * PR-6 (domain-model evolution, review §23.5) — Organization settings
@@ -256,6 +257,10 @@ export function OrganizationSettings() {
                             </span>
                         )}
                     </div>
+
+                    {selectedOrg && process.env.NEXT_PUBLIC_COMPANY_SI_ENABLED === 'true' && (
+                        <CompanySiSettings key={selectedOrg.id} orgId={selectedOrg.id} />
+                    )}
 
                     {/* Merge-policy matrix (Wave 3, D4) — the organization
                         scope. This is the level most operators will actually

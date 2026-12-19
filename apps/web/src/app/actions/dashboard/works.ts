@@ -1,5 +1,7 @@
 'use server';
 
+import type { DirectoryChatConfig } from '@ever-works/contracts';
+
 import { z } from 'zod';
 import { ZOD3_ERROR_MESSAGES } from '@ever-works/plugin/helpers';
 import {
@@ -1665,6 +1667,7 @@ export async function getWebsiteSettings(workId: string) {
 export async function updateWebsiteSettings(
     workId: string,
     data: {
+        aiChat?: DirectoryChatConfig;
         company_name?: string;
         company_website?: string;
         categories_enabled?: boolean;

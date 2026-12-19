@@ -237,6 +237,12 @@ export interface StepProgress {
  * @typeParam TStepId - Union type of valid step IDs
  */
 export interface IPipelinePlugin<TStepId extends string = string> extends IPlugin {
+	/**
+	 * Optional review-only mode. The host owns the source, model and validated
+	 * proposal. The plugin can only request an extraction, never write files.
+	 */
+	generateReviewedItem?(extract: (repair: boolean) => Promise<boolean>): Promise<void>;
+
 	/** All pipelines must define their steps */
 	getStepDefinitions(): readonly PipelineStepDefinition<TStepId>[];
 

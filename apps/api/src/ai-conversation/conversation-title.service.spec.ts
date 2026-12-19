@@ -45,6 +45,19 @@ describe('ConversationTitleService', () => {
         );
     });
 
+    it('checks the entire history even when the display-only result is outside the title window', async () => {
+        const data = conversation();
+        data.messages[0] = {
+            ...data.messages[0],
+            content: 'urn:ever:conversation:display-only:v1',
+        };
+        conversationRepo.findById.mockResolvedValue(data as never);
+        await service.maybeGenerateTitle('c-1', 'user-1');
+        expect(aiFacade.createChatCompletion).not.toHaveBeenCalled();
+        expect(workRepository.findByUser).not.toHaveBeenCalled();
+        expect(conversationRepo.updateTitle).not.toHaveBeenCalled();
+    });
+
     it('returns silently when conversation is not found', async () => {
         conversationRepo.findById.mockResolvedValue(null as any);
 

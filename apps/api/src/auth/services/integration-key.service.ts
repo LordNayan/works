@@ -96,6 +96,11 @@ export class IntegrationKeyService {
 
         const scopes = this.normalizeScopes(input.scopes);
         const integrationKind: IntegrationKind = input.integrationKind ?? 'generic';
+        // This connector receives its credential through a single-use handoff.
+        // Never expose it through the ordinary key-creation response.
+        if (integrationKind === 'ever-si') {
+            throw new BadRequestException('Use the organization connection for Ever SI.');
+        }
         if (!isIntegrationKind(integrationKind)) {
             throw new BadRequestException(`Unknown integrationKind: ${String(integrationKind)}`);
         }
@@ -217,6 +222,7 @@ export class IntegrationKeyService {
         if (!row || row.kind !== INTEGRATION_API_KEY_KIND) {
             throw new NotFoundException('Integration key not found');
         }
+        if (row.integrationKind === 'ever-si') throw this.pinsFull();
         const pins = Array.isArray(row.organizationIds) ? row.organizationIds : [];
         if (organizationId && pins.includes(organizationId)) return;
         if (pins.length >= INTEGRATION_KEY_MAX_ORGANIZATIONS) throw this.pinsFull();

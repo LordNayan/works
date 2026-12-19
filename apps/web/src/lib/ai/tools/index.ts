@@ -74,6 +74,7 @@ import { buildGeneratedTools, type GeneratedToolsOptions } from './generated/fac
 import { ALL_OPERATIONS } from './generated/registry.all';
 // Canvas rendering tools (charts / tables / stat tiles / detail panels).
 import { buildCanvasTools } from './canvas.tools';
+import { createAskWorkSiTool, createWorkSiDraftTool } from './work-si.tools';
 // Built-in report tools (fetch + aggregate + render to canvas).
 import { buildReportTools } from './reports';
 
@@ -113,6 +114,12 @@ export function buildChatTools(model: LanguageModel, options: ChatToolsOptions =
         getWorkDetails,
         getStats,
         getWorkItemsSummary,
+        ...(process.env.WORK_SI_ENABLED === 'true' && options.userConfirmed
+            ? {
+                  askWorkSi: createAskWorkSiTool(options.userConfirmed),
+                  draftWorkSiItem: createWorkSiDraftTool(options.userConfirmed),
+              }
+            : {}),
         getWorkConfig,
         getGenerationHistory,
         getScheduleStatus,

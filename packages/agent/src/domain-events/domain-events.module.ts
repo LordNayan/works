@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Agent } from '../entities/agent.entity';
 import { DomainEvent } from '../entities/domain-event.entity';
 import { DomainEventRelayState } from '../entities/domain-event-relay-state.entity';
+import { DomainEventKnowledgeFloor } from '../entities/domain-event-knowledge-floor.entity';
 import { Organization } from '../entities/organization.entity';
 import { PluginEventCursor } from '../entities/plugin-event-cursor.entity';
 import { Task } from '../entities/task.entity';
@@ -29,6 +30,7 @@ import { DomainEventRecorder } from './domain-event-recorder.service';
         TypeOrmModule.forFeature([
             DomainEvent,
             DomainEventRelayState,
+            DomainEventKnowledgeFloor,
             PluginEventCursor,
             Tenant,
             Task,

@@ -107,6 +107,7 @@ export const BACKUP_DROPPED_ENTITIES: readonly string[] = Object.freeze([
     // replay (a restored outbox row would re-announce an old change).
     'DomainEvent',
     'DomainEventRelayState',
+    'DomainEventKnowledgeFloor',
     'PluginEventCursor',
     // Integration API v1 (EW-P1-4) — links to another system's records (they
     // name its ids and its installation; a restore into another installation

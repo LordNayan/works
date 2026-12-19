@@ -365,6 +365,16 @@ describe('ApiKeyService', () => {
     });
 
     describe('rotateKey', () => {
+        it('never reveals an Ever SI credential through personal rotation', async () => {
+            repo.findByIdAndUserId.mockResolvedValue({
+                id: 'k-1',
+                kind: 'integration',
+                integrationKind: 'ever-si',
+                isActive: true,
+            } as never);
+            await expect(service.rotateKey('k-1', 'owner')).rejects.toThrow('API key not found');
+            expect(repo.applyRotation).not.toHaveBeenCalled();
+        });
         it('rotates in place: same id, new secret of the same kind, old digest kept for the grace period', async () => {
             repo.findByIdAndUserId.mockResolvedValue({
                 id: 'k-1',

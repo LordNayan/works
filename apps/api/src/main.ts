@@ -28,6 +28,8 @@ import type { AuthProvider } from './auth/providers/auth-provider.abstract';
 import { ApiKeyService } from './auth/services/api-key.service';
 import { UserRepository } from '@ever-works/agent/database';
 import { assertProductionCorsConfig } from './cors-validation';
+import { WorkSiSiteRegistry } from '@ever-works/agent/services';
+import { applicationCors } from './works/work-si-cors';
 import { config as appConfig } from './config/constants';
 import { config as agentConfig } from '@ever-works/agent/config';
 import { resolveTrustProxyHops } from './config/trust-proxy';
@@ -277,27 +279,12 @@ async function bootstrap() {
     const allowedOrigins = assertProductionCorsConfig(process.env);
     const effectiveOrigins =
         allowedOrigins && allowedOrigins.length > 0 ? allowedOrigins : ['http://localhost:3000'];
-    // H-19 follow-up: use a callback so we only echo `Access-Control-Allow-
-    // Origin` (and let cors set `Access-Control-Allow-Credentials`) when the
-    // request origin is on the allowlist. Passing `origin` as a static array
-    // makes the cors package still emit `ACAC: true` for evil origins (with
-    // an empty ACAO) — that's the exact cache-poisoning shape the
-    // cors-origin-allowlist e2e contract is meant to catch.
-    app.enableCors({
-        origin: (
-            origin: string | undefined,
-            callback: (err: Error | null, allow?: boolean) => void,
-        ) => {
-            if (!origin || effectiveOrigins.includes(origin)) {
-                callback(null, true);
-            } else {
-                callback(null, false);
-            }
-        },
-        credentials: true,
-        methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization'],
-    });
+    // Match origins per request so rejected origins never receive credential headers.
+    // The visitor and server-only evidence endpoints have independent policies.
+    const workSiSites = new WorkSiSiteRegistry();
+    app.enableCors(
+        applicationCors(effectiveOrigins, (origin) => Boolean(workSiSites.workForOrigin(origin))),
+    );
 
     app.useGlobalPipes(
         new ValidationPipe({

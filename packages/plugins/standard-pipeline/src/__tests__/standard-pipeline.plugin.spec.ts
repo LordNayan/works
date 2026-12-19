@@ -9,6 +9,12 @@ describe('StandardPipelinePlugin', () => {
 		plugin = new StandardPipelinePlugin();
 	});
 
+	it('extracts one approved source without a provider fallback or downstream writes', async () => {
+		const extract = vi.fn().mockResolvedValue(false);
+		await plugin.generateReviewedItem(extract);
+		expect(extract.mock.calls).toEqual([[false]]);
+	});
+
 	describe('Plugin Properties', () => {
 		it('should have correct id', () => {
 			expect(plugin.id).toBe('standard-pipeline');

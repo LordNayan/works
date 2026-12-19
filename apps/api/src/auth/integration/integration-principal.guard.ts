@@ -12,6 +12,7 @@ import type { AuthenticatedUser, IntegrationPrincipal } from '../types/auth.type
 import { INTEGRATION_ORG_OPTIONAL_KEY, REQUIRE_SCOPES_KEY } from './integration.decorators';
 import { IntegrationHttpException } from './integration-http.exception';
 import { isWriteMethod } from './integration-limits';
+import { checkSiOperation } from './si-feed-policy';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -60,6 +61,7 @@ type IntegrationRequest = {
 @Injectable()
 export class IntegrationPrincipalGuard implements CanActivate {
     private readonly logger = new Logger(IntegrationPrincipalGuard.name);
+    private readonly siFeedEnabled = process.env.EVER_WORKS_SI_FEED_ENABLED === 'true';
 
     constructor(
         private readonly reflector: Reflector,
@@ -85,6 +87,13 @@ export class IntegrationPrincipalGuard implements CanActivate {
             throw new IntegrationHttpException(401, 'invalid_key', 'Invalid integration key.');
         }
 
+        checkSiOperation(
+            principal,
+            context.getHandler(),
+            request.method,
+            request.headers,
+            this.siFeedEnabled,
+        );
         const targets = [context.getHandler(), context.getClass()];
         const required = this.reflector.getAllAndOverride<IntegrationScope[] | undefined>(
             REQUIRE_SCOPES_KEY,

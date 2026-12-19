@@ -1,5 +1,7 @@
+import { OrdinaryChatGuard } from './ordinary-chat.guard';
 import {
     Controller,
+    UseGuards,
     Post,
     Body,
     Res,
@@ -28,6 +30,7 @@ type OpenAiHttpResponse = {
 
 @ApiTags('AI - OpenAI Compatible')
 @ApiBearerAuth('JWT-auth')
+@UseGuards(OrdinaryChatGuard)
 @Controller('api/v1')
 export class OpenAiCompatController {
     constructor(private readonly service: OpenAiCompatService) {}

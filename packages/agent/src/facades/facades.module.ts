@@ -8,6 +8,7 @@ import { MergeApprovalModule } from '../agent-approvals/merge-approval.module';
 import { EmailSendPolicyModule } from '../email/email-send-policy.module';
 import { ModelRoutingModule } from '../model-routing/model-routing.module';
 
+import { planWorkSi, WORK_SI_ROUTER } from '../model-routing/model-route-planner.rules';
 import { AiFacadeService } from './ai.facade';
 import { SearchFacadeService } from './search.facade';
 import { ScreenshotFacadeService } from './screenshot.facade';
@@ -166,7 +167,7 @@ const FACADES = [
         // ActivityLogModule leaf with no facade imports, so it cannot cycle.
         ModelRoutingModule,
     ],
-    providers: FACADES,
-    exports: FACADES,
+    providers: [...FACADES, { provide: WORK_SI_ROUTER, useValue: Object.freeze({ planWorkSi }) }],
+    exports: [...FACADES, WORK_SI_ROUTER],
 })
 export class FacadesModule {}

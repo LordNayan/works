@@ -78,15 +78,15 @@ Each entry is a `WebsiteTemplateConfig`:
 
 ```ts
 interface WebsiteTemplateConfig {
-	id: WebsiteTemplateId; // e.g. 'classic', 'minimal', 'web', 'web-minimal'
-	name: string; // display name
-	description: string;
-	owner: string; // GitHub org/user
-	repo: string; // Concrete repo name
-	branch: string; // Branch to clone from
-	syncBranches: string[]; // Branches kept in sync upstream
-	betaBranch?: string | null; // Optional beta branch
-	customizable?: boolean; // May a fork of it be agent-customized?
+    id: WebsiteTemplateId; // e.g. 'classic', 'minimal', 'web', 'web-minimal'
+    name: string; // display name
+    description: string;
+    owner: string; // GitHub org/user
+    repo: string; // Concrete repo name
+    branch: string; // Branch to clone from
+    syncBranches: string[]; // Branches kept in sync upstream
+    betaBranch?: string | null; // Optional beta branch
+    customizable?: boolean; // May a fork of it be agent-customized?
 }
 ```
 
@@ -159,6 +159,64 @@ Templates the Works platform supports:
   `EVER_WORKS_SITE_GIT_TOKEN_SECRET` when the broker applies.
 - **Status:** ✅ Available; registered as `WebsiteTemplateId = 'web-minimal'`.
   Agent-customizable via a plain-CSS `apps/web/src/styles/theme.css` surface.
+
+## Directory AI chat
+
+Owners and managers can open **Work → Settings → Directory AI chat** for a Classic or
+Minimal directory. Choose **On**, select the service and placement, then **Save chat
+settings**. Choose **Off** to hide visitor chat and its commands while keeping ordinary
+search available. A Work with no explicit choice keeps its template default. Classic can
+inherit a server-configured provider. Minimal requires explicit activation.
+
+- **Work SI for this Work** uses the public visitor endpoint assigned to this Work.
+  The editor shows the assigned address. If none is available, choose a self-hosted
+  service or ask the operator to provision a public endpoint.
+- **Self-hosted Work SI or custom endpoint** takes a public HTTPS URL or a path on
+  the directory, such as `/api/work-si/ask`. A static site needs a working route or
+  reverse proxy for a local path. Never put secrets in this address.
+- **Classic template provider** keeps the existing server-side provider configuration.
+  Set `AI_CHAT_API_KEY` on the Classic website server. This mode is unavailable on Minimal.
+
+Choose a left or right sidebar, a launcher in either bottom corner, a full chat page
+or a chat page with a canvas. Classic also supports its original floating, sidebar
+and hero layouts. The editor writes top-level `aiChat` in the Work's data repository
+at `.works/works.yml`. Other website settings and template-specific options are preserved.
+The site must use a template revision with these features. Refresh the content or
+redeploy static sites to pick up the change.
+
+### Assign a public Work SI endpoint
+
+Provision a visitor service that serves only published data for the intended Work.
+Operators can set `WORK_SI_PUBLIC_BINDINGS` on the Ever Works API to a JSON array
+of assignments. For example, a single assignment could look like this.
+
+```json
+[
+    {
+        "workId": "work-id",
+        "userId": "work-creator-id",
+        "tenantId": "tenant-id",
+        "organizationId": "organization-id",
+        "endpoint": "https://chat.example.org/time-tracking/ask"
+    }
+]
+```
+
+Use the Work's persisted `userId`. Omit tenant and organization IDs only when those
+fields are null. Missing, invalid or ambiguous assignments cannot enable Work SI.
+The API checks the assignment again on save. Only the public URL and chat choices
+are published. Assigning a URL neither provisions a model nor verifies service health.
+On rotation or transfer, revoke the old public route at the service and save the
+updated site settings. Existing deployments may still contain the former URL.
+
+The browser sends a credentialless JSON POST with `question`, `locale` and an optional
+opaque `cursor`. Return JSON with an `answer` and optionally a new `cursor` and a
+`canvas`. A page canvas can use `{"type":"page","path":"/item/clockify"}`. A list
+canvas has `type` set to `list`, a `title` and `items` with a title and optional
+description and directory path. For a separate origin, allow the directory origin
+and JSON preflight requests in CORS. Enforce site scope, public-only retrieval and
+rate limits at the service. Keep private SI, organization data and provider keys
+behind that boundary.
 
 ## Your default template
 

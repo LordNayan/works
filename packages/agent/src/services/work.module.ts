@@ -1,3 +1,5 @@
+import { WorkSiService } from '../work-si/work-si.service';
+import { ReleaseStore } from '../work-si/store';
 import { Module } from '@nestjs/common';
 import { DomainEventsModule } from '../domain-events/domain-events.module';
 import { DataGeneratorModule } from '../generators/data-generator/data-generator.module';
@@ -103,6 +105,8 @@ import { AgentRepository } from '@src/database/repositories/agent.repository';
         AppWorksModule,
     ],
     providers: [
+        WorkSiService,
+        ReleaseStore,
         WorkOwnershipService,
         WorkWebsiteRepositoryStateService,
         WorkQueryService,
@@ -177,6 +181,7 @@ import { AgentRepository } from '@src/database/repositories/agent.repository';
         },
     ],
     exports: [
+        WorkSiService,
         WorkOwnershipService,
         WorkWebsiteRepositoryStateService,
         WorkQueryService,

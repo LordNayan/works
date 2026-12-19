@@ -249,6 +249,7 @@ export class ApiKeyService {
         if (
             !apiKey ||
             !apiKey.isActive ||
+            apiKey.integrationKind === 'ever-si' ||
             (apiKey.kind !== PERSONAL_API_KEY_KIND && apiKey.kind !== INTEGRATION_API_KEY_KIND)
         ) {
             throw new NotFoundException('API key not found');

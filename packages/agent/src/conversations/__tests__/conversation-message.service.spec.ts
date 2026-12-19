@@ -68,6 +68,36 @@ describe('ConversationMessageService', () => {
         );
     });
 
+    it('refuses a protected send, historical result and replay without running or returning it', async () => {
+        const marker = { handling: 'urn:ever:conversation:display-only:v1' };
+        await expect(service.send('u1', 'c1', { body: JSON.stringify(marker) })).rejects.toThrow(
+            BadRequestException,
+        );
+        const row = {
+            id: 'm1',
+            content: 'private',
+            parts: [marker],
+            authorType: 'user',
+            authorId: 'u1',
+            status: 'failed',
+            conversationId: 'c1',
+        };
+        conversations.findMessageById.mockResolvedValue(row);
+        conversations.findMessagesPaged.mockResolvedValue([row]);
+        await expect(service.retry('u1', 'c1', 'm1')).rejects.toThrow(NotFoundException);
+        await expect(service.listMessages('u1', 'c1', { limit: 5 })).rejects.toThrow(
+            NotFoundException,
+        );
+        await expect(service.loadReplyContext('u1', 'c1', 'm1')).resolves.toBeNull();
+        conversations.findByClientMessageId.mockResolvedValue(row);
+        await expect(
+            service.send('u1', 'c1', { body: 'again', clientMessageId: 'old' }),
+        ).rejects.toThrow(NotFoundException);
+        expect(conversations.insertMessage).not.toHaveBeenCalled();
+        expect(conversations.claimFailedMessage).not.toHaveBeenCalled();
+        expect(dispatch.dispatch).not.toHaveBeenCalled();
+    });
+
     describe('send', () => {
         it('stores the message as sent, then dispatches it with the resolved mentions', async () => {
             const scope = { tenantId: 't1', organizationId: 'o1' };

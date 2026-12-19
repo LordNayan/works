@@ -321,3 +321,8 @@ export async function processUrlWorker(url: string, ctx: UrlWorkerContext): Prom
 		return { url, files: [], count: 0, error: msg, errorKind: 'worker' };
 	}
 }
+
+/** This worker has only a quote selection tool. A rejected selection permits one correction. */
+export async function runReviewedSourceWorker(extract: (repair: boolean) => Promise<boolean>): Promise<void> {
+	if (!(await extract(false))) await extract(true);
+}

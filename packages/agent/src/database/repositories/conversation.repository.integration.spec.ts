@@ -195,6 +195,30 @@ describe('named Conversations — repository integration (better-sqlite3)', () =
         ).toBe(1);
     });
 
+    it('checks protected parts and late markers before truncating a stored preview', async () => {
+        const first = await openDirect(ORG);
+        const row = await conversations.insertMessage({
+            conversationId: first.id,
+            role: 'user',
+            authorType: 'user',
+            authorId: userId,
+            content: 'ordinary',
+        });
+        // Plant a legacy row directly. Current ingress and repository writes reject this envelope.
+        const table = dataSource.getRepository(ConversationMessage);
+        const marker = 'urn:ever:conversation:display-only:v1';
+        const receipt = { run: 'a', expiresAt: 123, digest: 'a'.repeat(64), proof: 'b'.repeat(64) };
+        for (const change of [
+            { content: 'withheld', parts: [{ handling: marker }] },
+            { content: 'withheld', parts: [{ receipt }] },
+            { content: 'x'.repeat(200) + marker, parts: [] },
+            { content: 'x'.repeat(200) + JSON.stringify(receipt), parts: [] },
+        ]) {
+            await table.update(row.id, change);
+            expect(await conversations.firstMessagePreviews([first.id])).toEqual(new Map());
+        }
+    });
+
     it('previews each Conversation by the first message a person wrote, shortened', async () => {
         const first = await openDirect(ORG);
         const empty = await openDirect(ORG);
