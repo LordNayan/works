@@ -410,8 +410,13 @@ const EPHEMERAL_ENV = {
 
 interface GoldenCase {
     name: string;
+    /**
+     * Read with `readVerificationSpec(VERIFICATION_REQUEST)`; `request` is then unused, because that
+     * read builds its own (your cluster, `tls: 'none'`, isolation on) and takes no target setting.
+     */
     verification: boolean;
     fixture: Fixture;
+    /** What `build` is asked with, for every pair but the verification. */
     request: AppRenderInputRequest;
 }
 
