@@ -82,3 +82,9 @@ docs/specs/features/app-works/_build-artifacts/apw-03-schema/app-spec.schema.jso
 docs/specs/features/app-works/_build-artifacts/templates-catalog/ever-works-templates/schema/templates-manifest.schema.json
 docs/specs/features/app-works/_build-artifacts/expected-outputs/golden/.generated-files.json
 docs/specs/features/app-works/_build-artifacts/expected-outputs/golden/__negative-control__/.variants.json
+
+# The pinned copy of the shared app rules: byte for byte the commit named in its PIN.json, never reformatted.
+packages/contracts/src/vendor/primitives
+packages/contracts/vendor/primitives
+# The golden record of the App spec reader: written by its spec, one line per case.
+packages/agent/src/works-config/schema/__tests__/golden

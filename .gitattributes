@@ -60,3 +60,8 @@ apps/web/scripts/*.mjs text eol=lf
 # convention and Windows PowerShell tolerates either, but PS 5.1
 # occasionally gets confused by LF-only here-strings.
 *.ps1       text eol=crlf
+
+# The pinned copy of the shared app rules from ever-co/primitives. It must stay byte for byte the pinned commit
+# (packages/contracts/vendor/primitives/PIN.json holds the hash of every file), so git never changes its line ends.
+packages/contracts/src/vendor/primitives/** -text
+packages/contracts/vendor/primitives/** -text

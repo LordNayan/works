@@ -6114,6 +6114,7 @@
                         "outOfRange": "Bir değer izin verilen aralığın dışında.",
                         "pattern": "`{key}` gerekli biçime uymuyor.",
                         "unknownField": "Bilinmeyen alan `{key}`.",
+                        "newerVersionNotEffective": "Belirtim `appSpecVersion: {appSpecVersion}` bildiriyor, ancak bu kurulum {supported} sürümünü okuyor. Bu sürüm yürürlüğe girmez; yürürlükteki son sürüm çalışmaya devam eder.",
                         "unknownFieldNewerVersion": "Bilinmeyen alan `{key}`. Belirtim `appSpecVersion: {appSpecVersion}` bildiriyor, ancak bu yapı {supported} okuyor, bu nedenle anahtar orada tanımlanmış olabilir.",
                         "blueprintModeForbiddenKey": "Bu anahtar blueprint modunda izin verilmiyor.",
                         "patternUnsupported": "`{entry}`, çözümleyicinin çalıştıramayacağı bir `validate.pattern` kullanıyor.",

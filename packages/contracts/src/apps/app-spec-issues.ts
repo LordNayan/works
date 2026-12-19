@@ -239,7 +239,13 @@ export const APP_SPEC_ISSUE_CODES = [
 	'blueprint_unknown',
 	'build_strategy_unavailable',
 	'dependency_unavailable',
-	'tracked_branch_missing'
+	'tracked_branch_missing',
+	// Appended by APW-18 (App spec version 2), after the five server-only codes.
+	// A document that declares a newer `appSpecVersion` than this installation
+	// reads never comes into force by itself (APW-18 FR-6, FR-65): its unknown
+	// keys stay the warning `unknown_field_newer_version`, and this one error
+	// keeps the last effective version running. Same code as `@ever-co/app-spec`.
+	'newer_version_not_effective'
 ] as const;
 
 /** Union derived from {@link APP_SPEC_ISSUE_CODES}. */

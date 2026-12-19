@@ -51,6 +51,10 @@ module.exports = {
         '^@ever-works/agent-plugins$': '<rootDir>/../../agent-plugins/src/index.ts',
         '^@ever-works/contracts$': '<rootDir>/../../contracts/src/index.ts',
         '^@ever-works/contracts/(.*)$': '<rootDir>/../../contracts/src/$1/index.ts',
+        // The pinned copy of the shared app rules inside the contracts source imports its sibling
+        // package by name (`packages/contracts/tsconfig.json` `paths`); resolve it the same way.
+        '^@ever-co/app-route$':
+            '<rootDir>/../../contracts/src/vendor/primitives/app-route/index.ts',
         // p-map is ESM-only and ts-jest can't load it. Substitute a
         // Promise.all-based stub for all specs (see test/jest-mocks/p-map.ts).
         '^p-map$': '<rootDir>/../test/jest-mocks/p-map.ts',

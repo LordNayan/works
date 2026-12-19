@@ -6188,6 +6188,7 @@
                         "outOfRange": "قيمة خارج النطاق المسموح.",
                         "pattern": "`{key}` لا يطابق التنسيق المطلوب.",
                         "unknownField": "حقل غير معروف `{key}`.",
+                        "newerVersionNotEffective": "تعلن المواصفة `appSpecVersion: {appSpecVersion}`، لكن هذا التثبيت يقرأ الإصدار {supported}. لا يدخل هذا الإصدار حيز التنفيذ؛ ويستمر آخر إصدار نافذ في العمل.",
                         "unknownFieldNewerVersion": "حقل غير معروف `{key}`. يُعلن المواصفات `appSpecVersion: {appSpecVersion}` بينما يقرأ هذا البناء {supported}، لذا قد يكون المفتاح معرفًا هناك.",
                         "blueprintModeForbiddenKey": "هذا المفتاح غير مسموح به في وضع المخطط.",
                         "patternUnsupported": "`{entry}` يستخدم `validate.pattern` لا يستطيع المحلل تشغيله.",

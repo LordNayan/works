@@ -6114,6 +6114,7 @@
                         "outOfRange": "値が許可範囲外です。",
                         "pattern": "`{key}`は必須フォーマットに一致しません。",
                         "unknownField": "不明なフィールド`{key}`。",
+                        "newerVersionNotEffective": "仕様では`appSpecVersion: {appSpecVersion}`が宣言されていますが、このインストールはバージョン{supported}を読み取ります。このバージョンは有効になりません。最後に有効になったバージョンが引き続き動作します。",
                         "unknownFieldNewerVersion": "不明なフィールド`{key}`。仕様では`appSpecVersion: {appSpecVersion}`が宣言されていますが、このビルドは{supported}を読み取るため、キーはそこで定義されている可能性があります。",
                         "blueprintModeForbiddenKey": "このキーはブループリントモードでは許可されていません。",
                         "patternUnsupported": "`{entry}`は、リゾルバーが実行できない`validate.pattern`を使用しています。",

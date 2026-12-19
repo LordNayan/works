@@ -6114,6 +6114,7 @@
                         "outOfRange": "Một giá trị nằm ngoài phạm vi cho phép.",
                         "pattern": "`{key}` không khớp với định dạng yêu cầu.",
                         "unknownField": "Trường không xác định `{key}`.",
+                        "newerVersionNotEffective": "Đặc tả khai báo `appSpecVersion: {appSpecVersion}`, nhưng bản cài đặt này đọc phiên bản {supported}. Phiên bản này không có hiệu lực; phiên bản có hiệu lực gần nhất vẫn tiếp tục chạy.",
                         "unknownFieldNewerVersion": "Trường không xác định `{key}`. Đặc tả khai báo `appSpecVersion: {appSpecVersion}` trong khi bản dựng này đọc {supported}, vì vậy khóa có thể được định nghĩa ở đó.",
                         "blueprintModeForbiddenKey": "Khóa này không được phép ở chế độ blueprint.",
                         "patternUnsupported": "`{entry}` sử dụng `validate.pattern` mà trình phân giải không thể chạy.",

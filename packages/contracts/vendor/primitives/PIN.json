@@ -1,0 +1,267 @@
+{
+	"repository": "https://github.com/ever-co/primitives",
+	"commit": "72f319fade3452dfc79928fd4fa22b69db51b12e",
+	"packages": {
+		"@ever-co/app-route": "0.5.1",
+		"@ever-co/app-spec": "0.8.0"
+	},
+	"license": "Apache-2.0",
+	"folders": [
+		"src/vendor/primitives",
+		"vendor/primitives/spec"
+	],
+	"files": [
+		{
+			"path": "src/vendor/primitives/app-route/address.ts",
+			"source": "packages/app-route/src/address.ts",
+			"blob": "e2280aec39e35dd34973ed438fef8600469bac46",
+			"sha256": "3ea645bfa95cbd416f7cc6776a82c2e526de5b8c26e9d09abcf43eddc73c4e88"
+		},
+		{
+			"path": "src/vendor/primitives/app-route/answers.ts",
+			"source": "packages/app-route/src/answers.ts",
+			"blob": "db27492562e24dd9f78c0c3cbc3f9ff1f2fe3227",
+			"sha256": "518a7d9212220a91cc64dcded5a9c30e1d04bdd0aa448f3d91fb79e60137a0f0"
+		},
+		{
+			"path": "src/vendor/primitives/app-route/cookies.ts",
+			"source": "packages/app-route/src/cookies.ts",
+			"blob": "b5d91de7b7ae6d53b14ce451cf5e453373363a29",
+			"sha256": "817c99e85e8498b3a13e73d275d0771e2bfa819cb35ced1808af575b76515419"
+		},
+		{
+			"path": "src/vendor/primitives/app-route/headers.ts",
+			"source": "packages/app-route/src/headers.ts",
+			"blob": "199388c252ea1686e0a73ef086db88867294540b",
+			"sha256": "6e58eea4865d0b29e0b8a6dd973984225e0d6c5499ee5c65deb3caf155aa08aa"
+		},
+		{
+			"path": "src/vendor/primitives/app-route/host.ts",
+			"source": "packages/app-route/src/host.ts",
+			"blob": "11cdc35c2dd011d3ad666a0f214c24d781b15b7e",
+			"sha256": "9bf7d226701bb0a54d8bb5814269dff66a40b0f30e48dc5990273da0825a70af"
+		},
+		{
+			"path": "src/vendor/primitives/app-route/index.ts",
+			"source": "packages/app-route/src/index.ts",
+			"blob": "7b04222c078c884a6c1995763fd410ae90ca5c4b",
+			"sha256": "2783d351353c2ebd1554f4c32c22f56e477d74c64644fd997b359d276fbacf38"
+		},
+		{
+			"path": "src/vendor/primitives/app-route/origins.ts",
+			"source": "packages/app-route/src/origins.ts",
+			"blob": "56224509ade29dac70f490a2165fa7d953bf0f8e",
+			"sha256": "607f483a52140d081867284f005d0233b25dfbb87f081353b11794240d338df6"
+		},
+		{
+			"path": "src/vendor/primitives/app-route/path.ts",
+			"source": "packages/app-route/src/path.ts",
+			"blob": "4035c6383a267f9e131dd01e355e1001e07b8957",
+			"sha256": "80791e345df6b78cc118ad57e66deae7aedc1c0805f0284a8557d147fce8a4d6"
+		},
+		{
+			"path": "src/vendor/primitives/app-route/routes.ts",
+			"source": "packages/app-route/src/routes.ts",
+			"blob": "add018ba71b8384118747d44735853e4e20ad5d5",
+			"sha256": "bd892eba7779eb88b4f953e84324d8572071b11d6391d751dd96b86df69100e2"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/access.ts",
+			"source": "packages/app-spec/src/access.ts",
+			"blob": "79bb599c3ab9682bb6688aa089b39ccd189fef28",
+			"sha256": "2da51a84a4746df6c019b75e79cc5353c1f42124b09e4e7f0b91460a91165be5"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/categories.json",
+			"source": "packages/app-spec/src/categories.json",
+			"blob": "d725a7faa1a8211d9ce42ff2a10013bb4cdbf11a",
+			"sha256": "2773e1835fb471b67da869ef156ca65848f04744e677051c84741e3b29498584"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/check.ts",
+			"source": "packages/app-spec/src/check.ts",
+			"blob": "fdeb641e8fc6cb98b811e3c5890f640f640c36f4",
+			"sha256": "ff41e552a85e97e02c499b9df5119be2a571ad41a2c4de10752070866114562c"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/document.ts",
+			"source": "packages/app-spec/src/document.ts",
+			"blob": "ceb298cf0a7a1892adbe5dfd9e4d2404505b9cad",
+			"sha256": "0ca80a4c12f27c412b390c394ecd2728c18aeab8de9cdc8e608e6f880e66d871"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/form.ts",
+			"source": "packages/app-spec/src/form.ts",
+			"blob": "737080c5342fc5b521f2521fb548f1fa85ccf98e",
+			"sha256": "3e769865304063df8debb512286fe99962bc3816bb73a67755d5932bd0afa5ee"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/generated.ts",
+			"source": "packages/app-spec/src/generated.ts",
+			"blob": "55dc4a0a507ec38e72236cd98d6b37b64b26ec45",
+			"sha256": "e5cd2c2849576cbb6214ec1a9eed5fecfbf2d8b9f3a42dda23a649ced2c41705"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/index.ts",
+			"source": "packages/app-spec/src/index.ts",
+			"blob": "0cee94784351ccd7e11b606d55f09a71e30be771",
+			"sha256": "7e139fe1ed4a9cee6a039a8ac30df8234096aaf0a9750589bd48d1656cba30bf"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/issues.ts",
+			"source": "packages/app-spec/src/issues.ts",
+			"blob": "8fd602749f2c923c9e44f4f916f3f21f0489628a",
+			"sha256": "091b7f9bd77fab70201effdc29566982b1880c72d4759c61817f89c49f0dbf10"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/names.ts",
+			"source": "packages/app-spec/src/names.ts",
+			"blob": "624c8d53e250edf1b1b9e48cdfb1dde1046e1a0b",
+			"sha256": "b91fe106d1fb03be3a69bc2e6502968a19bf425f2bd1e92618650d0de1613b85"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/read.ts",
+			"source": "packages/app-spec/src/read.ts",
+			"blob": "e5860b885322a66525557ed7a799eb4c74f24941",
+			"sha256": "4fe53f2f5cec71633f53d2a4c92ebcbab5a13e3e0c99649bc34c81731a37513c"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/reference.ts",
+			"source": "packages/app-spec/src/reference.ts",
+			"blob": "96ab9c759a38a9868c79862fd080eb851489b4cb",
+			"sha256": "8c20f401d3093ade767eeceef8c0d13cfacffc473bcd6e5a841ab5b78eef5a76"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/resolve.ts",
+			"source": "packages/app-spec/src/resolve.ts",
+			"blob": "c1091003e0042a17cbf450402da5ea8ebf46384f",
+			"sha256": "68803705a4e6a1453aa51925c3e3ae29abe7f024f87fa4bef0e7f7e22a4f3108"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/rights.json",
+			"source": "packages/app-spec/src/rights.json",
+			"blob": "658b72cf25b274dc043674c157b1c26b4ae7a479",
+			"sha256": "5a5a5eb9ab4cd93973e8e3f41d280ebec56c6dae9783ea7527f717c7eb3d0993"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/rights.ts",
+			"source": "packages/app-spec/src/rights.ts",
+			"blob": "f4a0e018bb6a819793a8e12ff535fb5e300ff498",
+			"sha256": "45ac5266ab474426e4d2afc9f461e91d63e94907365663afda73e533180ad45e"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/rules.json",
+			"source": "packages/app-spec/src/rules.json",
+			"blob": "fcfb5a4f08b59919c518b4547541bf19d544872f",
+			"sha256": "0ff316aaa2e567dd57ec0b72c3c0292c610437a060d76592083a7556e67f3a13"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/rules.ts",
+			"source": "packages/app-spec/src/rules.ts",
+			"blob": "aa098ca69075006806ac24bc86641ae270bde934",
+			"sha256": "a7ec693b8eb26a3c3fea62c95e967923a6642a1a010f06e667da3224672231e7"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/schedule.ts",
+			"source": "packages/app-spec/src/schedule.ts",
+			"blob": "8dfdddba2024e6d2c24060f908ace4b753f14beb",
+			"sha256": "2d968b904191a7d62f7446746c3bea7d3ce3bf6c1549939d6d284d528494ad8b"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/schema.json",
+			"source": "packages/app-spec/src/schema.json",
+			"blob": "d7c90a737bd8ee0dba6232f66d256f385d013048",
+			"sha256": "a6cd23ba9a5ce5a821850ec1aeaab34e11ee97a727e92665a117b84df8bd28b2"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/settings.ts",
+			"source": "packages/app-spec/src/settings.ts",
+			"blob": "b22683ecdde79bab9bf716f020254b5d1be0691e",
+			"sha256": "24d52979ff7886f165ced20550d98df544838a0ec2b52b523ee4f7b74353e607"
+		},
+		{
+			"path": "src/vendor/primitives/app-spec/spec.ts",
+			"source": "packages/app-spec/src/spec.ts",
+			"blob": "96fb2d4b2d8c68bf59f0c0fbb6c8355d846f514b",
+			"sha256": "b9078139ecb97bf50f035f45dec15ac45fe9ae409b9c8e460b4985f0b780d5dd"
+		},
+		{
+			"path": "vendor/primitives/LICENSE",
+			"source": "LICENSE",
+			"blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+			"sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+		},
+		{
+			"path": "vendor/primitives/NOTICE",
+			"source": "NOTICE",
+			"blob": "6c7b56b30bdffef8788404c3961e51efe31c0038",
+			"sha256": "6c0cc97eb6106086855f376262d45e325484a334be49fc09b250b70d7ffde70e"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/README.md",
+			"source": "spec/app-spec/README.md",
+			"blob": "9107fd5bdfeba637bea15311d80db0bc247a3bda",
+			"sha256": "a5fddea5452993d1a298915678fd37def433493e663bfc6662b221a0794631df"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/categories.json",
+			"source": "spec/app-spec/categories.json",
+			"blob": "d725a7faa1a8211d9ce42ff2a10013bb4cdbf11a",
+			"sha256": "2773e1835fb471b67da869ef156ca65848f04744e677051c84741e3b29498584"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/right-fields.json",
+			"source": "spec/app-spec/right-fields.json",
+			"blob": "11cd0dbf5501c2d08e5eb0c83287b84094a2ef73",
+			"sha256": "774cc8a30be70151e1de6c9bb9e2a2a805409289367b3ba3e841d4a6f89a49a9"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/rights.json",
+			"source": "spec/app-spec/rights.json",
+			"blob": "658b72cf25b274dc043674c157b1c26b4ae7a479",
+			"sha256": "5a5a5eb9ab4cd93973e8e3f41d280ebec56c6dae9783ea7527f717c7eb3d0993"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/rules.json",
+			"source": "spec/app-spec/rules.json",
+			"blob": "fcfb5a4f08b59919c518b4547541bf19d544872f",
+			"sha256": "0ff316aaa2e567dd57ec0b72c3c0292c610437a060d76592083a7556e67f3a13"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/schema.json",
+			"source": "spec/app-spec/schema.json",
+			"blob": "d7c90a737bd8ee0dba6232f66d256f385d013048",
+			"sha256": "a6cd23ba9a5ce5a821850ec1aeaab34e11ee97a727e92665a117b84df8bd28b2"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/vectors/documents.json",
+			"source": "spec/app-spec/vectors/documents.json",
+			"blob": "a999aa216db1593ad19878d9f1e069ea13e9a96b",
+			"sha256": "b449772461d00a5a10b8bdecd8b11af0047f0dc6a91b17ddeb9896b8bf13bdf6"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/vectors/places.json",
+			"source": "spec/app-spec/vectors/places.json",
+			"blob": "82d064c165c42abe53fefb98b0ea786ad7d49105",
+			"sha256": "bdd6d81608ab5dfb45523a1764b86c06632138f88cfc41ad12f6b79e9761854f"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/vectors/read.json",
+			"source": "spec/app-spec/vectors/read.json",
+			"blob": "c93ebf1df36d522e6086a92adc2cdd48c30aae72",
+			"sha256": "1af45cb712f8d57d8e5042dc39dbd2f400e55d01e39a3379baa633a63451ceed"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/vectors/rights.json",
+			"source": "spec/app-spec/vectors/rights.json",
+			"blob": "01b936108ba8d515ca238e7e327c2fe527cfbdbc",
+			"sha256": "b5f2a97bfc5e7c643e2cdb79a8a40f8417e9832685c0e81b2f94b47cd44e91b1"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/vectors/sentences.json",
+			"source": "spec/app-spec/vectors/sentences.json",
+			"blob": "bc1a37e10c8f355d1ba2585b8b1be826b0242076",
+			"sha256": "4d319d8046e879a793f07d7b7cb135b2dc1f0e7eea4c2517c59977b0ab9eb52b"
+		}
+	]
+}
