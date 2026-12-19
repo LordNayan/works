@@ -6114,6 +6114,7 @@
                         "outOfRange": "Значение находится вне допустимого диапазона.",
                         "pattern": "Ключ `{key}` не соответствует требуемому формату.",
                         "unknownField": "Неизвестное поле `{key}`.",
+                        "newerVersionNotEffective": "Спецификация объявляет `appSpecVersion: {appSpecVersion}`, но эта установка читает версию {supported}. Эта версия не вступает в силу; последняя действующая версия продолжает работать.",
                         "unknownFieldNewerVersion": "Неизвестное поле `{key}`. Спецификация объявляет `appSpecVersion: {appSpecVersion}`, в то время как эта сборка читает {supported}, поэтому ключ может быть определен там.",
                         "blueprintModeForbiddenKey": "Этот ключ не разрешен в режиме чертежа.",
                         "patternUnsupported": "Запись `{entry}` использует `validate.pattern`, который резолвер не может выполнить.",

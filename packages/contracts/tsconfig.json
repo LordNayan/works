@@ -19,7 +19,14 @@
 		"esModuleInterop": true,
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true,
-		"isolatedModules": true
+		"isolatedModules": true,
+		// The pinned copy of the shared app rules (src/vendor/primitives, see vendor/primitives/PIN.json) imports its
+		// sibling package by name. The copy is never changed, so the name is resolved here. Its JSON rule tables get
+		// their types from src/app-spec/rule-tables.d.ts (see there why `resolveJsonModule` is off).
+		"resolveJsonModule": false,
+		"paths": {
+			"@ever-co/app-route": ["./src/vendor/primitives/app-route/index.ts"]
+		}
 	},
 	"include": ["src/**/*"],
 	"exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.spec.ts"]

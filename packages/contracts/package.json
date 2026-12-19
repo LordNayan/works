@@ -43,6 +43,11 @@
 			"types": "./dist/telemetry/index.d.ts",
 			"import": "./dist/telemetry/index.js",
 			"require": "./dist/telemetry/index.cjs"
+		},
+		"./app-spec": {
+			"types": "./dist/app-spec/index.d.ts",
+			"import": "./dist/app-spec/index.js",
+			"require": "./dist/app-spec/index.cjs"
 		}
 	},
 	"files": [

@@ -109,6 +109,15 @@ export const APP_SPEC_SERVER_ONLY_ISSUE_CODES: readonly AppSpecIssueCode[] = [
     'tracked_branch_missing',
 ];
 
+/**
+ * The codes appended to the contract tuple after the five server-only ones, in
+ * that order. APW-18 (App spec version 2) appends here and in the contract
+ * tuple in the same edit; the list is append-only like the tuple.
+ */
+export const APP_SPEC_APPENDED_ISSUE_CODES: readonly AppSpecIssueCode[] = [
+    'newer_version_not_effective',
+];
+
 // ---------------------------------------------------------------------------
 // Params: the closed list of names a message may interpolate
 // ---------------------------------------------------------------------------
@@ -416,6 +425,14 @@ const DESCRIBERS: Readonly<Record<string, (p?: AppSpecIssueParams) => AppSpecIss
             hint: 'Delete the key, or rename it to the suggested one. `x-` prefixed keys are the only extensions allowed.',
         };
     },
+    newer_version_not_effective: (p) => ({
+        message: `The spec declares \`appSpecVersion: ${
+            numeric(p, 'appSpecVersion') ?? '?'
+        }\` and this installation reads version ${
+            numeric(p, 'supported') ?? '?'
+        }, so this version does not come into force.`,
+        hint: 'The last version in force keeps running. Write the supported `appSpecVersion`, or update the installation to one that reads this version.',
+    }),
     unknown_field_newer_version: (p) => {
         const suggestion = quoted(p, 'suggestion');
         const message = `Unknown field ${named(p, 'key', '?')}.${

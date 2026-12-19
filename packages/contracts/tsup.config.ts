@@ -7,7 +7,8 @@ export default defineConfig({
 		'src/domain/index.ts',
 		'src/form/index.ts',
 		'src/api/index.ts',
-		'src/telemetry/index.ts'
+		'src/telemetry/index.ts',
+		'src/app-spec/index.ts'
 	],
 	format: ['esm', 'cjs'],
 	dts: true,

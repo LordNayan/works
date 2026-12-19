@@ -83,6 +83,12 @@ docs/specs/features/app-works/_build-artifacts/templates-catalog/ever-works-temp
 docs/specs/features/app-works/_build-artifacts/expected-outputs/golden/.generated-files.json
 docs/specs/features/app-works/_build-artifacts/expected-outputs/golden/__negative-control__/.variants.json
 
+# The pinned copy of the shared app rules: byte for byte the commit named in its PIN.json, never reformatted.
+packages/contracts/src/vendor/primitives
+packages/contracts/vendor/primitives
+# The golden record of the App spec reader: written by its spec, one line per case.
+packages/agent/src/works-config/schema/__tests__/golden
+
 # APW-15 T2: the deploy input and the objects of today, written by their specs (tabs, one key per line)
 # and compared byte for byte; Prettier's JSON printer would collapse short arrays and break that.
 packages/agent/src/app-runtime/__tests__/golden

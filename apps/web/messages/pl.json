@@ -6114,6 +6114,7 @@
                         "outOfRange": "Wartość jest poza dozwolonym zakresem.",
                         "pattern": "Pole `{key}` nie pasuje do wymaganego formatu.",
                         "unknownField": "Nieznane pole `{key}`.",
+                        "newerVersionNotEffective": "Specyfikacja deklaruje `appSpecVersion: {appSpecVersion}`, ale ta instalacja odczytuje wersję {supported}. Ta wersja nie wchodzi w życie; ostatnia obowiązująca wersja nadal działa.",
                         "unknownFieldNewerVersion": "Nieznane pole `{key}`. Specyfikacja deklaruje `appSpecVersion: {appSpecVersion}`, podczas gdy ten build odczytuje {supported}, więc klucz może być tam zdefiniowany.",
                         "blueprintModeForbiddenKey": "Ten klucz nie jest dozwolony w trybie blueprint.",
                         "patternUnsupported": "Pole `{entry}` używa `validate.pattern`, którego resolver nie może uruchomić.",

@@ -1,0 +1,198 @@
+{
+  "rights": {
+    "spec.access": {"default": ["access"], "adminsMayOpen": ["admins_may_open"], "foreignOrigins[]": ["foreign_origin"], "frameable[]": ["frame_origin"], "resourcePolicy": ["cross_origin"], "cors": ["app_cors"]},
+    "spec.access.signIn": {"mode": ["sign_in"]},
+    "spec.access.publicRoutes[]": {"path": ["public_route", "token_route"], "methods[]": ["public_route", "token_route"], "tokenOnly": ["public_route", "token_route"]},
+    "spec.ai.classes[]": {"name": ["model"], "purpose": ["model"]},
+    "spec.connections[]": {"provider": ["connection", "app_connection"], "scopes[]": ["connection", "app_connection"], "as": ["connection", "app_connection"], "purpose": ["connection", "app_connection"]},
+    "spec.dependencies.objectStorage": {"publicBuckets[]": ["public_files"]},
+    "spec.dependencies": {"smtp": ["sends_mail"]},
+    "spec.desktop": {"abilities[]": ["ability"]},
+    "spec.events.listens[]": {"name": ["event"]},
+    "spec.mail": {"sends": ["sends_mail"], "receives": ["receives_mail"]},
+    "spec.tools": {"openapi": ["tools"], "include[]": ["tools"], "mcp": ["tool_server"]},
+    "environment.access": {"default": ["access"]},
+    "need.browser": {"type": ["browser"], "purpose": ["browser"]},
+    "need.files": {"name": ["public_files"], "purpose": ["public_files"], "public": ["public_files"]},
+    "need.outbound": {"purpose": ["host"], "hosts[]": ["host"]},
+    "need.outbound.hosts[]": {"host": ["host"], "purpose": ["host"]}
+  },
+  "none": [
+    { "because": "People read it, and the app gets nothing by it.", "fields": {
+      "": ["version", "kind", "name", "title"],
+      "spec": ["kind", "appSpecVersion"],
+      "spec.display": ["name"],
+      "spec.catalog": ["summary", "description", "categories[]", "screenshots[]", "homepage", "support", "changelog", "privacy"],
+      "spec.catalog.translations.*": ["summary", "description"],
+      "spec.desktop": ["icon"],
+      "spec.desktop.window": ["width", "height", "minWidth", "minHeight", "titleBar"],
+      "target": ["reason"]
+    } },
+    { "because": "It says where the code comes from. What the app may do is in the document of that code.", "fields": {
+      "spec.source": ["relation", "branch"],
+      "spec.source.upstream": ["repo", "defaultBranch"],
+      "spec.blueprint": ["id", "version", "repo", "sha"],
+      "spec.license": ["spdx", "class", "source", "notice", "sourceOfferUrl"]
+    } },
+    { "because": "It is about changes of the code, which have rules of their own. The running app gets nothing by it.", "fields": {
+      "spec.display": ["protectedPaths[]"],
+      "spec.agents": ["instructionFiles[]", "maxPullRequestChangedLines", "maxPullRequestChangedFiles", "requireHumanMergePaths[]"],
+      "spec.checks[]": ["name", "command", "required", "timeoutSeconds"],
+      "spec.upstreamSync": ["enabled", "schedule", "mode", "branch"],
+      "spec.upstreamPullRequests": ["enabled", "requireApproval", "maxOpen"],
+      "spec.provisioning": ["autoReprovision"]
+    } },
+    { "because": "It stays in the build, which has no data of the app.", "fields": {
+      "build": ["strategy", "command", "dockerfile", "context", "target", "image"],
+      "build.args[]": ["name", "value", "fromEnv"],
+      "build.services[]": ["name", "image", "port"],
+      "build.services[].env[]": ["name", "value"],
+      "build.resources": ["cpu", "memory", "timeoutMinutes"]
+    } },
+    { "because": "It is how the code of the app runs. People reach it only through the rules of `access`.", "fields": {
+      "spec.components[]": ["name", "role", "command", "args[]", "target", "port", "replicas", "writableRootFilesystem", "runAsUser"],
+      "spec.components[].volumes[]": ["name", "path", "size", "backup"],
+      "resources": ["cpu", "memory", "cpuLimit", "memoryLimit"],
+      "runtime": ["form"],
+      "runtime.alternatives[]": ["form"],
+      "worker": ["entry", "compatibilityDate", "nodeCompatibility"],
+      "worker.limits": ["cpuMs", "memory"],
+      "assets": ["dir", "notFound", "runWorkerFirst[]"],
+      "staticFiles": ["dir", "notFound"],
+      "target": ["supported"],
+      "target.components[]": ["name", "replicas"],
+      "environment.components[]": ["name"]
+    } },
+    { "because": "With it the platform calls the app itself, or runs its code.", "fields": {
+      "spec.jobs[]": ["name", "when", "component", "command", "timeoutSeconds", "retries"],
+      "spec.cron[]": ["name", "schedule", "component", "command", "timeoutSeconds", "concurrency", "enabled"],
+      "environment.cron[]": ["name", "enabled"],
+      "httpCall": ["method", "path", "body", "authEnv", "authScheme"],
+      "httpCall.expect": ["status"],
+      "probe": ["http", "tcp", "periodSeconds", "timeoutSeconds", "initialDelaySeconds", "failureThreshold"],
+      "spec.smoke[]": ["name", "component", "when"],
+      "spec.smoke[].http": ["method", "path", "body"],
+      "spec.smoke[].expect": ["status", "bodyContains[]", "bodyNotContains[]", "maxLatencyMs"]
+    } },
+    { "because": "The app learns its own address.", "fields": {
+      "spec.domains": ["primaryComponent", "publicUrlEnv[]", "onChange", "needsHairpin"]
+    } },
+    { "because": "It is a service for this app alone.", "fields": {
+      "spec.dependencies.postgres": ["version", "directUrl", "extensions[]"],
+      "spec.dependencies.redis": ["version", "maxmemoryPolicy", "persistence"],
+      "spec.dependencies.objectStorage": ["buckets[]"],
+      "need.sql": ["engines[]", "version", "extensions[]"],
+      "need.sql.migrations": ["dir", "command", "contract[]", "commandPhase"],
+      "need.files": ["maxObjectMb"],
+      "need.keyValue": ["consistency"],
+      "need.queue": ["maxRetries", "deadLetter"],
+      "need.queue.consumer": ["path"],
+      "need.state": ["classes[]"],
+      "need.cache": ["protocol", "version"],
+      "need.vectors": ["dimensions", "metric"],
+      "need.steps": ["classes[]"],
+      "target.needs[]": ["name", "engines[]"]
+    } },
+    { "because": "The type alone opens nothing.", "fields": {
+      "need.sql": ["type"],
+      "need.files": ["type"],
+      "need.keyValue": ["type"],
+      "need.queue": ["type"],
+      "need.state": ["type"],
+      "need.cache": ["type"],
+      "need.vectors": ["type"],
+      "need.steps": ["type"],
+      "need.images": ["type"],
+      "need.app": ["type"],
+      "need.metrics": ["type"],
+      "need.outbound": ["type"]
+    } },
+    { "because": "It is the name of the need inside of the app.", "fields": {
+      "need.sql": ["name"],
+      "need.keyValue": ["name"],
+      "need.queue": ["name"],
+      "need.state": ["name"],
+      "need.cache": ["name"],
+      "need.vectors": ["name"],
+      "need.browser": ["name"],
+      "need.steps": ["name"],
+      "need.images": ["name"],
+      "need.app": ["name"],
+      "need.metrics": ["name"],
+      "need.outbound": ["name"]
+    } },
+    { "because": "It explains a need that is no right.", "fields": {
+      "need.sql": ["purpose"],
+      "need.keyValue": ["purpose"],
+      "need.queue": ["purpose"],
+      "need.state": ["purpose"],
+      "need.cache": ["purpose"],
+      "need.vectors": ["purpose"],
+      "need.steps": ["purpose"],
+      "need.images": ["purpose"],
+      "need.app": ["purpose"],
+      "need.metrics": ["purpose"]
+    } },
+    { "because": "The person who installs the app decides it.", "fields": {
+      "need.sql": ["optional", "external", "group"],
+      "need.files": ["optional", "external", "group"],
+      "need.keyValue": ["optional", "external", "group"],
+      "need.queue": ["optional", "external", "group"],
+      "need.state": ["optional", "external", "group"],
+      "need.cache": ["optional", "external", "group"],
+      "need.vectors": ["optional", "external", "group"],
+      "need.browser": ["optional", "external", "group"],
+      "need.steps": ["optional", "external", "group"],
+      "need.images": ["optional", "external", "group"],
+      "need.app": ["optional", "external", "group"],
+      "need.metrics": ["optional", "external", "group"],
+      "need.outbound": ["optional", "external", "group"],
+      "spec.ai.suggestedMonthlyLimit": ["amount", "currency"],
+      "spec.ai.classes[]": ["required", "group"],
+      "spec.connections[]": ["optional", "group"],
+      "setting.prompt": ["description", "required", "example", "group"]
+    } },
+    { "because": "The person picks the other app, and that app has rules of its own.", "fields": {
+      "need.app": ["health", "suggest"]
+    } },
+    { "because": "The value is fixed, made for the app, or one that it gets anyway.", "fields": {
+      "setting": ["name", "secret", "phase", "description", "value", "from", "template"],
+      "setting.generate": ["kind", "bytes", "length", "alphabet", "rotate"],
+      "setting.generate.keypair": ["type", "format", "passwordEnv"],
+      "setting.validate": ["length", "minLength", "maxLength", "pattern"]
+    } },
+    { "because": "It only says how the app uses a right that another field asks for.", "fields": {
+      "spec.access.signIn.headers": ["user", "email", "name", "roles"],
+      "spec.access.signIn.oidc.env": ["issuer", "clientId", "clientSecret", "redirectPath"],
+      "spec.desktop.shortcuts[]": ["id", "default", "description"],
+      "spec.events.listens[]": ["path"],
+      "spec.mail.receives": ["path"],
+      "spec.dependencies.smtp": ["required"],
+      "spec.tools": ["cli"]
+    } },
+    { "because": "An administrator gives people their role.", "fields": {
+      "spec.access.roles[]": ["name", "description"]
+    } },
+    { "because": "Another app needs the right `event` to hear of it.", "fields": {
+      "spec.events.emits[]": ["name", "schema"]
+    } },
+    { "because": "The data stays on the computer of the person.", "fields": {
+      "spec.desktop.local": ["supported", "data"]
+    } },
+    { "because": "The fields of this block are listed on their own.", "fields": {
+      "spec": ["build", "runtime", "needs[]", "env[]", "environments.*"],
+      "spec.components[]": ["resources"],
+      "spec.components[].probes": ["startup", "readiness", "liveness"],
+      "spec.jobs[]": ["http"],
+      "spec.cron[]": ["http"],
+      "spec.targets": ["edge-cloud", "kubernetes", "node", "local"],
+      "environment": ["env[]"],
+      "environment.components[]": ["resources"],
+      "runtime": ["worker", "static"],
+      "runtime.alternatives[]": ["worker", "static"],
+      "target": ["runtime", "build"],
+      "target.components[]": ["resources"],
+      "worker": ["assets"]
+    } }
+  ]
+}
