@@ -40,7 +40,8 @@ new read-only default. Set `NEXT_PUBLIC_WORKS_SI_FEED_ENABLED` and
 `NEXT_PUBLIC_COMPANY_SI_ENABLED` to `true` at web build time to show the
 connection under organization settings. Only an administrator can use it. Set `EVER_CONNECT_ENABLED`,
 `EVER_CONNECT_LINK_CODES_ENABLED`, `EVER_COMPANY_SI_ENABLED` and
-`EVER_WORKS_SI_FEED_ENABLED` to `true`. Keep the feed switch off without an active
+`EVER_WORKS_SI_FEED_ENABLED` to `true`. Restart each API process after changing
+the feed switch. The integration guard reads it at startup. Keep the feed switch off without an active
 permission publisher and a receiver that stores credentials outside the model.
 
 Set `EVER_WORKS_SI_FEED_DIRECTORY` to a protected absolute directory mounted read-only
