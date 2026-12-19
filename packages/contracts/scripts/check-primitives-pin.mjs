@@ -45,6 +45,23 @@ function filesBelow(root, folder) {
 	return found;
 }
 
+/** What is wrong with one listed file, or `null` when it is the pinned one. */
+function problemOf(root, file, commit) {
+	let bytes;
+	try {
+		bytes = readFileSync(join(root, file.path));
+	} catch {
+		return `${file.path} is missing.`;
+	}
+	const same = blobIdOf(bytes) === file.blob && sha256Of(bytes) === file.sha256;
+	return same ? null : `${file.path} differs from ${file.source} at ${commit}.`;
+}
+
+/** The files in the copied folders that the pin does not list. */
+function unlistedFiles(root, folders, listed) {
+	return folders.flatMap((folder) => filesBelow(root, folder)).filter((path) => !listed.has(path));
+}
+
 /**
  * The differences between the files under `root` and the pin, as sentences. Empty when the copy is exact.
  *
@@ -52,26 +69,15 @@ function filesBelow(root, folder) {
  */
 export function checkPin(root = packageRoot) {
 	const pin = JSON.parse(readFileSync(join(root, PIN_FILE), 'utf8'));
-	const problems = [];
-	if (!/^[0-9a-f]{40}$/.test(pin.commit ?? '')) problems.push('PIN.json has no full commit id.');
-	const listed = new Set();
-	for (const file of pin.files ?? []) {
-		listed.add(file.path);
-		let bytes;
-		try {
-			bytes = readFileSync(join(root, file.path));
-		} catch {
-			problems.push(`${file.path} is missing.`);
-			continue;
-		}
-		if (blobIdOf(bytes) !== file.blob || sha256Of(bytes) !== file.sha256) {
-			problems.push(`${file.path} differs from ${file.source} at ${pin.commit}.`);
-		}
+	const files = pin.files ?? [];
+	const problems = /^[0-9a-f]{40}$/.test(pin.commit ?? '') ? [] : ['PIN.json has no full commit id.'];
+	for (const file of files) {
+		const problem = problemOf(root, file, pin.commit);
+		if (problem !== null) problems.push(problem);
 	}
-	for (const folder of pin.folders ?? []) {
-		for (const path of filesBelow(root, folder)) {
-			if (!listed.has(path)) problems.push(`${path} is not part of the pinned commit.`);
-		}
+	const listed = new Set(files.map((file) => file.path));
+	for (const path of unlistedFiles(root, pin.folders ?? [], listed)) {
+		problems.push(`${path} is not part of the pinned commit.`);
 	}
 	return problems;
 }
