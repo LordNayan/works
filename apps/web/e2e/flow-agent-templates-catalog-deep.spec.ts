@@ -198,10 +198,12 @@ test.describe('Agent-template catalog — HTTP surface + @Public semantics (deep
             'authorization',
         );
 
-        const denied = await preflight('https://untrusted.example');
+        const untrusted = 'https://untrusted.example';
+        const denied = await preflight(untrusted);
         expect(denied.status()).toBeLessThan(500);
         expect(denied.headers()['access-control-allow-origin']).toBeUndefined();
         expect(denied.headers()['access-control-allow-credentials']).toBeUndefined();
+        expect(denied.headers().vary ?? '').not.toContain(untrusted);
     });
 
     /**
