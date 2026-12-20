@@ -16,11 +16,13 @@ vi.mock('libsodium-wrappers', () => ({
 }));
 
 const getContentMock = vi.fn();
+const getBlobMock = vi.fn();
 
 vi.mock('octokit', () => {
 	class FakeOctokit {
 		rest = {
-			repos: { getContent: getContentMock }
+			repos: { getContent: getContentMock },
+			git: { getBlob: getBlobMock }
 		};
 		constructor(public opts: unknown) {}
 	}
@@ -76,6 +78,35 @@ describe('GitHubApiService — getFileBytes (APW-18)', () => {
 		expect(text?.content).toContain('\uFFFD');
 		expect(Buffer.from(text?.content ?? '', 'utf8').equals(Buffer.from(LATIN1))).toBe(false);
 		expect(Buffer.from(bytes ?? []).equals(Buffer.from(LATIN1))).toBe(true);
+	});
+
+	it('reads a file over 1 MB through the blob API: its bytes, never an empty file', async () => {
+		// The contents API's answer over 1 MB: no content, `encoding: "none"`, the size and the blob sha.
+		const large = new Uint8Array(1_500_000).fill(0x61);
+		getContentMock.mockResolvedValue({
+			data: { type: 'file', encoding: 'none', content: '', size: large.length, sha: 'blob-sha' }
+		});
+		getBlobMock.mockResolvedValue({
+			data: { encoding: 'base64', content: Buffer.from(large).toString('base64'), size: large.length }
+		});
+
+		const bytes = await new GitHubApiService().getFileBytes(OWNER, REPO, PATH, TOKEN, 'sha-1');
+
+		expect(bytes?.length).toBe(1_500_000);
+		expect(Buffer.from(bytes ?? []).equals(Buffer.from(large))).toBe(true);
+		expect(getBlobMock).toHaveBeenCalledWith({ owner: OWNER, repo: REPO, file_sha: 'blob-sha' });
+	});
+
+	it('answers an empty file as no bytes, without the blob API', async () => {
+		getContentMock.mockResolvedValue({
+			data: { type: 'file', encoding: 'base64', content: '', size: 0, sha: 'e69de29' }
+		});
+
+		const bytes = await new GitHubApiService().getFileBytes(OWNER, REPO, PATH, TOKEN);
+
+		expect(bytes).toBeInstanceOf(Uint8Array);
+		expect(bytes?.length).toBe(0);
+		expect(getBlobMock).not.toHaveBeenCalled();
 	});
 
 	it('answers null for a path that is not a file', async () => {

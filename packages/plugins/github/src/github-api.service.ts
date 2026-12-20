@@ -3117,6 +3117,10 @@ export class GitHubApiService {
 	 * APW-18 — the same read as {@link getFileContent}, but the file's bytes as GitHub sent them (base64 undone, nothing
 	 * decoded), so a byte that is not UTF-8 reaches the caller unchanged. `null` for no such file or a path that is not
 	 * a file.
+	 *
+	 * Over 1 MB the contents API sends no content (`encoding: 'none'`, `content: ''`) but still the file's `size` and
+	 * blob `sha`; the blob API then gives the bytes (it serves files up to 100 MB), so a file too large reaches the
+	 * reader as what it is, never as an empty file.
 	 */
 	async getFileBytes(
 		owner: string,
@@ -3137,6 +3141,10 @@ export class GitHubApiService {
 			});
 
 			if ('content' in data && data.type === 'file') {
+				if ((data.encoding === 'none' || data.content === '') && data.size > 0) {
+					const { data: blob } = await octokit.rest.git.getBlob({ owner, repo, file_sha: data.sha });
+					return new Uint8Array(Buffer.from(blob.content, blob.encoding === 'base64' ? 'base64' : 'utf8'));
+				}
 				return new Uint8Array(Buffer.from(data.content, 'base64'));
 			}
 

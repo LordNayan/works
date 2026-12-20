@@ -1101,6 +1101,55 @@ describe('AppSpecService (APW-03 T12)', () => {
             expect(getFileContent).not.toHaveBeenCalled();
         });
 
+        it('refuses a file over 1 MB as too large, with its size, never as a missing file', async () => {
+            const reading = withBytes();
+            await seedState();
+            const large = Buffer.concat([
+                Buffer.from(`${validDocument()}\n# `, 'utf8'),
+                Buffer.alloc(1_500_000, 0x61),
+                Buffer.from('\n', 'utf8'),
+            ]);
+            setBranchBytes('main', SHA_A, large);
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('invalid');
+            const row = await stored();
+            expect(row.fileState).toBe('present');
+            expect(row.issues ?? []).toEqual([
+                expect.objectContaining({
+                    code: 'file_too_large',
+                    params: expect.objectContaining({ bytes: large.length }),
+                }),
+            ]);
+        });
+
+        it('takes an empty file (0 bytes) as missing, as the text read does', async () => {
+            await seedState();
+            setBranch('main', SHA_A, '');
+            await service.evaluate(WORK);
+            const throughText = await stored();
+
+            await dataSource.getRepository(WorkAppSpecState).clear();
+            const reading = withBytes();
+            await seedState();
+            rawFiles.set(SHA_A, new Uint8Array(0));
+            await reading.evaluate(WORK);
+            const throughBytes = await stored();
+
+            expect(throughText).toMatchObject({
+                validationStatus: 'missing',
+                fileState: 'missing',
+            });
+            expect(throughBytes).toMatchObject({
+                validationStatus: throughText.validationStatus,
+                fileState: throughText.fileState,
+                appSpecVersion: throughText.appSpecVersion,
+                issues: throughText.issues,
+            });
+            expect(getFileBytes).toHaveBeenCalledTimes(1);
+        });
+
         it('reads the text as before when the provider has no bytes read (the facade answers undefined)', async () => {
             const reading = withBytes(async () => undefined);
             await seedState();
