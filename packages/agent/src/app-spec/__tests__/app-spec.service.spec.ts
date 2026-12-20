@@ -967,6 +967,166 @@ describe('AppSpecService (APW-03 T12)', () => {
         });
     });
 
+    describe("the file's bytes, when the provider has them (APW-18, S1 §1)", () => {
+        const SWITCH = 'EVER_WORKS_APP_SPEC_V2_ENABLED';
+        const saved = process.env[SWITCH];
+        afterEach(() => {
+            if (saved === undefined) delete process.env[SWITCH];
+            else process.env[SWITCH] = saved;
+        });
+
+        /** A container App of version 2 that the shared rules accept. */
+        const version2Document =
+            'version: 2\nkind: app\nname: notes\nspec:\n    appSpecVersion: 2\n    runtime: { form: container }\n';
+        /** A comment line whose `é` is one Latin-1 byte, 0xE9: not UTF-8. */
+        const latin1Comment = Buffer.from([0x23, 0x20, 0x63, 0x61, 0x66, 0xe9, 0x0a]);
+
+        let rawFiles: Map<string, Uint8Array | null>;
+        let getFileBytes: jest.Mock;
+
+        /** The service over a provider that has the bytes read; `answer` overrides what it returns. */
+        function withBytes(answer?: () => Promise<Uint8Array | null | undefined>): AppSpecService {
+            rawFiles = new Map();
+            getFileBytes = jest.fn(
+                answer ??
+                    (async (
+                        _owner: string,
+                        _repo: string,
+                        _path: string,
+                        _options: unknown,
+                        ref?: string,
+                    ) => rawFiles.get(ref as string) ?? null),
+            );
+            return new AppSpecService(
+                states,
+                { getLatestCommit, getFileContent, getFileBytes } as unknown as GitFacadeService,
+                locks,
+                { findById: findWork } as unknown as WorkRepository,
+                { log: activityLog } as unknown as ActivityLogService,
+                emitter,
+                { dispatchAppSpecEvaluate } as never,
+            );
+        }
+
+        /** The branch head is `bytes`; the text read holds what the replacing decoder makes of them. */
+        function setBranchBytes(branch: string, sha: string, bytes: Uint8Array): void {
+            setBranch(branch, sha, Buffer.from(bytes).toString('utf8'));
+            rawFiles.set(sha, bytes);
+        }
+
+        it('reads the bytes instead of the text, and a UTF-8 file reads as its text does', async () => {
+            const reading = withBytes();
+            await seedState();
+            setBranchBytes('main', SHA_A, Buffer.from(validDocument(), 'utf8'));
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('valid');
+            expect(outcome.applied).toBe(true);
+            expect(getFileBytes).toHaveBeenCalledWith(
+                'ever-co',
+                'demo-app',
+                '.works/works.yml',
+                expect.anything(),
+                SHA_A,
+            );
+            expect(getFileContent).not.toHaveBeenCalled();
+        });
+
+        it('refuses a version 2 file at its first byte that is not UTF-8 (the switch on)', async () => {
+            process.env[SWITCH] = 'true';
+            const reading = withBytes();
+            await seedState();
+            setBranchBytes(
+                'main',
+                SHA_A,
+                Buffer.concat([Buffer.from(version2Document, 'utf8'), latin1Comment]),
+            );
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('invalid');
+            const issues = (await stored()).issues ?? [];
+            expect(issues).toHaveLength(1);
+            expect(issues[0]).toMatchObject({
+                code: 'yaml_syntax',
+                line: 7,
+                column: 6,
+                params: { reason: 'NOT_UTF8' },
+            });
+        });
+
+        it('reads the same version 2 text as before when it comes as a string (no bytes to tell)', async () => {
+            process.env[SWITCH] = 'true';
+            await seedState();
+            setBranch(
+                'main',
+                SHA_A,
+                Buffer.concat([Buffer.from(version2Document, 'utf8'), latin1Comment]).toString(
+                    'utf8',
+                ),
+            );
+
+            const outcome = await service.evaluate(WORK);
+
+            expect(outcome.errorCount).toBe(0);
+            expect(getFileContent).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads a version 1 file that is not UTF-8 as today, each such byte a U+FFFD', async () => {
+            process.env[SWITCH] = 'true';
+            const reading = withBytes();
+            await seedState();
+            setBranchBytes(
+                'main',
+                SHA_A,
+                Buffer.concat([Buffer.from(`${validDocument()}\n`, 'utf8'), latin1Comment]),
+            );
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('valid');
+            expect(outcome.applied).toBe(true);
+        });
+
+        it('records a missing file when the bytes read finds none', async () => {
+            const reading = withBytes();
+            await seedState();
+            rawFiles.set(SHA_A, null);
+
+            await reading.evaluate(WORK);
+
+            expect(await stored()).toMatchObject({
+                validationStatus: 'missing',
+                fileState: 'missing',
+            });
+            expect(getFileContent).not.toHaveBeenCalled();
+        });
+
+        it('reads the text as before when the provider has no bytes read (the facade answers undefined)', async () => {
+            const reading = withBytes(async () => undefined);
+            await seedState();
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('valid');
+            expect(getFileBytes).toHaveBeenCalledTimes(1);
+            expect(getFileContent).toHaveBeenCalledTimes(1);
+        });
+
+        it('is unreadable, not missing, when the bytes read fails', async () => {
+            const reading = withBytes(async () => {
+                throw new Error('rate limited');
+            });
+            await seedState();
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('unreadable');
+            expect(getFileContent).not.toHaveBeenCalled();
+        });
+    });
+
     describe('ordering — an older evaluation never overwrites a newer result (FR-22, ACC-03-12)', () => {
         it('writes nothing, records nothing and emits nothing when its sequence has been superseded', async () => {
             await seedState();

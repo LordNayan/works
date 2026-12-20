@@ -10,8 +10,10 @@
  * schema, no syntax error), so this step only adds the refusals.
  *
  * The text is read as YAML 1.2 with the core schema only (`-0` is 0, `<<` is a plain key). A text that breaks a rule is
- * refused whole, with one code and one path. First the whole text is looked at, at the path `''`: its line ends (a
- * carriage return alone), then its directives (any other than `%YAML 1.2`); its size and syntax are today's reading's.
+ * refused whole, with one code and one path. First the whole text is looked at, at the path `''`: when the reader had
+ * the bytes (`validateAppSpecBytes`), a byte that is not UTF-8 (`yaml_syntax`, `reason` `NOT_UTF8`, at that byte; see
+ * `app-spec-v2.text-bytes.ts`), then its line ends (a carriage return alone), then its directives (any other than
+ * `%YAML 1.2`); its size and syntax are today's reading's.
  * Then come the places, in the order of the text, and the first counts:
  *
  * - `yaml_syntax`: a tag (also `!!str` and `!`), an escape that gives one half of a surrogate pair, an alias inside its

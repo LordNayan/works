@@ -3114,6 +3114,42 @@ export class GitHubApiService {
 	}
 
 	/**
+	 * APW-18 — the same read as {@link getFileContent}, but the file's bytes as GitHub sent them (base64 undone, nothing
+	 * decoded), so a byte that is not UTF-8 reaches the caller unchanged. `null` for no such file or a path that is not
+	 * a file.
+	 */
+	async getFileBytes(
+		owner: string,
+		repo: string,
+		path: string,
+		token: string,
+		ref?: string,
+		baseUrl?: string
+	): Promise<Uint8Array | null> {
+		const octokit = this.createOctokit(token, baseUrl);
+
+		try {
+			const { data } = await octokit.rest.repos.getContent({
+				owner,
+				repo,
+				path,
+				ref
+			});
+
+			if ('content' in data && data.type === 'file') {
+				return new Uint8Array(Buffer.from(data.content, 'base64'));
+			}
+
+			return null;
+		} catch (err) {
+			if (err instanceof RequestError && err.status === 404) {
+				return null;
+			}
+			throw err;
+		}
+	}
+
+	/**
 	 * EW-641 Phase 1B/d row 18b — list commits touching `path` via
 	 * `GET /repos/{owner}/{repo}/commits?path=…`. Newest first, capped
 	 * to `[1, 100]` (the GitHub `per_page` limit).

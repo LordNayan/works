@@ -39,11 +39,14 @@ import {
 import type { AppSpecEvaluatePayload } from '../tasks/app-spec-evaluate.types';
 import {
     APP_SPEC_SUPPORTED_VERSION,
+    validateAppSpecBytes,
     validateAppSpecDocument,
+    type AppSpecValidationOptions,
     type AppSpecValidationResult,
     type RuleContext,
 } from '../works-config/schema/app-spec.validate';
 import { readAppSpecV2Switch } from '../works-config/schema/v2/app-spec-v2.read';
+import { appSpecTextOfBytes } from '../works-config/schema/v2/app-spec-v2.text-bytes';
 import { hashAppSpec, hashAppSpecFile, appSpecHashesEqual } from './app-spec-hash';
 import { diffGuardedSpecBlocks } from './app-spec-guarded-blocks';
 import {
@@ -902,7 +905,7 @@ export class AppSpecService {
         // ── the validator (FR-18; its own contract: never throws) ──────────────
         let validation: AppSpecValidationResult;
         try {
-            validation = validateAppSpecDocument(file.text as string, {
+            validation = validateSpecFile(file, {
                 mode: 'data-repository',
                 context: this.ruleContext(context, true),
                 acceptNewer,
@@ -1249,7 +1252,7 @@ export class AppSpecService {
 
         let validation: AppSpecValidationResult;
         try {
-            validation = validateAppSpecDocument(file.text as string, {
+            validation = validateSpecFile(file, {
                 mode: 'data-repository',
                 context: this.ruleContext(context, false),
             });
@@ -1318,7 +1321,7 @@ export class AppSpecService {
 
         let validation: AppSpecValidationResult;
         try {
-            validation = validateAppSpecDocument(text, {
+            validation = validateSpecFile(file, {
                 mode: 'data-repository',
                 context: this.ruleContext(context, false),
             });
@@ -1974,12 +1977,33 @@ export class AppSpecService {
      * The provider's own note (`task-workspace.service.ts:535-541`) records the same
      * ambiguity for the same read; it is reported rather than hidden, and the next
      * trigger with a working provider settles it.
+     *
+     * APW-18: when the provider can give the file's **bytes**, they are read instead and
+     * kept beside the text (S1 §1: a document is UTF-8), so the validator can refuse a
+     * file of version 2 at a byte that is not UTF-8; the text is the one the provider's
+     * own read would have given. A provider without the bytes read is read as before.
      */
     private async readSpecFile(
         context: AppSpecWorkContext,
         commitSha: string,
-    ): Promise<{ status: string; text: string | null; error: string | null }> {
+    ): Promise<AppSpecFileRead> {
         try {
+            const bytes =
+                typeof this.git.getFileBytes === 'function'
+                    ? await this.git.getFileBytes(
+                          context.owner,
+                          context.repo,
+                          APP_SOURCE_SPEC_FILE,
+                          context.gitOptions,
+                          commitSha,
+                      )
+                    : undefined;
+            if (bytes !== undefined) {
+                if (!bytes || bytes.length === 0) {
+                    return { status: 'missing', text: null, error: null };
+                }
+                return { status: 'ok', text: appSpecTextOfBytes(bytes).text, bytes, error: null };
+            }
             const file = await this.git.getFileContent(
                 context.owner,
                 context.repo,
@@ -2038,7 +2062,7 @@ export class AppSpecService {
                 return { branch: null, error: APP_SPEC_EVALUATION_ERRORS.trackedBranchMissing };
             }
 
-            const validation = validateAppSpecDocument(file.text as string, {
+            const validation = validateSpecFile(file, {
                 mode: 'data-repository',
                 context: this.ruleContext(context, true),
             });
@@ -2121,6 +2145,24 @@ export class AppSpecService {
 }
 
 /** What one effective-spec transition carries into the Activity row and the event. */
+/** `.works/works.yml` as one read found it; `bytes` when the provider gave them (APW-18). */
+interface AppSpecFileRead {
+    readonly status: string;
+    readonly text: string | null;
+    readonly bytes?: Uint8Array;
+    readonly error: string | null;
+}
+
+/** The validator on a file read: from its bytes when the read has them, so a byte that is not UTF-8 counts. */
+function validateSpecFile(
+    file: AppSpecFileRead,
+    options: AppSpecValidationOptions,
+): AppSpecValidationResult {
+    return file.bytes !== undefined
+        ? validateAppSpecBytes(file.bytes, options)
+        : validateAppSpecDocument(file.text as string, options);
+}
+
 interface AppSpecTransition {
     readonly commitSha: string;
     readonly previousCommitSha: string | null;

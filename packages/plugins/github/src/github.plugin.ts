@@ -796,6 +796,17 @@ export class GitHubPlugin implements IPlugin, IGitProviderPlugin, IOAuthPlugin, 
 		return this.apiService.getFileContent(owner, repo, path, token || '', ref, settings.apiBaseUrl);
 	}
 
+	async getFileBytes(
+		owner: string,
+		repo: string,
+		path: string,
+		ref?: string,
+		token?: string
+	): Promise<Uint8Array | null> {
+		const settings = await this.getSettings();
+		return this.apiService.getFileBytes(owner, repo, path, token || '', ref, settings.apiBaseUrl);
+	}
+
 	async listFileCommits(
 		owner: string,
 		repo: string,

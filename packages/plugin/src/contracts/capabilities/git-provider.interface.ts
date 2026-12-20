@@ -1279,6 +1279,14 @@ export interface IGitProviderPlugin extends IPlugin, IGitOperations {
 	): Promise<{ content: string; encoding: string } | null>;
 
 	/**
+	 * APW-18 — the bytes of a file at `ref`, not decoded. `getFileContent` decodes them as UTF-8, and a byte that is not
+	 * UTF-8 becomes U+FFFD there, which a reader cannot tell from a U+FFFD a person typed; the App spec readers need
+	 * the bytes to refuse a file that is not UTF-8. `null` for no such file; a broken read throws. OPTIONAL: without
+	 * it a reader takes the text of `getFileContent`.
+	 */
+	getFileBytes?(owner: string, repo: string, path: string, ref?: string, token?: string): Promise<Uint8Array | null>;
+
+	/**
 	 * EW-641 Phase 1B/d row 18b — list commits that touched the given
 	 * file path, newest first. Powers the KB "View Git history" dialog
 	 * (`KnowledgeBaseService.getDocumentHistory` →

@@ -12,6 +12,8 @@ import {
 import { GitProviderRequestError } from '@ever-works/plugin';
 import * as yaml from 'yaml';
 import { parseWorksYaml } from '../works-config/works-yaml';
+import { refusedAsNotUtf8, validateAppSpecBytes } from '../works-config/schema/app-spec.validate';
+import { appSpecTextOfBytes } from '../works-config/schema/v2/app-spec-v2.text-bytes';
 import {
     patchWorksYamlText,
     WorksYamlNotWritableError,
@@ -744,12 +746,39 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
      * a 404 (the provider's own documented behaviour), and this handler reads that as
      * `''` — a fork whose default branch has no `.works/` directory yet, which is the
      * normal case for the first commit an App Work ever lands.
+     *
+     * APW-18: when the provider gives the file's **bytes**, they are read instead (S1 §1: a
+     * document is UTF-8). A file of version 2 that the validator refuses at a byte that is
+     * not UTF-8 is `works_yml_unparseable`, the file untouched: writing its text back would
+     * put U+FFFD where the person's bytes were. Any other file reads as before, its text
+     * the one the provider's own read gives.
      */
     private async readFile(
         context: InitializerContext,
         path: string,
         sha: string,
     ): Promise<ReadResult<string>> {
+        const bytes = await this.readBytes(context, path, sha);
+        if (bytes !== undefined) {
+            if (bytes === null) {
+                return { status: 'ok', value: '' };
+            }
+            const read = appSpecTextOfBytes(bytes);
+            if (
+                read.notUtf8 !== null &&
+                refusedAsNotUtf8(validateAppSpecBytes(bytes, { mode: 'data-repository' }))
+            ) {
+                this.logger.warn(
+                    `App source initializer: ${path} on ${context.owner}/${context.repo} is not ` +
+                        `UTF-8 at byte ${read.notUtf8.byte}; the file is left as it is.`,
+                );
+                return {
+                    status: 'failed',
+                    reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlUnparseable,
+                };
+            }
+            return { status: 'ok', value: read.text };
+        }
         const file = await this.safe(() =>
             this.git!.getFileContent(context.owner, context.repo, path, context.gitOptions, sha),
         );
@@ -760,6 +789,34 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             status: 'ok',
             value: typeof file.content === 'string' ? file.content : '',
         };
+    }
+
+    /**
+     * The file's bytes (APW-18): `undefined` when the provider has no bytes read, `null` for
+     * no file — and, as {@link safe} answers for the text, for a read that failed.
+     */
+    private async readBytes(
+        context: InitializerContext,
+        path: string,
+        sha: string,
+    ): Promise<Uint8Array | null | undefined> {
+        if (typeof this.git!.getFileBytes !== 'function') {
+            return undefined;
+        }
+        try {
+            return await this.git!.getFileBytes(
+                context.owner,
+                context.repo,
+                path,
+                context.gitOptions,
+                sha,
+            );
+        } catch (error) {
+            this.logger.warn(
+                `App source initializer: a collaborator call failed (${errorText(error)}).`,
+            );
+            return null;
+        }
     }
 
     /* ---------------------------------------------------------------------- *

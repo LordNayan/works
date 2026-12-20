@@ -918,6 +918,126 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
      * 4. The minimal path — a link and an adopted fork (ACC-01-01, ACC-01-04)
      * ===================================================================== */
 
+    describe("the file's bytes, when the provider has them (APW-18, S1 §1)", () => {
+        const SWITCH = 'EVER_WORKS_APP_SPEC_V2_ENABLED';
+        const saved = process.env[SWITCH];
+        afterEach(() => {
+            if (saved === undefined) delete process.env[SWITCH];
+            else process.env[SWITCH] = saved;
+        });
+
+        /** A comment line whose `é` is one Latin-1 byte, 0xE9: not UTF-8. */
+        const latin1Comment = Buffer.from([0x23, 0x20, 0x63, 0x61, 0x66, 0xe9, 0x0a]);
+        const version2 = Buffer.concat([
+            Buffer.from(
+                'version: 2\nkind: app\nname: notes\nspec:\n    appSpecVersion: 2\n    runtime: { form: container }\n',
+                'utf8',
+            ),
+            latin1Comment,
+        ]);
+        const version1 = Buffer.concat([
+            Buffer.from('version: 1\nname: My Widgets\nspec:\n  custom: true\n', 'utf8'),
+            latin1Comment,
+        ]);
+
+        /** The harness over a provider that has the bytes read: the head's file is `bytes`. */
+        function withBytes(bytes: Buffer | undefined) {
+            const h = harness({
+                current: bytes === undefined ? undefined : bytes.toString('utf8'),
+            });
+            const getFileBytes = jest.fn(
+                async (
+                    _owner: string,
+                    _repo: string,
+                    _path: string,
+                    _options: unknown,
+                    ref?: string,
+                ) => (ref === HEAD_SHA && bytes !== undefined ? new Uint8Array(bytes) : null),
+            );
+            Object.assign(h.git, { getFileBytes });
+            return { h, getFileBytes };
+        }
+
+        it('refuses a version 2 file that is not UTF-8 as unparseable, untouched (the switch on)', async () => {
+            process.env[SWITCH] = 'true';
+            const { h, getFileBytes } = withBytes(version2);
+
+            const outcome = await h.run();
+
+            expect(outcome).toEqual({
+                result: 'failed',
+                reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlUnparseable,
+            });
+            expect(getFileBytes).toHaveBeenCalledWith(
+                expect.any(String),
+                expect.any(String),
+                APP_SOURCE_INITIALIZER_FILE,
+                expect.anything(),
+                HEAD_SHA,
+            );
+            expect(h.git.getFileContent).not.toHaveBeenCalled();
+            expect(h.git.commitFiles).not.toHaveBeenCalled();
+        });
+
+        it('reads a version 1 file that is not UTF-8 as today, each such byte a U+FFFD', async () => {
+            process.env[SWITCH] = 'true';
+            const { h } = withBytes(version1);
+
+            const outcome = await h.run();
+
+            expect(outcome).toEqual({ result: 'initialized' });
+            const content = (
+                (commitsOn(h.git, 'main')[0] as unknown[])[2] as {
+                    files: Array<{ content: string }>;
+                }
+            ).files[0].content;
+            expect(content).toContain('name: My Widgets');
+            expect(content).toContain('custom: true');
+            expect(h.git.getFileContent).not.toHaveBeenCalled();
+        });
+
+        it('initialises from the bytes of a UTF-8 file exactly as from its text', async () => {
+            const { h } = withBytes(Buffer.from(composedFor('fork'), 'utf8'));
+
+            const outcome = await h.run();
+
+            expect(outcome).toEqual({ result: 'unchanged' });
+            expect(h.git.getFileContent).not.toHaveBeenCalled();
+            expect(h.git.commitFiles).not.toHaveBeenCalled();
+        });
+
+        it('takes no file from the bytes read as an absent file, and writes the first one', async () => {
+            const { h } = withBytes(undefined);
+
+            const outcome = await h.run();
+
+            expect(outcome).toEqual({ result: 'initialized' });
+            expect(commitsOn(h.git, 'main')).toHaveLength(1);
+            expect(h.git.getFileContent).not.toHaveBeenCalled();
+        });
+
+        it('reads the text as before when the provider has no bytes read (the facade answers undefined)', async () => {
+            const h = harness({ current: composedFor('fork') });
+            const getFileBytes = jest.fn(async () => undefined);
+            Object.assign(h.git, { getFileBytes });
+
+            const outcome = await h.run();
+
+            expect(outcome).toEqual({ result: 'unchanged' });
+            expect(getFileBytes).toHaveBeenCalledTimes(1);
+            expect(h.git.getFileContent).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads the text when the facade has no bytes read at all', async () => {
+            const h = harness({ current: composedFor('fork') });
+
+            const outcome = await h.run();
+
+            expect(outcome).toEqual({ result: 'unchanged' });
+            expect(h.git.getFileContent).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe('the minimal path on a link (ACC-01-01)', () => {
         const LINK = {
             type: 'app_link',

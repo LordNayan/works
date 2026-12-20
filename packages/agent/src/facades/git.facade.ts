@@ -1202,6 +1202,24 @@ export class GitFacadeService implements IGitFacade {
     }
 
     /**
+     * APW-18 — the bytes of a file, not decoded, for a reader that must tell a file that is not UTF-8 (the App spec
+     * readers). `undefined` when the provider has no bytes read: the caller then reads the text with
+     * {@link getFileContent}, as before. `null` for no such file; a broken read throws.
+     */
+    async getFileBytes(
+        owner: string,
+        repo: string,
+        path: string,
+        options: GitFacadeOptions,
+        ref?: string,
+    ): Promise<Uint8Array | null | undefined> {
+        const { plugin, token } = await this.resolvePluginAndToken(options);
+        const impl = plugin.getFileBytes;
+        if (typeof impl !== 'function') return undefined;
+        return impl.call(plugin, owner, repo, path, ref, token);
+    }
+
+    /**
      * EW-641 Phase 1B/d row 18b — list commits touching `path`, newest
      * first. Optional capability; providers that don't implement it
      * (the contract's `listFileCommits?` is `?`-marked) return `[]`
