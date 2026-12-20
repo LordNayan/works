@@ -29,7 +29,7 @@ Fifty source files (tests and migrations not counted) compare with one of the li
 need cluster access; may it have this dependency provider; which words does the page show. §4.1 turns those questions into fields.
 
 **Cluster-shaped in today's input**: `ref.namespace`, `ref.kubeContext`, `ref.clusterFingerprint`; `ingress.*`; `network.*`; `policy.podSecurity`, `runtimeClassName`, `quota`, `limitRange`,
-`requireIsolationEnforced`; a component's `internalUrl`. Neutral: identity, release, image, components, jobs, schedules, tests, values, hosts, preview.
+`requireIsolationEnforced`; a component's `internalUrl`; `storageClass` (the storage class for new volume claims; a claim that exists keeps its own class). Neutral: identity, release, image, components, jobs, schedules, tests, values, hosts, preview.
 
 ## 2. Architecture
 
@@ -46,7 +46,7 @@ The orchestrator of today keeps clusters. A second one, `AppReleaseOrchestrator`
 
 ## 3. Data model
 
-All additive. Block `1792150000000`.
+All additive. Block `1792150000000`, reserved by name only: each migration takes a timestamp above the newest one on `develop` when its pull request opens (the re-stamp rule of [data-model.md](../data-model.md) §4).
 
 | Migration                                 | Content                                                                                   |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -65,7 +65,7 @@ All additive. Block `1792150000000`.
 `work_app_runtime_states` stays the record for clusters. An environment row `production` is made for a Work when it first uses a driver that takes packages. Release rows
 older than the last 200 per environment lose `stages` detail, never their line. Registered, backed up and classified like every new table (R-25).
 
-**Ledger in the account.** One small SQLite service database, `ever-<installation>-ledger`, with tables `installation`, `resources`, `releases`, `leases`. Every write is one batch
+**Ledger in the account.** One small SQLite service database, `ever-ledger-<installation id>`, with tables `installation`, `resources`, `releases`, `leases`. Every write is one batch
 with `WHERE version = :read`; zero changed rows means "somebody else was first". A driver for another kind of target brings its own store with the same port:
 `AppLedgerPort { open, read, claim, own, update, release, lease, renew, end, handOver }`. `handOver` changes the owning server: signed by the old and the new one, one compare-and-set, refused while a
 lease is held (used by APW-25). On a cluster (phase 5) the ledger is one config object in the App's namespace with the server's own version check.
@@ -165,7 +165,7 @@ change. One JavaScript thread per process: more load means more copies, and one 
 | `GET …/:name/resources`, `POST …/differences/:id` `{ answer }`                                                 | member reads; manager                                                   |
 | `POST …/:name/removal`, `…/removal/confirm`, `DELETE …/removal`                                                | manager, `@HumanOnly()`                                                 |
 
-New file `apps/api/src/works/work-app-environments.controller.ts` **(new)**. Writing routes answer `202`. `POST /api/works/:id/deploy` keeps working: for an App on a cloud account
+New file `apps/api/src/works/work-app-environments.controller.ts` **(new)**. Writing routes answer `202`. `POST /api/deploy/works/:id` keeps working: for an App on a cloud account
 it makes a plan and approves it only under the "small changes" rule. Refusal codes: `target_not_usable`, `plan_out_of_date`, `plan_needs_person`, `loss_not_confirmed`,
 `need_not_offered`, `lease_held`, `difference_found`, `app_is_public`, `cannot_go_back`, `environment_limit`, `host_taken`, `host_conflict`.
 
@@ -184,7 +184,7 @@ it makes a plan and approves it only under the "small changes" rule. Refusal cod
 | `app-removal-due` **(new)**      | hourly                                                           | only when ledger, account and date agree             |
 
 Switches: flag `works-app-cloud-target` and `EVER_WORKS_APP_CLOUD_TARGET_ENABLED` (`false`); `EVER_WORKS_APP_CLOUD_OPS_ENABLED` (`true`, background work);
-`EVER_WORKS_APP_AUTO_DEPLOY_ENABLED` covers deploys on push as today; `EVER_WORKS_APP_NEUTRAL_INPUT` = `off`, `shadow`, `on`. Caps: `EVER_WORKS_APP_ENVIRONMENTS_MAX` 5,
+`EVER_WORKS_APP_AUTO_DEPLOY_ENABLED` covers deploys on push as today; `EVER_WORKS_APP_NEUTRAL_INPUT` = `off`, `shadow`, `on` (default `false`). Caps: `EVER_WORKS_APP_ENVIRONMENTS_MAX` 5,
 `EVER_WORKS_APP_NEEDS_MAX` 20. Signals: release in one stage over 15 minutes; lease older than 1 hour; removal over its date by 24 hours;
 any `app_is_public`. CONTRACTS §4 to §7A, §11 and §12 get their rows in the pull request that adds them.
 
@@ -219,7 +219,7 @@ that changes golden files and code together.
 | Kill at every step        | `app-release.kill.spec.ts` **(new)**: one run per call to the fake                           | ACC-15-09                              |
 | API                       | `apps/api/src/works/work-app-environments.controller.spec.ts` **(new)**                      | rights, ACC-15-24                      |
 | Browser                   | `apps/web/e2e/flow-app-plan.spec.ts`, `flow-app-environments.spec.ts` **(new)**              | ACC-15-05, -10, -19, -24, -26          |
-| Real account, nightly     | a test account with `first-app` from the samples repository of APW-16, removed at the end    | ACC-15-14 to -28, -33                  |
+| Real account, nightly     | a test account with `first-app` from the samples repository of APW-16, removed at the end    | ACC-15-14 to -28; -33 weekly (T40)     |
 
 ## 11. Phases
 

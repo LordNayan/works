@@ -205,7 +205,7 @@ Every number is a decision; the operator can change each cap.
 - **FR-45** Gradual start is off by default: 10 %, then 50 %, then all, 10 minutes each, stopping by itself when errors double. Only with `expand` migrations, no change of
   stateful classes, and a target whose report allows it.
 
-### 4.9 Environments (CAP-090)
+### 4.9 App environments (CAP-090)
 
 - **FR-46** An App has `production` and up to four more named environments, each with its own target, data, values, address and history. A preview (`preview:<name>`) is
   an environment that ends; who may open it and when it starts is APW-21. Untrusted branches follow `preview_rights_withheld`. A move (APW-24) uses a hidden
@@ -248,13 +248,13 @@ Every number is a decision; the operator can change each cap.
 
 ## 6. Key entities
 
-| Entity                   | Meaning                                                                                                                       |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Target kind / choice** | where an App can run (`kubernetes`, `edge-cloud`, …) / the stored answer of a person. "Deploy target" of the vocabulary stays |
-| **Environment**          | one running copy of an App with own target, data, values and address                                                          |
-| **Plan**                 | what a change would do, for a person to read; ends by itself                                                                  |
-| **Release**              | a package by digest in one environment, with its stages; a Deployment is one attempt to make it live                          |
-| **Ledger, lease**        | [`contracts/S6-app-package.md`](../contracts/S6-app-package.md) §4; our copy is called the resource list                      |
+| Entity                   | Meaning                                                                                                                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Target kind / choice** | where an App can run (`kubernetes`, `edge-cloud`, …) / the stored answer of a person. "Deploy target" of the vocabulary stays                   |
+| **App environment**      | an App's named place, for example production or preview, with own target, data, values and address; not an agent sandbox                        |
+| **Plan**                 | what a change would do, for a person to read; ends by itself                                                                                    |
+| **Release**              | a published set of Deployments across App environments, from one package by digest with its stages; a Deployment is one attempt to make it live |
+| **Ledger, lease**        | [`contracts/S6-app-package.md`](../contracts/S6-app-package.md) §4; our copy is called the resource list                                        |
 
 ## 7. Activity, notices
 
