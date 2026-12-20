@@ -19,6 +19,8 @@ The document is written in YAML 1.2. Neither package reads text: a reader turns 
 | `duplicate_key` | A key that a block has twice. The path names the second one. |
 | `yaml_alias_limit` | More than 100 aliases in the text, or more than 10,000 nodes made by them. Each alias counts every node of the value that it stands for, the aliases in it included. A node is a block, a list or a value; keys do not count. The path names the alias that passes the limit. |
 
+These codes are in [rules.json](rules.json) with their sentences, like every other.
+
 A row has `id`, sometimes `note`, `text`, and one of `read` (the value), `refused` (`code` and `path`) or `levels`. `levels` stands for a value that is read but nests too deeply for a test to keep it as JSON; it has that many levels. A row with `size` has `@@PAD@@` once in its `text` and in its `read`: put as many `a` in its place as make the text that many bytes long in UTF-8.
 
 ## Form

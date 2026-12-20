@@ -95,7 +95,10 @@ Also: `form_unavailable`, `limit_above_target`, `override_not_allowed`, `environ
 The list in code is the authority, and the table and the line above are examples (decided by the lead on 2026-12-20). `APP_SPEC_ISSUE_CODES` in
 `packages/contracts/src/apps/app-spec-issues.ts` holds today's version 1 codes, every code of the pinned `AppIssueCode` (T5), and the codes the product adds itself:
 `newer_version_not_effective` and `spec_not_checked` today, then `app_id_permanent`, `app_file_unclear`, `app_name_mismatch` and `target_unknown_now` with the tasks
-that find them. The codes of the shared rules are named in S1 §4, not here.
+that find them. The codes of the shared rules are named in S1 §4, not here. Four of them are codes of the text that Works already had: `file_too_large`,
+`yaml_syntax`, `duplicate_key` and `yaml_alias_limit` came into the shared list with `@ever-co/app-spec` 0.9.0, and have been the first four of
+`APP_SPEC_ISSUE_CODES` since version 1. They keep Works' sentences, which have parameters (`bytes`, `maxBytes`, `key`, `max`, `limit`), so the codes
+appended as the shared rules' (`APP_SPEC_SHARED_ISSUE_CODES`) stay 26 (decided by the lead on 2026-12-20).
 
 ### 2.4 Rights
 
@@ -130,7 +133,7 @@ document and every other syntax error, each `yaml_syntax` at the root — and th
 
 A refused file has one error and the rules do not run; its result still carries `appSpecVersion` and a version 2 reading that holds the one problem. No issue code is
 new. The loader (`works-yaml.ts`) allows 128 levels in every version (`MAX_WORKS_YAML_DEPTH`, 64 before), so a file the step reads is never refused by the loader for
-its depth. The 189 rows of the shared `yaml.json` are a test of the step end to end through `validateAppSpecDocument`, and the rows at 128 and 129 levels through the
+its depth. The 191 rows of the shared `yaml.json` are a test of the step end to end through `validateAppSpecDocument`, and the rows at 128 and 129 levels through the
 loader too (`schema/v2/__tests__/yaml-vectors.spec.ts`).
 
 **The round trip.** `patchWorksYamlText` (`works-config/works-yaml-patch.ts`) splices the changed node into the text in blocks, in lists (block and flow: an item
@@ -160,7 +163,7 @@ path under `env`, `secrets` or build arguments, a key whose name says secret (`r
 `utils/url-credentials.ts`), a token-like query (`token`, `access_token`, `key`, `sig`, `…signature`) and a value the shared `containsSecret` flags.
 `works_yml_unparseable` and `blueprintUnparseable` stay for a file that does not parse. The 239 rows of the shared `patch.json` are a test of this product
 (`works-config/__tests__/works-yaml-patch.vectors.spec.ts`), with the switch on and off: 234 give their `written` text byte for byte, 5 are refused as `aliased_value`.
-Both vector files are pinned with the shared rules at `d0e90273` (`packages/contracts/vendor/primitives/PIN.json`) and read where they are vendored.
+Both vector files are pinned with the shared rules at `f05f209e` (`@ever-co/app-spec` 0.9.0) (`packages/contracts/vendor/primitives/PIN.json`) and read where they are vendored.
 
 ## 3. Data model
 

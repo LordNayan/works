@@ -1,9 +1,9 @@
 {
 	"repository": "https://github.com/ever-co/primitives",
-	"commit": "d0e90273f1313d66f09e66aaa4aada753b9ea6be",
+	"commit": "f05f209e5d8b0af0715a1f4b5d03ff5c081ac0b1",
 	"packages": {
 		"@ever-co/app-route": "0.5.1",
-		"@ever-co/app-spec": "0.8.0"
+		"@ever-co/app-spec": "0.9.0"
 	},
 	"license": "Apache-2.0",
 	"folders": [
@@ -110,8 +110,8 @@
 		{
 			"path": "src/vendor/primitives/app-spec/issues.ts",
 			"source": "packages/app-spec/src/issues.ts",
-			"blob": "8fd602749f2c923c9e44f4f916f3f21f0489628a",
-			"sha256": "091b7f9bd77fab70201effdc29566982b1880c72d4759c61817f89c49f0dbf10"
+			"blob": "d7c681f89e80c7eaa317bd506a1a7a66fa06ce5b",
+			"sha256": "8cd2c3344e2d01301e34495daa3b434b23887ce34aee29927886eb9fc977304b"
 		},
 		{
 			"path": "src/vendor/primitives/app-spec/names.ts",
@@ -152,8 +152,8 @@
 		{
 			"path": "src/vendor/primitives/app-spec/rules.json",
 			"source": "packages/app-spec/src/rules.json",
-			"blob": "fcfb5a4f08b59919c518b4547541bf19d544872f",
-			"sha256": "0ff316aaa2e567dd57ec0b72c3c0292c610437a060d76592083a7556e67f3a13"
+			"blob": "c3a04cd0091edb9ead62b390ca56c4b12cd02482",
+			"sha256": "a390b291eb12b09f971dccf358676f08f52c62797bd3479ff6bed9c636977f9a"
 		},
 		{
 			"path": "src/vendor/primitives/app-spec/rules.ts",
@@ -200,8 +200,8 @@
 		{
 			"path": "vendor/primitives/spec/app-spec/README.md",
 			"source": "spec/app-spec/README.md",
-			"blob": "c7680a5cf10977e6147b8c3b2b11fa00a427ff26",
-			"sha256": "25782afda3d4d424236bb9dc1d2a11da4fc1eac71720081273d73d81a36e8c81"
+			"blob": "47a45837e7bf07aef90101ae5f9e5c94a7368fe2",
+			"sha256": "f66d9cb0ce213de71ffb7ca4e416f93e11785a2ffbbdffa6b4202d4f6de04b29"
 		},
 		{
 			"path": "vendor/primitives/spec/app-spec/categories.json",
@@ -224,8 +224,8 @@
 		{
 			"path": "vendor/primitives/spec/app-spec/rules.json",
 			"source": "spec/app-spec/rules.json",
-			"blob": "fcfb5a4f08b59919c518b4547541bf19d544872f",
-			"sha256": "0ff316aaa2e567dd57ec0b72c3c0292c610437a060d76592083a7556e67f3a13"
+			"blob": "c3a04cd0091edb9ead62b390ca56c4b12cd02482",
+			"sha256": "a390b291eb12b09f971dccf358676f08f52c62797bd3479ff6bed9c636977f9a"
 		},
 		{
 			"path": "vendor/primitives/spec/app-spec/schema.json",
@@ -272,8 +272,8 @@
 		{
 			"path": "vendor/primitives/spec/app-spec/vectors/yaml.json",
 			"source": "spec/app-spec/vectors/yaml.json",
-			"blob": "c19e749bd7e1e1a898a3cd3063cd8b5865e244b6",
-			"sha256": "5f4437ebfbd8d1bd6eea9081cc20c2ead6f38ed49a78d15fdda5d031a967fe3b"
+			"blob": "bcf45c18184adb8a4536ef312b4c886e252be0dd",
+			"sha256": "cd56861fa8d4d124dd08e109b07612626250460e7fe028224b4eb907a163575d"
 		}
 	]
 }

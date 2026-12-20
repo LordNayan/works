@@ -68,7 +68,7 @@ const read = (text: string) =>
 
 describe('the text examples of the shared rules (vectors/yaml.json)', () => {
     it('holds every row, each with one answer', () => {
-        expect(rows).toHaveLength(189);
+        expect(rows).toHaveLength(191);
         for (const row of rows) {
             const answers = [
                 row.read !== undefined,
