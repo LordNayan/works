@@ -146,14 +146,16 @@ export function withVolumeState(options: AppRenderOptions, state: AppVolumeState
 	return { ...options, existingVolumes: { ...state.sizes }, existingVolumeClasses: { ...state.classes } };
 }
 
+/** How each reason opens a sentence about the failed claim list. */
+const UNKNOWN_OPENINGS: Record<AppVolumeStateReason, string> = {
+	forbidden: "The cluster credential may not list this app's volume claims",
+	timeout: "Listing this app's volume claims timed out",
+	other: "This app's volume claims could not be listed"
+};
+
 /** The English sentence of `volume_state_unknown`, the one a screen falls back to. */
 export function volumeStateUnknownMessage(reason: AppVolumeStateReason, detail: string): string {
-	const opening =
-		reason === 'forbidden'
-			? "The cluster credential may not list this app's volume claims"
-			: reason === 'timeout'
-				? "Listing this app's volume claims timed out"
-				: "This app's volume claims could not be listed";
+	const opening = UNKNOWN_OPENINGS[reason] ?? UNKNOWN_OPENINGS.other;
 	const sentence = `${opening}, so volume sizes were not checked before this Deployment and no storage class was set on a volume.`;
 	return detail ? `${sentence} (${detail})` : sentence;
 }
@@ -181,4 +183,29 @@ function listed(claims: readonly ClaimObject[]): AppVolumeState {
 		classes[name] = typeof className === 'string' ? className : null;
 	}
 	return { kind: 'listed', sizes, classes };
+}
+
+/**
+ * The failure a Deployment ends with when its claims could not be read while the target names a
+ * storage class (APW-15, plan §4.6).
+ *
+ * The deployer applies with server-side apply under its own field manager. Once a claim was created
+ * with the target's class, that manager owns the claim's `storageClassName`; a later apply that
+ * leaves the field out asks the API server to remove it, and the field is immutable, so the apply is
+ * refused — possibly after other objects were written. Rendering the target's class blindly would
+ * not help either: a claim made earlier with another class would be refused the same way. So without
+ * the read there is no safe render, and the Deployment stops in `prepare`, before the first write,
+ * under the existing code of the reason: `apply_forbidden` for a refused list, `cluster_unreachable`
+ * otherwise. Nothing was changed, so a retry is safe.
+ */
+export function storageClassNeedsClaimsFailure(
+	reason: AppVolumeStateReason,
+	detail: string
+): { code: 'apply_forbidden' | 'cluster_unreachable'; message: string } {
+	const opening = UNKNOWN_OPENINGS[reason] ?? UNKNOWN_OPENINGS.other;
+	const suffix = detail ? ` (${detail})` : '';
+	return {
+		code: reason === 'forbidden' ? 'apply_forbidden' : 'cluster_unreachable',
+		message: `${opening}${suffix}. The target names a storage class, so the claims must be read before a Deployment: a claim that already exists keeps the class it was created with. Nothing was changed, and a retry is safe.`
+	};
 }

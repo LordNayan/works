@@ -541,7 +541,12 @@ When the list fails (refused, no answer within 10 s, any other error) the Deploy
 no class and no shrink check, and carries the warning `volume_state_unknown` naming the reason; it does not
 fail and is not downgraded. So the target's class is written only on a claim the read did not find: a claim
 that exists keeps its own class, with the render warning `storage_class_kept` naming the claim and the
-target's class when the two differ, and when the list failed no claim gets the target's class at all.
+target's class when the two differ. When the list failed and the target names a class, no render is safe:
+server-side apply owns `storageClassName` on a claim this deployer created with that class, and leaving the
+field out (or writing another class) would ask the API server to change an immutable field. So the Deployment
+ends `failed` in `prepare`, before the first write, with `apply_forbidden` (list refused) or
+`cluster_unreachable` (no answer, or any other error), and a retry is safe. Without a class from the target, a
+failed list goes ahead as above.
 
 ### 4.7 Env and pull Secrets
 

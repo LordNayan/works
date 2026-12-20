@@ -2353,19 +2353,74 @@ describe('APW-15 — the deployer reads the live claims before it renders (§4.6
 			expect(keptWarnings(result)).toHaveLength(2);
 		});
 
-		it('a failed list renders no class from it on any claim, and says only `volume_state_unknown`', async () => {
+		const forbidden = async (): Promise<never> => {
+			throw new K8sPluginError(
+				'UNAUTHORIZED',
+				'persistentvolumeclaims is forbidden: cannot list resource "persistentvolumeclaims"',
+				Object.assign(new Error('Forbidden'), { code: 403 })
+			);
+		};
+
+		// Server-side apply owns `storageClassName` on a claim this deployer created with the target's
+		// class; a render without the read could drop or change that immutable field, so no render is safe.
+		it('a refused list ends the Deployment Failed in prepare with `apply_forbidden`, before any write', async () => {
 			const h = harness({ change: withClass('fast-ssd') });
-			failClaimList(h, async () => {
-				throw new Error('connect ECONNREFUSED 10.0.0.1:6443');
-			});
+			failClaimList(h, forbidden);
+
+			const result = await h.deploy();
+
+			expect(result.outcome).toBe('failed');
+			expect(result.failure).toMatchObject({ phase: 'prepare', code: 'apply_forbidden' });
+			expect(result.failure?.message).toMatch(/^The cluster credential may not list this app's volume claims/);
+			expect(result.failure?.message).toContain('The target names a storage class');
+			expect(result.failure?.message).toContain('a retry is safe');
+			expect(h.cluster.appliedNames()).toEqual([]);
+			expect(phaseAttrs(h)).toEqual(['prepare']);
+			expect(unknownWarnings(result)).toEqual([]);
+		});
+
+		it('a list that times out or fails ends it Failed in prepare with `cluster_unreachable`, before any write', async () => {
+			for (const answer of [
+				() => new Promise<never>(() => undefined),
+				async (): Promise<never> => {
+					throw new Error('connect ECONNREFUSED 10.0.0.1:6443');
+				}
+			]) {
+				const h = harness({ change: withClass('fast-ssd'), options: { volumeStateTimeoutMs: 5 } });
+				failClaimList(h, answer);
+
+				const result = await h.deploy();
+
+				expect(result.outcome).toBe('failed');
+				expect(result.failure).toMatchObject({ phase: 'prepare', code: 'cluster_unreachable' });
+				expect(result.failure?.message).toContain('a retry is safe');
+				expect(h.cluster.appliedNames()).toEqual([]);
+			}
+		});
+
+		it('without a class from the target, a failed list still goes ahead with `volume_state_unknown`', async () => {
+			const h = harness({ change: withVolumes() });
+			failClaimList(h, forbidden);
 
 			const result = await h.deploy();
 
 			expect(result.outcome).toBe('succeeded');
-			expect(appliedClaim(h, 'web-data')?.spec).not.toHaveProperty('storageClassName');
-			expect(appliedClaim(h, 'web-cache')?.spec).not.toHaveProperty('storageClassName');
 			expect(unknownWarnings(result)).toHaveLength(1);
-			expect(keptWarnings(result)).toEqual([]);
+		});
+
+		it('with a class but no volume nothing is read, and the Deployment goes ahead', async () => {
+			const h = harness({
+				change: (draft: Json): void => {
+					draft.storageClass = 'fast-ssd';
+				}
+			});
+			failClaimList(h, forbidden);
+
+			const result = await h.deploy();
+
+			expect(result.outcome).toBe('succeeded');
+			expect(claimLists(h)).toEqual([]);
+			expect(result.warnings).toEqual([]);
 		});
 	});
 });

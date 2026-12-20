@@ -609,7 +609,9 @@ export const APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE = ['imageNotPinned'] as con
  *
  * - `volume_state_unknown` — the claims of the App's namespace could not be listed before the
  *   render (the credential may not list them, the call timed out, or it failed), so no volume was
- *   checked for shrinking and no live claim was compared. The Deployment goes ahead as before.
+ *   checked for shrinking and no live claim was compared. The Deployment goes ahead as before, unless
+ *   the target names a storage class: then it ends Failed in `prepare` (`apply_forbidden` or
+ *   `cluster_unreachable`) before any write, since no render is safe without the live claims.
  * - `storage_class_kept` — the target names a storage class, and a volume claim that already exists
  *   keeps the class it was created with (a claim's class cannot change). New claims get the target's.
  * - `storage_class_invalid` — the saved target setting `storageClass` is not a Kubernetes object
