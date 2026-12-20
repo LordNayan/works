@@ -1,6 +1,6 @@
 {
 	"repository": "https://github.com/ever-co/primitives",
-	"commit": "72f319fade3452dfc79928fd4fa22b69db51b12e",
+	"commit": "d0e90273f1313d66f09e66aaa4aada753b9ea6be",
 	"packages": {
 		"@ever-co/app-route": "0.5.1",
 		"@ever-co/app-spec": "0.8.0"
@@ -200,8 +200,8 @@
 		{
 			"path": "vendor/primitives/spec/app-spec/README.md",
 			"source": "spec/app-spec/README.md",
-			"blob": "9107fd5bdfeba637bea15311d80db0bc247a3bda",
-			"sha256": "a5fddea5452993d1a298915678fd37def433493e663bfc6662b221a0794631df"
+			"blob": "c7680a5cf10977e6147b8c3b2b11fa00a427ff26",
+			"sha256": "25782afda3d4d424236bb9dc1d2a11da4fc1eac71720081273d73d81a36e8c81"
 		},
 		{
 			"path": "vendor/primitives/spec/app-spec/categories.json",
@@ -240,6 +240,12 @@
 			"sha256": "b449772461d00a5a10b8bdecd8b11af0047f0dc6a91b17ddeb9896b8bf13bdf6"
 		},
 		{
+			"path": "vendor/primitives/spec/app-spec/vectors/patch.json",
+			"source": "spec/app-spec/vectors/patch.json",
+			"blob": "cd0df65fbbb93e88c06e7b2703702002410bcf75",
+			"sha256": "fd723542c3f1f9d961c154d0233ebe42c817ddf4a413fb60ed7dc42cf17e51fb"
+		},
+		{
 			"path": "vendor/primitives/spec/app-spec/vectors/places.json",
 			"source": "spec/app-spec/vectors/places.json",
 			"blob": "82d064c165c42abe53fefb98b0ea786ad7d49105",
@@ -262,6 +268,12 @@
 			"source": "spec/app-spec/vectors/sentences.json",
 			"blob": "bc1a37e10c8f355d1ba2585b8b1be826b0242076",
 			"sha256": "4d319d8046e879a793f07d7b7cb135b2dc1f0e7eea4c2517c59977b0ab9eb52b"
+		},
+		{
+			"path": "vendor/primitives/spec/app-spec/vectors/yaml.json",
+			"source": "spec/app-spec/vectors/yaml.json",
+			"blob": "c19e749bd7e1e1a898a3cd3063cd8b5865e244b6",
+			"sha256": "5f4437ebfbd8d1bd6eea9081cc20c2ead6f38ed49a78d15fdda5d031a967fe3b"
 		}
 	]
 }

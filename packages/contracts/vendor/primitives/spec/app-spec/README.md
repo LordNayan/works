@@ -2,6 +2,25 @@
 
 A repository describes its web app in one document. [schema.json](schema.json) has its fields, [rules.json](rules.json) has the codes of issues with their level, parameters and sentence, and [categories.json](categories.json) has the categories in which people find an app. Both packages carry them. The [examples](vectors/documents.json) change one of four documents at some places and list every issue that must be found. `facts` has what the caller knows: classes of licences by their expression, texts that look like secrets, the texts that each regular expression finds, the rights that the product describes itself, and two flags. `target` and `environment` beside them name the place for which the document is judged. The [places](vectors/places.json) show documents with the changes for a place in them. The [sentences](vectors/sentences.json) show issues in English.
 
+## The text
+
+The document is written in YAML 1.2. Neither package reads text: a reader turns the text into a value, and the packages judge the value. So that every reader gives the same value, the [text examples](vectors/yaml.json) have a row for each rule below. The rules hold for a document of version 2 and newer, one with `spec.appSpecVersion` of 2 or more or with a statement that is not a version (see Versions). A reader takes the version from its own reading first. A document of version 1 keeps the reading it always had, so no document that works today is refused.
+
+1. Only the core schema counts. `null`, `Null`, `NULL`, `~` and nothing are null. `true`, `True`, `TRUE`, `false`, `False` and `FALSE` are booleans. Whole numbers in decimal, `0x` and `0o` form and decimal fractions with an optional exponent are numbers. Everything else is text, also `yes`, `on`, `0b10`, `1_000` and a date. `-0` is 0. `<<` is a key like any other.
+2. Anchors and aliases are allowed. An alias gives the value of its anchor.
+3. A text that breaks a rule of this list is refused as a whole, with one code and one path. First the whole text is looked at: its size, then its line ends, its directives and its syntax. Then come the places, in the order of the text, and the first one counts. The path is a JSON pointer to the place, `""` for the whole text. For a key that is not text, or that has a tag or a broken escape, it is the block that holds the key.
+
+| Code | When |
+| --- | --- |
+| `file_too_large` | The text has more than 262,144 bytes. |
+| `yaml_syntax` | A carriage return without a line feed after it. A directive other than `%YAML 1.2`. More than one document. A tag, also `!!str` and `!`. An escape that gives one half of a surrogate pair; a whole pair is one character. An alias that stands inside its own anchor, or that names no anchor. Text that is no YAML. |
+| `invalid_type` | A key that is not text, such as `1`, `true`, `~` or a block. A key in quotes is text. |
+| `out_of_range` | A number that is not finite, or beyond 9,007,199,254,740,991 either way, whatever its form (`1e20` too). A place on a level above 128, the root being level 1. The 12 levels below `spec` are a rule of the document (Form, rule 6), not of the text. |
+| `duplicate_key` | A key that a block has twice. The path names the second one. |
+| `yaml_alias_limit` | More than 100 aliases in the text, or more than 10,000 nodes made by them. Each alias counts every node of the value that it stands for, the aliases in it included. A node is a block, a list or a value; keys do not count. The path names the alias that passes the limit. |
+
+A row has `id`, sometimes `note`, `text`, and one of `read` (the value), `refused` (`code` and `path`) or `levels`. `levels` stands for a value that is read but nests too deeply for a test to keep it as JSON; it has that many levels. A row with `size` has `@@PAD@@` once in its `text` and in its `read`: put as many `a` in its place as make the text that many bytes long in UTF-8.
+
 ## Form
 
 1. The document is a block with the block `spec`. Only `kind`, `name`, `title` and `spec` are judged at the top.
@@ -294,3 +313,13 @@ A right is something that the app asks for and a person gives. It has a `kind`, 
 **A preview** from a source that nobody vouches for has no `connection`, no `app_connection` and no `sends_mail`. They are marked with `withheld` in the table. Whether it gets data of production is no right. It must not.
 
 **The hash** binds an answer to what a person saw, with the purposes. To remember what somebody refused, take the purposes out first: other words are no reason to ask again. It is `sha256:` with 64 hexadecimal digits over this JSON text in UTF-8, without blanks: a list in the order of rule 2, with the list `[kind, name, values, purposes]` for each right. What is not there is `null`, and `purposes` is then an empty list.
+
+## Writing back
+
+A program that changes one value of a document changes only the text of that value. Everything else stays byte for byte: comments, the order of keys, keys that start with `x-`, quotes, indentation, line ends and a byte order mark. The [writing examples](vectors/patch.json) have `documents`, one text with comments of every kind in five forms (plain, CRLF, four spaces, byte order mark, `---` and `...`), and `rows`. A row names a document, a `path` of keys and the new `value`, and has the text that must be `written`, exactly.
+
+1. A text keeps the quotes of its place. Without quotes it stays without them while it reads as the same text. Otherwise it gets double quotes, or single quotes when it holds a double quote. A number or `true` is written without quotes.
+2. A new key comes after the last key of its block with the same indentation, or at the end of a flow mapping. A new block is written as a block.
+3. A value under an anchor is changed there. Every alias of it then gives the new value; rows with that note show it.
+4. A row with `refused` changes nothing and gives that code: `aliased_value` for a value that the document reaches through an alias, because the change would reach other places.
+5. A change that a program cannot make this way is refused; the document is never written anew.

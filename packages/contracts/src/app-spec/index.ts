@@ -54,6 +54,6 @@ export type * from '../vendor/primitives/app-spec/document.js';
 /** Where the copy of the rule packages comes from. `vendor/primitives/PIN.json` holds the same values. */
 export const APP_SPEC_RULES_PIN = {
 	repository: 'https://github.com/ever-co/primitives',
-	commit: '72f319fade3452dfc79928fd4fa22b69db51b12e',
+	commit: 'd0e90273f1313d66f09e66aaa4aada753b9ea6be',
 	packages: { '@ever-co/app-route': '0.5.1', '@ever-co/app-spec': '0.8.0' }
 } as const;
