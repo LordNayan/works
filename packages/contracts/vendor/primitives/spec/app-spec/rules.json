@@ -76,6 +76,10 @@
     { "code": "limit_above_target", "level": "error", "parameters": ["limit", "wanted", "offered"], "message": "The app asks for {wanted} as `{limit}`, and this target allows {offered}." },
     { "code": "service_unavailable", "level": "warning", "parameters": ["what"], "message": "The app runs on this target, but it cannot {what} there." },
     { "code": "rights_waiting", "rule": "V2-10", "level": "info", "parameters": [], "message": "This version asks for more than a person has agreed to. It runs with the old rights until somebody answers." },
-    { "code": "preview_rights_withheld", "rule": "V2-11", "level": "info", "parameters": [], "message": "Nobody vouches for the source of this preview, so it has no data of production, no connections and no right to act in the name of the app." }
+    { "code": "preview_rights_withheld", "rule": "V2-11", "level": "info", "parameters": [], "message": "Nobody vouches for the source of this preview, so it has no data of production, no connections and no right to act in the name of the app." },
+    { "code": "file_too_large", "level": "error", "parameters": [], "message": "The text has more than 262,144 bytes, the most a document may have." },
+    { "code": "yaml_syntax", "level": "error", "parameters": [], "message": "The text cannot be read: it is not YAML 1.2 as a document is written (one document, no tags, no other directive)." },
+    { "code": "duplicate_key", "level": "error", "parameters": [], "message": "This key is in its block twice. Keep one of them." },
+    { "code": "yaml_alias_limit", "level": "error", "parameters": [], "message": "The text has more than 100 aliases, or its aliases make more than 10,000 nodes." }
   ]
 }
