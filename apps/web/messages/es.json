@@ -7578,6 +7578,7 @@
                 "retryFailed": "No se pudo iniciar otro intento. Inténtalo de nuevo.",
                 "failedReasons": {
                     "works_yml_unparseable": ".works/works.yml en la rama predeterminada no es YAML válido. Corrige o elimina el archivo y vuelve a intentarlo.",
+                    "works_yml_not_writable": "Ever Works no pudo actualizar .works/works.yml sin reescribir todo el archivo, así que lo dejó como estaba. Haz el cambio en el archivo tú mismo y vuelve a intentarlo.",
                     "works_yml_other_kind": ".works/works.yml ya declara otro tipo de Trabajo. Establece kind: app o elimina el archivo y vuelve a intentarlo.",
                     "push_rejected": "GitHub siguió rechazando el commit que añade .works/works.yml.",
                     "provider_unsupported": "El proveedor Git de este repositorio no se puede configurar automáticamente.",

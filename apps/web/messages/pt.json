@@ -7504,6 +7504,7 @@
                 "retryFailed": "Não foi possível iniciar outra tentativa. Tente novamente.",
                 "failedReasons": {
                     "works_yml_unparseable": "O arquivo .works/works.yml na branch padrão não é um YAML válido. Corrija ou remova o arquivo e tente novamente.",
+                    "works_yml_not_writable": "O Ever Works não conseguiu atualizar o arquivo .works/works.yml sem reescrevê-lo por inteiro, então o deixou como estava. Faça a alteração no arquivo você mesmo e tente novamente.",
                     "works_yml_other_kind": "O arquivo .works/works.yml já declara outro tipo de Work. Defina kind: app ou remova o arquivo e tente novamente.",
                     "push_rejected": "O GitHub continuou rejeitando o commit que adiciona .works/works.yml.",
                     "provider_unsupported": "O provedor Git deste repositório não pode ser configurado automaticamente.",

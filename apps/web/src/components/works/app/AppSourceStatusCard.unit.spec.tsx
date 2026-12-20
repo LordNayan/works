@@ -108,6 +108,22 @@ describe('appSourceFailureCopy', () => {
                 handlerReason: { code: 'handler_failed:works_yml_unparseable' },
             } as never),
         ).toEqual({ kind: 'other', leaf: 'works_yml_unparseable' });
+        // APW-18: a file that parses but cannot be written in place has its own line, from
+        // the ready handler and from the Blueprint apply alike.
+        expect(
+            appSourceFailureCopy({
+                state: 'failed',
+                reason: 'handler_failed',
+                handlerReason: { code: 'works_yml_not_writable' },
+            } as never),
+        ).toEqual({ kind: 'other', leaf: 'works_yml_not_writable' });
+        expect(
+            appSourceFailureCopy({
+                state: 'failed',
+                reason: 'handler_failed',
+                handlerReason: { code: 'blueprint_worksYmlNotWritable' },
+            } as never),
+        ).toEqual({ kind: 'other', leaf: 'works_yml_not_writable' });
         expect(
             appSourceFailureCopy({ state: 'failed', reason: 'dispatch_unavailable' } as never),
         ).toEqual({

@@ -24,6 +24,7 @@ export const APP_SOURCE_WAITING_POLL_MAX = 120;
 /** The `failedReasons.*` leaves that have their own copy (spec §6.4). */
 const FAILED_REASON_LEAVES = new Set([
     'works_yml_unparseable',
+    'works_yml_not_writable',
     'works_yml_other_kind',
     'push_rejected',
     'provider_unsupported',
@@ -37,8 +38,10 @@ export type AppSourceFailureCopy =
 /**
  * Spec §6.4's "Failed reasons" rules: the card never shows a raw code. A
  * leading `handler_failed:` is stripped, `too_large` reads as
- * `too_large_for_private_copy`, `access_revoked` and `setup_pull_request_closed`
- * get their own rows, and every other or unknown code uses the generic line.
+ * `too_large_for_private_copy`, the Blueprint apply's `blueprint_worksYmlNotWritable`
+ * reads as `works_yml_not_writable` (the same file, refused for the same reason),
+ * `access_revoked` and `setup_pull_request_closed` get their own rows, and every
+ * other or unknown code uses the generic line.
  */
 export function appSourceFailureCopy(
     readiness: AppUpstreamStateResponse['readiness'],
@@ -49,6 +52,7 @@ export function appSourceFailureCopy(
             : (readiness.reason ?? '');
     let code = String(raw).replace(/^handler_failed:/, '');
     if (code === 'too_large') code = 'too_large_for_private_copy';
+    if (code === 'blueprint_worksYmlNotWritable') code = 'works_yml_not_writable';
     if (code === 'access_revoked') return { kind: 'access' };
     if (code === 'setup_pull_request_closed') return { kind: 'setupPrClosed' };
     return { kind: 'other', leaf: FAILED_REASON_LEAVES.has(code) ? code : 'other' };
