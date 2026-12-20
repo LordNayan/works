@@ -24,6 +24,9 @@ import { WebsiteUpdateService } from './website-update.service';
 
 const hasGit = spawnSync('git', ['--version']).status === 0;
 
+// Each update is several git requests, and each request starts a `git` process.
+jest.setTimeout(120_000);
+
 const TEMPLATE = { owner: 'ever-works', repo: 'directory-web-template' };
 const MEMES = { owner: 'acme', repo: 'memes-website' };
 const CHAIRS = { owner: 'globex', repo: 'chairs-website' };
@@ -120,6 +123,10 @@ function serveGitHttpBackend(gitRoot: string): Promise<Server> {
                 if (name.toLowerCase() === 'status') status = Number.parseInt(value, 10);
                 else res.setHeader(name, value);
             }
+            // A new connection per request: Node's server announces `Keep-Alive: timeout=5`, and the
+            // client then gives a request on a reused connection 4 seconds. On a busy machine git
+            // takes longer, and an update that timed out falls back to the template method.
+            res.setHeader('connection', 'close');
             res.writeHead(status);
             res.end(answer.subarray(end + 4));
         });
