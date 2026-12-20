@@ -7984,6 +7984,11 @@
                     "namespaceForeign": "Quel namespace appartiene già a qualcos'altro sul cluster.",
                     "verificationNamespaceForbidden": "Quel namespace è riservato alle esecuzioni di verifica."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {Le credenziali del cluster non possono elencare le richieste di volume di questa app} timeout {L'elenco delle richieste di volume di questa app è scaduto} other {Non è stato possibile elencare le richieste di volume di questa app}}, quindi le dimensioni dei volumi non sono state verificate prima di questa distribuzione e nessuna classe di storage è stata impostata su un volume.",
+                    "storageClassKept": "La richiesta di volume {claim} esiste già, quindi mantiene la classe di storage con cui è stata creata: la classe di una richiesta non può cambiare. La classe di storage della destinazione, {class}, si applica solo alle nuove richieste di volume.",
+                    "storageClassInvalid": "La classe di storage salvata non è un nome Kubernetes valido, quindi non è stata usata e le nuove richieste di volume ricevono la classe predefinita del cluster. Salva di nuovo l'impostazione con un nome valido."
+                },
                 "license": {
                     "loading": "Lettura della licenza…",
                     "unavailable": "I dettagli della licenza non sono ancora disponibili su questa istanza.",

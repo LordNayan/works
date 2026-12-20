@@ -2014,7 +2014,7 @@ describe('GitFacadeService', () => {
     });
 
     describe('addAll', () => {
-        it('should call plugin.addAll synchronously', async () => {
+        it('forwards checkout replacement options only when requested', async () => {
             const gitPlugin = createMockGitPlugin('github', 'GitHub');
             const registered = createRegisteredPlugin(gitPlugin, {
                 capabilities: [PLUGIN_CAPABILITIES.GIT_PROVIDER],
@@ -2024,6 +2024,11 @@ describe('GitFacadeService', () => {
             await service.addAll('github', '/tmp/repo');
 
             expect(gitPlugin.addAll).toHaveBeenCalledWith('/tmp/repo');
+
+            await service.addAll('github', '/tmp/repo', { rereadTrackedFiles: true });
+            expect(gitPlugin.addAll).toHaveBeenLastCalledWith('/tmp/repo', {
+                rereadTrackedFiles: true,
+            });
         });
     });
 

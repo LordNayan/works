@@ -39,6 +39,7 @@ import {
 	type AppDeployerOptions
 } from '../app-deployer';
 import { APP_ROLLOUT_IMAGE_PULL_S } from '../app-rollout';
+import { APP_VOLUME_STATE_UNKNOWN } from '../app-volume-state';
 import {
 	APP_LABEL_COMPONENT,
 	APP_LABEL_JOB,
@@ -2141,5 +2142,285 @@ describe('`jobs[].expectsWork`: a Job that exits 0 must also report the work it 
 		const result = await h.deploy();
 
 		expect(result.jobs[0]).toMatchObject({ name: 'migrate', status: 'succeeded' });
+	});
+});
+
+/* ------------------------------------------------------------------------- *
+ * APW-15 — the live claims, read once before the render (§4.6)
+ * ------------------------------------------------------------------------- */
+
+describe('APW-15 — the deployer reads the live claims before it renders (§4.6)', () => {
+	/** The single-web input with two volumes on `web`: claims `web-data` and `web-cache`. */
+	const withVolumes =
+		(dataSize = '2Gi') =>
+		(draft: Json): void => {
+			draft.components[0].volumes = [
+				{ name: 'data', path: '/data', size: dataSize, backup: true },
+				{ name: 'cache', path: '/cache', size: '1Gi', backup: false }
+			];
+		};
+
+	const liveClaim = (name: string, spec: Json): Json => ({
+		apiVersion: 'v1',
+		kind: 'PersistentVolumeClaim',
+		metadata: { name, namespace: NAMESPACE },
+		spec: { accessModes: ['ReadWriteOnce'], ...spec },
+		status: { phase: 'Bound', capacity: { storage: '8Gi' } }
+	});
+
+	const claimLists = (h: Harness) =>
+		h.cluster.calls.filter((call) => call.op === 'list' && call.kind === 'PersistentVolumeClaim');
+	const appliedClaim = (h: Harness, name: string): Json | undefined =>
+		h.cluster.applied('PersistentVolumeClaim').find((object) => object.metadata?.name === name);
+	const unknownWarnings = (result: { warnings: readonly { code: string; message: string }[] }) =>
+		result.warnings.filter((warning) => warning.code === APP_VOLUME_STATE_UNKNOWN);
+
+	/** Every claim list fails with `error`; every other list answers from the fake cluster. */
+	function failClaimList(h: Harness, answer: () => Promise<never>): void {
+		const list = h.cluster.listObjects.bind(h.cluster);
+		h.cluster.listObjects = (async (...args: unknown[]) => {
+			if (args[2] === 'PersistentVolumeClaim') {
+				h.cluster.calls.push({ op: 'list', apiVersion: 'v1', kind: 'PersistentVolumeClaim' });
+				return answer();
+			}
+			return (list as (...rest: unknown[]) => Promise<unknown[]>)(...args);
+		}) as typeof h.cluster.listObjects;
+	}
+
+	it('list ok: an existing claim keeps its live class, a new claim gets the plugin default', async () => {
+		const h = harness({ change: withVolumes(), render: { storageClassName: 'fast-ssd' } });
+		h.cluster.seed(
+			liveClaim('web-data', { resources: { requests: { storage: '2Gi' } }, storageClassName: 'standard' })
+		);
+
+		const result = await h.deploy();
+
+		expect(result.outcome).toBe('succeeded');
+		expect(claimLists(h)).toHaveLength(1);
+		expect(appliedClaim(h, 'web-data')?.spec.storageClassName).toBe('standard');
+		expect(appliedClaim(h, 'web-cache')?.spec.storageClassName).toBe('fast-ssd');
+		expect(unknownWarnings(result)).toEqual([]);
+	});
+
+	it('list ok: a live "" class stays "", and a live claim without a class gets none', async () => {
+		const h = harness({ change: withVolumes(), render: { storageClassName: 'fast-ssd' } });
+		h.cluster.seed(liveClaim('web-data', { resources: { requests: { storage: '2Gi' } }, storageClassName: '' }));
+		h.cluster.seed(liveClaim('web-cache', { resources: { requests: { storage: '1Gi' } } }));
+
+		await h.deploy();
+
+		expect(appliedClaim(h, 'web-data')?.spec.storageClassName).toBe('');
+		expect(appliedClaim(h, 'web-cache')?.spec).not.toHaveProperty('storageClassName');
+	});
+
+	it('no claims: the list answers empty, every claim is new, and no warning is carried', async () => {
+		const h = harness({ change: withVolumes() });
+
+		const result = await h.deploy();
+
+		expect(result.outcome).toBe('succeeded');
+		expect(claimLists(h)).toHaveLength(1);
+		expect(appliedClaim(h, 'web-data')?.spec).not.toHaveProperty('storageClassName');
+		expect(result.warnings).toEqual([]);
+	});
+
+	it('a shrink is refused in prepare before the first write, with `volume_shrink` naming the claim', async () => {
+		const h = harness({ change: withVolumes('2Gi') });
+		withLiveVersion(h);
+		h.cluster.seed(
+			liveClaim('web-data', { resources: { requests: { storage: '5Gi' } }, storageClassName: 'standard' })
+		);
+
+		const result = await h.deploy();
+
+		expect(result.outcome).toBe('failed');
+		expect(result.failure).toMatchObject({ phase: 'prepare', code: 'volume_shrink' });
+		expect(result.failure?.message).toContain('web-data');
+		expect(h.cluster.appliedNames()).toEqual([]);
+		expect(phaseAttrs(h)).toEqual(['prepare']);
+	});
+
+	it('forbidden: renders as before, carries `volume_state_unknown` naming the reason, and stays succeeded', async () => {
+		const h = harness({ change: withVolumes('2Gi') });
+		// A live claim larger than the request: with the list refused, nothing can see it.
+		h.cluster.seed(
+			liveClaim('web-data', { resources: { requests: { storage: '5Gi' } }, storageClassName: 'standard' })
+		);
+		failClaimList(h, async () => {
+			throw new K8sPluginError(
+				'UNAUTHORIZED',
+				'persistentvolumeclaims is forbidden: cannot list resource "persistentvolumeclaims"',
+				Object.assign(new Error('Forbidden'), { code: 403 })
+			);
+		});
+
+		const result = await h.deploy();
+
+		expect(result.outcome).toBe('succeeded');
+		expect(unknownWarnings(result)).toHaveLength(1);
+		expect(unknownWarnings(result)[0].message).toMatch(
+			/^The cluster credential may not list this app's volume claims, so/
+		);
+		expect(appliedClaim(h, 'web-data')?.spec).not.toHaveProperty('storageClassName');
+		expect(appliedClaim(h, 'web-data')?.spec.resources.requests.storage).toBe('2Gi');
+	});
+
+	it('timeout: a list that never answers is given up after the timeout, with the same warning', async () => {
+		const h = harness({ change: withVolumes(), options: { volumeStateTimeoutMs: 5 } });
+		failClaimList(h, () => new Promise<never>(() => undefined));
+
+		const result = await h.deploy();
+
+		expect(result.outcome).toBe('succeeded');
+		expect(unknownWarnings(result)).toHaveLength(1);
+		expect(unknownWarnings(result)[0].message).toMatch(/^Listing this app's volume claims timed out, so/);
+	});
+
+	it('any other failure is `other`, and the scrubbed reason follows the sentence', async () => {
+		const h = harness({ change: withVolumes() });
+		failClaimList(h, async () => {
+			throw new K8sPluginError('CLUSTER_UNREACHABLE', 'connect ECONNREFUSED 192.0.2.1:6443');
+		});
+
+		const result = await h.deploy();
+
+		expect(unknownWarnings(result)[0].message).toMatch(
+			/^This app's volume claims could not be listed, so .+ \(.*ECONNREFUSED.*\)$/
+		);
+	});
+
+	it('reads nothing when no volume is declared, nor for a verification, nor before a cancel check', async () => {
+		const plain = harness();
+		await plain.deploy();
+		expect(claimLists(plain)).toEqual([]);
+
+		const verification = harness({
+			change: (draft) => {
+				withVolumes()(draft);
+				draft.purpose = 'verification';
+				draft.ttlMinutes = 60;
+				draft.ref.namespace = verificationNamespaceName(NAMESPACE, 'ffffffff-1111-4222-8333-444444444444', 1);
+			},
+			render: { now: '2026-09-17T10:00:00.000Z' }
+		});
+		await verification.deploy();
+		expect(claimLists(verification)).toEqual([]);
+
+		const cancelled = harness({ change: withVolumes(), cancelled: () => true });
+		const result = await cancelled.deploy();
+		expect(result.outcome).toBe('cancelled');
+		expect(claimLists(cancelled)).toEqual([]);
+	});
+
+	describe("the target's storage class (input.storageClass)", () => {
+		const withClass =
+			(storageClass: string) =>
+			(draft: Json): void => {
+				withVolumes()(draft);
+				draft.storageClass = storageClass;
+			};
+		const keptWarnings = (result: { warnings: readonly { code: string; message: string }[] }) =>
+			result.warnings.filter((warning) => warning.code === 'storage_class_kept');
+
+		it('a new claim gets it; an existing one keeps its own, with `storage_class_kept`, and the outcome stays succeeded', async () => {
+			const h = harness({ change: withClass('fast-ssd'), render: { storageClassName: 'plugin-default' } });
+			h.cluster.seed(
+				liveClaim('web-data', { resources: { requests: { storage: '2Gi' } }, storageClassName: 'standard' })
+			);
+
+			const result = await h.deploy();
+
+			expect(result.outcome).toBe('succeeded');
+			expect(appliedClaim(h, 'web-data')?.spec.storageClassName).toBe('standard');
+			expect(appliedClaim(h, 'web-cache')?.spec.storageClassName).toBe('fast-ssd');
+			expect(keptWarnings(result)).toHaveLength(1);
+			expect(keptWarnings(result)[0].message).toContain('web-data');
+			expect(keptWarnings(result)[0].message).toContain('fast-ssd');
+		});
+
+		it('a live claim without a class keeps none, and a live "" stays ""', async () => {
+			const h = harness({ change: withClass('fast-ssd') });
+			h.cluster.seed(liveClaim('web-data', { resources: { requests: { storage: '2Gi' } } }));
+			h.cluster.seed(
+				liveClaim('web-cache', { resources: { requests: { storage: '1Gi' } }, storageClassName: '' })
+			);
+
+			const result = await h.deploy();
+
+			expect(appliedClaim(h, 'web-data')?.spec).not.toHaveProperty('storageClassName');
+			expect(appliedClaim(h, 'web-cache')?.spec.storageClassName).toBe('');
+			expect(keptWarnings(result).map((warning) => warning.message.includes('web-data'))).toEqual([true, false]);
+			expect(keptWarnings(result)).toHaveLength(2);
+		});
+
+		const forbidden = async (): Promise<never> => {
+			throw new K8sPluginError(
+				'UNAUTHORIZED',
+				'persistentvolumeclaims is forbidden: cannot list resource "persistentvolumeclaims"',
+				Object.assign(new Error('Forbidden'), { code: 403 })
+			);
+		};
+
+		// Server-side apply owns `storageClassName` on a claim this deployer created with the target's
+		// class; a render without the read could drop or change that immutable field, so no render is safe.
+		it('a refused list ends the Deployment Failed in prepare with `apply_forbidden`, before any write', async () => {
+			const h = harness({ change: withClass('fast-ssd') });
+			failClaimList(h, forbidden);
+
+			const result = await h.deploy();
+
+			expect(result.outcome).toBe('failed');
+			expect(result.failure).toMatchObject({ phase: 'prepare', code: 'apply_forbidden' });
+			expect(result.failure?.message).toMatch(/^The cluster credential may not list this app's volume claims/);
+			expect(result.failure?.message).toContain('The target names a storage class');
+			expect(result.failure?.message).toContain('a retry is safe');
+			expect(h.cluster.appliedNames()).toEqual([]);
+			expect(phaseAttrs(h)).toEqual(['prepare']);
+			expect(unknownWarnings(result)).toEqual([]);
+		});
+
+		it('a list that times out or fails ends it Failed in prepare with `cluster_unreachable`, before any write', async () => {
+			for (const answer of [
+				() => new Promise<never>(() => undefined),
+				async (): Promise<never> => {
+					throw new Error('connect ECONNREFUSED 10.0.0.1:6443');
+				}
+			]) {
+				const h = harness({ change: withClass('fast-ssd'), options: { volumeStateTimeoutMs: 5 } });
+				failClaimList(h, answer);
+
+				const result = await h.deploy();
+
+				expect(result.outcome).toBe('failed');
+				expect(result.failure).toMatchObject({ phase: 'prepare', code: 'cluster_unreachable' });
+				expect(result.failure?.message).toContain('a retry is safe');
+				expect(h.cluster.appliedNames()).toEqual([]);
+			}
+		});
+
+		it('without a class from the target, a failed list still goes ahead with `volume_state_unknown`', async () => {
+			const h = harness({ change: withVolumes() });
+			failClaimList(h, forbidden);
+
+			const result = await h.deploy();
+
+			expect(result.outcome).toBe('succeeded');
+			expect(unknownWarnings(result)).toHaveLength(1);
+		});
+
+		it('with a class but no volume nothing is read, and the Deployment goes ahead', async () => {
+			const h = harness({
+				change: (draft: Json): void => {
+					draft.storageClass = 'fast-ssd';
+				}
+			});
+			failClaimList(h, forbidden);
+
+			const result = await h.deploy();
+
+			expect(result.outcome).toBe('succeeded');
+			expect(claimLists(h)).toEqual([]);
+			expect(result.warnings).toEqual([]);
+		});
 	});
 });

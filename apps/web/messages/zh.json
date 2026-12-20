@@ -7984,6 +7984,11 @@
                     "namespaceForeign": "该命名空间已属于集群上的其他资源。",
                     "verificationNamespaceForbidden": "该命名空间保留用于验证运行。"
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {集群凭据无权列出此应用的卷声明} timeout {列出此应用的卷声明超时} other {无法列出此应用的卷声明}}，因此本次部署前未检查卷大小，也未给任何卷设置存储类。",
+                    "storageClassKept": "卷声明 {claim} 已存在，因此保留创建时的存储类：声明的类无法更改。目标的存储类 {class} 仅适用于新的卷声明。",
+                    "storageClassInvalid": "已保存的存储类不是有效的 Kubernetes 名称，因此未被使用，新的卷声明将使用集群的默认存储类。请使用有效名称重新保存该设置。"
+                },
                 "license": {
                     "loading": "正在读取许可证…",
                     "unavailable": "此实例暂不提供许可证详情。",

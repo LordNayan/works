@@ -469,7 +469,8 @@ export const APP_PRECONDITION_MESSAGE_LEAVES = {
 /**
  * `AppFailureCode` — the eighteen members plan §3.1:370-374 collects from
  * §5.4, §11 and §10.3, in that order, plus the two apply rejections
- * (`manifest_invalid`, `apply_forbidden`) added 2026-10-18. T1's
+ * (`manifest_invalid`, `apply_forbidden`) added 2026-10-18 and §4.6's
+ * `volume_shrink` (APW-15), refused before the first write. T1's
  * `APP_FAILURE_CODES` "pins exactly this list" (tasks.md:47, plan §3.1:374).
  *
  * Sources, member by member: §5.4's classifier produces `crash_loop`,
@@ -507,7 +508,11 @@ export const APP_FAILURE_CODES = [
 	// `cluster_unreachable`). 400/422 — the object is invalid; 401/403 — the credential or an
 	// admission policy (RBAC, Pod Security, a ValidatingAdmissionPolicy) refused it.
 	'manifest_invalid',
-	'apply_forbidden'
+	'apply_forbidden',
+	// APW-15: the deployer reads the live claims before it renders (§4.6), so a volume that would
+	// shrink is refused in `prepare`, before the first write, under its own name. Before, the API
+	// server refused the apply and the Deployment read `manifest_invalid`.
+	'volume_shrink'
 ] as const;
 
 /** Union derived from {@link APP_FAILURE_CODES} — `AppFailureCode` (plan §3.1:370). */
@@ -552,7 +557,9 @@ export const APP_FAILURE_MESSAGE_LEAVES = {
 	image_private_unsupported: 'imagePrivateUnsupported',
 	image_unresolvable: 'imageUnresolvable',
 	manifest_invalid: null,
-	apply_forbidden: null
+	apply_forbidden: null,
+	// The same leaf as the precondition of the same name: one sentence, whichever reports it.
+	volume_shrink: 'volumeShrink'
 } as const satisfies Record<AppFailureCode, string | null>;
 
 /**
@@ -585,6 +592,53 @@ export const APP_FAILURE_CODES_WITHOUT_MESSAGE_LEAF: readonly AppFailureCode[] =
  * image and the precondition plan §5.1 refuses a managed Deployment with.
  */
 export const APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE = ['imageNotPinned'] as const;
+
+/* ------------------------------------------------------------------------- *
+ * Deploy warnings (APW-15)
+ * ------------------------------------------------------------------------- */
+
+/**
+ * The warnings a Deployment can carry that have their own sentence in every locale, under
+ * `dashboard.workDetail.appDeploy.warnings.<leaf>`. A warning never changes an outcome on its own;
+ * it travels in `AppDeployResult.warnings` as `{ code, message }`, and `message` is the English
+ * sentence a screen falls back to.
+ *
+ * Only the codes added since APW-15 are here. The older deploy warnings (`no_ingress_controller`,
+ * `hosts_incomplete`, `egress_unresolved`, `pull_credential_owner_token` and the deployer's own)
+ * have no locale sentence yet; translating them, and a screen that shows them, is a later task.
+ *
+ * - `volume_state_unknown` — the claims of the App's namespace could not be listed before the
+ *   render (the credential may not list them, the call timed out, or it failed), so no volume was
+ *   checked for shrinking and no live claim was compared. The Deployment goes ahead as before, unless
+ *   the target names a storage class: then it ends Failed in `prepare` (`apply_forbidden` or
+ *   `cluster_unreachable`) before any write, since no render is safe without the live claims.
+ * - `storage_class_kept` — the target names a storage class, and a volume claim that already exists
+ *   keeps the class it was created with (a claim's class cannot change). New claims get the target's.
+ * - `storage_class_invalid` — the saved target setting `storageClass` is not a Kubernetes object
+ *   name, so it is not used. `PUT app-target` refuses such a value; only an older row can hold one.
+ *
+ * Append-only, like every code list here: a code is never renamed, removed or reused, because it
+ * is a stored warning code and an i18n leaf name.
+ */
+export const APP_DEPLOY_WARNING_CODES = [
+	'volume_state_unknown',
+	'storage_class_kept',
+	'storage_class_invalid'
+] as const;
+
+/** Union derived from {@link APP_DEPLOY_WARNING_CODES}. */
+export type AppDeployWarningCode = (typeof APP_DEPLOY_WARNING_CODES)[number];
+
+/**
+ * One `dashboard.workDetail.appDeploy.warnings.<leaf>` leaf per warning code: camelCase, `.`-free.
+ * A leaf's placeholders name a claim (`{claim}`), a storage class (`{class}`) or a fixed reason
+ * (`{reason}`: `forbidden`, `timeout` or `other`) — never a value from the App's env.
+ */
+export const APP_DEPLOY_WARNING_MESSAGE_LEAVES = {
+	volume_state_unknown: 'volumeStateUnknown',
+	storage_class_kept: 'storageClassKept',
+	storage_class_invalid: 'storageClassInvalid'
+} as const satisfies Record<AppDeployWarningCode, string>;
 
 /* ------------------------------------------------------------------------- *
  * Numbers — every constant of plan §5.3 (plan.md:698-752)

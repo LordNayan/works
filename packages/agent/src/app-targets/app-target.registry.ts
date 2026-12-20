@@ -85,40 +85,16 @@ export class AppTargetCatalogue {
         for (const builtIn of BUILT_IN_APP_TARGETS) {
             this.byChoice.set(builtIn.choice, builtIn);
         }
-        const listed: readonly string[] = APP_DEPLOY_TARGET_CHOICES;
         const entries: AppTargetEntry[] = [];
         const skipped: string[] = [];
-        const skip = (reason: string): void => {
-            skipped.push(reason);
-            onSkip(reason);
-        };
         for (const { pluginId, plugin, driver, declared, capabilities } of drivers) {
             for (const descriptor of driver.targets) {
                 const { choice } = descriptor;
                 const known = this.byChoice.get(choice);
-                if (!known && listed.includes(choice)) {
-                    skip(`Plugin '${pluginId}' may not serve '${choice}'.`);
-                    continue;
-                }
-                if (known && !sameDescriptor(known, descriptor)) {
-                    skip(
-                        `Plugin '${pluginId}' describes '${choice}' otherwise than it is described already.`,
-                    );
-                    continue;
-                }
-                if (!known && descriptor.operatedBy === 'platform') {
-                    skip(
-                        `Plugin '${pluginId}' may not describe a platform target of its own ('${choice}').`,
-                    );
-                    continue;
-                }
-                if (
-                    descriptor.operatedBy === 'platform' &&
-                    !capabilities.includes(MANAGED_TIER_CAPABILITY)
-                ) {
-                    skip(
-                        `Plugin '${pluginId}' serves the platform target '${choice}' only with the '${MANAGED_TIER_CAPABILITY}' capability.`,
-                    );
+                const refusal = refusalOf(pluginId, descriptor, known, capabilities);
+                if (refusal !== null) {
+                    skipped.push(refusal);
+                    onSkip(refusal);
                     continue;
                 }
                 const twice = entries.some(
@@ -248,6 +224,35 @@ export class AppTargetRegistry {
         }
         return { driver: legacyClusterDriver(legacyClusterTarget(capabilities)), declared: false };
     }
+}
+
+/**
+ * Why a target a plugin declares is left out of the catalogue, or `null` when the plugin may serve
+ * it. `known` is how the choice is described already (a built-in descriptor, or the first plugin
+ * that described its own choice). The four rules of {@link AppTargetCatalogue}'s constructor, in
+ * the order they are checked; the reason names only the plugin and the choice.
+ */
+function refusalOf(
+    pluginId: string,
+    descriptor: AppTargetDescriptor,
+    known: AppTargetDescriptor | undefined,
+    capabilities: readonly string[],
+): string | null {
+    const { choice } = descriptor;
+    const listed: readonly string[] = APP_DEPLOY_TARGET_CHOICES;
+    if (!known && listed.includes(choice)) {
+        return `Plugin '${pluginId}' may not serve '${choice}'.`;
+    }
+    if (known && !sameDescriptor(known, descriptor)) {
+        return `Plugin '${pluginId}' describes '${choice}' otherwise than it is described already.`;
+    }
+    if (!known && descriptor.operatedBy === 'platform') {
+        return `Plugin '${pluginId}' may not describe a platform target of its own ('${choice}').`;
+    }
+    if (descriptor.operatedBy === 'platform' && !capabilities.includes(MANAGED_TIER_CAPABILITY)) {
+        return `Plugin '${pluginId}' serves the platform target '${choice}' only with the '${MANAGED_TIER_CAPABILITY}' capability.`;
+    }
+    return null;
 }
 
 function sameDescriptor(a: AppTargetDescriptor, b: AppTargetDescriptor): boolean {

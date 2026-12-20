@@ -31,7 +31,11 @@ import { isIP } from 'node:net';
 import * as path from 'node:path';
 
 import { Logger } from '@nestjs/common';
-import { APP_SPEC_VALIDATION_STATUSES, type AppSpec } from '@ever-works/contracts';
+import {
+    APP_DEPLOY_WARNING_CODES,
+    APP_SPEC_VALIDATION_STATUSES,
+    type AppSpec,
+} from '@ever-works/contracts';
 import type { AppRenderInput, AppTargetRef } from '@ever-works/plugin';
 
 import { APP_SPEC_USABLE_STATUSES } from '../../app-spec/app-spec.service';
@@ -39,6 +43,7 @@ import {
     APP_RENDER_WARNING_EGRESS_UNRESOLVED,
     APP_RENDER_WARNING_HOSTS_INCOMPLETE,
     APP_RENDER_WARNING_HOST_SOURCE_UNAVAILABLE,
+    APP_RENDER_WARNING_STORAGE_CLASS_INVALID,
     APP_RENDER_WEB_STARTUP_PROBE,
     AppRenderInputBuilder,
     componentInputs,
@@ -1148,6 +1153,69 @@ describe('policy — AppsTierPolicy for ever-works-apps, the your-cluster defaul
 
         expect(input.ingress.className).toBe('nginx');
         expect(input.ingress.controllerNamespace).toBe('ingress-nginx');
+    });
+});
+
+describe('storageClass (§4.6, APW-15) — the target setting reaches the render input, never an invalid one', () => {
+    it('carries a Your cluster class as input.storageClass', async () => {
+        const harness = makeHarness();
+
+        const result = await harness.builder.build(
+            request({ targetSettings: { storageClass: 'fast-ssd' } }),
+        );
+
+        expect(inputOf(result).storageClass).toBe('fast-ssd');
+        expect(warningCodes(result)).not.toContain(APP_RENDER_WARNING_STORAGE_CLASS_INVALID);
+    });
+
+    it('writes no storageClass at all when the target names none', async () => {
+        const harness = makeHarness();
+
+        for (const targetSettings of [{}, { storageClass: '' }, { storageClass: '   ' }]) {
+            const result = await harness.builder.build(request({ targetSettings }));
+            expect(inputOf(result)).not.toHaveProperty('storageClass');
+            expect(warningCodes(result)).not.toContain(APP_RENDER_WARNING_STORAGE_CLASS_INVALID);
+        }
+    });
+
+    it('drops a stored value that cannot name a StorageClass, with `storage_class_invalid`, and never renders it', async () => {
+        const harness = makeHarness();
+
+        const result = await harness.builder.build(
+            request({ targetSettings: { storageClass: 'Fast_SSD' } }),
+        );
+
+        expect(inputOf(result)).not.toHaveProperty('storageClass');
+        expect(
+            result.warnings.filter(
+                (entry) => entry.code === APP_RENDER_WARNING_STORAGE_CLASS_INVALID,
+            ),
+        ).toEqual([
+            {
+                code: 'storage_class_invalid',
+                message:
+                    "The saved storage class is not a valid Kubernetes name, so it was not used and new volume claims get the cluster's default class. Save the setting again with a valid name.",
+            },
+        ]);
+        expect(JSON.stringify(result.warnings)).not.toContain('Fast_SSD');
+    });
+
+    it('ignores the setting on the managed tier, which owns its storage', async () => {
+        const harness = makeHarness();
+
+        const result = await harness.builder.build(
+            request({
+                ref: { ...REF, target: 'ever-works-apps' },
+                targetSettings: { storageClass: 'fast-ssd' },
+            }),
+        );
+
+        expect(inputOf(result)).not.toHaveProperty('storageClass');
+        expect(warningCodes(result)).not.toContain(APP_RENDER_WARNING_STORAGE_CLASS_INVALID);
+    });
+
+    it('names the warning by its contracts code, so it has a sentence in every locale', () => {
+        expect(APP_DEPLOY_WARNING_CODES).toContain(APP_RENDER_WARNING_STORAGE_CLASS_INVALID);
     });
 });
 

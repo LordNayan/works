@@ -258,6 +258,30 @@ describe('AppTargetService.putTarget / getTarget (PUT/GET app-target)', () => {
         });
     });
 
+    it('accepts a storageClass only when it can name a StorageClass (DNS-1123 subdomain, APW-15)', async () => {
+        for (const good of ['fast-ssd', 'gp3', 'ebs.csi.aws.com', 'a', 'x'.repeat(253)]) {
+            expect(parseSettings({ storageClass: good })).toEqual({
+                settings: { storageClass: good },
+            });
+        }
+        for (const bad of ['Fast-SSD', 'fast_ssd', '-fast', 'fast-', 'a..b', '.a', 'a b']) {
+            expect(parseSettings({ storageClass: bad })).toEqual({
+                error: "storageClass must be the name of a StorageClass: lowercase letters, digits, '-' and '.', starting and ending with a letter or digit, at most 253 characters.",
+            });
+        }
+        // Longer than any name: the settings bag's own length cap answers first.
+        expect(parseSettings({ storageClass: 'x'.repeat(254) })).toEqual({
+            error: 'storageClass must be a short string.',
+        });
+        const { service } = harness();
+        await expect(
+            service.putTarget('w-1', 'u-1', {
+                target: 'your-cluster',
+                settings: { storageClass: 'Fast_SSD' },
+            }),
+        ).resolves.toMatchObject({ refusal: { httpStatus: 400, code: 'invalid_settings' } });
+    });
+
     it('answers the cluster check and its time, never a credential', async () => {
         const check = { ok: true, fingerprint: 'fp', missingPermissions: [] };
         const { service } = harness({

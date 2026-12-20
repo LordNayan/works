@@ -108,7 +108,9 @@ export type AppFailureCode =
 	// The API server rejected an apply: an invalid object (400/422), or a refusal by the
 	// credential's RBAC / an admission policy (401/403). Not an unreachable cluster.
 	| 'manifest_invalid'
-	| 'apply_forbidden';
+	| 'apply_forbidden'
+	// APW-15: a volume that would shrink, refused in `prepare` before the first write (§4.6).
+	| 'volume_shrink';
 
 /**
  * The App state FR-46 reports, mapped from `health` + `paused` + `removedAt` +
@@ -251,6 +253,13 @@ export interface AppRenderInput {
 	readonly ingress: AppIngressInput;
 	readonly network: AppNetworkInput;
 	readonly policy: AppPolicyInput;
+	/**
+	 * The `StorageClass` a new PersistentVolumeClaim of this Deployment names (`plan.md` §4.6): the
+	 * target setting `storageClass`, a DNS-1123 subdomain. A claim that already exists keeps its own
+	 * class, which cannot change. Absent when the target names none, and then the cluster's default
+	 * class applies. Never set on `ever-works-apps`, whose tier owns its storage. Added by APW-15.
+	 */
+	readonly storageClass?: string;
 	readonly preview?: AppPreviewInput;
 }
 

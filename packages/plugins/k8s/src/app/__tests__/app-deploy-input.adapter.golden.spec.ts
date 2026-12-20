@@ -20,8 +20,16 @@ import { planAppRender, type AppRenderOptions } from '../app-manifest.renderer';
 
 const TODAY_DIR = fileURLToPath(new URL('./fixtures/today/', import.meta.url));
 
-/** The fixed clock of the records. */
-const RENDER_OPTIONS: AppRenderOptions = { now: '2030-01-01T00:00:00.000Z' };
+/**
+ * The fixed clock (a verification namespace's expiry is `now + ttlMinutes`), and the claims the
+ * deployer read before the render (APW-15, §4.6): none, as on a first Deployment. A claim the read
+ * did not find is new, so it takes the target's storage class.
+ */
+const RENDER_OPTIONS: AppRenderOptions = {
+	now: '2030-01-01T00:00:00.000Z',
+	existingVolumes: {},
+	existingVolumeClasses: {}
+};
 
 const PAIRS = readdirSync(TODAY_DIR)
 	.filter((file) => file.endsWith('.input.json'))

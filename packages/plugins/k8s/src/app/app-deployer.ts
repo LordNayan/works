@@ -139,6 +139,13 @@ import {
 	type Instant
 } from './app-rollout.js';
 import type { AppRunnerRecord } from './app-runner.script.js';
+import {
+	APP_VOLUME_STATE_UNKNOWN,
+	readAppVolumeState,
+	storageClassNeedsClaimsFailure,
+	volumeStateUnknownMessage,
+	withVolumeState
+} from './app-volume-state.js';
 
 /* ------------------------------------------------------------------------- *
  * Constants
@@ -242,8 +249,13 @@ export type KubernetesApiServiceSatisfiesPort = AssertTrue<KubernetesApiService 
  * `AppDeployHooks.isCancelled()` answers "yes/no", not "why").
  */
 export interface AppDeployerOptions {
-	/** Passed to `planAppRender`/`planAppJobs` verbatim (§5.6 builds them; T14). */
+	/**
+	 * Passed to `planAppRender`/`planAppJobs` (§5.6 builds them; T14). Each run adds the live claims
+	 * it read (`existingVolumes`, `existingVolumeClasses`) on top, APW-15.
+	 */
 	render?: AppRenderOptions;
+	/** How long the claim list before a render may take. Defaults to `APP_VOLUME_STATE_TIMEOUT_MS`. */
+	volumeStateTimeoutMs?: number;
 	/** Epoch milliseconds. Defaults to `Date.now`; the spec injects a virtual clock. */
 	now?: () => number;
 	/** The only way this module waits. Defaults to `setTimeout`; the spec injects a virtual clock. */
@@ -322,6 +334,13 @@ type WaitStop = 'ok' | 'cancelled' | 'overran';
 /** The whole mutable state of one `deployApp` run. */
 interface RunState {
 	input: AppRenderInput;
+	/** This run's render options: the deployer's own, plus the live claims read before the render. */
+	render: AppRenderOptions;
+	/**
+	 * Set when the claims could not be read while the target names a storage class: the run ends
+	 * Failed in `prepare` with this, before the first write (APW-15, §4.6).
+	 */
+	volumeBlock: { code: AppFailureCode; message: string } | null;
 	kubeconfig: string;
 	context: string | undefined;
 	namespace: string;
@@ -713,12 +732,16 @@ export class AppDeployer {
 		assertSupportedKubeconfig(credential, input?.ref?.kubeContext ?? undefined);
 
 		const state = this.newState(input, credential, hooks);
-		const plan = planAppRender(input, this.renderOptions());
 
 		// The very first cancel check: "cancel before anything changed" must not read or write.
 		if (await this.cancelled(state)) {
 			return this.cancelledResult(state);
 		}
+
+		// §4.6, APW-15: the live claims, read once, so the render sees their sizes (the shrink check)
+		// and their classes (immutable once a claim exists). A failed read never fails the run.
+		await this.readVolumeState(state);
+		const plan = planAppRender(input, state.render);
 
 		const capture = state.verification ? this.emptyCapture() : await this.capture(state);
 		const walk = await this.runPhases(state, plan);
@@ -761,6 +784,8 @@ export class AppDeployer {
 	private newState(input: AppRenderInput, kubeconfig: string, hooks: AppDeployHooks): RunState {
 		return {
 			input,
+			render: this.renderOptions(),
+			volumeBlock: null,
 			kubeconfig,
 			context: input?.ref?.kubeContext ?? undefined,
 			namespace: String(input?.ref?.namespace ?? ''),
@@ -813,6 +838,42 @@ export class AppDeployer {
 
 	private renderOptions(): AppRenderOptions {
 		return this.options.render ?? {};
+	}
+
+	/**
+	 * APW-15: reads the namespace's claims and adds them to this run's render options. A list that
+	 * is refused, times out or fails leaves the options as they were, with the warning
+	 * `volume_state_unknown`. The warning does not turn the outcome into "Live with warnings": the
+	 * render is exactly the one of a deployer that never read the claims.
+	 *
+	 * Except when the target names a storage class: then a claim this deployer created may own its
+	 * `storageClassName`, and a render without the read could ask server-side apply to drop or change
+	 * that immutable field. The run is stopped in `prepare` instead (`volumeBlock`), before any write.
+	 */
+	private async readVolumeState(state: RunState): Promise<void> {
+		const volumes = await readAppVolumeState(this.api, {
+			input: state.input,
+			kubeconfig: state.kubeconfig,
+			namespace: state.namespace,
+			context: state.context,
+			timeoutMs: this.options.volumeStateTimeoutMs,
+			statusOf: httpStatusOf
+		});
+		state.render = withVolumeState(state.render, volumes);
+		if (
+			volumes.kind === 'unknown' &&
+			typeof state.input?.storageClass === 'string' &&
+			state.input.storageClass.trim()
+		) {
+			state.volumeBlock = storageClassNeedsClaimsFailure(volumes.reason, volumes.detail);
+		} else if (volumes.kind === 'unknown') {
+			this.warn(
+				state,
+				APP_VOLUME_STATE_UNKNOWN,
+				volumeStateUnknownMessage(volumes.reason, volumes.detail),
+				false
+			);
+		}
 	}
 
 	private pollIntervalMs(): number {
@@ -921,6 +982,24 @@ export class AppDeployer {
 	private async runPhases(state: RunState, plan: AppRenderPlan): Promise<Walk> {
 		// ---- 1 · prepare (FR-26 #1, 120 s) ---------------------------------
 		await this.enter(state, 'prepare', { objects: plan.objects.length });
+		// §4.6, APW-15: the claims could not be read while the target names a storage class; no render
+		// is safe without them (see `readVolumeState`). Nothing has been written yet.
+		if (state.volumeBlock) {
+			return { kind: 'failure', failure: { phase: 'prepare', ...state.volumeBlock } };
+		}
+		// §4.6: "a lower value is refused before apply". Checked before the first write, so the
+		// Deployment ends Failed with the running app untouched, under the reason's own code.
+		const shrink = plan.validation.volume_shrink[0];
+		if (shrink) {
+			return {
+				kind: 'failure',
+				failure: {
+					phase: 'prepare',
+					code: 'volume_shrink',
+					message: shrink.names?.length ? `${shrink.message} (${shrink.names.join(', ')})` : shrink.message
+				}
+			};
+		}
 		const prepareStartedAt = this.now();
 		const prepare = await this.applyAll(state, plan.objects.filter(isPrepareObject));
 		if (prepare) {
@@ -2246,7 +2325,7 @@ export class AppDeployer {
 	/** §4.10/§4.11's warnings, which the renderer computed alongside the objects. */
 	private renderWarnings(state: RunState): AppDeployWarning[] {
 		try {
-			return planAppRender(state.input, this.renderOptions()).warnings.map((warning) => ({
+			return planAppRender(state.input, state.render).warnings.map((warning) => ({
 				code: warning.code,
 				message: warning.message
 			}));
@@ -2308,7 +2387,7 @@ export class AppDeployer {
 		return {
 			windowSeconds: this.runnerWindowSeconds(),
 			urlScheme: this.urlScheme(state),
-			render: this.renderOptions()
+			render: state.render
 		};
 	}
 }

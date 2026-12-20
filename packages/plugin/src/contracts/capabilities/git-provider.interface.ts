@@ -144,6 +144,11 @@ export interface GitFileChange {
 	readonly oldPath?: string;
 }
 
+export interface GitAddAllOptions {
+	/** Re-read tracked content after replacing a checkout, even when cached size and timestamps match. */
+	readonly rereadTrackedFiles?: boolean;
+}
+
 export interface GitCloneOptions {
 	readonly owner: string;
 	readonly repo: string;
@@ -940,7 +945,7 @@ export interface IGitOperations {
 	cloneBranch?(options: GitCloneBranchOptions): Promise<string>;
 	pull(dir: string, token: string, committer?: GitCommitter): Promise<void>;
 	add(dir: string, paths: string | string[]): Promise<void>;
-	addAll(dir: string): Promise<void>;
+	addAll(dir: string, options?: GitAddAllOptions): Promise<void>;
 	commit(dir: string, message: string, committer?: GitCommitter): Promise<string | null>;
 	push(options: GitPushOptions): Promise<void>;
 	getCurrentBranch(dir: string): Promise<string | null>;

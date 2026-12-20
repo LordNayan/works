@@ -582,6 +582,18 @@ describe('integration contract v1 — the API side (EW-P1-8, T25)', () => {
             return { status, body: body as { error: { code: string } } };
         };
 
+        it.each([
+            [403, 'never_for_ever_si'],
+            [403, 'consent_missing'],
+            [503, 'consent_unavailable'],
+        ] as const)('preserves the SI feed error %i %s', (status, code) => {
+            const result = answer(new IntegrationHttpException(status, code, 'Unavailable.'));
+            expect(result.status).toBe(status);
+            expect(result.body.error.code).toBe(code);
+            expect(validate('error.schema.json', result.body)).toEqual([]);
+            expect(statusCodes[String(status)]).toContain(code);
+        });
+
         const cases: ReadonlyArray<readonly [string, unknown]> = [
             ['validation (ValidationPipe)', new BadRequestException(['title must be a string'])],
             [

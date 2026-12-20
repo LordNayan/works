@@ -1,4 +1,8 @@
-import type { GitCommitter, GitFileChange } from '../contracts/capabilities/git-provider.interface.js';
+import type {
+	GitAddAllOptions,
+	GitCommitter,
+	GitFileChange
+} from '../contracts/capabilities/git-provider.interface.js';
 import type { PluginIcon } from '../contracts/plugin-manifest.types.js';
 import type { IBaseFacade } from './base-facade.interface.js';
 
@@ -83,7 +87,7 @@ export interface IGitFacade extends IBaseFacade {
 	 * @param providerId - Git provider ID
 	 * @param dir - Local repository work path
 	 */
-	addAll(providerId: string, dir: string): Promise<void>;
+	addAll(providerId: string, dir: string, options?: GitAddAllOptions): Promise<void>;
 
 	/**
 	 * Create a commit with staged changes.

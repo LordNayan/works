@@ -242,6 +242,8 @@ export interface AppRenderInput {
 		scaleFailedFirstDeployToZero: boolean;
 		requireIsolationEnforced: boolean;
 	};
+	/** §4.6: the target setting `storageClass` (a DNS-1123 subdomain), only when the target names one; Your cluster only. Added by APW-15. */
+	storageClass?: string;
 	preview?: { prNumber: number };
 }
 
@@ -371,7 +373,9 @@ failure?: { code: AppFailureCode; message: string } }` — what `scaleApp('resum
   `create_container_config`, `rollout_timeout`, `job_failed`, `smoke_failed`, `publish_failed`,
   `rollback_failed`, `cluster_unreachable`, `worker_failed`, `isolation_not_enforced`,
   `managed_root_forbidden`, `image_user_unverifiable`, `deadline_exceeded`, `image_not_found`,
-  `image_private_unsupported`, `image_unresolvable`. T1's `APP_FAILURE_CODES` pins exactly this list.
+  `image_private_unsupported`, `image_unresolvable`, then (appended later) the two apply rejections
+  `manifest_invalid` and `apply_forbidden` (2026-10-18) and `volume_shrink` (APW-15, §4.6). T1's
+  `APP_FAILURE_CODES` pins exactly this list, in this order; it is append-only.
 - `AppPrecondition` — unchanged: `{ code, names?, message, fixUrl? }`.
 
 ---
@@ -521,9 +525,28 @@ an absent `cpuLimit` becomes `max(1, 4 × cpu)` so the quota admits the pod.
 ### 4.6 Volumes
 
 `PersistentVolumeClaim { accessModes: [ReadWriteOnce], resources.requests.storage: size, storageClassName:
-<target setting or cluster default> }`, annotation `ever-works.io/backup: "true|false"`. Mounted at `path`.
+<target setting or cluster default> }` (the target setting reaches the renderer as `AppRenderInput.storageClass`, §3; without
+it `storageClassName` is left out and the cluster's default class applies), annotation `ever-works.io/backup: "true|false"`. Mounted at `path`.
+The setting is a DNS-1123 subdomain: `PUT app-target` refuses any other value, and a stored one that is not
+(saved before that check) is dropped by the builder with the warning `storage_class_invalid`.
 SSA only ever raises `storage`; a lower value is refused before apply (`volume_shrink`). `replicas > 1` with
 volumes is refused (`volume_replicas`) — see spec §9.
+
+Added by APW-15: before it renders, the deployer lists the App namespace's claims once (the `list
+persistentvolumeclaims` of §6.3) and hands the renderer each claim's requested size and `storageClassName`.
+A lower size ends the Deployment `failed` in `prepare` with `volume_shrink`, before the first write. A claim
+that exists is rendered with the class the cluster holds (`""` kept, none when it has none), because the
+field cannot change after creation and server-side apply would refuse a different value or a dropped one.
+When the list fails (refused, no answer within 10 s, any other error) the Deployment renders as before, with
+no class and no shrink check, and carries the warning `volume_state_unknown` naming the reason; it does not
+fail and is not downgraded. So the target's class is written only on a claim the read did not find: a claim
+that exists keeps its own class, with the render warning `storage_class_kept` naming the claim and the
+target's class when the two differ. When the list failed and the target names a class, no render is safe:
+server-side apply owns `storageClassName` on a claim this deployer created with that class, and leaving the
+field out (or writing another class) would ask the API server to change an immutable field. So the Deployment
+ends `failed` in `prepare`, before the first write, with `apply_forbidden` (list refused) or
+`cluster_unreachable` (no answer, or any other error), and a retry is safe. Without a class from the target, a
+failed list goes ahead as above.
 
 ### 4.7 Env and pull Secrets
 
@@ -1675,7 +1698,10 @@ files. Leaf names camelCase, no `.`. Sub-trees: `targets` (`none` = "None — do
 states incl. `deleting` and `cancelledQuarantined`), `phases.*` (11), `preconditions.*` (one per §5.1 code),
 `ops.*` (one per §9.10 op), `failures.*` (`crashLoop`, `oomKilled`,
 `imagePull`, `imageRunsAsRoot`, `imageUserUnverifiable`, `rolloutTimeout`, `jobFailed`, `smokeFailed`, `publishFailed`,
-`rollbackFailed`, `imageNotPinned`, `imageNotFound`, `imagePrivateUnsupported`, `imageUnresolvable`),
+`rollbackFailed`, `imageNotPinned`, `imageNotFound`, `imagePrivateUnsupported`, `imageUnresolvable`,
+`volumeShrink` — APW-15, the same sentence as `preconditions.volumeShrink`), `warnings.*` (APW-15: one per
+`APP_DEPLOY_WARNING_CODES` entry: `volumeStateUnknown`, `storageClassKept`, `storageClassInvalid`; the older
+deploy warnings have none yet),
 `smoke.{inCluster,public,hairpin,hairpinWarning}`, `jobs.*`, `cron.*`, `history.*`,
 `rollback.{confirm,disclaimer}`, `logs.*`, `lifecycle.{pause,resume,remove,deleteData,typeToConfirm,refusedDuringDeploy}`,
 `deletion.{kept,alsoDeleteStoredData,typeToConfirm,generatedValuesWarning,deleting,mayRemain}`,

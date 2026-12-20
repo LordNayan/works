@@ -41,13 +41,14 @@
 	"x-status-codes": {
 		"400": ["validation_failed"],
 		"401": ["invalid_key"],
-		"403": ["scope_missing", "org_not_pinned", "act_as_forbidden"],
+		"403": ["scope_missing", "org_not_pinned", "act_as_forbidden", "never_for_ever_si", "consent_missing"],
 		"404": ["not_found"],
 		"409": ["transition_blocked", "duplicate_external_ref", "conflict"],
 		"410": ["cursor_expired"],
 		"412": ["version_mismatch"],
 		"422": ["domain_rule"],
-		"429": ["rate_limited"]
+		"429": ["rate_limited"],
+		"503": ["consent_unavailable"]
 	},
 	"$defs": {
 		"ErrorCode": {
@@ -56,6 +57,9 @@
 				"validation_failed",
 				"invalid_key",
 				"scope_missing",
+				"never_for_ever_si",
+				"consent_missing",
+				"consent_unavailable",
 				"org_not_pinned",
 				"act_as_forbidden",
 				"not_found",
@@ -68,7 +72,7 @@
 				"rate_limited",
 				"internal_error"
 			],
-			"x-notes": "`internal_error` (5xx) is the catch-all for unexpected server faults; consumers retry it with back-off like any 5xx. 429 responses also carry a Retry-After header (seconds)."
+			"x-notes": "The SI feed returns 503 `consent_unavailable` when it cannot check current permission. Stop until permission can be verified. `internal_error` (5xx) is the catch-all for unexpected server faults; consumers retry it with back-off like any 5xx. 429 responses also carry a Retry-After header (seconds)."
 		},
 		"TransitionBlockedDetails": {
 			"type": "object",

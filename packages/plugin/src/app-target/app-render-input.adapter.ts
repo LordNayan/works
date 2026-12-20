@@ -60,7 +60,8 @@ export function toAppRenderInput(input: KubernetesDeployInput): AppRenderInput {
 		hosts: core.addresses,
 		ingress: target.ingress,
 		network: target.network,
-		policy: target.policy
+		policy: target.policy,
+		...(target.storageClass === undefined ? {} : { storageClass: target.storageClass })
 	};
 	const ttl = core.ttlMinutes === undefined ? {} : { ttlMinutes: core.ttlMinutes };
 	const preview = core.preview === undefined ? {} : { preview: core.preview };
@@ -102,7 +103,8 @@ export function toAppDeployInput(input: AppRenderInput): KubernetesDeployInput {
 			...(ref.clusterFingerprint === undefined ? {} : { clusterFingerprint: ref.clusterFingerprint }),
 			ingress: input.ingress,
 			network: input.network,
-			policy: input.policy
+			policy: input.policy,
+			...(input.storageClass === undefined ? {} : { storageClass: input.storageClass })
 		}
 	};
 }

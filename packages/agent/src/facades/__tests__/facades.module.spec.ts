@@ -1,3 +1,8 @@
+import {
+    planWorkSi,
+    WORK_SI_ROUTER,
+    type WorkSiRouter,
+} from '../../model-routing/model-route-planner.rules';
 import * as facadesBarrel from '../index';
 import { FacadesModule } from '../facades.module';
 import { AiFacadeService } from '../ai.facade';
@@ -116,34 +121,39 @@ describe('FacadesModule + barrel re-exports', () => {
             expect(importNames).toContain('DatabaseModule');
         });
 
-        it('declares every facade class as a provider (one entry per facade, no extras)', () => {
+        it('declares every facade class and the Work SI router as providers', () => {
             const providers = getMeta('providers');
             for (const cls of FACADE_CLASSES) {
                 expect(providers).toContain(cls);
             }
-            // The constants array is `providers === exports` (both reference the
-            // shared `FACADES` const). Pin both length and identity so a future
-            // "add an internal-only provider via spread" silently adds it to
-            // exports too — that should be a deliberate edit.
-            expect(providers).toHaveLength(FACADE_CLASSES.length);
+            expect(providers).toHaveLength(FACADE_CLASSES.length + 1);
+            expect(providers).toContainEqual({ provide: WORK_SI_ROUTER, useValue: { planWorkSi } });
         });
 
-        it('exports every facade class (one-to-one with providers)', () => {
+        it('exports every facade class and the Work SI router token', () => {
             const exports = getMeta('exports');
             for (const cls of FACADE_CLASSES) {
                 expect(exports).toContain(cls);
             }
-            expect(exports).toHaveLength(FACADE_CLASSES.length);
+            expect(exports).toContain(WORK_SI_ROUTER);
+            expect(exports).toHaveLength(FACADE_CLASSES.length + 1);
         });
 
-        it('shares one providers/exports array (so a single edit covers both)', () => {
-            // Pinned: the module body is `providers: FACADES, exports: FACADES`.
-            // A future split into `providers` + a smaller `exports` would
-            // silently make some facades private — that is a deliberate change
-            // and should require updating this test.
-            const providers = getMeta('providers');
-            const exports = getMeta('exports');
-            expect(providers).toEqual(exports);
+        it('keeps the shared Work SI router immutable', () => {
+            const router = getMeta('providers').find(
+                (provider) => (provider as { provide?: unknown })?.provide === WORK_SI_ROUTER,
+            ) as { useValue: WorkSiRouter };
+            expect(router.useValue.planWorkSi).toBe(planWorkSi);
+            expect(Object.isFrozen(router.useValue)).toBe(true);
+        });
+
+        it('exports the provider list with the router value replaced by its token', () => {
+            const tokens = getMeta('providers').map((provider) =>
+                typeof provider === 'function'
+                    ? provider
+                    : (provider as { provide: unknown }).provide,
+            );
+            expect(getMeta('exports')).toEqual(tokens);
         });
     });
 

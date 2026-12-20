@@ -7984,6 +7984,11 @@
                     "namespaceForeign": "Namespace đó đã thuộc về một thứ khác trên cụm.",
                     "verificationNamespaceForbidden": "Namespace đó được dành riêng cho các lượt chạy xác minh."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {Thông tin xác thực của cụm không được phép liệt kê các yêu cầu volume của ứng dụng này} timeout {Việc liệt kê các yêu cầu volume của ứng dụng này đã hết thời gian} other {Không thể liệt kê các yêu cầu volume của ứng dụng này}}, vì vậy kích thước volume chưa được kiểm tra trước Lượt triển khai này và không volume nào được đặt lớp lưu trữ.",
+                    "storageClassKept": "Yêu cầu volume {claim} đã tồn tại nên giữ nguyên lớp lưu trữ đã dùng khi tạo: không thể thay đổi lớp của một yêu cầu. Lớp lưu trữ của đích, {class}, chỉ áp dụng cho các yêu cầu volume mới.",
+                    "storageClassInvalid": "Lớp lưu trữ đã lưu không phải là tên Kubernetes hợp lệ nên không được dùng, và các yêu cầu volume mới nhận lớp mặc định của cụm. Hãy lưu lại cài đặt với một tên hợp lệ."
+                },
                 "license": {
                     "loading": "Đang đọc giấy phép…",
                     "unavailable": "Thông tin giấy phép chưa khả dụng trên phiên bản này.",

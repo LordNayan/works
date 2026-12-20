@@ -15,6 +15,8 @@ import {
 	APP_DEPLOY_PHASES,
 	APP_DEPLOY_PURPOSES,
 	APP_DEPLOY_TARGETS,
+	APP_DEPLOY_WARNING_CODES,
+	APP_DEPLOY_WARNING_MESSAGE_LEAVES,
 	APP_DEPLOYMENT_DISPLAY_STATES,
 	APP_DEPLOYMENT_STATES,
 	APP_DEPLOYMENT_TERMINAL_STATES,
@@ -188,8 +190,10 @@ const UNIONS: Array<[name: string, actual: readonly string[], expected: readonly
 			'image_unresolvable',
 			// 2026-10-18 (lane aw-managed-debug): an apply the API server rejected.
 			'manifest_invalid',
-			'apply_forbidden'
-		] // plan §3.1:370-374 — "pins exactly this list" (+ the two apply rejections)
+			'apply_forbidden',
+			// APW-15: a shrink refused in prepare, before the first write (§4.6).
+			'volume_shrink'
+		] // plan §3.1:370-374 — "pins exactly this list" (+ the two apply rejections, + volume_shrink)
 	],
 	[
 		'APP_FAILURE_CODES_WITHOUT_MESSAGE_LEAF',
@@ -204,10 +208,15 @@ const UNIONS: Array<[name: string, actual: readonly string[], expected: readonly
 			'apply_forbidden'
 		]
 	],
-	['APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE', APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE, ['imageNotPinned']]
+	['APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE', APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE, ['imageNotPinned']],
+	[
+		'APP_DEPLOY_WARNING_CODES',
+		APP_DEPLOY_WARNING_CODES,
+		['volume_state_unknown', 'storage_class_kept', 'storage_class_invalid']
+	] // APW-15
 ];
 
-/** The fourteen `failures.*` leaves of plan §10.3:1625-1627, in that order. */
+/** The `failures.*` leaves of plan §10.3:1625-1627, in that order: the plan's fourteen, then APW-15's one. */
 const PLAN_10_3_FAILURE_LEAVES: readonly string[] = [
 	'crashLoop',
 	'oomKilled',
@@ -222,7 +231,8 @@ const PLAN_10_3_FAILURE_LEAVES: readonly string[] = [
 	'imageNotPinned',
 	'imageNotFound',
 	'imagePrivateUnsupported',
-	'imageUnresolvable'
+	'imageUnresolvable',
+	'volumeShrink'
 ];
 
 /**
@@ -481,7 +491,7 @@ describe('app-runtime — closed unions', () => {
 	});
 
 	it('keeps code unions in snake_case, because each member is also an i18n leaf source', () => {
-		for (const code of [...APP_PRECONDITION_CODES, ...APP_FAILURE_CODES]) {
+		for (const code of [...APP_PRECONDITION_CODES, ...APP_FAILURE_CODES, ...APP_DEPLOY_WARNING_CODES]) {
 			expect(code, code).toMatch(/^[a-z][a-z0-9_]*$/);
 		}
 	});
@@ -570,7 +580,7 @@ describe('app-runtime — failure codes have their copy entry (plan §10.3:1625-
 		}
 	});
 
-	it('reproduces the fourteen failures.* leaves of plan §10.3 exactly', () => {
+	it('reproduces the failures.* leaves of plan §10.3 exactly (fourteen, plus volumeShrink)', () => {
 		// The mapped leaves plus the one that belongs to a warning must be the
 		// plan's fourteen, in any order — a dropped or invented leaf fails here.
 		expect([...mappedFailureLeaves(), ...APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE].sort()).toEqual(
@@ -587,6 +597,20 @@ describe('app-runtime — failure codes have their copy entry (plan §10.3:1625-
 			if (leaf === null || code === 'managed_root_forbidden') continue;
 			expect(leaf, code).toBe(camelCaseLeaf(code));
 		}
+	});
+});
+
+describe('app-runtime — deploy warnings have their copy entry (APW-15)', () => {
+	it('has one APP_DEPLOY_WARNING_MESSAGE_LEAVES entry per warning code, the camelCase of the code', () => {
+		expect(Object.keys(APP_DEPLOY_WARNING_MESSAGE_LEAVES).sort()).toEqual([...APP_DEPLOY_WARNING_CODES].sort());
+		for (const code of APP_DEPLOY_WARNING_CODES) {
+			expect(APP_DEPLOY_WARNING_MESSAGE_LEAVES[code], code).toBe(camelCaseLeaf(code));
+		}
+	});
+
+	it('keeps a warning apart from a failure or a precondition: a warning never ends a Deployment', () => {
+		const ending = new Set<string>([...APP_FAILURE_CODES, ...APP_PRECONDITION_CODES]);
+		expect(APP_DEPLOY_WARNING_CODES.filter((code) => ending.has(code))).toEqual([]);
 	});
 });
 
@@ -639,19 +663,21 @@ describe('app-runtime — precondition codes are reachable and copy-backed (plan
 		expect(APP_PRECONDITION_MESSAGE_LEAVES.namespace_foreign).toBe('namespaceForeign');
 	});
 
-	it('shares exactly the five codes that are BOTH a precondition and a failure, and no sixth', () => {
+	it('shares exactly the six codes that are BOTH a precondition and a failure, and no seventh', () => {
 		// Not a leak: §5.1:670 lists `image_not_found` / `image_private_unsupported` /
 		// `image_unresolvable` as request-time preconditions while §3.1:373 lists them
 		// as the failure codes §5.8:865 ends the Deployment with, and §5.1:679's
 		// `managed_root_forbidden` / `image_user_unverifiable` are §3.1:372's two
-		// managed-only failure codes. The same refusal is reported through both
-		// vocabularies, so the overlap is pinned rather than denied — a sixth shared
-		// code, or a lost one, fails here.
+		// managed-only failure codes. §4.6's `volume_shrink` (APW-15) is a render-time
+		// precondition the deployer checks in prepare, once it has read the live claims.
+		// The same refusal is reported through both vocabularies, so the overlap is
+		// pinned rather than denied — a seventh shared code, or a lost one, fails here.
 		const failures = new Set<string>(APP_FAILURE_CODES);
 		expect(APP_PRECONDITION_CODES.filter((code) => failures.has(code))).toEqual([
 			'image_not_found',
 			'image_private_unsupported',
 			'image_unresolvable',
+			'volume_shrink',
 			'managed_root_forbidden',
 			'image_user_unverifiable'
 		]);

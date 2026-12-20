@@ -861,6 +861,116 @@ describe('T6 — verification targets render no Ingress and no PVC (plan §4.12)
 	});
 });
 
+// --- APW-15: a claim that exists keeps its live class ------------------------
+
+describe('APW-15 — a claim that exists keeps the class it has (plan §4.6)', () => {
+	const input = fixture(WEB_WORKER_VOLUME);
+	const claimWith = (options: AppRenderOptions): Json =>
+		asJson(renderPvc(input, input.components[1], input.components[1].volumes[0], options)!);
+
+	it('renders an existing claim with its live class, not the plugin default', () => {
+		const pvc = claimWith({
+			storageClassName: 'fast-ssd',
+			existingVolumes: { 'worker-uploads': '5Gi' },
+			existingVolumeClasses: { 'worker-uploads': 'standard' }
+		});
+		expect(pvc.spec.storageClassName).toBe('standard');
+	});
+
+	it('keeps an explicit "" class as ""', () => {
+		const pvc = claimWith({ storageClassName: 'fast-ssd', existingVolumeClasses: { 'worker-uploads': '' } });
+		expect(pvc.spec.storageClassName).toBe('');
+	});
+
+	it('writes no class on an existing claim that has none, whatever the default', () => {
+		const pvc = claimWith({ storageClassName: 'fast-ssd', existingVolumeClasses: { 'worker-uploads': null } });
+		expect(pvc.spec).not.toHaveProperty('storageClassName');
+	});
+
+	it('gives a new claim the plugin default, and none without one', () => {
+		const other = { existingVolumeClasses: { 'web-cache': 'standard' } };
+		expect(claimWith({ ...other, storageClassName: 'fast-ssd' }).spec.storageClassName).toBe('fast-ssd');
+		expect(claimWith(other).spec).not.toHaveProperty('storageClassName');
+	});
+
+	it('draws the same claim inside the whole plan', () => {
+		const plan = planAppRender(input, { existingVolumeClasses: { 'worker-uploads': 'standard' } });
+		expect(objectNamed(plan, 'PersistentVolumeClaim', 'worker-uploads')?.spec.storageClassName).toBe('standard');
+	});
+});
+
+describe("APW-15 — the target's storage class reaches new claims only (plan §4.6)", () => {
+	const input = { ...fixture(WEB_WORKER_VOLUME), storageClass: 'fast-ssd' };
+	const claimWith = (options: AppRenderOptions): Json =>
+		asJson(renderPvc(input, input.components[1], input.components[1].volumes[0], options)!);
+	const keptWarnings = (options: AppRenderOptions) =>
+		planAppRender(input, options).warnings.filter((warning) => warning.code === 'storage_class_kept');
+
+	it('gives a claim the read did not find the target class, ahead of the plugin default', () => {
+		expect(claimWith({ existingVolumes: {}, existingVolumeClasses: {} }).spec.storageClassName).toBe('fast-ssd');
+		expect(
+			claimWith({ storageClassName: 'standard', existingVolumes: {}, existingVolumeClasses: {} }).spec
+				.storageClassName
+		).toBe('fast-ssd');
+		expect(keptWarnings({ existingVolumes: {}, existingVolumeClasses: {} })).toEqual([]);
+	});
+
+	it('keeps the live class of a claim that exists, and says so naming the claim and the target class', () => {
+		const options = { existingVolumeClasses: { 'worker-uploads': 'standard' } };
+		expect(claimWith(options).spec.storageClassName).toBe('standard');
+		expect(keptWarnings(options)).toEqual([
+			{
+				code: 'storage_class_kept',
+				message:
+					"The volume claim worker-uploads already exists, so it keeps the storage class it was created with: a claim's class cannot change. The target's storage class fast-ssd applies to new volume claims only."
+			}
+		]);
+	});
+
+	it('never writes the target class onto a live claim that has none', () => {
+		const options = { existingVolumeClasses: { 'worker-uploads': null } };
+		expect(claimWith(options).spec).not.toHaveProperty('storageClassName');
+		expect(keptWarnings(options)).toHaveLength(1);
+	});
+
+	it('keeps a live "" class as ""', () => {
+		const options = { existingVolumeClasses: { 'worker-uploads': '' } };
+		expect(claimWith(options).spec.storageClassName).toBe('');
+		expect(keptWarnings(options)).toHaveLength(1);
+	});
+
+	it('says nothing when the live class already is the target class', () => {
+		const options = { existingVolumeClasses: { 'worker-uploads': 'fast-ssd' } };
+		expect(claimWith(options).spec.storageClassName).toBe('fast-ssd');
+		expect(keptWarnings(options)).toEqual([]);
+	});
+
+	it('renders no class from the target on any claim when the claims were not read', () => {
+		expect(claimWith({}).spec).not.toHaveProperty('storageClassName');
+		expect(claimWith({ existingVolumes: null, existingVolumeClasses: null }).spec).not.toHaveProperty(
+			'storageClassName'
+		);
+		// Only the plugin's own default applies, as before APW-15.
+		expect(claimWith({ storageClassName: 'standard' }).spec.storageClassName).toBe('standard');
+		expect(keptWarnings({})).toEqual([]);
+	});
+
+	it('draws the same claims and warning inside the whole plan', () => {
+		const plan = planAppRender(input, { existingVolumes: {}, existingVolumeClasses: {} });
+		const claims = plan.objects.filter((object) => object.kind === 'PersistentVolumeClaim');
+		expect(claims.length).toBeGreaterThan(0);
+		for (const claim of claims) {
+			expect(asJson(claim).spec.storageClassName).toBe('fast-ssd');
+		}
+	});
+
+	it('renders the input without a class exactly as before', () => {
+		const plain = fixture(WEB_WORKER_VOLUME);
+		const options = { existingVolumes: {}, existingVolumeClasses: {} };
+		expect(planAppRender(plain, options).objects).toEqual(planAppRender(plain, {}).objects);
+	});
+});
+
 // --- T6: services and containers -------------------------------------------
 
 describe('T6 — Services and containers (plan §4.3)', () => {

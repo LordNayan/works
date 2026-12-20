@@ -374,9 +374,11 @@ export class WebsiteUpdateService {
             async ([originalDir, targetDir]) => {
                 await this.replaceRepositoryFiles(originalDir, targetDir);
 
-                // Add, commit, and push changes. `addAll`, not `add('.')`: that one stages only
-                // files that exist, so a file the template deleted stayed in the website.
-                await this.gitFacade.addAll(work.gitProvider, targetDir);
+                // Include deletions and read the replacement files even if their timestamps
+                // and lengths happen to match the website's previous checkout.
+                await this.gitFacade.addAll(work.gitProvider, targetDir, {
+                    rereadTrackedFiles: true,
+                });
 
                 await this.gitFacade.commit(
                     work.gitProvider,

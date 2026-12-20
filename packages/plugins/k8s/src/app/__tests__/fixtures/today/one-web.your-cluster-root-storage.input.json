@@ -92,5 +92,6 @@
 		"cronMinIntervalMinutes": 5,
 		"scaleFailedFirstDeployToZero": true,
 		"requireIsolationEnforced": false
-	}
+	},
+	"storageClass": "fast-ssd"
 }
