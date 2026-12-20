@@ -19,9 +19,12 @@ module.exports = {
                     // package, which is the right place for it; re-checking it
                     // here under weaker settings only produces false failures.
                     //
+                    // The same holds for the pinned copy of the shared app rules in the contracts source
+                    // (APW-18): it is type-checked by the contracts package with its own `paths` and JSON
+                    // settings, and must stay byte for byte as pinned, so it is not re-checked here.
                     // The plugin's git layer is here for the same reason: a spec that runs the real
                     // `GitOperations` (website-update.concurrent.spec.ts) loads its source.
-                    exclude: ['**/agent-plugins/src/**', '**/plugin/src/git/**'],
+                    exclude: ['**/agent-plugins/src/**', '**/contracts/src/vendor/**', '**/plugin/src/git/**'],
                 },
             },
         ],
@@ -61,6 +64,10 @@ module.exports = {
         // p-map is ESM-only and ts-jest can't load it. Substitute a
         // Promise.all-based stub for all specs (see test/jest-mocks/p-map.ts).
         '^p-map$': '<rootDir>/../test/jest-mocks/p-map.ts',
+        // The pinned copy of the shared app rules has `rights.ts` beside `rights.json` and `rules.ts` beside
+        // `rules.json`; the rule below would turn `./rules.js` into `./rules`, which finds the JSON first
+        // (`moduleFileExtensions`), so these two name their TypeScript file.
+        '^(\\.{1,2}/(?:.*/)?(?:rights|rules))\\.js$': '$1.ts',
         // Handle .js extension in ESM-style imports (resolve to .ts)
         '^(\\.{1,2}/.*)\\.js$': '$1',
     },

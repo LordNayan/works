@@ -43,6 +43,7 @@ export * from './app-license.types.js';
 export * from './app-runtime.js';
 export * from './app-source.js';
 export * from './app-spec-issues.js';
+export * from './app-spec-v2.types.js';
 export * from './app-spec.types.js';
 export * from './app-upstream.js';
 export * from './apps-catalog.types.js';
