@@ -6,6 +6,7 @@ import type {
     AppLicenseEvidence,
     AppSpec,
     AppSpecEvaluationTrigger,
+    AppSpecFileState,
     AppSpecIssue,
     AppSpecValidationStatus,
     BlueprintMatchSource,
@@ -141,6 +142,13 @@ export interface AppSpecEvaluationResult {
     readonly effectiveAt?: Date | null;
     /** The tracked-branch move of FR-16, when this evaluation made one. */
     readonly trackedBranch?: string | null;
+    /**
+     * APW-18 T7 — the `appSpecVersion` of the head as read (`null`: it could not be told). Omitted by an evaluation
+     * that did not read the file (an unreadable head), which leaves the stored one.
+     */
+    readonly appSpecVersion?: number | null;
+    /** APW-18 T7 — `present` or `missing` as this evaluation found the file; omitted when it could not tell. */
+    readonly fileState?: AppSpecFileState;
 }
 
 /**
@@ -435,6 +443,13 @@ export class WorkAppSpecStateRepository {
         // a losing job cannot move the branch its winner read.
         if (result.trackedBranch !== undefined && result.trackedBranch !== null) {
             patch.trackedBranch = result.trackedBranch;
+        }
+        // APW-18 T7 — the version read and where the file stands, when this evaluation knows them.
+        if (result.appSpecVersion !== undefined) {
+            patch.appSpecVersion = result.appSpecVersion;
+        }
+        if (result.fileState !== undefined) {
+            patch.fileState = result.fileState;
         }
 
         return this.applyGuardedWrite(workId, 'evaluatedSeq', seq, patch);

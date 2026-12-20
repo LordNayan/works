@@ -52,6 +52,13 @@ describe('WorkAppSpecState entity', () => {
                 'blueprintUpgradeRequestedAt',
                 'blueprintUpgradeStatus',
                 'blueprintVersion',
+                // APW-18 T7 (migration 1798400000000) — the version 2 state of the App.
+                'acceptedNewerHash',
+                'appSpecVersion',
+                'comparison',
+                'draft',
+                'fileState',
+                'specPath',
                 'createdAt',
                 'dispatchedAt',
                 'displayName',
@@ -96,7 +103,7 @@ describe('WorkAppSpecState entity', () => {
                 'workId',
             ].sort(),
         );
-        expect(columns).toHaveLength(58);
+        expect(columns).toHaveLength(64);
     });
 
     describe('the three indexes of plan §3.1:451-452', () => {
@@ -317,6 +324,44 @@ describe('WorkAppSpecState entity', () => {
         ])('%s is a nullable simple-json column', (name) => {
             expect(column(name)?.options.type).toBe('simple-json');
             expect(column(name)?.options.nullable).toBe(true);
+        });
+    });
+
+    describe('the version 2 state (APW-18 T7, plan §3)', () => {
+        it('reads .works/works.yml unless the row names another file', () => {
+            expect(column('specPath')?.options).toMatchObject({
+                type: 'varchar',
+                length: 200,
+                default: '.works/works.yml',
+            });
+            expect(column('specPath')?.options.nullable).toBeFalsy();
+        });
+
+        it('starts the file present: an existing App keeps its file until an evaluation says otherwise', () => {
+            expect(column('fileState')?.options).toMatchObject({
+                type: 'varchar',
+                length: 16,
+                default: 'present',
+            });
+            expect(column('fileState')?.options.nullable).toBeFalsy();
+        });
+
+        it('keeps the read version, the accepted hash, the comparison and the draft nullable', () => {
+            expect(column('appSpecVersion')?.options).toMatchObject({
+                type: 'int',
+                nullable: true,
+            });
+            expect(column('acceptedNewerHash')?.options).toMatchObject({
+                type: 'varchar',
+                length: 64,
+                nullable: true,
+            });
+            for (const name of ['comparison', 'draft']) {
+                expect(column(name)?.options).toMatchObject({
+                    type: 'simple-json',
+                    nullable: true,
+                });
+            }
         });
     });
 

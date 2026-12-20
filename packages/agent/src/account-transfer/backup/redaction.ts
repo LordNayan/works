@@ -401,6 +401,12 @@ const ENTITY_DROPPED_COLUMNS: Readonly<Record<string, readonly string[]>> = Obje
     // index it), which is the part a reader needs; a restore mints a fresh
     // link rather than resurrecting an old one.
     SharedView: Object.freeze(['token', 'tokenHash', 'tokenEncrypted']),
+    // APW-18 T7 — two free-form state bags of the App spec state, not exported until their
+    // writers exist and can be checked: `comparison` is re-made by the next evaluation (the
+    // last result per target, T10 to T12) and `draft` is gone at the first valid file. A
+    // restore loses nothing a reader needs; the task that first writes either decides again,
+    // with the shape in hand.
+    WorkAppSpecState: Object.freeze(['comparison', 'draft']),
     OrganizationInvitation: Object.freeze(['tokenHash']),
     WorkInvitation: Object.freeze(['tokenHash']),
     AgentRun: Object.freeze(['resumeClaimToken']),
@@ -606,6 +612,9 @@ export const BACKUP_BENIGN_COLUMNS: Readonly<Record<string, string>> = Object.fr
         'A sha256 of the spec the Work is actually running under (head, or a pinned earlier commit). A content digest for change detection, not a credential.',
     licenseRegistryHash:
         'A sha256 of the license registry the App spec resolved against, used to notice a registry change between evaluations. The registry is public template metadata.',
+    // APW-18 T7 — the App spec state's version 2 digest.
+    acceptedNewerHash:
+        'A sha256 of a newer App spec file a manager accepted as it is read (APW-18 FR-6), compared with the next file to tell whether it is the one accepted. The file is in the member’s own repository, which the archive does not carry; the digest is for change detection, not a credential.',
     // APW-04 T7 / APW-05 T4 — the provisioning and build tables. The guard fired on
     // these the moment those entities landed (2026-09-18, caught by APW-09 T43's
     // full-suite run rather than by the slice that added them), which is precisely

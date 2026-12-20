@@ -55,3 +55,17 @@ export interface AppSpecV2Reading {
 	/** Errors first, then place, then code; at most `APP_SPEC_MAX_ISSUES`. */
 	issues: readonly AppSpecV2Issue[];
 }
+
+/**
+ * APW-18 T7 — where the App spec file of an App stands, stored on its spec state (`work_app_spec_states.fileState`):
+ * `present` (the last read found it), `missing` (the tracked branch has no file at `specPath`) or `asked` (the file
+ * disappeared and a new one appeared, and the App waits for a person to choose, FR-42). An unreadable head changes
+ * nothing: the last known state stays.
+ */
+export const APP_SPEC_FILE_STATES = ['present', 'missing', 'asked'] as const;
+
+/** One of {@link APP_SPEC_FILE_STATES}. */
+export type AppSpecFileState = (typeof APP_SPEC_FILE_STATES)[number];
+
+/** The file of an App unless its spec state names another (`work_app_spec_states.specPath`). */
+export const APP_SPEC_DEFAULT_PATH = '.works/works.yml';

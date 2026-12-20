@@ -37,6 +37,7 @@ import {
 } from '../tasks/app-works-jobs';
 import type { AppSpecEvaluatePayload } from '../tasks/app-spec-evaluate.types';
 import {
+    APP_SPEC_SUPPORTED_VERSION,
     validateAppSpecDocument,
     type AppSpecValidationResult,
     type RuleContext,
@@ -377,6 +378,24 @@ interface AppSpecPassOutcome {
     outcome: AppSpecEvaluationOutcome;
     /** The next pass must run for this reason, or `null` when the pass settled it. */
     again: string | null;
+}
+
+/**
+ * APW-18 T7 — the `appSpecVersion` a head is read as, for `work_app_spec_states.appSpecVersion`:
+ *
+ * - the version the version 2 reader read (switch on);
+ * - the declared version of a newer file the version 1 reader refused (`newer_version_not_effective`, switch off);
+ * - the declared version of a valid version 1 file, or 1 when it declares none;
+ * - `null` when it cannot be told (a version 1 file with errors).
+ */
+export function appSpecVersionOf(validation: AppSpecValidationResult): number | null {
+    if (validation.appSpecVersion !== undefined) return validation.appSpecVersion;
+    const newer = validation.issues.find((issue) => issue.code === 'newer_version_not_effective');
+    const declared = newer?.params?.['appSpecVersion'];
+    if (typeof declared === 'number') return declared;
+    if (validation.spec !== null)
+        return validation.spec.appSpecVersion ?? APP_SPEC_SUPPORTED_VERSION;
+    return null;
 }
 
 @Injectable()
@@ -807,6 +826,9 @@ export class AppSpecService {
                 issues: null,
                 lastEvaluationError: missing ? null : file.error,
                 evaluatedAt: new Date(now()),
+                // APW-18 T7: a missing file is recorded as such; an unreadable one
+                // leaves the last known file state and version.
+                ...(missing ? { fileState: 'missing' as const, appSpecVersion: null } : {}),
             });
             return {
                 outcome: this.baseOutcome(workId, {
@@ -848,6 +870,9 @@ export class AppSpecService {
                 issues: null,
                 lastEvaluationError: APP_SPEC_EVALUATION_ERRORS.validatorError,
                 evaluatedAt: new Date(now()),
+                // APW-18 T7: the file is there; its version could not be told.
+                fileState: 'present',
+                appSpecVersion: null,
             });
             return {
                 outcome: this.baseOutcome(workId, {
@@ -894,6 +919,11 @@ export class AppSpecService {
             issuesTruncated: validation.truncated,
             lastEvaluationError: move.error,
             evaluatedAt: new Date(now()),
+            // APW-18 T7 (option b): the version the head is read as, and the file is
+            // there. A version 2 head never sets `accepted` (its `spec` stays null), so
+            // the last version 1 spec stays in force — the last good version rule.
+            fileState: 'present',
+            appSpecVersion: appSpecVersionOf(validation),
             ...(accepted
                 ? {
                       // The effective commit advances even when the hash does not
