@@ -1,0 +1,119 @@
+{
+	"status": "ready",
+	"input": {
+		"ref": {
+			"workId": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+			"namespace": "ew-helpdesk-0f8e2c1a",
+			"target": "ever-works-apps",
+			"kubeContext": "kind-app-runtime",
+			"clusterFingerprint": "sha256:fixture-cluster-fingerprint"
+		},
+		"purpose": "deploy",
+		"workSlug": "helpdesk",
+		"deploymentId": "3f2b1c4d-2222-4b3c-8d4e-5f6071829304",
+		"deploymentShort": "3f2b1c4d",
+		"specCommitSha": "1111111111111111111111111111111111111111",
+		"isFirstDeploymentOnCluster": false,
+		"skipPreDeployJobs": false,
+		"image": {
+			"reference": "ghcr.io/ever-works/helpdesk@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			"pull": {
+				"server": "ghcr.io",
+				"username": "puller",
+				"password": "pull-credential"
+			}
+		},
+		"components": [
+			{
+				"name": "web",
+				"role": "web",
+				"port": 3000,
+				"replicas": 1,
+				"writableRootFilesystem": false,
+				"probes": {},
+				"resources": {
+					"cpu": "250m",
+					"memory": "512Mi",
+					"memoryLimit": "1024Mi"
+				},
+				"volumes": [],
+				"primary": true,
+				"deadlineSeconds": 750,
+				"internalUrl": "http://web.ew-helpdesk-0f8e2c1a.svc.cluster.local"
+			}
+		],
+		"jobs": [],
+		"cron": [],
+		"smoke": [],
+		"env": {
+			"values": {
+				"DATABASE_URL": "postgres://example",
+				"DISABLE_TELEMETRY": "1"
+			},
+			"checksum": "",
+			"secretNames": [
+				"DATABASE_URL"
+			]
+		},
+		"hosts": {
+			"primary": "helpdesk.example.com",
+			"extra": [],
+			"previous": []
+		},
+		"ingress": {
+			"className": "nginx",
+			"controllerNamespace": "ingress-nginx",
+			"tls": "edge",
+			"issuer": null
+		},
+		"network": {
+			"isolation": true,
+			"extraEgress": [],
+			"needsHairpin": false
+		},
+		"policy": {
+			"podSecurity": "restricted",
+			"allowRoot": false,
+			"runtimeClassName": "gvisor",
+			"quota": {
+				"requests.cpu": "2",
+				"limits.cpu": "4",
+				"requests.memory": "4Gi",
+				"limits.memory": "6Gi",
+				"pods": 20,
+				"persistentvolumeclaims": 5,
+				"requests.storage": "20Gi",
+				"services.loadbalancers": 0,
+				"services.nodeports": 0,
+				"count/jobs.batch": 20,
+				"count/cronjobs.batch": 20,
+				"secrets": 30,
+				"configmaps": 30
+			},
+			"limitRange": {
+				"defaultRequest": {
+					"cpu": "100m",
+					"memory": "128Mi"
+				},
+				"defaultLimit": {
+					"cpu": "1",
+					"memory": "512Mi",
+					"ephemeralStorage": "1Gi"
+				},
+				"max": {
+					"cpu": "2",
+					"memory": "4Gi"
+				}
+			},
+			"cronMinIntervalMinutes": 5,
+			"scaleFailedFirstDeployToZero": true,
+			"requireIsolationEnforced": true
+		},
+		"preview": {
+			"prNumber": 52
+		}
+	},
+	"code": null,
+	"reason": null,
+	"warnings": []
+}

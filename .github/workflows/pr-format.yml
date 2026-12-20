@@ -97,3 +97,19 @@ jobs:
           printf '  %s\n' "${files[@]}"
           # .prettierignore still applies to files named here. On a failure: `pnpm exec prettier --write <file>`.
           pnpm exec prettier --check -- "${files[@]}"
+
+      - name: Golden records and the code they prove change apart
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GOLDEN_APART_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          # APW-15 T2: a pull request may change a golden record or the code it proves, not both
+          # (scripts/ci/golden-apart.mjs; the label `golden-update` lets a reviewer allow it once).
+          # Same base as the Prettier step above.
+          if git rev-parse -q --verify 'HEAD^2' >/dev/null; then
+            base=$(git rev-parse 'HEAD^1')
+          else
+            base=$(git merge-base HEAD "$BASE_SHA" || echo "$BASE_SHA")
+          fi
+          node scripts/ci/golden-apart.mjs "$base" HEAD
