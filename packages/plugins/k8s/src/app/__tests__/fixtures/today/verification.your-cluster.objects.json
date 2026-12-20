@@ -1,0 +1,1119 @@
+{
+	"render": {
+		"objects": [
+			{
+				"apiVersion": "v1",
+				"kind": "Namespace",
+				"metadata": {
+					"name": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app",
+						"pod-security.kubernetes.io/enforce": "baseline",
+						"pod-security.kubernetes.io/warn": "restricted",
+						"pod-security.kubernetes.io/audit": "restricted",
+						"ever-works.io/purpose": "verification"
+					},
+					"annotations": {
+						"ever-works.io/expires-at": "2030-01-01T01:30:00.000Z"
+					}
+				}
+			},
+			{
+				"apiVersion": "v1",
+				"kind": "ServiceAccount",
+				"metadata": {
+					"name": "app",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"automountServiceAccountToken": false
+			},
+			{
+				"apiVersion": "v1",
+				"kind": "LimitRange",
+				"metadata": {
+					"name": "ew-defaults",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"spec": {
+					"limits": [
+						{
+							"type": "Container",
+							"defaultRequest": {
+								"cpu": "100m",
+								"memory": "128Mi"
+							},
+							"default": {
+								"cpu": "1",
+								"memory": "512Mi",
+								"ephemeral-storage": "1Gi"
+							},
+							"max": {
+								"cpu": "8",
+								"memory": "64Gi"
+							}
+						}
+					]
+				}
+			},
+			{
+				"apiVersion": "networking.k8s.io/v1",
+				"kind": "NetworkPolicy",
+				"metadata": {
+					"name": "ew-default-deny",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"spec": {
+					"podSelector": {},
+					"policyTypes": [
+						"Ingress",
+						"Egress"
+					]
+				}
+			},
+			{
+				"apiVersion": "networking.k8s.io/v1",
+				"kind": "NetworkPolicy",
+				"metadata": {
+					"name": "ew-allow-same-namespace",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"spec": {
+					"podSelector": {
+						"matchExpressions": [
+							{
+								"key": "ever-works.io/isolation-probe",
+								"operator": "DoesNotExist"
+							}
+						]
+					},
+					"policyTypes": [
+						"Ingress",
+						"Egress"
+					],
+					"ingress": [
+						{
+							"from": [
+								{
+									"podSelector": {}
+								}
+							]
+						}
+					],
+					"egress": [
+						{
+							"to": [
+								{
+									"podSelector": {}
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"apiVersion": "networking.k8s.io/v1",
+				"kind": "NetworkPolicy",
+				"metadata": {
+					"name": "ew-allow-egress",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"spec": {
+					"podSelector": {
+						"matchExpressions": [
+							{
+								"key": "ever-works.io/isolation-probe",
+								"operator": "DoesNotExist"
+							}
+						]
+					},
+					"policyTypes": [
+						"Egress"
+					],
+					"egress": [
+						{
+							"to": [
+								{
+									"namespaceSelector": {
+										"matchLabels": {
+											"kubernetes.io/metadata.name": "kube-system"
+										}
+									},
+									"podSelector": {
+										"matchLabels": {
+											"k8s-app": "kube-dns"
+										}
+									}
+								}
+							],
+							"ports": [
+								{
+									"protocol": "UDP",
+									"port": 53
+								},
+								{
+									"protocol": "TCP",
+									"port": 53
+								}
+							]
+						},
+						{
+							"to": [
+								{
+									"ipBlock": {
+										"cidr": "0.0.0.0/0",
+										"except": [
+											"10.0.0.0/8",
+											"172.16.0.0/12",
+											"192.168.0.0/16",
+											"100.64.0.0/10",
+											"169.254.0.0/16",
+											"127.0.0.0/8",
+											"0.0.0.0/8",
+											"224.0.0.0/4",
+											"240.0.0.0/4"
+										]
+									}
+								}
+							]
+						},
+						{
+							"to": [
+								{
+									"ipBlock": {
+										"cidr": "::/0",
+										"except": [
+											"fc00::/7",
+											"fe80::/10",
+											"::1/128",
+											"ff00::/8"
+										]
+									}
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"apiVersion": "networking.k8s.io/v1",
+				"kind": "NetworkPolicy",
+				"metadata": {
+					"name": "ew-allow-ingress",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"spec": {
+					"podSelector": {
+						"matchLabels": {
+							"ever-works.io/component": "web"
+						}
+					},
+					"policyTypes": [
+						"Ingress"
+					],
+					"ingress": [
+						{
+							"from": [
+								{
+									"namespaceSelector": {}
+								}
+							],
+							"ports": [
+								{
+									"protocol": "TCP",
+									"port": 3000
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				"apiVersion": "networking.k8s.io/v1",
+				"kind": "NetworkPolicy",
+				"metadata": {
+					"name": "ew-allow-deps",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"spec": {
+					"podSelector": {
+						"matchExpressions": [
+							{
+								"key": "ever-works.io/isolation-probe",
+								"operator": "DoesNotExist"
+							}
+						]
+					},
+					"policyTypes": [
+						"Egress"
+					],
+					"egress": []
+				}
+			},
+			{
+				"apiVersion": "v1",
+				"kind": "Secret",
+				"type": "kubernetes.io/dockerconfigjson",
+				"metadata": {
+					"name": "app-pull",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"data": {
+					".dockerconfigjson": "eyJhdXRocyI6eyJnaGNyLmlvIjp7InVzZXJuYW1lIjoicHVsbGVyIiwicGFzc3dvcmQiOiJwdWxsLWNyZWRlbnRpYWwiLCJhdXRoIjoiY0hWc2JHVnlPbkIxYkd3dFkzSmxaR1Z1ZEdsaGJBPT0ifX19"
+				}
+			},
+			{
+				"apiVersion": "v1",
+				"kind": "Secret",
+				"metadata": {
+					"name": "app-env-9ee33bde01",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"type": "Opaque",
+				"immutable": true,
+				"stringData": {
+					"DATABASE_URL": "postgres://ephemeral",
+					"DISABLE_TELEMETRY": "1"
+				}
+			},
+			{
+				"apiVersion": "v1",
+				"kind": "ConfigMap",
+				"metadata": {
+					"name": "app-platform-9ee33bde01",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"immutable": true,
+				"data": {
+					"EVER_WORKS_APP_COMMIT": "1111111111111111111111111111111111111111"
+				}
+			},
+			{
+				"apiVersion": "v1",
+				"kind": "Service",
+				"metadata": {
+					"name": "web",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"ever-works.io/component": "web",
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					}
+				},
+				"spec": {
+					"type": "ClusterIP",
+					"selector": {
+						"ever-works.io/component": "web"
+					},
+					"ports": [
+						{
+							"name": "http",
+							"port": 80,
+							"protocol": "TCP",
+							"targetPort": 3000
+						}
+					]
+				}
+			},
+			{
+				"apiVersion": "apps/v1",
+				"kind": "Deployment",
+				"metadata": {
+					"name": "web",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"ever-works.io/component": "web",
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					},
+					"annotations": {
+						"ever-works.io/deployment-id": "verification-4f3a2b6c-3333-4c4d-9e5f-607182930415-1"
+					}
+				},
+				"spec": {
+					"replicas": 1,
+					"revisionHistoryLimit": 5,
+					"progressDeadlineSeconds": 750,
+					"selector": {
+						"matchLabels": {
+							"ever-works.io/component": "web"
+						}
+					},
+					"strategy": {
+						"type": "RollingUpdate",
+						"rollingUpdate": {
+							"maxSurge": 0,
+							"maxUnavailable": 1
+						}
+					},
+					"minReadySeconds": 0,
+					"template": {
+						"metadata": {
+							"labels": {
+								"ever-works.io/component": "web",
+								"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+								"app.kubernetes.io/part-of": "helpdesk",
+								"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+								"ever-works.io/kind": "app"
+							},
+							"annotations": {
+								"ever-works.io/env-checksum": "9ee33bde01a8bbf4",
+								"ever-works.io/build-commit": "1111111111111111111111111111111111111111"
+							}
+						},
+						"spec": {
+							"serviceAccountName": "app",
+							"automountServiceAccountToken": false,
+							"enableServiceLinks": false,
+							"securityContext": {
+								"runAsNonRoot": true,
+								"seccompProfile": {
+									"type": "RuntimeDefault"
+								}
+							},
+							"containers": [
+								{
+									"name": "web",
+									"image": "ghcr.io/ever-works/helpdesk@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+									"imagePullPolicy": "IfNotPresent",
+									"ports": [
+										{
+											"name": "http",
+											"containerPort": 3000,
+											"protocol": "TCP"
+										}
+									],
+									"envFrom": [
+										{
+											"secretRef": {
+												"name": "app-env-9ee33bde01",
+												"optional": false
+											}
+										},
+										{
+											"configMapRef": {
+												"name": "app-platform-9ee33bde01",
+												"optional": false
+											}
+										}
+									],
+									"resources": {
+										"requests": {
+											"cpu": "250m",
+											"memory": "512Mi"
+										},
+										"limits": {
+											"memory": "1024Mi"
+										}
+									},
+									"readinessProbe": {
+										"tcpSocket": {
+											"port": "http"
+										},
+										"periodSeconds": 10,
+										"timeoutSeconds": 5,
+										"initialDelaySeconds": 0,
+										"failureThreshold": 3
+									},
+									"startupProbe": {
+										"tcpSocket": {
+											"port": "http"
+										},
+										"periodSeconds": 10,
+										"timeoutSeconds": 5,
+										"initialDelaySeconds": 0,
+										"failureThreshold": 60
+									},
+									"securityContext": {
+										"allowPrivilegeEscalation": false,
+										"capabilities": {
+											"drop": [
+												"ALL"
+											]
+										},
+										"readOnlyRootFilesystem": true
+									},
+									"volumeMounts": [
+										{
+											"name": "tmp",
+											"mountPath": "/tmp"
+										}
+									]
+								}
+							],
+							"topologySpreadConstraints": [
+								{
+									"maxSkew": 1,
+									"topologyKey": "kubernetes.io/hostname",
+									"whenUnsatisfiable": "ScheduleAnyway",
+									"labelSelector": {
+										"matchLabels": {
+											"ever-works.io/component": "web"
+										}
+									}
+								}
+							],
+							"imagePullSecrets": [
+								{
+									"name": "app-pull"
+								}
+							],
+							"volumes": [
+								{
+									"name": "tmp",
+									"emptyDir": {
+										"sizeLimit": "256Mi"
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			{
+				"apiVersion": "apps/v1",
+				"kind": "Deployment",
+				"metadata": {
+					"name": "worker",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"ever-works.io/component": "worker",
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app"
+					},
+					"annotations": {
+						"ever-works.io/deployment-id": "verification-4f3a2b6c-3333-4c4d-9e5f-607182930415-1"
+					}
+				},
+				"spec": {
+					"replicas": 1,
+					"revisionHistoryLimit": 5,
+					"progressDeadlineSeconds": 300,
+					"selector": {
+						"matchLabels": {
+							"ever-works.io/component": "worker"
+						}
+					},
+					"strategy": {
+						"type": "RollingUpdate",
+						"rollingUpdate": {
+							"maxSurge": 0,
+							"maxUnavailable": 1
+						}
+					},
+					"minReadySeconds": 30,
+					"template": {
+						"metadata": {
+							"labels": {
+								"ever-works.io/component": "worker",
+								"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+								"app.kubernetes.io/part-of": "helpdesk",
+								"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+								"ever-works.io/kind": "app"
+							},
+							"annotations": {
+								"ever-works.io/env-checksum": "9ee33bde01a8bbf4",
+								"ever-works.io/build-commit": "1111111111111111111111111111111111111111"
+							}
+						},
+						"spec": {
+							"serviceAccountName": "app",
+							"automountServiceAccountToken": false,
+							"enableServiceLinks": false,
+							"securityContext": {
+								"runAsNonRoot": true,
+								"seccompProfile": {
+									"type": "RuntimeDefault"
+								}
+							},
+							"containers": [
+								{
+									"name": "worker",
+									"image": "ghcr.io/ever-works/helpdesk@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+									"imagePullPolicy": "IfNotPresent",
+									"command": [
+										"node",
+										"worker.js"
+									],
+									"envFrom": [
+										{
+											"secretRef": {
+												"name": "app-env-9ee33bde01",
+												"optional": false
+											}
+										},
+										{
+											"configMapRef": {
+												"name": "app-platform-9ee33bde01",
+												"optional": false
+											}
+										}
+									],
+									"resources": {
+										"requests": {
+											"cpu": "250m",
+											"memory": "512Mi"
+										},
+										"limits": {
+											"memory": "1024Mi"
+										}
+									},
+									"securityContext": {
+										"allowPrivilegeEscalation": false,
+										"capabilities": {
+											"drop": [
+												"ALL"
+											]
+										},
+										"readOnlyRootFilesystem": true
+									},
+									"volumeMounts": [
+										{
+											"name": "tmp",
+											"mountPath": "/tmp"
+										}
+									]
+								}
+							],
+							"topologySpreadConstraints": [
+								{
+									"maxSkew": 1,
+									"topologyKey": "kubernetes.io/hostname",
+									"whenUnsatisfiable": "ScheduleAnyway",
+									"labelSelector": {
+										"matchLabels": {
+											"ever-works.io/component": "worker"
+										}
+									}
+								}
+							],
+							"imagePullSecrets": [
+								{
+									"name": "app-pull"
+								}
+							],
+							"volumes": [
+								{
+									"name": "tmp",
+									"emptyDir": {
+										"sizeLimit": "256Mi"
+									}
+								}
+							]
+						}
+					}
+				}
+			}
+		],
+		"warnings": [
+			{
+				"code": "ingress_controller_namespace_unknown",
+				"message": "The ingress controller’s namespace is unknown, so the primary web component accepts traffic from every namespace on its web port. Run Check connection to record it."
+			}
+		],
+		"refusals": [],
+		"validation": {
+			"volume_replicas": [],
+			"volume_shrink": [],
+			"privileged_port": [],
+			"refusals": [],
+			"ok": true
+		},
+		"envChecksum": "9ee33bde01a8bbf4",
+		"envSecretName": "app-env-9ee33bde01",
+		"platformConfigMapName": "app-platform-9ee33bde01"
+	},
+	"jobs": {
+		"objects": [
+			{
+				"apiVersion": "batch/v1",
+				"kind": "Job",
+				"metadata": {
+					"name": "job-migrate-5d35c2cd",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app",
+						"ever-works.io/job": "migrate"
+					}
+				},
+				"spec": {
+					"backoffLimit": 0,
+					"activeDeadlineSeconds": 600,
+					"ttlSecondsAfterFinished": 86400,
+					"template": {
+						"metadata": {
+							"labels": {
+								"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+								"app.kubernetes.io/part-of": "helpdesk",
+								"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+								"ever-works.io/kind": "app",
+								"ever-works.io/job": "migrate"
+							}
+						},
+						"spec": {
+							"restartPolicy": "Never",
+							"serviceAccountName": "app",
+							"automountServiceAccountToken": false,
+							"enableServiceLinks": false,
+							"securityContext": {
+								"runAsNonRoot": true,
+								"seccompProfile": {
+									"type": "RuntimeDefault"
+								}
+							},
+							"containers": [
+								{
+									"name": "web",
+									"image": "ghcr.io/ever-works/helpdesk@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+									"imagePullPolicy": "IfNotPresent",
+									"envFrom": [
+										{
+											"secretRef": {
+												"name": "app-env-9ee33bde01",
+												"optional": false
+											}
+										},
+										{
+											"configMapRef": {
+												"name": "app-platform-9ee33bde01",
+												"optional": false
+											}
+										}
+									],
+									"command": [
+										"node",
+										"migrate.js"
+									],
+									"resources": {
+										"requests": {
+											"cpu": "250m",
+											"memory": "512Mi"
+										},
+										"limits": {
+											"memory": "1024Mi"
+										}
+									},
+									"securityContext": {
+										"allowPrivilegeEscalation": false,
+										"capabilities": {
+											"drop": [
+												"ALL"
+											]
+										},
+										"readOnlyRootFilesystem": true
+									},
+									"volumeMounts": [
+										{
+											"name": "tmp",
+											"mountPath": "/tmp"
+										}
+									]
+								}
+							],
+							"imagePullSecrets": [
+								{
+									"name": "app-pull"
+								}
+							],
+							"volumes": [
+								{
+									"name": "tmp",
+									"emptyDir": {
+										"sizeLimit": "256Mi"
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			{
+				"apiVersion": "v1",
+				"kind": "ConfigMap",
+				"metadata": {
+					"name": "ew-runner-9725d550c8",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app",
+						"ever-works.io/job": "smoke"
+					}
+				},
+				"data": {
+					"runner.js": "'use strict';\n\n/**\n * Ever Works App runner (APW-06 plan 4.8, 4.9, 4.10).\n *\n * Reads the request list from the mounted JSON file, issues every request with\n * redirect: 'manual', and writes one JSON line per request to stdout. Paths, bodies and\n * expectations are data: nothing from the App spec is ever interpreted as a command.\n */\n\nvar fs = require('node:fs');\nvar net = require('node:net');\n\nvar MAX_BODY_BYTES = 1048576;\nvar FOUND_CHARS = 200;\nvar FOUND_MARGIN = 64;\nvar CONTEXT_CHARS = 40;\nvar REDACTED = '***';\nvar DEFAULT_STATUS = [200, 201, 204];\nvar DEFAULT_LATENCY_MS = 10000;\nvar DEFAULT_TIMEOUT_MS = 30000;\nvar DEFAULT_PROBE_TIMEOUT_MS = 3000;\nvar REQUESTS_FILE = process.env.EVER_WORKS_RUNNER_REQUESTS || '/etc/ever-works/requests.json';\nvar PLACEHOLDER = /{{env\\.([A-Za-z_][A-Za-z0-9_]*)}}/g;\n\nmain();\n\nfunction main() {\n\tvar payload = readPayload();\n\tif (!payload) {\n\t\treturn;\n\t}\n\n\tvar secrets = secretValues(payload);\n\n\tif (payload.isolationProbe) {\n\t\trunIsolationProbe(payload.isolationProbe);\n\t\treturn;\n\t}\n\n\trunRequests(payload, secrets);\n}\n\nfunction readPayload() {\n\ttry {\n\t\treturn JSON.parse(fs.readFileSync(REQUESTS_FILE, 'utf8'));\n\t} catch (error) {\n\t\tvar code = error && error.code ? String(error.code) : 'unreadable';\n\t\twriteLine({\n\t\t\tkind: 'runner',\n\t\t\tname: 'runner',\n\t\t\tstatus: 0,\n\t\t\tok: false,\n\t\t\tlatencyMs: 0,\n\t\t\tfailedExpectation: 'the runner request list at ' + REQUESTS_FILE + ' could not be read (' + code + ')'\n\t\t});\n\t\tprocess.exitCode = 1;\n\t\treturn null;\n\t}\n}\n\nfunction runRequests(payload, secrets) {\n\tvar requests = Array.isArray(payload.requests) ? payload.requests : [];\n\tvar failed = false;\n\tvar index = 0;\n\n\tfunction next() {\n\t\tif (index >= requests.length) {\n\t\t\tprocess.exitCode = failed ? 1 : 0;\n\t\t\treturn;\n\t\t}\n\t\tvar request = requests[index];\n\t\tindex = index + 1;\n\t\trunRequest(request, secrets).then(function (ok) {\n\t\t\tif (!ok) {\n\t\t\t\tfailed = true;\n\t\t\t}\n\t\t\tnext();\n\t\t});\n\t}\n\n\tnext();\n}\n\nfunction runRequest(request, secrets) {\n\tvar name = request && typeof request.name === 'string' ? request.name : 'request';\n\tvar expect = expectationsOf(request);\n\tvar timeoutMs = finiteNumber(request && request.timeoutMs, DEFAULT_TIMEOUT_MS);\n\tvar headers = {};\n\tvar source = request && request.headers && typeof request.headers === 'object' ? request.headers : {};\n\tvar headerNames = Object.keys(source);\n\tvar index;\n\n\tfor (index = 0; index < headerNames.length; index++) {\n\t\theaders[headerNames[index]] = String(source[headerNames[index]]);\n\t}\n\n\tvar missing = [];\n\tvar body = request && request.body !== undefined && request.body !== null ? resolveValue(request.body, missing) : undefined;\n\tif (missing.length > 0) {\n\t\treport(name, 0, false, 0, 'env ' + missing[0] + ' is not set, so the request was not sent', null, null);\n\t\treturn Promise.resolve(false);\n\t}\n\n\tif (request && request.authEnv) {\n\t\tvar credential = process.env[request.authEnv];\n\t\tif (typeof credential !== 'string' || credential.length === 0) {\n\t\t\treport(name, 0, false, 0, 'auth env ' + request.authEnv + ' is not set, so the request was not sent', null, null);\n\t\t\treturn Promise.resolve(false);\n\t\t}\n\t\theaders.Authorization = (request.authScheme === 'raw' ? '' : 'Bearer ') + credential;\n\t}\n\n\tvar init = { method: String((request && request.method) || 'POST'), redirect: 'manual', headers: headers };\n\n\tif (body !== undefined) {\n\t\tif (typeof body === 'string') {\n\t\t\tinit.body = body;\n\t\t} else {\n\t\t\tinit.body = JSON.stringify(body);\n\t\t\tif (!hasHeader(headers, 'content-type')) {\n\t\t\t\theaders['content-type'] = 'application/json';\n\t\t\t}\n\t\t}\n\t}\n\n\tvar timer = null;\n\tvar controller = null;\n\tif (typeof AbortController === 'function' && timeoutMs > 0) {\n\t\tcontroller = new AbortController();\n\t\tinit.signal = controller.signal;\n\t\ttimer = setTimeout(function () {\n\t\t\tif (controller) {\n\t\t\t\tcontroller.abort();\n\t\t\t}\n\t\t}, timeoutMs);\n\t}\n\n\tvar startedAt = Date.now();\n\treturn fetch(String(request && request.url), init).then(\n\t\tfunction (response) {\n\t\t\tvar latencyMs = Date.now() - startedAt;\n\t\t\tif (timer) {\n\t\t\t\tclearTimeout(timer);\n\t\t\t}\n\t\t\treturn readCapped(response, MAX_BODY_BYTES).then(function (read) {\n\t\t\t\treturn judge(name, response, read, expect, secrets, latencyMs);\n\t\t\t});\n\t\t},\n\t\tfunction (error) {\n\t\t\tvar latencyMs = Date.now() - startedAt;\n\t\t\tif (timer) {\n\t\t\t\tclearTimeout(timer);\n\t\t\t}\n\t\t\tvar aborted = error && (error.name === 'AbortError' || String(error.message || '').indexOf('abort') >= 0);\n\t\t\tvar message = aborted\n\t\t\t\t? 'the request timed out after ' + timeoutMs + ' ms'\n\t\t\t\t: 'request failed: ' + scrub(messageOf(error), secrets);\n\t\t\treport(name, 0, false, latencyMs, message, null, null);\n\t\t\treturn false;\n\t\t}\n\t);\n}\n\nfunction judge(name, response, read, expect, secrets, latencyMs) {\n\tvar status = finiteNumber(response && response.status, 0);\n\tvar text = read.text;\n\tvar index;\n\n\tif (expect.status.length > 0 && expect.status.indexOf(status) < 0) {\n\t\treport(name, status, false, latencyMs, 'status is one of ' + expect.status.join(', ') + ' but was ' + status, trimFound(text, -1, null, secrets), read);\n\t\treturn false;\n\t}\n\n\tif (latencyMs > expect.maxLatencyMs) {\n\t\treport(name, status, false, latencyMs, 'latency must be at most ' + expect.maxLatencyMs + ' ms but was ' + latencyMs + ' ms', null, read);\n\t\treturn false;\n\t}\n\n\tfor (index = 0; index < expect.bodyContains.length; index++) {\n\t\tif (text.indexOf(expect.bodyContains[index]) < 0) {\n\t\t\treport(name, status, false, latencyMs, 'body must contain ' + JSON.stringify(expect.bodyContains[index]), trimFound(text, -1, null, secrets), read);\n\t\t\treturn false;\n\t\t}\n\t}\n\n\tfor (index = 0; index < expect.bodyNotContains.length; index++) {\n\t\tvar at = text.indexOf(expect.bodyNotContains[index]);\n\t\tif (at >= 0) {\n\t\t\treport(name, status, false, latencyMs, 'body must not contain ' + JSON.stringify(expect.bodyNotContains[index]), trimFound(text, at, expect.bodyNotContains[index], secrets), read);\n\t\t\treturn false;\n\t\t}\n\t}\n\n\treport(name, status, true, latencyMs, null, null, read);\n\treturn true;\n}\n\nfunction report(name, status, ok, latencyMs, failedExpectation, found, read) {\n\tvar record = { kind: 'http', name: name, status: status, ok: ok, latencyMs: latencyMs };\n\tif (read) {\n\t\trecord.bytes = read.bytes;\n\t\trecord.bodyTruncated = read.truncated;\n\t}\n\tif (failedExpectation) {\n\t\trecord.failedExpectation = failedExpectation;\n\t}\n\tif (found) {\n\t\trecord.found = found;\n\t}\n\twriteLine(record);\n}\n\nfunction readCapped(response, maxBytes) {\n\tif (!response || !response.body || typeof response.body.getReader !== 'function') {\n\t\treturn Promise.resolve(response ? response.text() : '').then(function (text) {\n\t\t\tvar value = typeof text === 'string' ? text : '';\n\t\t\treturn { text: value, bytes: value.length, truncated: false };\n\t\t});\n\t}\n\n\tvar reader = response.body.getReader();\n\tvar decoder = new TextDecoder('utf-8');\n\tvar bytes = 0;\n\tvar truncated = false;\n\tvar text = '';\n\n\tfunction done() {\n\t\treturn { text: text, bytes: bytes, truncated: truncated };\n\t}\n\n\tfunction pump() {\n\t\treturn reader.read().then(function (step) {\n\t\t\tif (step.done) {\n\t\t\t\ttext = text + decoder.decode();\n\t\t\t\treturn done();\n\t\t\t}\n\t\t\tvar chunk = step.value;\n\t\t\tif (bytes + chunk.length > maxBytes) {\n\t\t\t\t// Decode the part that fits and stop reading: the rest of the body is never held in\n\t\t\t\t// memory, so a 1 GiB response cannot exhaust the runner's 128Mi limit.\n\t\t\t\ttext = text + decoder.decode(chunk.subarray(0, maxBytes - bytes));\n\t\t\t\tbytes = maxBytes;\n\t\t\t\ttruncated = true;\n\t\t\t\tif (typeof reader.cancel === 'function') {\n\t\t\t\t\treturn reader.cancel().then(done, done);\n\t\t\t\t}\n\t\t\t\treturn done();\n\t\t\t}\n\t\t\tbytes = bytes + chunk.length;\n\t\t\ttext = text + decoder.decode(chunk, { stream: true });\n\t\t\treturn pump();\n\t\t});\n\t}\n\n\treturn pump();\n}\n\nfunction runIsolationProbe(probe) {\n\t// The renderer sends port: null when it has no target, and Number(null) is 0, so a plain\n\t// finiteNumber() turned \"no port given\" into port 0 and the probe never ran (prod 2026-10-18,\n\t// cal-e2e: \"no host or port to connect to\" on every deploy). A non-positive port is \"not given\".\n\t// Last resort for the host: the API server by its in-cluster name, then its HTTPS port.\n\tvar host = probe.host || process.env.KUBERNETES_SERVICE_HOST || 'kubernetes.default.svc';\n\tvar port = tcpPort(probe.port) || tcpPort(process.env.KUBERNETES_SERVICE_PORT) || 443;\n\tvar timeoutMs = finiteNumber(probe.timeoutMs, DEFAULT_PROBE_TIMEOUT_MS);\n\n\tif (!host || !port) {\n\t\twriteLine({\n\t\t\tkind: 'isolation-probe',\n\t\t\tname: 'isolation-probe',\n\t\t\tstatus: 0,\n\t\t\tok: false,\n\t\t\tconnected: false,\n\t\t\tlatencyMs: 0,\n\t\t\tfailedExpectation: 'the isolation probe has no host or port to connect to'\n\t\t});\n\t\tprocess.exitCode = 1;\n\t\treturn;\n\t}\n\n\tvar startedAt = Date.now();\n\tvar settled = false;\n\tvar socket = net.connect({ host: String(host), port: port });\n\tvar timer = setTimeout(function () {\n\t\tfinish(false, 'timeout');\n\t}, timeoutMs > 0 ? timeoutMs : DEFAULT_PROBE_TIMEOUT_MS);\n\n\tfunction finish(connected, reason) {\n\t\tif (settled) {\n\t\t\treturn;\n\t\t}\n\t\tsettled = true;\n\t\tclearTimeout(timer);\n\t\ttry {\n\t\t\tsocket.destroy();\n\t\t} catch (error) {\n\t\t\t/* the socket is already gone */\n\t\t}\n\t\tvar record = {\n\t\t\tkind: 'isolation-probe',\n\t\t\tname: 'isolation-probe',\n\t\t\tstatus: 0,\n\t\t\tok: true,\n\t\t\tconnected: connected,\n\t\t\tlatencyMs: Date.now() - startedAt\n\t\t};\n\t\tif (reason) {\n\t\t\trecord.reason = reason;\n\t\t}\n\t\twriteLine(record);\n\t\tprocess.exitCode = 0;\n\t}\n\n\tsocket.on('connect', function () {\n\t\tfinish(true, null);\n\t});\n\tsocket.on('error', function (error) {\n\t\tfinish(false, messageOf(error));\n\t});\n}\n\nfunction expectationsOf(request) {\n\tvar declared = request && request.expect && typeof request.expect === 'object' ? request.expect : {};\n\tvar status = Array.isArray(declared.status) && declared.status.length > 0 ? declared.status : DEFAULT_STATUS;\n\treturn {\n\t\tstatus: status.map(Number),\n\t\tbodyContains: Array.isArray(declared.bodyContains) ? declared.bodyContains.map(String) : [],\n\t\tbodyNotContains: Array.isArray(declared.bodyNotContains) ? declared.bodyNotContains.map(String) : [],\n\t\tmaxLatencyMs: finiteNumber(declared.maxLatencyMs, DEFAULT_LATENCY_MS)\n\t};\n}\n\nfunction secretValues(payload) {\n\tvar names = [];\n\tvar declared = Array.isArray(payload.secrets) ? payload.secrets : [];\n\tvar requests = Array.isArray(payload.requests) ? payload.requests : [];\n\tvar index;\n\n\tfor (index = 0; index < declared.length; index++) {\n\t\tpushName(names, declared[index]);\n\t}\n\tfor (index = 0; index < requests.length; index++) {\n\t\tpushName(names, requests[index] && requests[index].authEnv);\n\t\tcollectPlaceholders(requests[index] && requests[index].body, names);\n\t}\n\n\tvar values = [];\n\tfor (index = 0; index < names.length; index++) {\n\t\tvar value = process.env[names[index]];\n\t\tif (typeof value === 'string' && value.length > 0) {\n\t\t\tvalues.push(value);\n\t\t}\n\t}\n\treturn values.sort(function (left, right) {\n\t\treturn right.length - left.length;\n\t});\n}\n\nfunction pushName(names, name) {\n\tif (typeof name === 'string' && name.length > 0 && names.indexOf(name) < 0) {\n\t\tnames.push(name);\n\t}\n}\n\nfunction collectPlaceholders(value, names) {\n\tif (typeof value === 'string') {\n\t\tvar matches = value.match(PLACEHOLDER);\n\t\tif (matches) {\n\t\t\tfor (var index = 0; index < matches.length; index++) {\n\t\t\t\tpushName(names, matches[index].slice(6, matches[index].length - 2));\n\t\t\t}\n\t\t}\n\t\treturn;\n\t}\n\tif (Array.isArray(value)) {\n\t\tfor (var item = 0; item < value.length; item++) {\n\t\t\tcollectPlaceholders(value[item], names);\n\t\t}\n\t\treturn;\n\t}\n\tif (value && typeof value === 'object') {\n\t\tvar keys = Object.keys(value);\n\t\tfor (var key = 0; key < keys.length; key++) {\n\t\t\tcollectPlaceholders(value[keys[key]], names);\n\t\t}\n\t}\n}\n\nfunction resolveValue(value, missing) {\n\tif (typeof value === 'string') {\n\t\treturn value.replace(PLACEHOLDER, function (match, name) {\n\t\t\tvar resolved = process.env[name];\n\t\t\tif (typeof resolved !== 'string') {\n\t\t\t\tif (missing.indexOf(name) < 0) {\n\t\t\t\t\tmissing.push(name);\n\t\t\t\t}\n\t\t\t\treturn '';\n\t\t\t}\n\t\t\treturn resolved;\n\t\t});\n\t}\n\tif (Array.isArray(value)) {\n\t\tvar list = [];\n\t\tfor (var index = 0; index < value.length; index++) {\n\t\t\tlist.push(resolveValue(value[index], missing));\n\t\t}\n\t\treturn list;\n\t}\n\tif (value && typeof value === 'object') {\n\t\tvar out = {};\n\t\tvar keys = Object.keys(value);\n\t\tfor (var key = 0; key < keys.length; key++) {\n\t\t\tout[keys[key]] = resolveValue(value[keys[key]], missing);\n\t\t}\n\t\treturn out;\n\t}\n\treturn value;\n}\n\nfunction trimFound(text, at, needle, secrets) {\n\tvar raw = String(text == null ? '' : text);\n\tvar context;\n\n\tif (at >= 0 && needle) {\n\t\tcontext = raw.slice(Math.max(0, at - CONTEXT_CHARS), at + needle.length + CONTEXT_CHARS);\n\t} else {\n\t\tcontext = raw.slice(0, FOUND_CHARS + FOUND_MARGIN);\n\t}\n\n\treturn scrub(context, secrets).slice(0, FOUND_CHARS);\n}\n\nfunction scrub(text, secrets) {\n\tvar out = String(text == null ? '' : text);\n\tfor (var index = 0; index < secrets.length; index++) {\n\t\tif (secrets[index]) {\n\t\t\tout = out.split(secrets[index]).join(REDACTED);\n\t\t}\n\t}\n\treturn out;\n}\n\nfunction messageOf(error) {\n\tif (!error) {\n\t\treturn 'unknown error';\n\t}\n\tif (error.code) {\n\t\treturn String(error.code);\n\t}\n\treturn String(error.message || error);\n}\n\nfunction tcpPort(value) {\n\tif (value === null || value === undefined || value === '') {\n\t\treturn 0;\n\t}\n\tvar number = Number(value);\n\treturn isFinite(number) && number > 0 && number < 65536 ? Math.floor(number) : 0;\n}\n\nfunction finiteNumber(value, fallback) {\n\tvar number = typeof value === 'number' ? value : Number(value);\n\treturn typeof number === 'number' && isFinite(number) ? number : fallback;\n}\n\nfunction hasHeader(headers, name) {\n\tvar keys = Object.keys(headers);\n\tfor (var index = 0; index < keys.length; index++) {\n\t\tif (keys[index].toLowerCase() === name) {\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}\n\nfunction writeLine(record) {\n\tprocess.stdout.write(JSON.stringify(record) + '\\n');\n}\n",
+					"requests.json": "{\"version\":1,\"kind\":\"smoke\",\"name\":null,\"requests\":[{\"name\":\"health\",\"url\":\"http://web.ew-helpdesk-0f8e2c1a-v4f3a2b-1.svc:80/health\",\"method\":\"GET\",\"expect\":{\"status\":[200],\"bodyContains\":[],\"bodyNotContains\":[],\"maxLatencyMs\":10000},\"timeoutMs\":30000}],\"secrets\":[]}"
+				}
+			},
+			{
+				"apiVersion": "batch/v1",
+				"kind": "Job",
+				"metadata": {
+					"name": "job-smoke-5d35c2cd",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app",
+						"ever-works.io/job": "smoke"
+					}
+				},
+				"spec": {
+					"backoffLimit": 0,
+					"activeDeadlineSeconds": 150,
+					"ttlSecondsAfterFinished": 86400,
+					"template": {
+						"metadata": {
+							"labels": {
+								"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+								"app.kubernetes.io/part-of": "helpdesk",
+								"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+								"ever-works.io/kind": "app",
+								"ever-works.io/job": "smoke"
+							}
+						},
+						"spec": {
+							"restartPolicy": "Never",
+							"serviceAccountName": "app",
+							"automountServiceAccountToken": false,
+							"enableServiceLinks": false,
+							"securityContext": {
+								"runAsNonRoot": true,
+								"seccompProfile": {
+									"type": "RuntimeDefault"
+								},
+								"runAsUser": 10001
+							},
+							"containers": [
+								{
+									"name": "runner",
+									"image": "node@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797",
+									"imagePullPolicy": "IfNotPresent",
+									"command": [
+										"node",
+										"/etc/ever-works/runner.js"
+									],
+									"env": [
+										{
+											"name": "EVER_WORKS_RUNNER_REQUESTS",
+											"value": "/etc/ever-works/requests.json"
+										}
+									],
+									"resources": {
+										"requests": {
+											"cpu": "50m",
+											"memory": "64Mi"
+										},
+										"limits": {
+											"cpu": "500m",
+											"memory": "128Mi"
+										}
+									},
+									"securityContext": {
+										"allowPrivilegeEscalation": false,
+										"capabilities": {
+											"drop": [
+												"ALL"
+											]
+										},
+										"readOnlyRootFilesystem": true
+									},
+									"volumeMounts": [
+										{
+											"name": "runner",
+											"mountPath": "/etc/ever-works",
+											"readOnly": true
+										},
+										{
+											"name": "tmp",
+											"mountPath": "/tmp"
+										}
+									]
+								}
+							],
+							"volumes": [
+								{
+									"name": "runner",
+									"configMap": {
+										"name": "ew-runner-9725d550c8",
+										"defaultMode": 292
+									}
+								},
+								{
+									"name": "tmp",
+									"emptyDir": {
+										"sizeLimit": "256Mi"
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			{
+				"apiVersion": "v1",
+				"kind": "ConfigMap",
+				"metadata": {
+					"name": "ew-runner-cbffff853e",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app",
+						"ever-works.io/job": "isolation-probe"
+					}
+				},
+				"data": {
+					"runner.js": "'use strict';\n\n/**\n * Ever Works App runner (APW-06 plan 4.8, 4.9, 4.10).\n *\n * Reads the request list from the mounted JSON file, issues every request with\n * redirect: 'manual', and writes one JSON line per request to stdout. Paths, bodies and\n * expectations are data: nothing from the App spec is ever interpreted as a command.\n */\n\nvar fs = require('node:fs');\nvar net = require('node:net');\n\nvar MAX_BODY_BYTES = 1048576;\nvar FOUND_CHARS = 200;\nvar FOUND_MARGIN = 64;\nvar CONTEXT_CHARS = 40;\nvar REDACTED = '***';\nvar DEFAULT_STATUS = [200, 201, 204];\nvar DEFAULT_LATENCY_MS = 10000;\nvar DEFAULT_TIMEOUT_MS = 30000;\nvar DEFAULT_PROBE_TIMEOUT_MS = 3000;\nvar REQUESTS_FILE = process.env.EVER_WORKS_RUNNER_REQUESTS || '/etc/ever-works/requests.json';\nvar PLACEHOLDER = /{{env\\.([A-Za-z_][A-Za-z0-9_]*)}}/g;\n\nmain();\n\nfunction main() {\n\tvar payload = readPayload();\n\tif (!payload) {\n\t\treturn;\n\t}\n\n\tvar secrets = secretValues(payload);\n\n\tif (payload.isolationProbe) {\n\t\trunIsolationProbe(payload.isolationProbe);\n\t\treturn;\n\t}\n\n\trunRequests(payload, secrets);\n}\n\nfunction readPayload() {\n\ttry {\n\t\treturn JSON.parse(fs.readFileSync(REQUESTS_FILE, 'utf8'));\n\t} catch (error) {\n\t\tvar code = error && error.code ? String(error.code) : 'unreadable';\n\t\twriteLine({\n\t\t\tkind: 'runner',\n\t\t\tname: 'runner',\n\t\t\tstatus: 0,\n\t\t\tok: false,\n\t\t\tlatencyMs: 0,\n\t\t\tfailedExpectation: 'the runner request list at ' + REQUESTS_FILE + ' could not be read (' + code + ')'\n\t\t});\n\t\tprocess.exitCode = 1;\n\t\treturn null;\n\t}\n}\n\nfunction runRequests(payload, secrets) {\n\tvar requests = Array.isArray(payload.requests) ? payload.requests : [];\n\tvar failed = false;\n\tvar index = 0;\n\n\tfunction next() {\n\t\tif (index >= requests.length) {\n\t\t\tprocess.exitCode = failed ? 1 : 0;\n\t\t\treturn;\n\t\t}\n\t\tvar request = requests[index];\n\t\tindex = index + 1;\n\t\trunRequest(request, secrets).then(function (ok) {\n\t\t\tif (!ok) {\n\t\t\t\tfailed = true;\n\t\t\t}\n\t\t\tnext();\n\t\t});\n\t}\n\n\tnext();\n}\n\nfunction runRequest(request, secrets) {\n\tvar name = request && typeof request.name === 'string' ? request.name : 'request';\n\tvar expect = expectationsOf(request);\n\tvar timeoutMs = finiteNumber(request && request.timeoutMs, DEFAULT_TIMEOUT_MS);\n\tvar headers = {};\n\tvar source = request && request.headers && typeof request.headers === 'object' ? request.headers : {};\n\tvar headerNames = Object.keys(source);\n\tvar index;\n\n\tfor (index = 0; index < headerNames.length; index++) {\n\t\theaders[headerNames[index]] = String(source[headerNames[index]]);\n\t}\n\n\tvar missing = [];\n\tvar body = request && request.body !== undefined && request.body !== null ? resolveValue(request.body, missing) : undefined;\n\tif (missing.length > 0) {\n\t\treport(name, 0, false, 0, 'env ' + missing[0] + ' is not set, so the request was not sent', null, null);\n\t\treturn Promise.resolve(false);\n\t}\n\n\tif (request && request.authEnv) {\n\t\tvar credential = process.env[request.authEnv];\n\t\tif (typeof credential !== 'string' || credential.length === 0) {\n\t\t\treport(name, 0, false, 0, 'auth env ' + request.authEnv + ' is not set, so the request was not sent', null, null);\n\t\t\treturn Promise.resolve(false);\n\t\t}\n\t\theaders.Authorization = (request.authScheme === 'raw' ? '' : 'Bearer ') + credential;\n\t}\n\n\tvar init = { method: String((request && request.method) || 'POST'), redirect: 'manual', headers: headers };\n\n\tif (body !== undefined) {\n\t\tif (typeof body === 'string') {\n\t\t\tinit.body = body;\n\t\t} else {\n\t\t\tinit.body = JSON.stringify(body);\n\t\t\tif (!hasHeader(headers, 'content-type')) {\n\t\t\t\theaders['content-type'] = 'application/json';\n\t\t\t}\n\t\t}\n\t}\n\n\tvar timer = null;\n\tvar controller = null;\n\tif (typeof AbortController === 'function' && timeoutMs > 0) {\n\t\tcontroller = new AbortController();\n\t\tinit.signal = controller.signal;\n\t\ttimer = setTimeout(function () {\n\t\t\tif (controller) {\n\t\t\t\tcontroller.abort();\n\t\t\t}\n\t\t}, timeoutMs);\n\t}\n\n\tvar startedAt = Date.now();\n\treturn fetch(String(request && request.url), init).then(\n\t\tfunction (response) {\n\t\t\tvar latencyMs = Date.now() - startedAt;\n\t\t\tif (timer) {\n\t\t\t\tclearTimeout(timer);\n\t\t\t}\n\t\t\treturn readCapped(response, MAX_BODY_BYTES).then(function (read) {\n\t\t\t\treturn judge(name, response, read, expect, secrets, latencyMs);\n\t\t\t});\n\t\t},\n\t\tfunction (error) {\n\t\t\tvar latencyMs = Date.now() - startedAt;\n\t\t\tif (timer) {\n\t\t\t\tclearTimeout(timer);\n\t\t\t}\n\t\t\tvar aborted = error && (error.name === 'AbortError' || String(error.message || '').indexOf('abort') >= 0);\n\t\t\tvar message = aborted\n\t\t\t\t? 'the request timed out after ' + timeoutMs + ' ms'\n\t\t\t\t: 'request failed: ' + scrub(messageOf(error), secrets);\n\t\t\treport(name, 0, false, latencyMs, message, null, null);\n\t\t\treturn false;\n\t\t}\n\t);\n}\n\nfunction judge(name, response, read, expect, secrets, latencyMs) {\n\tvar status = finiteNumber(response && response.status, 0);\n\tvar text = read.text;\n\tvar index;\n\n\tif (expect.status.length > 0 && expect.status.indexOf(status) < 0) {\n\t\treport(name, status, false, latencyMs, 'status is one of ' + expect.status.join(', ') + ' but was ' + status, trimFound(text, -1, null, secrets), read);\n\t\treturn false;\n\t}\n\n\tif (latencyMs > expect.maxLatencyMs) {\n\t\treport(name, status, false, latencyMs, 'latency must be at most ' + expect.maxLatencyMs + ' ms but was ' + latencyMs + ' ms', null, read);\n\t\treturn false;\n\t}\n\n\tfor (index = 0; index < expect.bodyContains.length; index++) {\n\t\tif (text.indexOf(expect.bodyContains[index]) < 0) {\n\t\t\treport(name, status, false, latencyMs, 'body must contain ' + JSON.stringify(expect.bodyContains[index]), trimFound(text, -1, null, secrets), read);\n\t\t\treturn false;\n\t\t}\n\t}\n\n\tfor (index = 0; index < expect.bodyNotContains.length; index++) {\n\t\tvar at = text.indexOf(expect.bodyNotContains[index]);\n\t\tif (at >= 0) {\n\t\t\treport(name, status, false, latencyMs, 'body must not contain ' + JSON.stringify(expect.bodyNotContains[index]), trimFound(text, at, expect.bodyNotContains[index], secrets), read);\n\t\t\treturn false;\n\t\t}\n\t}\n\n\treport(name, status, true, latencyMs, null, null, read);\n\treturn true;\n}\n\nfunction report(name, status, ok, latencyMs, failedExpectation, found, read) {\n\tvar record = { kind: 'http', name: name, status: status, ok: ok, latencyMs: latencyMs };\n\tif (read) {\n\t\trecord.bytes = read.bytes;\n\t\trecord.bodyTruncated = read.truncated;\n\t}\n\tif (failedExpectation) {\n\t\trecord.failedExpectation = failedExpectation;\n\t}\n\tif (found) {\n\t\trecord.found = found;\n\t}\n\twriteLine(record);\n}\n\nfunction readCapped(response, maxBytes) {\n\tif (!response || !response.body || typeof response.body.getReader !== 'function') {\n\t\treturn Promise.resolve(response ? response.text() : '').then(function (text) {\n\t\t\tvar value = typeof text === 'string' ? text : '';\n\t\t\treturn { text: value, bytes: value.length, truncated: false };\n\t\t});\n\t}\n\n\tvar reader = response.body.getReader();\n\tvar decoder = new TextDecoder('utf-8');\n\tvar bytes = 0;\n\tvar truncated = false;\n\tvar text = '';\n\n\tfunction done() {\n\t\treturn { text: text, bytes: bytes, truncated: truncated };\n\t}\n\n\tfunction pump() {\n\t\treturn reader.read().then(function (step) {\n\t\t\tif (step.done) {\n\t\t\t\ttext = text + decoder.decode();\n\t\t\t\treturn done();\n\t\t\t}\n\t\t\tvar chunk = step.value;\n\t\t\tif (bytes + chunk.length > maxBytes) {\n\t\t\t\t// Decode the part that fits and stop reading: the rest of the body is never held in\n\t\t\t\t// memory, so a 1 GiB response cannot exhaust the runner's 128Mi limit.\n\t\t\t\ttext = text + decoder.decode(chunk.subarray(0, maxBytes - bytes));\n\t\t\t\tbytes = maxBytes;\n\t\t\t\ttruncated = true;\n\t\t\t\tif (typeof reader.cancel === 'function') {\n\t\t\t\t\treturn reader.cancel().then(done, done);\n\t\t\t\t}\n\t\t\t\treturn done();\n\t\t\t}\n\t\t\tbytes = bytes + chunk.length;\n\t\t\ttext = text + decoder.decode(chunk, { stream: true });\n\t\t\treturn pump();\n\t\t});\n\t}\n\n\treturn pump();\n}\n\nfunction runIsolationProbe(probe) {\n\t// The renderer sends port: null when it has no target, and Number(null) is 0, so a plain\n\t// finiteNumber() turned \"no port given\" into port 0 and the probe never ran (prod 2026-10-18,\n\t// cal-e2e: \"no host or port to connect to\" on every deploy). A non-positive port is \"not given\".\n\t// Last resort for the host: the API server by its in-cluster name, then its HTTPS port.\n\tvar host = probe.host || process.env.KUBERNETES_SERVICE_HOST || 'kubernetes.default.svc';\n\tvar port = tcpPort(probe.port) || tcpPort(process.env.KUBERNETES_SERVICE_PORT) || 443;\n\tvar timeoutMs = finiteNumber(probe.timeoutMs, DEFAULT_PROBE_TIMEOUT_MS);\n\n\tif (!host || !port) {\n\t\twriteLine({\n\t\t\tkind: 'isolation-probe',\n\t\t\tname: 'isolation-probe',\n\t\t\tstatus: 0,\n\t\t\tok: false,\n\t\t\tconnected: false,\n\t\t\tlatencyMs: 0,\n\t\t\tfailedExpectation: 'the isolation probe has no host or port to connect to'\n\t\t});\n\t\tprocess.exitCode = 1;\n\t\treturn;\n\t}\n\n\tvar startedAt = Date.now();\n\tvar settled = false;\n\tvar socket = net.connect({ host: String(host), port: port });\n\tvar timer = setTimeout(function () {\n\t\tfinish(false, 'timeout');\n\t}, timeoutMs > 0 ? timeoutMs : DEFAULT_PROBE_TIMEOUT_MS);\n\n\tfunction finish(connected, reason) {\n\t\tif (settled) {\n\t\t\treturn;\n\t\t}\n\t\tsettled = true;\n\t\tclearTimeout(timer);\n\t\ttry {\n\t\t\tsocket.destroy();\n\t\t} catch (error) {\n\t\t\t/* the socket is already gone */\n\t\t}\n\t\tvar record = {\n\t\t\tkind: 'isolation-probe',\n\t\t\tname: 'isolation-probe',\n\t\t\tstatus: 0,\n\t\t\tok: true,\n\t\t\tconnected: connected,\n\t\t\tlatencyMs: Date.now() - startedAt\n\t\t};\n\t\tif (reason) {\n\t\t\trecord.reason = reason;\n\t\t}\n\t\twriteLine(record);\n\t\tprocess.exitCode = 0;\n\t}\n\n\tsocket.on('connect', function () {\n\t\tfinish(true, null);\n\t});\n\tsocket.on('error', function (error) {\n\t\tfinish(false, messageOf(error));\n\t});\n}\n\nfunction expectationsOf(request) {\n\tvar declared = request && request.expect && typeof request.expect === 'object' ? request.expect : {};\n\tvar status = Array.isArray(declared.status) && declared.status.length > 0 ? declared.status : DEFAULT_STATUS;\n\treturn {\n\t\tstatus: status.map(Number),\n\t\tbodyContains: Array.isArray(declared.bodyContains) ? declared.bodyContains.map(String) : [],\n\t\tbodyNotContains: Array.isArray(declared.bodyNotContains) ? declared.bodyNotContains.map(String) : [],\n\t\tmaxLatencyMs: finiteNumber(declared.maxLatencyMs, DEFAULT_LATENCY_MS)\n\t};\n}\n\nfunction secretValues(payload) {\n\tvar names = [];\n\tvar declared = Array.isArray(payload.secrets) ? payload.secrets : [];\n\tvar requests = Array.isArray(payload.requests) ? payload.requests : [];\n\tvar index;\n\n\tfor (index = 0; index < declared.length; index++) {\n\t\tpushName(names, declared[index]);\n\t}\n\tfor (index = 0; index < requests.length; index++) {\n\t\tpushName(names, requests[index] && requests[index].authEnv);\n\t\tcollectPlaceholders(requests[index] && requests[index].body, names);\n\t}\n\n\tvar values = [];\n\tfor (index = 0; index < names.length; index++) {\n\t\tvar value = process.env[names[index]];\n\t\tif (typeof value === 'string' && value.length > 0) {\n\t\t\tvalues.push(value);\n\t\t}\n\t}\n\treturn values.sort(function (left, right) {\n\t\treturn right.length - left.length;\n\t});\n}\n\nfunction pushName(names, name) {\n\tif (typeof name === 'string' && name.length > 0 && names.indexOf(name) < 0) {\n\t\tnames.push(name);\n\t}\n}\n\nfunction collectPlaceholders(value, names) {\n\tif (typeof value === 'string') {\n\t\tvar matches = value.match(PLACEHOLDER);\n\t\tif (matches) {\n\t\t\tfor (var index = 0; index < matches.length; index++) {\n\t\t\t\tpushName(names, matches[index].slice(6, matches[index].length - 2));\n\t\t\t}\n\t\t}\n\t\treturn;\n\t}\n\tif (Array.isArray(value)) {\n\t\tfor (var item = 0; item < value.length; item++) {\n\t\t\tcollectPlaceholders(value[item], names);\n\t\t}\n\t\treturn;\n\t}\n\tif (value && typeof value === 'object') {\n\t\tvar keys = Object.keys(value);\n\t\tfor (var key = 0; key < keys.length; key++) {\n\t\t\tcollectPlaceholders(value[keys[key]], names);\n\t\t}\n\t}\n}\n\nfunction resolveValue(value, missing) {\n\tif (typeof value === 'string') {\n\t\treturn value.replace(PLACEHOLDER, function (match, name) {\n\t\t\tvar resolved = process.env[name];\n\t\t\tif (typeof resolved !== 'string') {\n\t\t\t\tif (missing.indexOf(name) < 0) {\n\t\t\t\t\tmissing.push(name);\n\t\t\t\t}\n\t\t\t\treturn '';\n\t\t\t}\n\t\t\treturn resolved;\n\t\t});\n\t}\n\tif (Array.isArray(value)) {\n\t\tvar list = [];\n\t\tfor (var index = 0; index < value.length; index++) {\n\t\t\tlist.push(resolveValue(value[index], missing));\n\t\t}\n\t\treturn list;\n\t}\n\tif (value && typeof value === 'object') {\n\t\tvar out = {};\n\t\tvar keys = Object.keys(value);\n\t\tfor (var key = 0; key < keys.length; key++) {\n\t\t\tout[keys[key]] = resolveValue(value[keys[key]], missing);\n\t\t}\n\t\treturn out;\n\t}\n\treturn value;\n}\n\nfunction trimFound(text, at, needle, secrets) {\n\tvar raw = String(text == null ? '' : text);\n\tvar context;\n\n\tif (at >= 0 && needle) {\n\t\tcontext = raw.slice(Math.max(0, at - CONTEXT_CHARS), at + needle.length + CONTEXT_CHARS);\n\t} else {\n\t\tcontext = raw.slice(0, FOUND_CHARS + FOUND_MARGIN);\n\t}\n\n\treturn scrub(context, secrets).slice(0, FOUND_CHARS);\n}\n\nfunction scrub(text, secrets) {\n\tvar out = String(text == null ? '' : text);\n\tfor (var index = 0; index < secrets.length; index++) {\n\t\tif (secrets[index]) {\n\t\t\tout = out.split(secrets[index]).join(REDACTED);\n\t\t}\n\t}\n\treturn out;\n}\n\nfunction messageOf(error) {\n\tif (!error) {\n\t\treturn 'unknown error';\n\t}\n\tif (error.code) {\n\t\treturn String(error.code);\n\t}\n\treturn String(error.message || error);\n}\n\nfunction tcpPort(value) {\n\tif (value === null || value === undefined || value === '') {\n\t\treturn 0;\n\t}\n\tvar number = Number(value);\n\treturn isFinite(number) && number > 0 && number < 65536 ? Math.floor(number) : 0;\n}\n\nfunction finiteNumber(value, fallback) {\n\tvar number = typeof value === 'number' ? value : Number(value);\n\treturn typeof number === 'number' && isFinite(number) ? number : fallback;\n}\n\nfunction hasHeader(headers, name) {\n\tvar keys = Object.keys(headers);\n\tfor (var index = 0; index < keys.length; index++) {\n\t\tif (keys[index].toLowerCase() === name) {\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}\n\nfunction writeLine(record) {\n\tprocess.stdout.write(JSON.stringify(record) + '\\n');\n}\n",
+					"requests.json": "{\"version\":1,\"kind\":\"isolation-probe\",\"name\":null,\"requests\":[],\"secrets\":[],\"isolationProbe\":{\"host\":null,\"port\":null,\"timeoutMs\":3000}}"
+				}
+			},
+			{
+				"apiVersion": "batch/v1",
+				"kind": "Job",
+				"metadata": {
+					"name": "job-isolation-probe-5d35c2cd",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app",
+						"ever-works.io/job": "isolation-probe"
+					}
+				},
+				"spec": {
+					"backoffLimit": 0,
+					"activeDeadlineSeconds": 150,
+					"ttlSecondsAfterFinished": 86400,
+					"template": {
+						"metadata": {
+							"labels": {
+								"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+								"app.kubernetes.io/part-of": "helpdesk",
+								"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+								"ever-works.io/kind": "app",
+								"ever-works.io/job": "isolation-probe",
+								"ever-works.io/isolation-probe": "true"
+							}
+						},
+						"spec": {
+							"restartPolicy": "Never",
+							"serviceAccountName": "app",
+							"automountServiceAccountToken": false,
+							"enableServiceLinks": false,
+							"securityContext": {
+								"runAsNonRoot": true,
+								"seccompProfile": {
+									"type": "RuntimeDefault"
+								},
+								"runAsUser": 10001
+							},
+							"containers": [
+								{
+									"name": "runner",
+									"image": "node@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797",
+									"imagePullPolicy": "IfNotPresent",
+									"command": [
+										"node",
+										"/etc/ever-works/runner.js"
+									],
+									"env": [
+										{
+											"name": "EVER_WORKS_RUNNER_REQUESTS",
+											"value": "/etc/ever-works/requests.json"
+										}
+									],
+									"resources": {
+										"requests": {
+											"cpu": "50m",
+											"memory": "64Mi"
+										},
+										"limits": {
+											"cpu": "500m",
+											"memory": "128Mi"
+										}
+									},
+									"securityContext": {
+										"allowPrivilegeEscalation": false,
+										"capabilities": {
+											"drop": [
+												"ALL"
+											]
+										},
+										"readOnlyRootFilesystem": true
+									},
+									"volumeMounts": [
+										{
+											"name": "runner",
+											"mountPath": "/etc/ever-works",
+											"readOnly": true
+										},
+										{
+											"name": "tmp",
+											"mountPath": "/tmp"
+										}
+									]
+								}
+							],
+							"volumes": [
+								{
+									"name": "runner",
+									"configMap": {
+										"name": "ew-runner-cbffff853e",
+										"defaultMode": 292
+									}
+								},
+								{
+									"name": "tmp",
+									"emptyDir": {
+										"sizeLimit": "256Mi"
+									}
+								}
+							]
+						}
+					}
+				}
+			}
+		],
+		"runnerConfigMaps": [
+			{
+				"apiVersion": "v1",
+				"kind": "ConfigMap",
+				"metadata": {
+					"name": "ew-runner-9725d550c8",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app",
+						"ever-works.io/job": "smoke"
+					}
+				},
+				"data": {
+					"runner.js": "'use strict';\n\n/**\n * Ever Works App runner (APW-06 plan 4.8, 4.9, 4.10).\n *\n * Reads the request list from the mounted JSON file, issues every request with\n * redirect: 'manual', and writes one JSON line per request to stdout. Paths, bodies and\n * expectations are data: nothing from the App spec is ever interpreted as a command.\n */\n\nvar fs = require('node:fs');\nvar net = require('node:net');\n\nvar MAX_BODY_BYTES = 1048576;\nvar FOUND_CHARS = 200;\nvar FOUND_MARGIN = 64;\nvar CONTEXT_CHARS = 40;\nvar REDACTED = '***';\nvar DEFAULT_STATUS = [200, 201, 204];\nvar DEFAULT_LATENCY_MS = 10000;\nvar DEFAULT_TIMEOUT_MS = 30000;\nvar DEFAULT_PROBE_TIMEOUT_MS = 3000;\nvar REQUESTS_FILE = process.env.EVER_WORKS_RUNNER_REQUESTS || '/etc/ever-works/requests.json';\nvar PLACEHOLDER = /{{env\\.([A-Za-z_][A-Za-z0-9_]*)}}/g;\n\nmain();\n\nfunction main() {\n\tvar payload = readPayload();\n\tif (!payload) {\n\t\treturn;\n\t}\n\n\tvar secrets = secretValues(payload);\n\n\tif (payload.isolationProbe) {\n\t\trunIsolationProbe(payload.isolationProbe);\n\t\treturn;\n\t}\n\n\trunRequests(payload, secrets);\n}\n\nfunction readPayload() {\n\ttry {\n\t\treturn JSON.parse(fs.readFileSync(REQUESTS_FILE, 'utf8'));\n\t} catch (error) {\n\t\tvar code = error && error.code ? String(error.code) : 'unreadable';\n\t\twriteLine({\n\t\t\tkind: 'runner',\n\t\t\tname: 'runner',\n\t\t\tstatus: 0,\n\t\t\tok: false,\n\t\t\tlatencyMs: 0,\n\t\t\tfailedExpectation: 'the runner request list at ' + REQUESTS_FILE + ' could not be read (' + code + ')'\n\t\t});\n\t\tprocess.exitCode = 1;\n\t\treturn null;\n\t}\n}\n\nfunction runRequests(payload, secrets) {\n\tvar requests = Array.isArray(payload.requests) ? payload.requests : [];\n\tvar failed = false;\n\tvar index = 0;\n\n\tfunction next() {\n\t\tif (index >= requests.length) {\n\t\t\tprocess.exitCode = failed ? 1 : 0;\n\t\t\treturn;\n\t\t}\n\t\tvar request = requests[index];\n\t\tindex = index + 1;\n\t\trunRequest(request, secrets).then(function (ok) {\n\t\t\tif (!ok) {\n\t\t\t\tfailed = true;\n\t\t\t}\n\t\t\tnext();\n\t\t});\n\t}\n\n\tnext();\n}\n\nfunction runRequest(request, secrets) {\n\tvar name = request && typeof request.name === 'string' ? request.name : 'request';\n\tvar expect = expectationsOf(request);\n\tvar timeoutMs = finiteNumber(request && request.timeoutMs, DEFAULT_TIMEOUT_MS);\n\tvar headers = {};\n\tvar source = request && request.headers && typeof request.headers === 'object' ? request.headers : {};\n\tvar headerNames = Object.keys(source);\n\tvar index;\n\n\tfor (index = 0; index < headerNames.length; index++) {\n\t\theaders[headerNames[index]] = String(source[headerNames[index]]);\n\t}\n\n\tvar missing = [];\n\tvar body = request && request.body !== undefined && request.body !== null ? resolveValue(request.body, missing) : undefined;\n\tif (missing.length > 0) {\n\t\treport(name, 0, false, 0, 'env ' + missing[0] + ' is not set, so the request was not sent', null, null);\n\t\treturn Promise.resolve(false);\n\t}\n\n\tif (request && request.authEnv) {\n\t\tvar credential = process.env[request.authEnv];\n\t\tif (typeof credential !== 'string' || credential.length === 0) {\n\t\t\treport(name, 0, false, 0, 'auth env ' + request.authEnv + ' is not set, so the request was not sent', null, null);\n\t\t\treturn Promise.resolve(false);\n\t\t}\n\t\theaders.Authorization = (request.authScheme === 'raw' ? '' : 'Bearer ') + credential;\n\t}\n\n\tvar init = { method: String((request && request.method) || 'POST'), redirect: 'manual', headers: headers };\n\n\tif (body !== undefined) {\n\t\tif (typeof body === 'string') {\n\t\t\tinit.body = body;\n\t\t} else {\n\t\t\tinit.body = JSON.stringify(body);\n\t\t\tif (!hasHeader(headers, 'content-type')) {\n\t\t\t\theaders['content-type'] = 'application/json';\n\t\t\t}\n\t\t}\n\t}\n\n\tvar timer = null;\n\tvar controller = null;\n\tif (typeof AbortController === 'function' && timeoutMs > 0) {\n\t\tcontroller = new AbortController();\n\t\tinit.signal = controller.signal;\n\t\ttimer = setTimeout(function () {\n\t\t\tif (controller) {\n\t\t\t\tcontroller.abort();\n\t\t\t}\n\t\t}, timeoutMs);\n\t}\n\n\tvar startedAt = Date.now();\n\treturn fetch(String(request && request.url), init).then(\n\t\tfunction (response) {\n\t\t\tvar latencyMs = Date.now() - startedAt;\n\t\t\tif (timer) {\n\t\t\t\tclearTimeout(timer);\n\t\t\t}\n\t\t\treturn readCapped(response, MAX_BODY_BYTES).then(function (read) {\n\t\t\t\treturn judge(name, response, read, expect, secrets, latencyMs);\n\t\t\t});\n\t\t},\n\t\tfunction (error) {\n\t\t\tvar latencyMs = Date.now() - startedAt;\n\t\t\tif (timer) {\n\t\t\t\tclearTimeout(timer);\n\t\t\t}\n\t\t\tvar aborted = error && (error.name === 'AbortError' || String(error.message || '').indexOf('abort') >= 0);\n\t\t\tvar message = aborted\n\t\t\t\t? 'the request timed out after ' + timeoutMs + ' ms'\n\t\t\t\t: 'request failed: ' + scrub(messageOf(error), secrets);\n\t\t\treport(name, 0, false, latencyMs, message, null, null);\n\t\t\treturn false;\n\t\t}\n\t);\n}\n\nfunction judge(name, response, read, expect, secrets, latencyMs) {\n\tvar status = finiteNumber(response && response.status, 0);\n\tvar text = read.text;\n\tvar index;\n\n\tif (expect.status.length > 0 && expect.status.indexOf(status) < 0) {\n\t\treport(name, status, false, latencyMs, 'status is one of ' + expect.status.join(', ') + ' but was ' + status, trimFound(text, -1, null, secrets), read);\n\t\treturn false;\n\t}\n\n\tif (latencyMs > expect.maxLatencyMs) {\n\t\treport(name, status, false, latencyMs, 'latency must be at most ' + expect.maxLatencyMs + ' ms but was ' + latencyMs + ' ms', null, read);\n\t\treturn false;\n\t}\n\n\tfor (index = 0; index < expect.bodyContains.length; index++) {\n\t\tif (text.indexOf(expect.bodyContains[index]) < 0) {\n\t\t\treport(name, status, false, latencyMs, 'body must contain ' + JSON.stringify(expect.bodyContains[index]), trimFound(text, -1, null, secrets), read);\n\t\t\treturn false;\n\t\t}\n\t}\n\n\tfor (index = 0; index < expect.bodyNotContains.length; index++) {\n\t\tvar at = text.indexOf(expect.bodyNotContains[index]);\n\t\tif (at >= 0) {\n\t\t\treport(name, status, false, latencyMs, 'body must not contain ' + JSON.stringify(expect.bodyNotContains[index]), trimFound(text, at, expect.bodyNotContains[index], secrets), read);\n\t\t\treturn false;\n\t\t}\n\t}\n\n\treport(name, status, true, latencyMs, null, null, read);\n\treturn true;\n}\n\nfunction report(name, status, ok, latencyMs, failedExpectation, found, read) {\n\tvar record = { kind: 'http', name: name, status: status, ok: ok, latencyMs: latencyMs };\n\tif (read) {\n\t\trecord.bytes = read.bytes;\n\t\trecord.bodyTruncated = read.truncated;\n\t}\n\tif (failedExpectation) {\n\t\trecord.failedExpectation = failedExpectation;\n\t}\n\tif (found) {\n\t\trecord.found = found;\n\t}\n\twriteLine(record);\n}\n\nfunction readCapped(response, maxBytes) {\n\tif (!response || !response.body || typeof response.body.getReader !== 'function') {\n\t\treturn Promise.resolve(response ? response.text() : '').then(function (text) {\n\t\t\tvar value = typeof text === 'string' ? text : '';\n\t\t\treturn { text: value, bytes: value.length, truncated: false };\n\t\t});\n\t}\n\n\tvar reader = response.body.getReader();\n\tvar decoder = new TextDecoder('utf-8');\n\tvar bytes = 0;\n\tvar truncated = false;\n\tvar text = '';\n\n\tfunction done() {\n\t\treturn { text: text, bytes: bytes, truncated: truncated };\n\t}\n\n\tfunction pump() {\n\t\treturn reader.read().then(function (step) {\n\t\t\tif (step.done) {\n\t\t\t\ttext = text + decoder.decode();\n\t\t\t\treturn done();\n\t\t\t}\n\t\t\tvar chunk = step.value;\n\t\t\tif (bytes + chunk.length > maxBytes) {\n\t\t\t\t// Decode the part that fits and stop reading: the rest of the body is never held in\n\t\t\t\t// memory, so a 1 GiB response cannot exhaust the runner's 128Mi limit.\n\t\t\t\ttext = text + decoder.decode(chunk.subarray(0, maxBytes - bytes));\n\t\t\t\tbytes = maxBytes;\n\t\t\t\ttruncated = true;\n\t\t\t\tif (typeof reader.cancel === 'function') {\n\t\t\t\t\treturn reader.cancel().then(done, done);\n\t\t\t\t}\n\t\t\t\treturn done();\n\t\t\t}\n\t\t\tbytes = bytes + chunk.length;\n\t\t\ttext = text + decoder.decode(chunk, { stream: true });\n\t\t\treturn pump();\n\t\t});\n\t}\n\n\treturn pump();\n}\n\nfunction runIsolationProbe(probe) {\n\t// The renderer sends port: null when it has no target, and Number(null) is 0, so a plain\n\t// finiteNumber() turned \"no port given\" into port 0 and the probe never ran (prod 2026-10-18,\n\t// cal-e2e: \"no host or port to connect to\" on every deploy). A non-positive port is \"not given\".\n\t// Last resort for the host: the API server by its in-cluster name, then its HTTPS port.\n\tvar host = probe.host || process.env.KUBERNETES_SERVICE_HOST || 'kubernetes.default.svc';\n\tvar port = tcpPort(probe.port) || tcpPort(process.env.KUBERNETES_SERVICE_PORT) || 443;\n\tvar timeoutMs = finiteNumber(probe.timeoutMs, DEFAULT_PROBE_TIMEOUT_MS);\n\n\tif (!host || !port) {\n\t\twriteLine({\n\t\t\tkind: 'isolation-probe',\n\t\t\tname: 'isolation-probe',\n\t\t\tstatus: 0,\n\t\t\tok: false,\n\t\t\tconnected: false,\n\t\t\tlatencyMs: 0,\n\t\t\tfailedExpectation: 'the isolation probe has no host or port to connect to'\n\t\t});\n\t\tprocess.exitCode = 1;\n\t\treturn;\n\t}\n\n\tvar startedAt = Date.now();\n\tvar settled = false;\n\tvar socket = net.connect({ host: String(host), port: port });\n\tvar timer = setTimeout(function () {\n\t\tfinish(false, 'timeout');\n\t}, timeoutMs > 0 ? timeoutMs : DEFAULT_PROBE_TIMEOUT_MS);\n\n\tfunction finish(connected, reason) {\n\t\tif (settled) {\n\t\t\treturn;\n\t\t}\n\t\tsettled = true;\n\t\tclearTimeout(timer);\n\t\ttry {\n\t\t\tsocket.destroy();\n\t\t} catch (error) {\n\t\t\t/* the socket is already gone */\n\t\t}\n\t\tvar record = {\n\t\t\tkind: 'isolation-probe',\n\t\t\tname: 'isolation-probe',\n\t\t\tstatus: 0,\n\t\t\tok: true,\n\t\t\tconnected: connected,\n\t\t\tlatencyMs: Date.now() - startedAt\n\t\t};\n\t\tif (reason) {\n\t\t\trecord.reason = reason;\n\t\t}\n\t\twriteLine(record);\n\t\tprocess.exitCode = 0;\n\t}\n\n\tsocket.on('connect', function () {\n\t\tfinish(true, null);\n\t});\n\tsocket.on('error', function (error) {\n\t\tfinish(false, messageOf(error));\n\t});\n}\n\nfunction expectationsOf(request) {\n\tvar declared = request && request.expect && typeof request.expect === 'object' ? request.expect : {};\n\tvar status = Array.isArray(declared.status) && declared.status.length > 0 ? declared.status : DEFAULT_STATUS;\n\treturn {\n\t\tstatus: status.map(Number),\n\t\tbodyContains: Array.isArray(declared.bodyContains) ? declared.bodyContains.map(String) : [],\n\t\tbodyNotContains: Array.isArray(declared.bodyNotContains) ? declared.bodyNotContains.map(String) : [],\n\t\tmaxLatencyMs: finiteNumber(declared.maxLatencyMs, DEFAULT_LATENCY_MS)\n\t};\n}\n\nfunction secretValues(payload) {\n\tvar names = [];\n\tvar declared = Array.isArray(payload.secrets) ? payload.secrets : [];\n\tvar requests = Array.isArray(payload.requests) ? payload.requests : [];\n\tvar index;\n\n\tfor (index = 0; index < declared.length; index++) {\n\t\tpushName(names, declared[index]);\n\t}\n\tfor (index = 0; index < requests.length; index++) {\n\t\tpushName(names, requests[index] && requests[index].authEnv);\n\t\tcollectPlaceholders(requests[index] && requests[index].body, names);\n\t}\n\n\tvar values = [];\n\tfor (index = 0; index < names.length; index++) {\n\t\tvar value = process.env[names[index]];\n\t\tif (typeof value === 'string' && value.length > 0) {\n\t\t\tvalues.push(value);\n\t\t}\n\t}\n\treturn values.sort(function (left, right) {\n\t\treturn right.length - left.length;\n\t});\n}\n\nfunction pushName(names, name) {\n\tif (typeof name === 'string' && name.length > 0 && names.indexOf(name) < 0) {\n\t\tnames.push(name);\n\t}\n}\n\nfunction collectPlaceholders(value, names) {\n\tif (typeof value === 'string') {\n\t\tvar matches = value.match(PLACEHOLDER);\n\t\tif (matches) {\n\t\t\tfor (var index = 0; index < matches.length; index++) {\n\t\t\t\tpushName(names, matches[index].slice(6, matches[index].length - 2));\n\t\t\t}\n\t\t}\n\t\treturn;\n\t}\n\tif (Array.isArray(value)) {\n\t\tfor (var item = 0; item < value.length; item++) {\n\t\t\tcollectPlaceholders(value[item], names);\n\t\t}\n\t\treturn;\n\t}\n\tif (value && typeof value === 'object') {\n\t\tvar keys = Object.keys(value);\n\t\tfor (var key = 0; key < keys.length; key++) {\n\t\t\tcollectPlaceholders(value[keys[key]], names);\n\t\t}\n\t}\n}\n\nfunction resolveValue(value, missing) {\n\tif (typeof value === 'string') {\n\t\treturn value.replace(PLACEHOLDER, function (match, name) {\n\t\t\tvar resolved = process.env[name];\n\t\t\tif (typeof resolved !== 'string') {\n\t\t\t\tif (missing.indexOf(name) < 0) {\n\t\t\t\t\tmissing.push(name);\n\t\t\t\t}\n\t\t\t\treturn '';\n\t\t\t}\n\t\t\treturn resolved;\n\t\t});\n\t}\n\tif (Array.isArray(value)) {\n\t\tvar list = [];\n\t\tfor (var index = 0; index < value.length; index++) {\n\t\t\tlist.push(resolveValue(value[index], missing));\n\t\t}\n\t\treturn list;\n\t}\n\tif (value && typeof value === 'object') {\n\t\tvar out = {};\n\t\tvar keys = Object.keys(value);\n\t\tfor (var key = 0; key < keys.length; key++) {\n\t\t\tout[keys[key]] = resolveValue(value[keys[key]], missing);\n\t\t}\n\t\treturn out;\n\t}\n\treturn value;\n}\n\nfunction trimFound(text, at, needle, secrets) {\n\tvar raw = String(text == null ? '' : text);\n\tvar context;\n\n\tif (at >= 0 && needle) {\n\t\tcontext = raw.slice(Math.max(0, at - CONTEXT_CHARS), at + needle.length + CONTEXT_CHARS);\n\t} else {\n\t\tcontext = raw.slice(0, FOUND_CHARS + FOUND_MARGIN);\n\t}\n\n\treturn scrub(context, secrets).slice(0, FOUND_CHARS);\n}\n\nfunction scrub(text, secrets) {\n\tvar out = String(text == null ? '' : text);\n\tfor (var index = 0; index < secrets.length; index++) {\n\t\tif (secrets[index]) {\n\t\t\tout = out.split(secrets[index]).join(REDACTED);\n\t\t}\n\t}\n\treturn out;\n}\n\nfunction messageOf(error) {\n\tif (!error) {\n\t\treturn 'unknown error';\n\t}\n\tif (error.code) {\n\t\treturn String(error.code);\n\t}\n\treturn String(error.message || error);\n}\n\nfunction tcpPort(value) {\n\tif (value === null || value === undefined || value === '') {\n\t\treturn 0;\n\t}\n\tvar number = Number(value);\n\treturn isFinite(number) && number > 0 && number < 65536 ? Math.floor(number) : 0;\n}\n\nfunction finiteNumber(value, fallback) {\n\tvar number = typeof value === 'number' ? value : Number(value);\n\treturn typeof number === 'number' && isFinite(number) ? number : fallback;\n}\n\nfunction hasHeader(headers, name) {\n\tvar keys = Object.keys(headers);\n\tfor (var index = 0; index < keys.length; index++) {\n\t\tif (keys[index].toLowerCase() === name) {\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}\n\nfunction writeLine(record) {\n\tprocess.stdout.write(JSON.stringify(record) + '\\n');\n}\n",
+					"requests.json": "{\"version\":1,\"kind\":\"smoke\",\"name\":null,\"requests\":[{\"name\":\"health\",\"url\":\"http://web.ew-helpdesk-0f8e2c1a-v4f3a2b-1.svc:80/health\",\"method\":\"GET\",\"expect\":{\"status\":[200],\"bodyContains\":[],\"bodyNotContains\":[],\"maxLatencyMs\":10000},\"timeoutMs\":30000}],\"secrets\":[]}"
+				}
+			},
+			{
+				"apiVersion": "v1",
+				"kind": "ConfigMap",
+				"metadata": {
+					"name": "ew-runner-cbffff853e",
+					"namespace": "ew-helpdesk-0f8e2c1a-v4f3a2b-1",
+					"labels": {
+						"app.kubernetes.io/managed-by": "ever-works-k8s-plugin",
+						"app.kubernetes.io/part-of": "helpdesk",
+						"ever-works.io/work-id": "0f8e2c1a-1111-4a2b-9c3d-4e5f60718293",
+						"ever-works.io/kind": "app",
+						"ever-works.io/job": "isolation-probe"
+					}
+				},
+				"data": {
+					"runner.js": "'use strict';\n\n/**\n * Ever Works App runner (APW-06 plan 4.8, 4.9, 4.10).\n *\n * Reads the request list from the mounted JSON file, issues every request with\n * redirect: 'manual', and writes one JSON line per request to stdout. Paths, bodies and\n * expectations are data: nothing from the App spec is ever interpreted as a command.\n */\n\nvar fs = require('node:fs');\nvar net = require('node:net');\n\nvar MAX_BODY_BYTES = 1048576;\nvar FOUND_CHARS = 200;\nvar FOUND_MARGIN = 64;\nvar CONTEXT_CHARS = 40;\nvar REDACTED = '***';\nvar DEFAULT_STATUS = [200, 201, 204];\nvar DEFAULT_LATENCY_MS = 10000;\nvar DEFAULT_TIMEOUT_MS = 30000;\nvar DEFAULT_PROBE_TIMEOUT_MS = 3000;\nvar REQUESTS_FILE = process.env.EVER_WORKS_RUNNER_REQUESTS || '/etc/ever-works/requests.json';\nvar PLACEHOLDER = /{{env\\.([A-Za-z_][A-Za-z0-9_]*)}}/g;\n\nmain();\n\nfunction main() {\n\tvar payload = readPayload();\n\tif (!payload) {\n\t\treturn;\n\t}\n\n\tvar secrets = secretValues(payload);\n\n\tif (payload.isolationProbe) {\n\t\trunIsolationProbe(payload.isolationProbe);\n\t\treturn;\n\t}\n\n\trunRequests(payload, secrets);\n}\n\nfunction readPayload() {\n\ttry {\n\t\treturn JSON.parse(fs.readFileSync(REQUESTS_FILE, 'utf8'));\n\t} catch (error) {\n\t\tvar code = error && error.code ? String(error.code) : 'unreadable';\n\t\twriteLine({\n\t\t\tkind: 'runner',\n\t\t\tname: 'runner',\n\t\t\tstatus: 0,\n\t\t\tok: false,\n\t\t\tlatencyMs: 0,\n\t\t\tfailedExpectation: 'the runner request list at ' + REQUESTS_FILE + ' could not be read (' + code + ')'\n\t\t});\n\t\tprocess.exitCode = 1;\n\t\treturn null;\n\t}\n}\n\nfunction runRequests(payload, secrets) {\n\tvar requests = Array.isArray(payload.requests) ? payload.requests : [];\n\tvar failed = false;\n\tvar index = 0;\n\n\tfunction next() {\n\t\tif (index >= requests.length) {\n\t\t\tprocess.exitCode = failed ? 1 : 0;\n\t\t\treturn;\n\t\t}\n\t\tvar request = requests[index];\n\t\tindex = index + 1;\n\t\trunRequest(request, secrets).then(function (ok) {\n\t\t\tif (!ok) {\n\t\t\t\tfailed = true;\n\t\t\t}\n\t\t\tnext();\n\t\t});\n\t}\n\n\tnext();\n}\n\nfunction runRequest(request, secrets) {\n\tvar name = request && typeof request.name === 'string' ? request.name : 'request';\n\tvar expect = expectationsOf(request);\n\tvar timeoutMs = finiteNumber(request && request.timeoutMs, DEFAULT_TIMEOUT_MS);\n\tvar headers = {};\n\tvar source = request && request.headers && typeof request.headers === 'object' ? request.headers : {};\n\tvar headerNames = Object.keys(source);\n\tvar index;\n\n\tfor (index = 0; index < headerNames.length; index++) {\n\t\theaders[headerNames[index]] = String(source[headerNames[index]]);\n\t}\n\n\tvar missing = [];\n\tvar body = request && request.body !== undefined && request.body !== null ? resolveValue(request.body, missing) : undefined;\n\tif (missing.length > 0) {\n\t\treport(name, 0, false, 0, 'env ' + missing[0] + ' is not set, so the request was not sent', null, null);\n\t\treturn Promise.resolve(false);\n\t}\n\n\tif (request && request.authEnv) {\n\t\tvar credential = process.env[request.authEnv];\n\t\tif (typeof credential !== 'string' || credential.length === 0) {\n\t\t\treport(name, 0, false, 0, 'auth env ' + request.authEnv + ' is not set, so the request was not sent', null, null);\n\t\t\treturn Promise.resolve(false);\n\t\t}\n\t\theaders.Authorization = (request.authScheme === 'raw' ? '' : 'Bearer ') + credential;\n\t}\n\n\tvar init = { method: String((request && request.method) || 'POST'), redirect: 'manual', headers: headers };\n\n\tif (body !== undefined) {\n\t\tif (typeof body === 'string') {\n\t\t\tinit.body = body;\n\t\t} else {\n\t\t\tinit.body = JSON.stringify(body);\n\t\t\tif (!hasHeader(headers, 'content-type')) {\n\t\t\t\theaders['content-type'] = 'application/json';\n\t\t\t}\n\t\t}\n\t}\n\n\tvar timer = null;\n\tvar controller = null;\n\tif (typeof AbortController === 'function' && timeoutMs > 0) {\n\t\tcontroller = new AbortController();\n\t\tinit.signal = controller.signal;\n\t\ttimer = setTimeout(function () {\n\t\t\tif (controller) {\n\t\t\t\tcontroller.abort();\n\t\t\t}\n\t\t}, timeoutMs);\n\t}\n\n\tvar startedAt = Date.now();\n\treturn fetch(String(request && request.url), init).then(\n\t\tfunction (response) {\n\t\t\tvar latencyMs = Date.now() - startedAt;\n\t\t\tif (timer) {\n\t\t\t\tclearTimeout(timer);\n\t\t\t}\n\t\t\treturn readCapped(response, MAX_BODY_BYTES).then(function (read) {\n\t\t\t\treturn judge(name, response, read, expect, secrets, latencyMs);\n\t\t\t});\n\t\t},\n\t\tfunction (error) {\n\t\t\tvar latencyMs = Date.now() - startedAt;\n\t\t\tif (timer) {\n\t\t\t\tclearTimeout(timer);\n\t\t\t}\n\t\t\tvar aborted = error && (error.name === 'AbortError' || String(error.message || '').indexOf('abort') >= 0);\n\t\t\tvar message = aborted\n\t\t\t\t? 'the request timed out after ' + timeoutMs + ' ms'\n\t\t\t\t: 'request failed: ' + scrub(messageOf(error), secrets);\n\t\t\treport(name, 0, false, latencyMs, message, null, null);\n\t\t\treturn false;\n\t\t}\n\t);\n}\n\nfunction judge(name, response, read, expect, secrets, latencyMs) {\n\tvar status = finiteNumber(response && response.status, 0);\n\tvar text = read.text;\n\tvar index;\n\n\tif (expect.status.length > 0 && expect.status.indexOf(status) < 0) {\n\t\treport(name, status, false, latencyMs, 'status is one of ' + expect.status.join(', ') + ' but was ' + status, trimFound(text, -1, null, secrets), read);\n\t\treturn false;\n\t}\n\n\tif (latencyMs > expect.maxLatencyMs) {\n\t\treport(name, status, false, latencyMs, 'latency must be at most ' + expect.maxLatencyMs + ' ms but was ' + latencyMs + ' ms', null, read);\n\t\treturn false;\n\t}\n\n\tfor (index = 0; index < expect.bodyContains.length; index++) {\n\t\tif (text.indexOf(expect.bodyContains[index]) < 0) {\n\t\t\treport(name, status, false, latencyMs, 'body must contain ' + JSON.stringify(expect.bodyContains[index]), trimFound(text, -1, null, secrets), read);\n\t\t\treturn false;\n\t\t}\n\t}\n\n\tfor (index = 0; index < expect.bodyNotContains.length; index++) {\n\t\tvar at = text.indexOf(expect.bodyNotContains[index]);\n\t\tif (at >= 0) {\n\t\t\treport(name, status, false, latencyMs, 'body must not contain ' + JSON.stringify(expect.bodyNotContains[index]), trimFound(text, at, expect.bodyNotContains[index], secrets), read);\n\t\t\treturn false;\n\t\t}\n\t}\n\n\treport(name, status, true, latencyMs, null, null, read);\n\treturn true;\n}\n\nfunction report(name, status, ok, latencyMs, failedExpectation, found, read) {\n\tvar record = { kind: 'http', name: name, status: status, ok: ok, latencyMs: latencyMs };\n\tif (read) {\n\t\trecord.bytes = read.bytes;\n\t\trecord.bodyTruncated = read.truncated;\n\t}\n\tif (failedExpectation) {\n\t\trecord.failedExpectation = failedExpectation;\n\t}\n\tif (found) {\n\t\trecord.found = found;\n\t}\n\twriteLine(record);\n}\n\nfunction readCapped(response, maxBytes) {\n\tif (!response || !response.body || typeof response.body.getReader !== 'function') {\n\t\treturn Promise.resolve(response ? response.text() : '').then(function (text) {\n\t\t\tvar value = typeof text === 'string' ? text : '';\n\t\t\treturn { text: value, bytes: value.length, truncated: false };\n\t\t});\n\t}\n\n\tvar reader = response.body.getReader();\n\tvar decoder = new TextDecoder('utf-8');\n\tvar bytes = 0;\n\tvar truncated = false;\n\tvar text = '';\n\n\tfunction done() {\n\t\treturn { text: text, bytes: bytes, truncated: truncated };\n\t}\n\n\tfunction pump() {\n\t\treturn reader.read().then(function (step) {\n\t\t\tif (step.done) {\n\t\t\t\ttext = text + decoder.decode();\n\t\t\t\treturn done();\n\t\t\t}\n\t\t\tvar chunk = step.value;\n\t\t\tif (bytes + chunk.length > maxBytes) {\n\t\t\t\t// Decode the part that fits and stop reading: the rest of the body is never held in\n\t\t\t\t// memory, so a 1 GiB response cannot exhaust the runner's 128Mi limit.\n\t\t\t\ttext = text + decoder.decode(chunk.subarray(0, maxBytes - bytes));\n\t\t\t\tbytes = maxBytes;\n\t\t\t\ttruncated = true;\n\t\t\t\tif (typeof reader.cancel === 'function') {\n\t\t\t\t\treturn reader.cancel().then(done, done);\n\t\t\t\t}\n\t\t\t\treturn done();\n\t\t\t}\n\t\t\tbytes = bytes + chunk.length;\n\t\t\ttext = text + decoder.decode(chunk, { stream: true });\n\t\t\treturn pump();\n\t\t});\n\t}\n\n\treturn pump();\n}\n\nfunction runIsolationProbe(probe) {\n\t// The renderer sends port: null when it has no target, and Number(null) is 0, so a plain\n\t// finiteNumber() turned \"no port given\" into port 0 and the probe never ran (prod 2026-10-18,\n\t// cal-e2e: \"no host or port to connect to\" on every deploy). A non-positive port is \"not given\".\n\t// Last resort for the host: the API server by its in-cluster name, then its HTTPS port.\n\tvar host = probe.host || process.env.KUBERNETES_SERVICE_HOST || 'kubernetes.default.svc';\n\tvar port = tcpPort(probe.port) || tcpPort(process.env.KUBERNETES_SERVICE_PORT) || 443;\n\tvar timeoutMs = finiteNumber(probe.timeoutMs, DEFAULT_PROBE_TIMEOUT_MS);\n\n\tif (!host || !port) {\n\t\twriteLine({\n\t\t\tkind: 'isolation-probe',\n\t\t\tname: 'isolation-probe',\n\t\t\tstatus: 0,\n\t\t\tok: false,\n\t\t\tconnected: false,\n\t\t\tlatencyMs: 0,\n\t\t\tfailedExpectation: 'the isolation probe has no host or port to connect to'\n\t\t});\n\t\tprocess.exitCode = 1;\n\t\treturn;\n\t}\n\n\tvar startedAt = Date.now();\n\tvar settled = false;\n\tvar socket = net.connect({ host: String(host), port: port });\n\tvar timer = setTimeout(function () {\n\t\tfinish(false, 'timeout');\n\t}, timeoutMs > 0 ? timeoutMs : DEFAULT_PROBE_TIMEOUT_MS);\n\n\tfunction finish(connected, reason) {\n\t\tif (settled) {\n\t\t\treturn;\n\t\t}\n\t\tsettled = true;\n\t\tclearTimeout(timer);\n\t\ttry {\n\t\t\tsocket.destroy();\n\t\t} catch (error) {\n\t\t\t/* the socket is already gone */\n\t\t}\n\t\tvar record = {\n\t\t\tkind: 'isolation-probe',\n\t\t\tname: 'isolation-probe',\n\t\t\tstatus: 0,\n\t\t\tok: true,\n\t\t\tconnected: connected,\n\t\t\tlatencyMs: Date.now() - startedAt\n\t\t};\n\t\tif (reason) {\n\t\t\trecord.reason = reason;\n\t\t}\n\t\twriteLine(record);\n\t\tprocess.exitCode = 0;\n\t}\n\n\tsocket.on('connect', function () {\n\t\tfinish(true, null);\n\t});\n\tsocket.on('error', function (error) {\n\t\tfinish(false, messageOf(error));\n\t});\n}\n\nfunction expectationsOf(request) {\n\tvar declared = request && request.expect && typeof request.expect === 'object' ? request.expect : {};\n\tvar status = Array.isArray(declared.status) && declared.status.length > 0 ? declared.status : DEFAULT_STATUS;\n\treturn {\n\t\tstatus: status.map(Number),\n\t\tbodyContains: Array.isArray(declared.bodyContains) ? declared.bodyContains.map(String) : [],\n\t\tbodyNotContains: Array.isArray(declared.bodyNotContains) ? declared.bodyNotContains.map(String) : [],\n\t\tmaxLatencyMs: finiteNumber(declared.maxLatencyMs, DEFAULT_LATENCY_MS)\n\t};\n}\n\nfunction secretValues(payload) {\n\tvar names = [];\n\tvar declared = Array.isArray(payload.secrets) ? payload.secrets : [];\n\tvar requests = Array.isArray(payload.requests) ? payload.requests : [];\n\tvar index;\n\n\tfor (index = 0; index < declared.length; index++) {\n\t\tpushName(names, declared[index]);\n\t}\n\tfor (index = 0; index < requests.length; index++) {\n\t\tpushName(names, requests[index] && requests[index].authEnv);\n\t\tcollectPlaceholders(requests[index] && requests[index].body, names);\n\t}\n\n\tvar values = [];\n\tfor (index = 0; index < names.length; index++) {\n\t\tvar value = process.env[names[index]];\n\t\tif (typeof value === 'string' && value.length > 0) {\n\t\t\tvalues.push(value);\n\t\t}\n\t}\n\treturn values.sort(function (left, right) {\n\t\treturn right.length - left.length;\n\t});\n}\n\nfunction pushName(names, name) {\n\tif (typeof name === 'string' && name.length > 0 && names.indexOf(name) < 0) {\n\t\tnames.push(name);\n\t}\n}\n\nfunction collectPlaceholders(value, names) {\n\tif (typeof value === 'string') {\n\t\tvar matches = value.match(PLACEHOLDER);\n\t\tif (matches) {\n\t\t\tfor (var index = 0; index < matches.length; index++) {\n\t\t\t\tpushName(names, matches[index].slice(6, matches[index].length - 2));\n\t\t\t}\n\t\t}\n\t\treturn;\n\t}\n\tif (Array.isArray(value)) {\n\t\tfor (var item = 0; item < value.length; item++) {\n\t\t\tcollectPlaceholders(value[item], names);\n\t\t}\n\t\treturn;\n\t}\n\tif (value && typeof value === 'object') {\n\t\tvar keys = Object.keys(value);\n\t\tfor (var key = 0; key < keys.length; key++) {\n\t\t\tcollectPlaceholders(value[keys[key]], names);\n\t\t}\n\t}\n}\n\nfunction resolveValue(value, missing) {\n\tif (typeof value === 'string') {\n\t\treturn value.replace(PLACEHOLDER, function (match, name) {\n\t\t\tvar resolved = process.env[name];\n\t\t\tif (typeof resolved !== 'string') {\n\t\t\t\tif (missing.indexOf(name) < 0) {\n\t\t\t\t\tmissing.push(name);\n\t\t\t\t}\n\t\t\t\treturn '';\n\t\t\t}\n\t\t\treturn resolved;\n\t\t});\n\t}\n\tif (Array.isArray(value)) {\n\t\tvar list = [];\n\t\tfor (var index = 0; index < value.length; index++) {\n\t\t\tlist.push(resolveValue(value[index], missing));\n\t\t}\n\t\treturn list;\n\t}\n\tif (value && typeof value === 'object') {\n\t\tvar out = {};\n\t\tvar keys = Object.keys(value);\n\t\tfor (var key = 0; key < keys.length; key++) {\n\t\t\tout[keys[key]] = resolveValue(value[keys[key]], missing);\n\t\t}\n\t\treturn out;\n\t}\n\treturn value;\n}\n\nfunction trimFound(text, at, needle, secrets) {\n\tvar raw = String(text == null ? '' : text);\n\tvar context;\n\n\tif (at >= 0 && needle) {\n\t\tcontext = raw.slice(Math.max(0, at - CONTEXT_CHARS), at + needle.length + CONTEXT_CHARS);\n\t} else {\n\t\tcontext = raw.slice(0, FOUND_CHARS + FOUND_MARGIN);\n\t}\n\n\treturn scrub(context, secrets).slice(0, FOUND_CHARS);\n}\n\nfunction scrub(text, secrets) {\n\tvar out = String(text == null ? '' : text);\n\tfor (var index = 0; index < secrets.length; index++) {\n\t\tif (secrets[index]) {\n\t\t\tout = out.split(secrets[index]).join(REDACTED);\n\t\t}\n\t}\n\treturn out;\n}\n\nfunction messageOf(error) {\n\tif (!error) {\n\t\treturn 'unknown error';\n\t}\n\tif (error.code) {\n\t\treturn String(error.code);\n\t}\n\treturn String(error.message || error);\n}\n\nfunction tcpPort(value) {\n\tif (value === null || value === undefined || value === '') {\n\t\treturn 0;\n\t}\n\tvar number = Number(value);\n\treturn isFinite(number) && number > 0 && number < 65536 ? Math.floor(number) : 0;\n}\n\nfunction finiteNumber(value, fallback) {\n\tvar number = typeof value === 'number' ? value : Number(value);\n\treturn typeof number === 'number' && isFinite(number) ? number : fallback;\n}\n\nfunction hasHeader(headers, name) {\n\tvar keys = Object.keys(headers);\n\tfor (var index = 0; index < keys.length; index++) {\n\t\tif (keys[index].toLowerCase() === name) {\n\t\t\treturn true;\n\t\t}\n\t}\n\treturn false;\n}\n\nfunction writeLine(record) {\n\tprocess.stdout.write(JSON.stringify(record) + '\\n');\n}\n",
+					"requests.json": "{\"version\":1,\"kind\":\"isolation-probe\",\"name\":null,\"requests\":[],\"secrets\":[],\"isolationProbe\":{\"host\":null,\"port\":null,\"timeoutMs\":3000}}"
+				}
+			}
+		],
+		"jobs": [
+			{
+				"name": "migrate",
+				"objectName": "job-migrate-5d35c2cd",
+				"kind": "command",
+				"when": "pre-deploy"
+			},
+			{
+				"name": "smoke",
+				"objectName": "job-smoke-5d35c2cd",
+				"kind": "runner",
+				"when": null,
+				"configMapName": "ew-runner-9725d550c8"
+			},
+			{
+				"name": "isolation-probe",
+				"objectName": "job-isolation-probe-5d35c2cd",
+				"kind": "runner",
+				"when": null,
+				"configMapName": "ew-runner-cbffff853e"
+			}
+		],
+		"cronJobs": [],
+		"refusals": [],
+		"ok": true
+	}
+}
