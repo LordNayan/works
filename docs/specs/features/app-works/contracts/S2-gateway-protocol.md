@@ -278,7 +278,7 @@ JSON body `{ "error": { "code", "message", "requestId", "help" } }`; browsers ge
 `app_read_only` 503 with `Retry-After` · `app_too_slow` 504 · `policy_refused` 503 ·
 `not_found` 404 (nothing at one of the gateway's own addresses, or a closed path) · `bad_request` 400 (a JSON body for the gateway itself that cannot be read) ·
 `sign_in_failed` 400 (one answer, whatever is wrong with a code, a state or a return page; the reason stands only in the audit) · `gateway_unavailable` 503 with `Retry-After` (the gateway's store is away) ·
-`changed_meanwhile` 409 (a change that an administrator makes at the gateway lost against one made at the same moment, perhaps at another copy; "Somebody changed this at the same moment.", help "Look again, and decide once more."; nothing of it was written) ·
+`changed_meanwhile` 409 (a change that an administrator makes at the gateway lost against one made at the same moment, perhaps at another copy: a yes to what waits, the confirm setting, removing a person, closing an app, or withdrawing a key; "Somebody changed this at the same moment.", help "Look again, and decide once more."; nothing of it was written) ·
 `gateway_fault` 500 (a defect; says the request id and nothing else).
 
 An old host after a rename answers with a redirect, after a deletion with `app_gone`; it is given to no other app for 30 days (the same app in another environment may take it). An app that moved to a host that is still
