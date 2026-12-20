@@ -1,7 +1,7 @@
 import { DataSource } from 'typeorm';
 import { AgentRun } from '@src/entities/agent-run.entity';
 import { PluginUsageCapability, PluginUsageEvent } from '@src/entities/plugin-usage-event.entity';
-import { UsageMeter, UsageOutcome, UsagePayer } from '@src/entities/_types';
+import { BudgetOwnerType, UsageMeter, UsageOutcome, UsagePayer } from '@src/entities/_types';
 import { ENTITIES } from '../_entities-inventory';
 import { AgentRunRepository } from './agent-run.repository';
 import { PluginUsageRepository } from './plugin-usage.repository';
@@ -108,6 +108,58 @@ describe('Costs aggregations over seeded rows (integration)', () => {
             } as Partial<AgentRun>),
         );
     }
+
+    describe('getTotalSpendCentsForOwner', () => {
+        const MISSION = '44444444-4444-4444-8444-444444444444';
+        const OTHER_MISSION = '55555555-5555-4555-8555-555555555555';
+        const IDEA = '66666666-6666-4666-8666-666666666666';
+
+        it.each([
+            ['mission', MISSION, 175],
+            ['mission', OTHER_MISSION, 9],
+            ['agent', AGENT_A, 100],
+            ['agent', AGENT_B, 84],
+            ['work', WORK, 184],
+        ])('counts the calls recorded for a %s', async (ownerType, ownerId, expected) => {
+            // As `PluginUsageService.record` writes them: no owner pair.
+            await seedEvent({ agentId: AGENT_A, missionId: MISSION, costCents: 100 });
+            await seedEvent({ agentId: AGENT_B, missionId: MISSION, costCents: 75 });
+            await seedEvent({ agentId: AGENT_B, missionId: OTHER_MISSION, costCents: 9 });
+
+            const total = await usage.getTotalSpendCentsForOwner(ownerType, ownerId, FROM, TO);
+
+            expect(total).toBe(expected);
+        });
+
+        it('counts a row once when it also carries the owner pair', async () => {
+            await seedEvent({
+                ownerType: BudgetOwnerType.MISSION,
+                ownerId: MISSION,
+                missionId: MISSION,
+                costCents: 40,
+            });
+
+            const total = await usage.getTotalSpendCentsForOwner('mission', MISSION, FROM, TO);
+
+            expect(total).toBe(40);
+        });
+
+        it('keeps the period, plugin and currency filters, and never mixes owner kinds', async () => {
+            await seedEvent({ missionId: MISSION, costCents: 10 });
+            await seedEvent({ missionId: MISSION, costCents: 20, pluginId: 'tavily' });
+            await seedEvent({ missionId: MISSION, costCents: 40, currency: 'eur' });
+            await seedEvent({ missionId: MISSION, costCents: 80, occurredAt: TO });
+            await seedEvent({ ownerType: BudgetOwnerType.IDEA, ownerId: IDEA, costCents: 5 });
+
+            const spend = (ownerType: string, ownerId: string, pluginId?: string) =>
+                usage.getTotalSpendCentsForOwner(ownerType, ownerId, FROM, TO, pluginId, 'usd');
+
+            await expect(spend('mission', MISSION)).resolves.toBe(30);
+            await expect(spend('mission', MISSION, 'tavily')).resolves.toBe(20);
+            await expect(spend('idea', IDEA)).resolves.toBe(5);
+            await expect(spend('agent', MISSION)).resolves.toBe(0);
+        });
+    });
 
     describe('getDailySpendByAgentForUser', () => {
         // Day-level assertions use midday timestamps and compare days to

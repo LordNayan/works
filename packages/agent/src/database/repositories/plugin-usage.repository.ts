@@ -17,6 +17,13 @@ import { Work } from '@src/entities/work.entity';
 import { Mission } from '@src/entities/mission.entity';
 import { ownershipSqlPredicate, type OwnershipScope } from '../ownership-scope';
 
+/** The column of a usage row that names each kind of owner. An Idea has none. */
+const OWNER_COLUMNS: Readonly<Record<string, string>> = {
+    work: 'e.workId',
+    mission: 'e.missionId',
+    agent: 'e.agentId',
+};
+
 export type PerPluginSpend = {
     pluginId: string;
     capability: PluginUsageCapability;
@@ -250,14 +257,12 @@ export class PluginUsageRepository {
 
     /**
      * Phase 7 PR T — polymorphic-owner spend rollup. Same
-     * period-window + currency filter as `getTotalSpendCents`, but
-     * keyed on the `ownerType + ownerId` pair so per-Mission and
-     * per-Idea budgets can compute their current-period spend.
+     * period-window + currency filter as `getTotalSpendCents`, for a
+     * Work, a Mission, an Agent or an Idea.
      *
-     * For the Work owner case (`ownerType='work', ownerId=workId`)
-     * this returns the same number as `getTotalSpendCents(workId,
-     * ...)` because the PR 0.3 backfill populated both columns
-     * consistently.
+     * Only the rows the PR 0.3 migration backfilled carry the
+     * `ownerType + ownerId` pair. A recorded call names its Work, Mission
+     * and Agent in their own columns, so both are matched.
      */
     async getTotalSpendCentsForOwner(
         ownerType: string,
@@ -267,11 +272,13 @@ export class PluginUsageRepository {
         pluginId?: string,
         currency?: string,
     ): Promise<number> {
+        const ownerPair = '(e.ownerType = :ownerType AND e.ownerId = :ownerId)';
+        const ownerColumn = OWNER_COLUMNS[ownerType];
+        const ownedBy = ownerColumn ? `(${ownerPair} OR ${ownerColumn} = :ownerId)` : ownerPair;
         const qb = this.repository
             .createQueryBuilder('e')
             .select('COALESCE(SUM(e.costCents), 0)', 'total')
-            .where('e.ownerType = :ownerType', { ownerType })
-            .andWhere('e.ownerId = :ownerId', { ownerId })
+            .where(ownedBy, { ownerType, ownerId })
             .andWhere('e.occurredAt >= :start', { start: periodStart })
             .andWhere('e.occurredAt < :end', { end: periodEnd });
         excludeFailedCalls(qb);

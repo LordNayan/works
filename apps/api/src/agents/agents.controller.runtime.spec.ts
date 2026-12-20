@@ -1177,7 +1177,7 @@ describe('AgentsController — runtime endpoints (FU-2)', () => {
                 expect.any(Date),
                 expect.any(Date),
                 undefined,
-                'USD',
+                'usd',
             );
         });
     });

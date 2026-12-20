@@ -1872,7 +1872,7 @@ export class AgentsController {
     @Get(':id/budget')
     @ApiOperation({
         summary:
-            'Current-period spend rollup for this Agent (from PluginUsageEvent rows attributed via ownerType=agent).',
+            'Current-period spend rollup for this Agent (from the PluginUsageEvent rows that name it).',
     })
     @HttpCode(HttpStatus.OK)
     async getBudget(
@@ -1898,7 +1898,8 @@ export class AgentsController {
             periodStart,
             periodEnd,
             undefined,
-            currency,
+            // Usage rows store the currency in lower case.
+            currency.toLowerCase(),
         );
         return {
             currentSpendCents,
