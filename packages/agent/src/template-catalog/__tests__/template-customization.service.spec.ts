@@ -446,6 +446,14 @@ describe('TemplateCustomizationService.createAndStart — provision strip', () =
             // The strip must have committed (so the user's repo history reflects
             // the slim-down rather than a silent delta vs. upstream).
             expect(mocks.gitFacade.addAll).toHaveBeenCalledWith('github', tempBaseDir);
+
+            // In a working copy of this provision's own, removed again: a shared one would
+            // keep the strip commit for whoever clones this base template next.
+            const { checkoutKey } = mocks.gitFacade.cloneOrPull.mock.calls[0][0];
+            expect(checkoutKey).toMatch(/^template-provision:[0-9a-f]{16}$/);
+            expect(mocks.gitFacade.removeLocalDir.mock.calls).toEqual([
+                ['github', 'ever-works', 'directory-web-minimal-template', checkoutKey],
+            ]);
             expect(mocks.gitFacade.commit).toHaveBeenCalledWith(
                 'github',
                 tempBaseDir,
@@ -605,11 +613,12 @@ describe('TemplateCustomizationService.syncFromBase', () => {
 
         const result = await service.syncFromBase('user-1', 'custom-abc');
 
-        expect(mocks.gitFacade.removeLocalDir).toHaveBeenCalledWith(
-            'github',
-            'ever-works',
-            'directory-web-minimal-template',
-        );
+        // Cloned into a working copy of this sync's own, which is removed again.
+        const { checkoutKey } = mocks.gitFacade.cloneOrPull.mock.calls[0][0];
+        expect(checkoutKey).toMatch(/^template-sync:[0-9a-f]{16}$/);
+        expect(mocks.gitFacade.removeLocalDir.mock.calls).toEqual([
+            ['github', 'ever-works', 'directory-web-minimal-template', checkoutKey],
+        ]);
         expect(mocks.gitFacade.cloneOrPull).toHaveBeenCalledWith(
             expect.objectContaining({
                 owner: 'ever-works',

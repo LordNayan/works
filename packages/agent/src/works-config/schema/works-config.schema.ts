@@ -5,7 +5,7 @@ import {
     MIN_ENTRIES_PER_RUN,
 } from '../../generators/site-content/entries-per-run';
 import { appSpecSchema } from './app-spec.schema';
-import { validateAppSpecObject } from './app-spec.validate';
+import { appSpecProblemsOf, validateAppSpecObject } from './app-spec.validate';
 
 /**
  * `.works/works.yml` — the versioned schema.
@@ -560,9 +560,10 @@ export function validateWorksConfig(raw: unknown): WorksConfigValidation {
                 rootKind: result.data.kind ?? null,
             });
             const appErrors: string[] = [];
-            for (const issue of appResult.issues) {
+            // APW-18 T4: a version 2 reading lists every problem in its own list; a note is neither.
+            for (const issue of appSpecProblemsOf(appResult)) {
                 if (issue.severity === 'warning') warnings.push(formatAppSpecIssue(issue));
-                else appErrors.push(formatAppSpecIssue(issue));
+                else if (issue.severity === 'error') appErrors.push(formatAppSpecIssue(issue));
             }
             if (appErrors.length > 0) return { errors: appErrors, warnings };
         } else if (kindSchema) {
@@ -601,6 +602,6 @@ function formatIssues(issues: readonly z.core.$ZodIssue[], prefix?: string): str
  * object (with `pointer`, `displayPath` and `params`) is what the App surfaces
  * render; this is the Work-configuration view of the same finding.
  */
-function formatAppSpecIssue(issue: AppSpecIssue): string {
+function formatAppSpecIssue(issue: Pick<AppSpecIssue, 'path' | 'message'>): string {
     return `${issue.path || '<root>'}: ${issue.message}`;
 }

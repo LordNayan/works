@@ -15,6 +15,16 @@ module.exports = {
                 diagnostics: false,
             },
         ],
+        // The pinned copy of the shared app rules reads its tables with default JSON imports
+        // (`import catalogue from './rules.json'`). On this CommonJS runner, without
+        // `esModuleInterop` (off in this app's tsconfig), that import becomes
+        // `require('./rules.json').default`: undefined, and every suite that loads
+        // `@ever-works/contracts/app-spec` failed to load ("reading 'newest'"). These files get
+        // their own transform with interop on (the copy stays byte for byte; why it is not a
+        // second ts-jest rule is in the transform file). Listed before the general rule so it wins.
+        // `[\\/]`: Jest matches this against the native path, which has backslashes on Windows.
+        '[\\\\/]packages[\\\\/]contracts[\\\\/]src[\\\\/]vendor[\\\\/].+\\.ts$':
+            '<rootDir>/../test/jest-transforms/transpile-with-interop.js',
         '^.+\\.(t|j)s$': [
             'ts-jest',
             {
@@ -158,6 +168,10 @@ module.exports = {
         // controllers, load-env). Same answer as `p-map`: one stub, mapped here.
         // Specs that `jest.mock('github-slugger', …)` themselves still win.
         '^github-slugger$': '<rootDir>/../test/jest-mocks/github-slugger.ts',
+        // The pinned copy of the shared app rules has `rights.ts` beside `rights.json` and `rules.ts` beside
+        // `rules.json`; the rule below would turn `./rules.js` into `./rules`, which finds the JSON first
+        // (`moduleFileExtensions`), so these two name their TypeScript file (as `packages/agent` does).
+        '^(\\.{1,2}/(?:.*/)?(?:rights|rules))\\.js$': '$1.ts',
         // Handle .js extension in ESM-style imports (resolve to .ts)
         '^(\\.{1,2}/.*)\\.js$': '$1',
     },
