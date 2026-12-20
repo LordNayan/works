@@ -469,7 +469,7 @@ describe('app-deployment.types — the shape APW-04 / APW-10 / APW-13 compile ag
 		>();
 	});
 
-	it('AppFailureCode is exactly the 18 codes of plan §3.1', () => {
+	it('AppFailureCode is exactly the codes of plan §3.1, the two apply rejections and volume_shrink', () => {
 		expectTypeOf<AppFailureCode>().toEqualTypeOf<
 			| 'crash_loop'
 			| 'oom_killed'
@@ -491,6 +491,7 @@ describe('app-deployment.types — the shape APW-04 / APW-10 / APW-13 compile ag
 			| 'image_unresolvable'
 			| 'manifest_invalid'
 			| 'apply_forbidden'
+			| 'volume_shrink'
 		>();
 	});
 

@@ -7954,6 +7954,9 @@
                     "namespaceForeign": "Ta przestrzeń nazw należy już do czegoś innego w klastrze.",
                     "verificationNamespaceForbidden": "Ta przestrzeń nazw jest zarezerwowana dla przebiegów weryfikacji."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {Dane dostępowe klastra nie pozwalają wyświetlić żądań woluminów tej aplikacji} timeout {Upłynął limit czasu pobierania żądań woluminów tej aplikacji} other {Nie udało się pobrać żądań woluminów tej aplikacji}}, więc rozmiary woluminów nie zostały sprawdzone przed tym Wdrożeniem i żaden wolumin nie otrzymał klasy pamięci masowej."
+                },
                 "license": {
                     "loading": "Odczytywanie licencji…",
                     "unavailable": "Szczegóły licencji nie są jeszcze dostępne w tej instancji.",
