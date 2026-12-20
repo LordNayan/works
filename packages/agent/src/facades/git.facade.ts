@@ -30,6 +30,7 @@ import type {
     GitCommitFilesResult,
     GitRepositoryTree,
     GitRepositoryTreeOptions,
+    GitAddAllOptions,
     GitCommitter,
     GitFileChange,
     GitLocalCommit,
@@ -2429,9 +2430,9 @@ export class GitFacadeService implements IGitFacade {
         return plugin.add(dir, paths);
     }
 
-    async addAll(providerId: string, dir: string): Promise<void> {
+    async addAll(providerId: string, dir: string, options?: GitAddAllOptions): Promise<void> {
         const plugin = await this.getPlugin(providerId);
-        return plugin.addAll(dir);
+        return options ? plugin.addAll(dir, options) : plugin.addAll(dir);
     }
 
     async commit(

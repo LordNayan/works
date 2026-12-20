@@ -259,7 +259,9 @@ describe('WebsiteUpdateService', () => {
             });
             expect(warnSpy).toHaveBeenCalledWith('Duplicate update failed: duplicate path failed');
             // Template-method path adds + commits + pushes.
-            expect(gitFacade.addAll).toHaveBeenCalled();
+            expect(gitFacade.addAll).toHaveBeenCalledWith('github', '/tmp/template-side', {
+                rereadTrackedFiles: true,
+            });
             expect(gitFacade.commit).toHaveBeenCalledWith(
                 'github',
                 expect.any(String),

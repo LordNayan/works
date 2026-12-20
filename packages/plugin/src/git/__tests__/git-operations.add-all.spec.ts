@@ -115,6 +115,36 @@ describe('GitOperations.addAll', () => {
 		expect(remove.mock.calls[0][0].cache).toBe(cache);
 	});
 
+	it('re-reads a replaced checkout even when the index reports unchanged file statistics', async () => {
+		await write('README.md', '# Two\n');
+		await write('details/edited.md', 'second\n');
+		await write('details/new.md', 'new\n');
+		await write('ignored.md', 'never staged\n');
+		await fs.promises.rm(path.join(repoDir, 'details/gone.md'));
+
+		// Model identical cached size and timestamps on any filesystem. Only the initial
+		// scan is simulated. The index, blob reads, staging and final Git tree are real.
+		const rows = await git.statusMatrix({ fs, dir: repoDir });
+		for (const row of rows) {
+			if (row[0] === 'README.md' || row[0] === 'details/edited.md') row[2] = 1;
+		}
+		vi.spyOn(git, 'statusMatrix').mockResolvedValueOnce(rows);
+		await makeOps().addAll(repoDir, { rereadTrackedFiles: true });
+
+		const oid = await git.commit({ fs, dir: repoDir, message: 'replace', author: AUTHOR, committer: AUTHOR });
+		const read = async (filepath: string) =>
+			Buffer.from((await git.readBlob({ fs, dir: repoDir, oid, filepath })).blob).toString('utf8');
+		expect(await read('README.md')).toBe('# Two\n');
+		expect(await read('details/edited.md')).toBe('second\n');
+		expect(await git.listFiles({ fs, dir: repoDir, ref: oid })).toEqual([
+			'.gitignore',
+			'README.md',
+			'details/edited.md',
+			'details/kept.md',
+			'details/new.md'
+		]);
+	});
+
 	it('does not call git.add or git.remove when nothing changed', async () => {
 		const add = vi.spyOn(git, 'add');
 		const remove = vi.spyOn(git, 'remove');
