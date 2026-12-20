@@ -1,4 +1,10 @@
-import { buildProposalsPrompt, buildSeedPrompt, deriveVerticals } from '../prompts';
+import { IDEA_BUILDABLE_WORK_KINDS } from '@ever-works/contracts';
+import {
+    buildProposalsPrompt,
+    buildSeedPrompt,
+    deriveVerticals,
+    PROPOSALS_SYSTEM_PROMPT,
+} from '../prompts';
 import type { InferredProfile } from '../schemas';
 import { WorkProposalStatus } from '../../entities/work-proposal.entity';
 
@@ -30,6 +36,16 @@ describe('buildSeedPrompt', () => {
             [],
         );
         expect(prompt).not.toMatch(/OAuth provider/);
+    });
+});
+
+describe('PROPOSALS_SYSTEM_PROMPT', () => {
+    it('lists every Work type an Idea can be built into, and no other', () => {
+        for (const kind of IDEA_BUILDABLE_WORK_KINDS) {
+            expect(PROPOSALS_SYSTEM_PROMPT).toContain(`- "${kind}": `);
+        }
+        expect(PROPOSALS_SYSTEM_PROMPT).not.toContain('- "repo": ');
+        expect(PROPOSALS_SYSTEM_PROMPT).not.toContain('- "app": ');
     });
 });
 

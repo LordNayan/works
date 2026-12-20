@@ -5,9 +5,11 @@ import { WorkAgentPreference } from '../entities/work-agent-preference.entity';
 import { WorkAgentRun } from '../entities/work-agent-run.entity';
 import { WorkAgentRunLog } from '../entities/work-agent-run-log.entity';
 import { DatabaseModule } from '../database/database.module';
+import { FacadesModule } from '../facades/facades.module';
 import { UserResearchModule } from '../user-research/user-research.module';
 import { WorkModule } from '../services/work.module';
 import { WorkAgentService } from './work-agent.service';
+import { IdeaBuildChoicesService } from './idea-build-choices.service';
 import { IdeaBuildExecutorService } from './idea-build-executor.service';
 
 @Module({
@@ -30,8 +32,11 @@ import { IdeaBuildExecutorService } from './idea-build-executor.service';
         // MissionsModule (verified), so no DI cycle. UserRepository /
         // WorkRepository ride the DatabaseModule import above.
         WorkModule,
+        // IdeaBuildChoicesService asks the git and OAuth facades whether a plugin's
+        // account is connected. FacadesModule imports none of the modules above.
+        FacadesModule,
     ],
-    providers: [WorkAgentService, IdeaBuildExecutorService],
-    exports: [WorkAgentService, IdeaBuildExecutorService],
+    providers: [WorkAgentService, IdeaBuildChoicesService, IdeaBuildExecutorService],
+    exports: [WorkAgentService, IdeaBuildChoicesService, IdeaBuildExecutorService],
 })
 export class WorkAgentModule {}

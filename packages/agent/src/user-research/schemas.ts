@@ -1,3 +1,4 @@
+import { IDEA_BUILDABLE_WORK_KINDS } from '@ever-works/contracts';
 import { z } from 'zod';
 import { isSafeWebhookUrl } from '../utils/ssrf-guard';
 
@@ -94,6 +95,7 @@ export const workProposalSchema = z.object({
         .max(5),
     generatedPrompt: z.string().min(20).max(1000),
     reasoning: z.string().max(280),
+    suggestedKind: z.enum(IDEA_BUILDABLE_WORK_KINDS).nullable().default(null),
 });
 
 export type WorkProposalDraft = z.infer<typeof workProposalSchema>;
@@ -125,6 +127,7 @@ export const permissiveWorkProposalSchema = z
         recommendedPlugins: z.unknown().optional(),
         generatedPrompt: z.unknown().optional(),
         reasoning: z.unknown().optional(),
+        suggestedKind: z.unknown().optional(),
     })
     .passthrough();
 

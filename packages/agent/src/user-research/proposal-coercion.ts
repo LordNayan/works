@@ -1,3 +1,4 @@
+import { toIdeaBuildableWorkKind } from '@ever-works/contracts';
 import { slugifyText } from '../utils/text.utils';
 import {
     workProposalSchema,
@@ -162,6 +163,7 @@ export function coerceWorkProposal(draft: PermissiveWorkProposalDraft): WorkProp
         recommendedPlugins,
         generatedPrompt,
         reasoning,
+        suggestedKind: toIdeaBuildableWorkKind(draft.suggestedKind),
     };
 
     // Final guard: if our coercion still produced something that fails the

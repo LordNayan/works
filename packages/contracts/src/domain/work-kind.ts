@@ -199,3 +199,26 @@ export function workKindDeliversTasksAsPullRequests(value?: string | null): bool
 export function isProjectWorkKind(value?: string | null): boolean {
 	return normalizeWorkKind(value) === 'project';
 }
+
+/**
+ * Kinds an Idea can be built into: every kind a person can pick, minus the two
+ * that wrap an existing code repository (`repo`, `app`). An Idea holds a prompt
+ * and no repository address, so there is nothing to register or fork.
+ */
+export const IDEA_BUILDABLE_WORK_KINDS = USER_SELECTABLE_WORK_KINDS.filter(
+	(kind): kind is Exclude<UserSelectableWorkKind, 'repo' | 'app'> => kind !== 'repo' && kind !== 'app'
+);
+
+export type IdeaBuildableWorkKind = (typeof IDEA_BUILDABLE_WORK_KINDS)[number];
+
+/**
+ * The kind an Idea can be built into that `value` names, or `null`. Accepts the
+ * same loose input as `normalizeWorkKind` and never throws.
+ */
+export function toIdeaBuildableWorkKind(value?: unknown): IdeaBuildableWorkKind | null {
+	if (typeof value !== 'string') {
+		return null;
+	}
+	const kind = normalizeWorkKind(value.trim().replace(/[\s_]+/g, '-'));
+	return IDEA_BUILDABLE_WORK_KINDS.find((candidate) => candidate === kind) ?? null;
+}

@@ -271,6 +271,7 @@ export class MissionCloneService {
                         suggestedCategories: src.suggestedCategories ?? [],
                         suggestedFields: src.suggestedFields ?? [],
                         recommendedPlugins: src.recommendedPlugins ?? [],
+                        suggestedKind: src.suggestedKind ?? null,
                         generatedPrompt: src.generatedPrompt,
                         reasoning: src.reasoning,
                         // generationRunId is intentionally NOT carried

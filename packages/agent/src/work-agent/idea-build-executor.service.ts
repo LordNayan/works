@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { toIdeaBuildableWorkKind } from '@ever-works/contracts';
 import { config } from '../config';
 import { WorkBuildRequest, WorkBuildRequestStatus } from '../entities/work-build-request.entity';
 import { WorkAgentRun, WorkAgentRunStatus } from '../entities/work-agent-run.entity';
@@ -14,6 +15,7 @@ import { WorkRepository } from '../database/repositories/work.repository';
 import { WorkLifecycleService } from '../services/work-lifecycle.service';
 import { WorkGenerationService } from '../services/work-generation.service';
 import { slugifyText } from '../utils/text.utils';
+import { IdeaBuildChoicesService } from './idea-build-choices.service';
 import { WorkAgentService } from './work-agent.service';
 
 /**
@@ -120,6 +122,7 @@ export class IdeaBuildExecutorService {
         @Optional() private readonly workRepo?: WorkRepository,
         @Optional() private readonly workLifecycle?: WorkLifecycleService,
         @Optional() private readonly workGeneration?: WorkGenerationService,
+        @Optional() private readonly buildChoices?: IdeaBuildChoicesService,
     ) {}
 
     /**
@@ -208,7 +211,10 @@ export class IdeaBuildExecutorService {
      *     `updateItemsGenerator`'s `ensureCanEdit`.
      *   - otherwise → CREATE: a new Work is created from the Idea
      *     (collision-safe slug) and initial generation runs with the
-     *     Idea description as the prompt.
+     *     Idea description as the prompt. `buildKind` is the new Work's type.
+     *
+     * Both turn on the plugins the build was asked for (`buildPluginIds`)
+     * before generation starts.
      *
      * Spend safety: every AI call inside generation goes through
      * `AiFacadeService`, which enforces the EW-602 budget guard
@@ -271,6 +277,7 @@ export class IdeaBuildExecutorService {
         const prompt = this.composeBuildPrompt(idea);
 
         if (idea.targetWorkId) {
+            await this.turnOnChosenPlugins(idea, user, idea.targetWorkId);
             await this.workGeneration!.updateItemsGenerator({
                 workId: idea.targetWorkId,
                 updateDto: { prompt } as never,
@@ -282,18 +289,21 @@ export class IdeaBuildExecutorService {
         }
 
         const slug = await this.deriveAvailableSlug(idea);
-        const created = await this.workLifecycle!.createWork(
-            {
-                slug,
-                name: idea.title.slice(0, 120),
-                description: idea.description.slice(0, 500),
-            } as never,
-            user,
-        );
+        const newWork: Record<string, string> = {
+            slug,
+            name: idea.title.slice(0, 120),
+            description: idea.description.slice(0, 500),
+        };
+        const kind = toIdeaBuildableWorkKind(idea.buildKind);
+        if (kind) {
+            newWork.kind = kind;
+        }
+        const created = await this.workLifecycle!.createWork(newWork as never, user);
         const workId = created?.work?.id;
         if (!workId) {
             throw new Error('createWork returned no work id');
         }
+        await this.turnOnChosenPlugins(idea, user, workId);
         await this.workGeneration!.generateItems(
             workId,
             { name: idea.title.slice(0, 120), prompt } as never,
@@ -302,6 +312,17 @@ export class IdeaBuildExecutorService {
             { triggeredBy: 'api' },
         );
         return workId;
+    }
+
+    /** Before generation starts, so the run can use them. Nothing recorded = nothing touched. */
+    private async turnOnChosenPlugins(
+        idea: WorkProposal,
+        user: User,
+        workId: string,
+    ): Promise<void> {
+        const pluginIds = idea.buildPluginIds ?? [];
+        if (pluginIds.length === 0) return;
+        await this.buildChoices?.turnOnPlugins(user.id, workId, pluginIds);
     }
 
     /** Idea description (+ optional extraPrompt) → the per-run prompt. */

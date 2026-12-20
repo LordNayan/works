@@ -39,6 +39,9 @@ describe('WorkProposalsController — fleet-run token Organization pin', () => {
         getReadable: jest.Mock;
         getForUser: jest.Mock;
         createUserManual: jest.Mock;
+        build: jest.Mock;
+        buildOptions: jest.Mock;
+        recordBuildChoices: jest.Mock;
     };
     let budgets: { summarizeForOwner: jest.Mock };
     let works: { findByIdForAccess: jest.Mock };
@@ -52,6 +55,9 @@ describe('WorkProposalsController — fleet-run token Organization pin', () => {
             getReadable: jest.fn().mockResolvedValue(idea('b', 'org-b')),
             getForUser: jest.fn().mockResolvedValue(idea('b', 'org-b')),
             createUserManual: jest.fn().mockResolvedValue(idea('n', 'org-a')),
+            build: jest.fn().mockResolvedValue({ proposal: idea('a', 'org-a'), goal: {} }),
+            buildOptions: jest.fn().mockResolvedValue({ works: [] }),
+            recordBuildChoices: jest.fn().mockResolvedValue(idea('a', 'org-a')),
         };
         budgets = { summarizeForOwner: jest.fn().mockResolvedValue({}) };
         works = { findByIdForAccess: jest.fn().mockResolvedValue(null) };
@@ -111,6 +117,55 @@ describe('WorkProposalsController — fleet-run token Organization pin', () => {
             runReq('org-a'),
         );
         expect(service.createUserManual).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a build, or recorded choices, aimed at a Work of another Organization', async () => {
+        service.getForUser.mockResolvedValue(idea('a', 'org-a'));
+        works.findByIdForAccess.mockResolvedValue({ id: 'w', organizationId: 'org-b' });
+        const body = { targetWorkId: 'w' };
+        await expect(controller.build(auth, 'a', body, runReq('org-a'))).rejects.toThrow(
+            "Work with id 'w' not found",
+        );
+        await expect(
+            controller.recordBuildChoices(auth, 'a', body, runReq('org-a')),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(service.build).not.toHaveBeenCalled();
+        expect(service.recordBuildChoices).not.toHaveBeenCalled();
+
+        works.findByIdForAccess.mockResolvedValue({ id: 'w', organizationId: 'org-a' });
+        await controller.build(auth, 'a', body, runReq('org-a'));
+        expect(service.build).toHaveBeenCalledWith('u1', 'a', body);
+    });
+
+    it('keeps the choices of an Idea of another Organization out of reach', async () => {
+        await expect(controller.buildOptions(auth, 'b', runReq('org-a'))).rejects.toBeInstanceOf(
+            NotFoundException,
+        );
+        await expect(
+            controller.recordBuildChoices(auth, 'b', { kind: 'blog' }, runReq('org-a')),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        await expect(
+            controller.recordBuildChoices(auth, 'b', {}, runReq('org-a')),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(service.buildOptions).not.toHaveBeenCalled();
+        expect(service.recordBuildChoices).not.toHaveBeenCalled();
+    });
+
+    it("lists only the pinned Organization's Works as targets, and every Work for a person", async () => {
+        service.getForUser.mockResolvedValue(idea('a', 'org-a'));
+        await controller.buildOptions(auth, 'a', runReq('org-a'));
+        expect(service.buildOptions).toHaveBeenLastCalledWith('u1', 'a', {
+            organizationId: 'org-a',
+        });
+        await controller.buildOptions(auth, 'a', {} as never);
+        expect(service.buildOptions).toHaveBeenLastCalledWith('u1', 'a', {});
+    });
+
+    it('a build without a body asks for nothing, whoever sends it', async () => {
+        await controller.build(auth, 'a');
+        expect(service.build).toHaveBeenLastCalledWith('u1', 'a', {});
+        await controller.build(auth, 'b', undefined, runReq('org-a'));
+        expect(service.build).toHaveBeenLastCalledWith('u1', 'b', {});
     });
 
     it('leaves every other credential, and a switched-off pin, exactly as before', async () => {

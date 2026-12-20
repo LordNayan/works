@@ -15,12 +15,16 @@ import { ActivityActionType, ActivityStatus } from '../entities/activity-log.typ
 import { config } from '../config';
 import { Mission, MissionStatus, MissionType } from '../entities/mission.entity';
 import { WorkProposal, WorkProposalSource } from '../entities/work-proposal.entity';
+import { IdeaBuildChoicesService } from '../work-agent/idea-build-choices.service';
 import { WorkAgentService } from '../work-agent/work-agent.service';
 import {
     IDEA_BUILD_EXECUTE_DISPATCHER,
     type IdeaBuildExecuteDispatcher,
 } from '../work-agent/idea-build-executor.dispatcher';
-import { WorkProposalRepository } from '../user-research/work-proposal.repository';
+import {
+    WorkProposalRepository,
+    type IdeaBuildChoiceColumns,
+} from '../user-research/work-proposal.repository';
 import { WorkProposalService } from '../user-research/work-proposal.service';
 import { MAX_MISSION_WORKS_IN_PROMPT, type MissionWorkContext } from '../user-research/prompts';
 import { WorkRepository } from '../database/repositories/work.repository';
@@ -467,6 +471,9 @@ export class MissionTickService {
         // failing every Task on every Work. `Agent` is in MissionsModule's `forFeature`.
         // TRAILING + @Optional(): absent, the stored Agent is used as before.
         @Optional() @InjectRepository(Agent) private readonly agentRows?: Repository<Agent>,
+        // What an auto-built Idea is built into, with no person to ask. TRAILING + @Optional():
+        // absent, the Idea is queued with nothing recorded, as before.
+        @Optional() private readonly buildChoices?: IdeaBuildChoicesService,
     ) {}
 
     /**
@@ -705,9 +712,11 @@ export class MissionTickService {
                 // nothing executes.
                 const executorEnabled = config.ideaBuildExecutor.isEnabled();
                 for (const proposal of result.proposals) {
+                    const choices = await this.automaticBuildChoices(mission, proposal);
                     const queuedProposal = await this.workProposals.queueForBuild(
                         mission.userId,
                         proposal.id,
+                        choices,
                     );
                     if (!queuedProposal) continue;
                     queued += 1;
@@ -820,6 +829,27 @@ export class MissionTickService {
                 }`,
             );
             return [];
+        }
+    }
+
+    /**
+     * The suggested type, and the recommended plugins that need no setup. An Idea
+     * whose plugins cannot be read is still built, with nothing recorded.
+     */
+    private async automaticBuildChoices(
+        mission: Mission,
+        proposal: WorkProposal,
+    ): Promise<IdeaBuildChoiceColumns> {
+        if (!this.buildChoices) return {};
+        try {
+            return await this.buildChoices.automatic(mission.userId, proposal);
+        } catch (error) {
+            this.logger.warn(
+                `Mission ${mission.id}: no build choices for idea ${proposal.id}: ${
+                    error instanceof Error ? error.message : String(error)
+                }`,
+            );
+            return {};
         }
     }
 

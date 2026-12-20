@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
 	DomainType,
+	IDEA_BUILDABLE_WORK_KINDS,
 	isAppWorkKind,
 	isRepositoryWorkKind,
 	isUserSelectableWorkKind,
 	normalizeWorkKind,
+	toIdeaBuildableWorkKind,
 	USER_SELECTABLE_WORK_KINDS,
 	WORK_KINDS
 } from '../index.js';
@@ -87,6 +89,36 @@ describe('the app work kind', () => {
 		for (const kind of WORK_KINDS) {
 			expect(isAppWorkKind(kind), `kind "${kind}"`).toBe(kind === 'app');
 			expect(isRepositoryWorkKind(kind), `kind "${kind}"`).toBe(kind === 'repo');
+		}
+	});
+});
+
+describe('the kinds an Idea can be built into', () => {
+	it('are the kinds a person can pick, without the two that need a repository address', () => {
+		expect([...IDEA_BUILDABLE_WORK_KINDS]).toEqual([
+			'website',
+			'landing-page',
+			'blog',
+			'directory',
+			'awesome-repo',
+			'knowledge-base',
+			'store'
+		]);
+	});
+
+	it('reads the spellings a model writes', () => {
+		expect(toIdeaBuildableWorkKind('blog')).toBe('blog');
+		expect(toIdeaBuildableWorkKind(' Landing Page ')).toBe('landing-page');
+		expect(toIdeaBuildableWorkKind('KNOWLEDGE_BASE')).toBe('knowledge-base');
+		expect(toIdeaBuildableWorkKind('landing')).toBe('landing-page');
+	});
+
+	it('answers null for every other kind and for anything that is not a kind', () => {
+		for (const kind of ['repo', 'app', 'company', 'campaign', 'project', 'default', 'podcast', '']) {
+			expect(toIdeaBuildableWorkKind(kind), `kind "${kind}"`).toBeNull();
+		}
+		for (const value of [undefined, null, 42, {}, ['blog']]) {
+			expect(toIdeaBuildableWorkKind(value)).toBeNull();
 		}
 	});
 });

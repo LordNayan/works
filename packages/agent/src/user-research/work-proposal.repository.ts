@@ -1,6 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, Repository, type EntityManager } from 'typeorm';
+import { Brackets, In, Not, Repository, type EntityManager } from 'typeorm';
 import {
     IdeaFailureKind,
     WorkProposal,
@@ -44,6 +44,8 @@ export interface CreateWorkProposalInput {
     recommendedPlugins: WorkProposalRecommendedPlugin[];
     generatedPrompt: string;
     reasoning: string;
+    /** The Work type the AI suggests ({@link WorkProposal.suggestedKind}). */
+    suggestedKind?: string | null;
     source: WorkProposalSource;
     generationRunId?: string;
     /**
@@ -68,11 +70,22 @@ export interface ListWorkProposalOptions {
     organizationId?: string | null;
 }
 
+/**
+ * What a build is asked for, written with the transition that queues it so the
+ * two commit together. A field left out keeps what the Idea already recorded.
+ */
+export type IdeaBuildChoiceColumns = Partial<
+    Pick<WorkProposal, 'buildKind' | 'buildPluginIds' | 'targetWorkId'>
+>;
+
 /** The statuses a transition may start from, its target, and the columns it also writes. */
 type IdeaTransition = {
     readonly from: readonly WorkProposalStatus[];
     readonly to: WorkProposalStatus;
-    readonly set?: Partial<Pick<WorkProposal, 'acceptedWorkId' | 'failureMessage' | 'failureKind'>>;
+    readonly set?: Partial<
+        Pick<WorkProposal, 'acceptedWorkId' | 'failureMessage' | 'failureKind'>
+    > &
+        IdeaBuildChoiceColumns;
 };
 
 /** Input of {@link WorkProposalRepository.createExternal} (EW-P2-1). */
@@ -436,14 +449,49 @@ export class WorkProposalRepository {
      * flow). Valid only from `PENDING` or `FAILED` (a stuck BUILDING
      * Idea needs the goal-completion or retry path, not re-queueing
      * via this method). Clears `failureMessage` + `failureKind` so a
-     * post-retry build doesn't carry stale failure data.
+     * post-retry build doesn't carry stale failure data, and records
+     * what the build was asked for.
      */
-    async markQueuedForBuild(id: string, userId: string): Promise<boolean> {
+    async markQueuedForBuild(
+        id: string,
+        userId: string,
+        choices: IdeaBuildChoiceColumns = {},
+    ): Promise<boolean> {
         return this.transition(id, userId, {
             from: [WorkProposalStatus.PENDING, WorkProposalStatus.FAILED],
             to: WorkProposalStatus.QUEUED,
-            set: { failureMessage: null, failureKind: null },
+            set: { ...choices, failureMessage: null, failureKind: null },
         });
+    }
+
+    /**
+     * Record what the next build is asked for, without starting one. Refused
+     * (`false`) while a build is running: it already read its choices. A queued one
+     * reads them when it starts. Only a new `targetWorkId` is part of the Idea's
+     * public record, so only that is an `idea.updated`.
+     */
+    async recordBuildChoices(
+        id: string,
+        userId: string,
+        choices: IdeaBuildChoiceColumns,
+    ): Promise<boolean> {
+        const before = await this.repository.findOne({ where: { id, userId } });
+        if (!before) return false;
+        const result = await this.repository.update(
+            { id, userId, status: Not(WorkProposalStatus.BUILDING) },
+            choices,
+        );
+        if ((result.affected ?? 0) === 0) return false;
+
+        const previousTarget = before.targetWorkId ?? null;
+        const target = choices.targetWorkId === undefined ? previousTarget : choices.targetWorkId;
+        if (target !== previousTarget) {
+            await this.recordIdeaEvent(id, 'idea.updated', {
+                changedFields: ['targetWorkId'],
+                previous: { targetWorkId: previousTarget },
+            });
+        }
+        return true;
     }
 
     /**
@@ -561,11 +609,15 @@ export class WorkProposalRepository {
      * new Work. Returns the freshly-loaded Idea on success, `null`
      * if the Idea isn't in ACCEPTED for this user.
      */
-    async markRebuildingFromAccepted(id: string, userId: string): Promise<boolean> {
+    async markRebuildingFromAccepted(
+        id: string,
+        userId: string,
+        choices: IdeaBuildChoiceColumns = {},
+    ): Promise<boolean> {
         return this.transition(id, userId, {
             from: [WorkProposalStatus.ACCEPTED],
             to: WorkProposalStatus.BUILDING,
-            set: { failureMessage: null, failureKind: null },
+            set: { ...choices, failureMessage: null, failureKind: null },
         });
     }
 }

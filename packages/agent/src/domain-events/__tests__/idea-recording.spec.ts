@@ -267,6 +267,61 @@ describe('idea recording points', () => {
         for (const event of recorded) expectValid(event);
     });
 
+    it('a build records what it was asked for with the status move, and keeps it when nothing is sent', async () => {
+        const idea = await external();
+        const targetWorkId = randomUUID();
+        const choices = { buildKind: 'blog', buildPluginIds: ['web-search'], targetWorkId };
+        expect(await repo.markQueuedForBuild(idea.id, OWNER, choices)).toBe(true);
+        expect(await repo.findById(idea.id)).toMatchObject({ status: 'queued', ...choices });
+
+        await repo.markFailed(idea.id, OWNER, 'boom', IdeaFailureKind.PERMANENT_UNKNOWN);
+        await repo.markQueuedForBuild(idea.id, OWNER);
+        expect(await repo.findById(idea.id)).toMatchObject({ status: 'queued', ...choices });
+
+        await repo.markBuilding(idea.id, OWNER);
+        await repo.markAccepted(idea.id, OWNER, targetWorkId, [WorkProposalStatus.BUILDING]);
+        await repo.markRebuildingFromAccepted(idea.id, OWNER, { targetWorkId: null });
+        expect(await repo.findById(idea.id)).toMatchObject({
+            status: 'building',
+            buildKind: 'blog',
+            targetWorkId: null,
+        });
+    });
+
+    it('recordBuildChoices records idea.updated only for a new target Work', async () => {
+        const idea = await external();
+        const targetWorkId = randomUUID();
+        expect(await repo.recordBuildChoices(idea.id, OWNER, { buildKind: 'blog' })).toBe(true);
+        expect(await repo.recordBuildChoices(idea.id, OWNER, { targetWorkId })).toBe(true);
+        expect(await repo.recordBuildChoices(idea.id, OWNER, { targetWorkId })).toBe(true);
+
+        expect(await repo.findById(idea.id)).toMatchObject({
+            status: 'pending',
+            buildKind: 'blog',
+            targetWorkId,
+        });
+        const recorded = (await events()).filter((event) => event.type !== 'idea.created');
+        expect(recorded.map((event) => event.type)).toEqual(['idea.updated']);
+        expect(recorded[0]).toMatchObject({
+            changedFields: ['targetWorkId'],
+            previous: { targetWorkId: null },
+            data: { targetWorkId },
+        });
+        expectValid(recorded[0]);
+    });
+
+    it("recordBuildChoices takes a queued Idea, and refuses one being built or another owner's", async () => {
+        const idea = await external();
+        expect(await repo.recordBuildChoices(idea.id, randomUUID(), { buildKind: 'blog' })).toBe(
+            false,
+        );
+        await repo.markQueuedForBuild(idea.id, OWNER);
+        expect(await repo.recordBuildChoices(idea.id, OWNER, { buildKind: 'blog' })).toBe(true);
+        await repo.markBuilding(idea.id, OWNER);
+        expect(await repo.recordBuildChoices(idea.id, OWNER, { buildKind: 'store' })).toBe(false);
+        expect(await repo.findById(idea.id)).toMatchObject({ buildKind: 'blog' });
+    });
+
     it('a refused transition records nothing', async () => {
         const idea = await external();
         expect(await repo.markRebuildingFromAccepted(idea.id, OWNER)).toBe(false);

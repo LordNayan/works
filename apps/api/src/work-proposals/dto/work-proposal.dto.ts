@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+    ArrayMaxSize,
     IsArray,
     IsBoolean,
     IsEnum,
@@ -16,6 +17,7 @@ import {
 } from 'class-validator';
 import { WorkProposalSource, WorkProposalStatus } from '@ever-works/agent/user-research';
 import { IdeaFailureKind } from '@ever-works/agent/entities';
+import { IDEA_BUILDABLE_WORK_KINDS } from '@ever-works/contracts';
 
 export class ListWorkProposalsQueryDto {
     @ApiProperty({
@@ -155,6 +157,53 @@ export class CreateWorkProposalDto {
     extraPrompt?: string;
 }
 
+/**
+ * What a build is asked for. Body of `POST :id/build`, `:id/retry`,
+ * `:id/rebuild` and `PUT :id/build-choices`. Every field is optional: one left
+ * out keeps what the Idea already recorded, `null` (or an empty list) clears it.
+ */
+export class IdeaBuildChoicesDto {
+    @ApiProperty({
+        required: false,
+        nullable: true,
+        enum: IDEA_BUILDABLE_WORK_KINDS,
+        description:
+            'Type of the Work to create. Ignored when targetWorkId is set. ' +
+            '`null` = no type chosen.',
+    })
+    @IsOptional()
+    @IsString()
+    @MaxLength(32)
+    kind?: string | null;
+
+    @ApiProperty({
+        required: false,
+        nullable: true,
+        type: [String],
+        description:
+            'Plugins to turn on for the Work before its content is generated. ' +
+            'A plugin that still needs a key or an account is refused.',
+    })
+    @IsOptional()
+    @IsArray()
+    @ArrayMaxSize(50)
+    @IsString({ each: true })
+    @MaxLength(100, { each: true })
+    pluginIds?: string[] | null;
+
+    @ApiProperty({
+        required: false,
+        nullable: true,
+        format: 'uuid',
+        description:
+            'Improve this existing Work instead of creating a new one. The caller ' +
+            'must be allowed to edit it. `null` = create a new Work.',
+    })
+    @IsOptional()
+    @IsUUID()
+    targetWorkId?: string | null;
+}
+
 export class AddWorkProposalAttachmentDto {
     @ApiProperty({
         description: 'Upload id returned by POST /api/uploads/file.',
@@ -259,6 +308,18 @@ export class WorkProposalResponseDto {
     @ApiProperty({ required: false, nullable: true })
     extraPrompt?: string | null;
 
+    /** The Work type the AI suggests for this Idea, when it named one. */
+    @ApiProperty({ required: false, nullable: true, enum: IDEA_BUILDABLE_WORK_KINDS })
+    suggestedKind?: string | null;
+
+    /** The Work type the last build was asked for. */
+    @ApiProperty({ required: false, nullable: true, enum: IDEA_BUILDABLE_WORK_KINDS })
+    buildKind?: string | null;
+
+    /** The plugins the last build was asked to turn on. */
+    @ApiProperty({ required: false, nullable: true, type: [String] })
+    buildPluginIds?: string[] | null;
+
     /**
      * FK to the spawning Mission (Phase 0 PR 0.1). NULL for Ideas
      * not spawned by a Mission. Phase 6 PR R uses this on the
@@ -318,6 +379,80 @@ export class BuildWorkProposalResponseDto {
         dryRun: boolean;
         createdAt: Date;
     };
+}
+
+export class IdeaBuildPluginOptionDto {
+    @ApiProperty()
+    pluginId: string;
+
+    @ApiProperty()
+    name: string;
+
+    @ApiProperty({ description: 'Why the AI recommends it for this Idea.' })
+    reason: string;
+
+    @ApiProperty({ description: 'On for every new Work already, whatever the build asks for.' })
+    alwaysOn: boolean;
+
+    @ApiProperty({
+        nullable: true,
+        enum: ['key', 'account'],
+        description:
+            'What is still missing before it can be used: a key, or a connected account. ' +
+            '`null` = ready.',
+    })
+    setup: 'key' | 'account' | null;
+}
+
+export class IdeaBuildTargetOptionDto {
+    @ApiProperty()
+    id: string;
+
+    @ApiProperty()
+    name: string;
+
+    @ApiProperty()
+    slug: string;
+
+    @ApiProperty()
+    kind: string;
+}
+
+/** Response of `GET /me/work-proposals/:id/build-options`. */
+export class IdeaBuildOptionsResponseDto {
+    @ApiProperty({ isArray: true, enum: IDEA_BUILDABLE_WORK_KINDS })
+    kinds: readonly string[];
+
+    @ApiProperty({ nullable: true, enum: IDEA_BUILDABLE_WORK_KINDS })
+    suggestedKind: string | null;
+
+    @ApiProperty({ nullable: true, enum: IDEA_BUILDABLE_WORK_KINDS })
+    buildKind: string | null;
+
+    @ApiProperty({ nullable: true, type: [String] })
+    buildPluginIds: string[] | null;
+
+    @ApiProperty({ nullable: true })
+    targetWorkId: string | null;
+
+    @ApiProperty({ type: [IdeaBuildPluginOptionDto] })
+    plugins: IdeaBuildPluginOptionDto[];
+
+    @ApiProperty({
+        type: [IdeaBuildTargetOptionDto],
+        description: 'Works the caller may edit and this Idea can improve, newest change first.',
+    })
+    works: IdeaBuildTargetOptionDto[];
+
+    @ApiProperty({ description: 'The caller has more Works than this list holds.' })
+    hasMoreWorks: boolean;
+
+    @ApiProperty({
+        description:
+            'Whether POST :id/build runs to the end on its own. When false, record the ' +
+            'choices with PUT :id/build-choices and create the Work yourself.',
+    })
+    automaticBuilds: boolean;
 }
 
 export class RefreshResponseDto {

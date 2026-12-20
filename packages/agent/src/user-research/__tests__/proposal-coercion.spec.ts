@@ -167,4 +167,22 @@ describe('coerceWorkProposal', () => {
         expect(result!.generatedPrompt).toContain('Create a Work about 123456789');
         expect(result!.reasoning).toBe('99');
     });
+
+    it('keeps the suggested Work type, in the spelling the platform uses', () => {
+        expect(coerceWorkProposal(makeDraft({ suggestedKind: 'blog' }))?.suggestedKind).toBe(
+            'blog',
+        );
+        expect(
+            coerceWorkProposal(makeDraft({ suggestedKind: 'Landing Page' }))?.suggestedKind,
+        ).toBe('landing-page');
+    });
+
+    it.each(['repo', 'app', 'company', 'podcast', '', 7, null, undefined])(
+        'keeps the Idea without a suggested type when the model answers %p',
+        (suggestedKind) => {
+            const result = coerceWorkProposal(makeDraft({ suggestedKind }));
+            expect(result).not.toBeNull();
+            expect(result!.suggestedKind).toBeNull();
+        },
+    );
 });

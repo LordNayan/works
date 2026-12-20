@@ -105,7 +105,7 @@ describe('MissionTickService — auto-build executor wiring (PR-4 / P3)', () => 
         jest.clearAllMocks();
     });
 
-    function build() {
+    function build(automatic?: jest.Mock) {
         const missionRepo = makeMissionRepo();
         const proposals = makeWorkProposalService([makeProposal('p1', 'm1', 'u1')]);
         const proposalRepo = makeWorkProposalRepo();
@@ -118,6 +118,15 @@ describe('MissionTickService — auto-build executor wiring (PR-4 / P3)', () => 
             workAgent,
             undefined, // activityLog (PR-3) — unwired in this executor test
             dispatcher,
+            undefined, // works
+            undefined, // domainEvents
+            undefined, // taskPlanner
+            undefined, // missionWorks
+            undefined, // taskRows
+            undefined, // moduleRef
+            undefined, // appWorksSink
+            undefined, // agentRows
+            automatic ? ({ automatic } as never) : undefined,
         );
         return { service, missionRepo, proposals, workAgent, dispatcher };
     }
@@ -134,6 +143,31 @@ describe('MissionTickService — auto-build executor wiring (PR-4 / P3)', () => 
         expect(proposals.queueForBuild).toHaveBeenCalledTimes(1);
         expect(workAgent.createBuildRequest).not.toHaveBeenCalled();
         expect(dispatcher.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('records the suggested type and the plugins that need no setup when it queues the Idea', async () => {
+        const choices = { buildKind: 'blog', buildPluginIds: ['web-search'] };
+        const automatic = jest.fn(async () => choices);
+        const { service, missionRepo, proposals } = build(automatic);
+        missionRepo._seed({ id: 'm1', userId: 'u1', autoBuildWorks: true });
+
+        await service.tickDue(new Date('2026-07-19T00:00:00Z'));
+
+        expect(automatic).toHaveBeenCalledWith('u1', expect.objectContaining({ id: 'p1' }));
+        expect(proposals.queueForBuild).toHaveBeenCalledWith('u1', 'p1', choices);
+    });
+
+    it('still queues the Idea, with nothing recorded, when its plugins cannot be read', async () => {
+        const automatic = jest.fn(async () => {
+            throw new Error('registry is down');
+        });
+        const { service, missionRepo, proposals } = build(automatic);
+        missionRepo._seed({ id: 'm1', userId: 'u1', autoBuildWorks: true });
+
+        const summary = await service.tickDue(new Date('2026-07-19T00:00:00Z'));
+
+        expect(summary.entries[0].ideasQueued).toBe(1);
+        expect(proposals.queueForBuild).toHaveBeenCalledWith('u1', 'p1', {});
     });
 
     it('flag ON: auto-build queues the Idea AND creates a WorkAgentGoal AND enqueues it', async () => {

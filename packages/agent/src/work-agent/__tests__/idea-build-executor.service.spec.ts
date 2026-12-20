@@ -344,6 +344,7 @@ describe('IdeaBuildExecutorService', () => {
                 generateItems: jest.fn(async () => ({ status: 'pending' })),
                 updateItemsGenerator: jest.fn(async () => ({ status: 'pending' })),
             };
+            const buildChoices = { turnOnPlugins: jest.fn(async () => []) };
             const service = new IdeaBuildExecutorService(
                 goals,
                 runs,
@@ -355,6 +356,7 @@ describe('IdeaBuildExecutorService', () => {
                 workRepo as never,
                 workLifecycle as never,
                 workGeneration as never,
+                buildChoices as never,
             );
             return {
                 service,
@@ -365,8 +367,58 @@ describe('IdeaBuildExecutorService', () => {
                 workRepo,
                 workLifecycle,
                 workGeneration,
+                buildChoices,
             };
         }
+
+        const execute = (service: IdeaBuildExecutorService) =>
+            service.executeBuild({ goalId: 'goal-1', userId: 'user-1', ideaId: 'idea-1' });
+
+        it('creates the Work of the chosen type, with the chosen plugins on before generation', async () => {
+            const h = buildReal(
+                makeGoal({ dryRun: false }),
+                makeIdea({ buildKind: 'blog', buildPluginIds: ['web-search'] }),
+            );
+
+            await execute(h.service);
+
+            expect(h.workLifecycle.createWork).toHaveBeenCalledWith(
+                expect.objectContaining({ kind: 'blog' }),
+                expect.anything(),
+            );
+            expect(h.buildChoices.turnOnPlugins).toHaveBeenCalledWith('user-1', 'work-new', [
+                'web-search',
+            ]);
+            expect(h.buildChoices.turnOnPlugins.mock.invocationCallOrder[0]).toBeLessThan(
+                h.workGeneration.generateItems.mock.invocationCallOrder[0],
+            );
+        });
+
+        it('turns the chosen plugins on for the existing Work before updating it', async () => {
+            const h = buildReal(
+                makeGoal({ dryRun: false }),
+                makeIdea({ targetWorkId: 'work-existing', buildPluginIds: ['web-search'] }),
+            );
+
+            await execute(h.service);
+
+            expect(h.buildChoices.turnOnPlugins).toHaveBeenCalledWith('user-1', 'work-existing', [
+                'web-search',
+            ]);
+            expect(h.buildChoices.turnOnPlugins.mock.invocationCallOrder[0]).toBeLessThan(
+                h.workGeneration.updateItemsGenerator.mock.invocationCallOrder[0],
+            );
+        });
+
+        it('sends no type and touches no plugin for an Idea with nothing recorded', async () => {
+            const h = buildReal(makeGoal({ dryRun: false }), makeIdea({ suggestedKind: 'blog' }));
+
+            await execute(h.service);
+
+            const [work] = h.workLifecycle.createWork.mock.calls[0] as unknown as [object];
+            expect(work).not.toHaveProperty('kind');
+            expect(h.buildChoices.turnOnPlugins).not.toHaveBeenCalled();
+        });
 
         it('with real deps unwired: skips WITHOUT mutating Goal/Idea state (never-strand invariant)', async () => {
             // goal.dryRun must also be false, else the executor treats it as dry-run.

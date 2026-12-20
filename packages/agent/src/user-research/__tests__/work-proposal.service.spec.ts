@@ -2,7 +2,12 @@ import { Logger } from '@nestjs/common';
 import { WorkProposalSource } from '../../entities/work-proposal.entity';
 import { WorkProposalService } from '../work-proposal.service';
 
-function makeDraft(title: string, slugSuggestion: string) {
+function makeDraft(
+    title: string,
+    slugSuggestion: string,
+): { suggestedKind?: string } & {
+    [key: string]: unknown;
+} {
     return {
         title,
         description: `A curated directory of ${title.toLowerCase()} for teams choosing what to use.`,
@@ -28,6 +33,8 @@ function makeService(
             status?: string;
         }>;
         drafts?: ReturnType<typeof makeDraft>[];
+        /** Who may edit a Work that belongs to someone else. */
+        workMembers?: { hasRole: jest.Mock };
     } = {},
 ) {
     const users = {
@@ -118,6 +125,14 @@ function makeService(
         repo as never,
         ideaWorks as never,
         titler as never,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        overrides.workMembers as never,
     );
 
     return { service, aiFacade, repo, works, ideaWorks };
@@ -187,6 +202,35 @@ describe('WorkProposalService proposal limits and dedupe', () => {
     });
 });
 
+describe('WorkProposalService suggested Work type', () => {
+    it('saves the type the provider answered, and null when it named none we can build', async () => {
+        const { service, repo } = makeService({
+            drafts: [
+                {
+                    ...makeDraft('AI Agent Frameworks', 'ai-agent-frameworks'),
+                    suggestedKind: 'blog',
+                },
+                {
+                    ...makeDraft('Garden Tool Reviews', 'garden-tool-reviews'),
+                    suggestedKind: 'repo',
+                },
+                makeDraft('Developer Documentation Platforms', 'developer-documentation-platforms'),
+            ],
+        });
+
+        await service.generate('u1', { source: WorkProposalSource.USER_REFRESH });
+
+        expect(repo.bulkInsert).toHaveBeenCalledWith([
+            expect.objectContaining({ title: 'AI Agent Frameworks', suggestedKind: 'blog' }),
+            expect.objectContaining({ title: 'Garden Tool Reviews', suggestedKind: null }),
+            expect.objectContaining({
+                title: 'Developer Documentation Platforms',
+                suggestedKind: null,
+            }),
+        ]);
+    });
+});
+
 describe('WorkProposalService.acceptInternal — workId ownership (IDOR guard)', () => {
     it('accepts when the supplied Work belongs to the caller', async () => {
         const { service, repo, works } = makeService();
@@ -206,6 +250,41 @@ describe('WorkProposalService.acceptInternal — workId ownership (IDOR guard)',
 
         expect(ok).toBe(false);
         expect(repo.markAccepted).not.toHaveBeenCalled();
+    });
+
+    describe('into the Work the Idea was aimed at, owned by someone else', () => {
+        function aimedAt(targetWorkId: string | null, isEditor: boolean) {
+            const workMembers = { hasRole: jest.fn(async () => isEditor) };
+            const harness = makeService({ workMembers });
+            harness.repo.findByIdForUser.mockResolvedValueOnce({
+                id: 'p1',
+                userId: 'u1',
+                targetWorkId,
+            } as never);
+            return { ...harness, workMembers };
+        }
+
+        it('accepts for an editor of that Work', async () => {
+            const { service, repo, workMembers } = aimedAt('w-foreign', true);
+
+            expect(await service.acceptInternal('u1', 'p1', 'w-foreign')).toBe(true);
+            expect(workMembers.hasRole).toHaveBeenCalledWith('w-foreign', 'u1', 'editor');
+            expect(repo.markAccepted).toHaveBeenCalledWith('p1', 'u1', 'w-foreign', ['pending']);
+        });
+
+        it('refuses someone who may only read it', async () => {
+            const { service, repo } = aimedAt('w-foreign', false);
+
+            expect(await service.acceptInternal('u1', 'p1', 'w-foreign')).toBe(false);
+            expect(repo.markAccepted).not.toHaveBeenCalled();
+        });
+
+        it('refuses any other Work of someone else, whatever the role', async () => {
+            const { service, repo } = aimedAt('w-other', true);
+
+            expect(await service.acceptInternal('u1', 'p1', 'w-foreign')).toBe(false);
+            expect(repo.markAccepted).not.toHaveBeenCalled();
+        });
     });
 
     it('refuses when the supplied Work does not exist', async () => {

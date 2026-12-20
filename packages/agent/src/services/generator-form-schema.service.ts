@@ -472,6 +472,17 @@ export class GeneratorFormSchemaService {
     }
 
     /**
+     * Whether every setting `registered` requires has a value for this person (and
+     * Work): the same rule this form shows as "configured".
+     */
+    async isConfiguredFor(
+        registered: RegisteredPlugin,
+        scope: { userId?: string; workId?: string },
+    ): Promise<boolean> {
+        return this.isPluginConfigured(registered, scope);
+    }
+
+    /**
      * Check if a plugin has all required settings configured.
      * Returns true if no settings service is available (graceful fallback).
      */

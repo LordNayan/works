@@ -201,6 +201,24 @@ describe('MissionCloneService', () => {
     });
 
     describe('cloneForUser', () => {
+        it('copies the suggested Work type of an Idea, and not what its last build was asked for', async () => {
+            const source = store.seedMission({ userId: 'u1' });
+            store.seedProposal({
+                userId: 'u1',
+                missionId: source.id,
+                suggestedKind: 'blog',
+                buildKind: 'directory',
+                buildPluginIds: ['firecrawl'],
+            });
+
+            const result = await service.cloneForUser('u1', source.id);
+
+            const copy = store.proposals.find((p) => p.missionId === result.mission.id);
+            expect(copy).toMatchObject({ suggestedKind: 'blog' });
+            expect(copy?.buildKind ?? null).toBeNull();
+            expect(copy?.buildPluginIds ?? null).toBeNull();
+        });
+
         it('copies the source Mission metadata into a new Mission with sourceMissionId set', async () => {
             const source = store.seedMission({ userId: 'u1' });
             const result = await service.cloneForUser('u1', source.id);

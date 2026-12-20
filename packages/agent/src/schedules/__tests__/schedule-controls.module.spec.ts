@@ -22,6 +22,7 @@ import { PluginContextFactoryService } from '@src/plugins/services/plugin-contex
 import { PluginUsageService } from '@src/usage/plugin-usage.service';
 import { BudgetGuardService } from '@src/budgets/budget-guard.service';
 import { WorkPluginRepository } from '@src/plugins/repositories/work-plugin.repository';
+import { UserPluginRepository } from '@src/plugins/repositories/user-plugin.repository';
 import { WorkCustomDomainRepository } from '@src/database/repositories/work-custom-domain.repository';
 import { EverWorksK8sDeployProvider } from '@src/ever-works-providers/ever-works-k8s-deploy.provider';
 import { TasksService } from '@src/tasks-domain/tasks.service';
@@ -73,6 +74,7 @@ const APP_ROOT_PROVIDERS = [
     PluginUsageService,
     BudgetGuardService,
     WorkPluginRepository,
+    UserPluginRepository,
     WorkCustomDomainRepository,
     EverWorksK8sDeployProvider,
 ];

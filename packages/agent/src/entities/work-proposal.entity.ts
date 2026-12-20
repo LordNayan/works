@@ -182,6 +182,27 @@ export class WorkProposal {
     @Column({ type: 'text', nullable: true })
     extraPrompt?: string | null;
 
+    /**
+     * The Work type (`works.kind`) the AI suggests for this Idea: one of
+     * `IDEA_BUILDABLE_WORK_KINDS`. NULL for Ideas a person typed, Ideas
+     * generated before the column existed, and suggestions outside that list.
+     */
+    @Column({ type: 'varchar', length: 32, nullable: true })
+    suggestedKind?: string | null;
+
+    /**
+     * What the latest build of this Idea was asked for, kept so a retry or a
+     * rebuild repeats it: the type of the new Work and the plugins to turn on
+     * for it. NULL = nothing was asked: the Work gets the `default` type and no
+     * plugin is turned on. The third choice, an existing Work to improve, is
+     * {@link targetWorkId}.
+     */
+    @Column({ type: 'varchar', length: 32, nullable: true })
+    buildKind?: string | null;
+
+    @Column('simple-json', { nullable: true })
+    buildPluginIds?: string[] | null;
+
     @Column({ type: 'varchar', nullable: true })
     generationRunId?: string | null;
 

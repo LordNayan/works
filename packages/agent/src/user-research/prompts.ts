@@ -1,3 +1,4 @@
+import { IDEA_BUILDABLE_WORK_KINDS, type IdeaBuildableWorkKind } from '@ever-works/contracts';
 import type { User } from '../entities';
 import type { WorkProposalStatus } from '../entities/work-proposal.entity';
 import type { InferredProfile } from './schemas';
@@ -155,6 +156,20 @@ Your task is to learn about a newly signed-up user and infer their professional 
 
 Always finish by calling finalize. Do not produce a final text answer — the finalize tool result is what gets persisted.`;
 
+const SUGGESTED_KIND_DESCRIPTIONS: Record<IdeaBuildableWorkKind, string> = {
+    website: 'a multi-page site for a business, a service or a brand',
+    'landing-page': 'one focused page, such as a product launch or a waitlist',
+    blog: 'articles published over time, in categories',
+    directory: 'a searchable list of items with categories and tags',
+    'awesome-repo': 'a list of links kept as a markdown file in a repository',
+    'knowledge-base': 'how-to guides and reference articles, grouped in sections',
+    store: 'a catalog of products with prices, without a checkout',
+};
+
+const SUGGESTED_KIND_LINES = IDEA_BUILDABLE_WORK_KINDS.map(
+    (kind) => `  - "${kind}": ${SUGGESTED_KIND_DESCRIPTIONS[kind]}`,
+).join('\n');
+
 export const PROPOSALS_SYSTEM_PROMPT = `You are a Work Proposal Generator for Ever Works.
 
 Given an inferred profile of a user (industry, role, interests, topics, business type), you generate 3-5 personalized "Work" proposals — directory websites the user could realistically create and find valuable.
@@ -168,6 +183,8 @@ A Work is a curated directory of items (tools, companies, libraries, articles, p
 - Optional custom fields per item (e.g., pricing, github_url, screenshots)
 - Plugins enabled for AI generation, search, content extraction, deployment, etc.
 
+A Work can also be another type of site when that fits the user better; see suggestedKind.
+
 ## YOUR JOB
 
 For each proposal:
@@ -179,6 +196,8 @@ For each proposal:
 - recommendedPlugins: 1-5 plugin IDs from the available list. Match plugins to the Work's needs (e.g., a code-tools directory benefits from "github").
 - generatedPrompt: a concise, user-facing prompt that could be typed directly into the "Describe Your Work" field. It must clearly say what kind of items the Work should contain. Example: "Create a Work of the top open-source AI agent frameworks for developers, organized by framework type and license." Do not write internal pipeline instructions.
 - reasoning: one sentence tying this proposal to specific facts about the user.
+- suggestedKind: the type of the Work, exactly one of:
+${SUGGESTED_KIND_LINES}
 
 ## QUALITY RULES
 
