@@ -115,7 +115,7 @@ Start a local development server for testing and development purposes.
 | ------------------ | ------------------------- | ----------------------------------- |
 | **Framework**      | Commander.js              | nest-commander (NestJS)             |
 | **Data access**    | REST API via HTTP         | Direct database + agent services    |
-| **Authentication** | JWT token via OAuth       | Database connection (no auth)       |
+| **Authentication** | Session token via OAuth   | Database connection (no auth)       |
 | **Distribution**   | Public npm package        | Private, monorepo only              |
 | **Use case**       | End-user CLI              | Development and admin tasks         |
 | **Dependencies**   | API service client        | Full agent stack (TypeORM, plugins) |

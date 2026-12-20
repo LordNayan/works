@@ -134,14 +134,15 @@ describe('CredentialsService', () => {
             }
         });
 
-        it('returns null + removes when token has fewer than 3 dot-separated parts', async () => {
+        it.each([
+            ['a session token', 'q8VxkFz3Lw0aBcDeFgHiJkLmNoPqRsTu'],
+            ['an API key', `ew_live_${'a'.repeat(64)}`],
+        ])('keeps %s, which is not a JWT', async (_kind, token) => {
             (fs.pathExists as ReturnType<typeof vi.fn>).mockResolvedValue(true);
-            (fs.readJson as ReturnType<typeof vi.fn>).mockResolvedValue({
-                token: 'only.two',
-                apiUrl: 'http://x',
-            });
-            await expect(CredentialsService.get()).resolves.toBeNull();
-            expect(fs.remove).toHaveBeenCalled();
+            const stored = { token, apiUrl: 'http://x' };
+            (fs.readJson as ReturnType<typeof vi.fn>).mockResolvedValue(stored);
+            await expect(CredentialsService.get()).resolves.toEqual(stored);
+            expect(fs.remove).not.toHaveBeenCalled();
         });
 
         it('returns null + removes when token is expired', async () => {

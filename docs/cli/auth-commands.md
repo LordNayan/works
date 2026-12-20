@@ -7,7 +7,7 @@ sidebar_position: 3
 
 # CLI Authentication Commands
 
-The `auth` command group manages authentication for the Ever Works CLI. It supports browser-based OAuth login (default) and manual token entry, with credentials stored locally as JWT tokens.
+The `auth` command group manages authentication for the Ever Works CLI. It supports browser-based OAuth login (default) and manual token entry, with the token stored locally.
 
 ## Architecture
 
@@ -17,7 +17,7 @@ apps/cli/src/commands/auth/
   login.command.ts          # Login via OAuth or manual token
   logout.command.ts         # Remove stored credentials
   status.command.ts         # Display auth status and verify token
-  credentials.service.ts    # Credential storage and JWT validation
+  credentials.service.ts    # Credential storage and validation
   oauth.service.ts          # Local HTTP server for OAuth callback
 ```
 
@@ -47,7 +47,7 @@ The OAuth flow has a 5-minute timeout. If the browser does not open automaticall
 **Manual flow (`--manual`):**
 
 1. Prompts for the API URL and an API token
-2. Saves credentials without profile verification
+2. Verifies the token by fetching the user profile, then saves it; if that fails, your previous login is put back
 
 If already logged in, the CLI prompts whether to proceed with a different account.
 
@@ -59,10 +59,10 @@ Remove stored credentials. Deletes `~/.ever-works/.credentials.json`.
 
 Display the current authentication status, including:
 
-- Email and username (from JWT claims)
+- Email and username
 - Email verification status
 - API URL
-- Token expiry (days, hours, or minutes remaining)
+- Token expiry (days, hours, or minutes remaining), when the token carries one
 - Live token verification against the API
 
 If the stored token is expired or malformed, the credentials file is automatically removed.
@@ -73,10 +73,10 @@ If the stored token is expired or malformed, the credentials file is automatical
 
 ```typescript
 interface Credentials {
-	token: string; // JWT token
+	token: string; // session token or API key
 	apiUrl: string; // API base URL
-	email?: string; // From JWT or profile
-	username?: string; // From JWT claims
+	email?: string; // From the profile
+	username?: string; // From a JWT token only
 	provider?: string; // Auth provider
 	emailVerified?: boolean;
 	isActive?: boolean;
@@ -93,8 +93,8 @@ interface Credentials {
 | `save(credentials)`    | Write credentials to disk                              |
 | `remove()`             | Delete the credentials file                            |
 | `requireAuth()`        | Load credentials or exit with error message            |
-| `createWithExpiry()`   | Build credentials from JWT token with extracted claims |
-| `getTokenExpiryInfo()` | Calculate remaining time from JWT `exp` claim          |
+| `createWithExpiry()`   | Build credentials, with the claims of a JWT token      |
+| `getTokenExpiryInfo()` | Remaining time, when the token says it                 |
 
 ### Validation on Load
 
@@ -102,9 +102,8 @@ When `get()` is called, the service validates:
 
 1. File exists and contains a valid JSON object
 2. Token is present and non-empty
-3. Token has valid JWT structure (three dot-separated parts)
-4. Token is not expired (via `isJWTExpired()`)
-5. API URL is present (defaults to the configured `API_URL` constant)
+3. A token that is a JWT is not expired (via `isJWTExpired()`). Session tokens and API keys carry no expiry date; the API decides, and a `401` asks you to log in again
+4. API URL is present (defaults to the configured `API_URL` constant)
 
 If any check fails, the credentials file is silently removed and `null` is returned.
 

@@ -96,7 +96,7 @@ ever-works auth login --manual
 
 You are prompted for the API URL and then for a token (input hidden). The CLI writes the token to a temporary credentials file, calls the profile endpoint to prove it works, and **rolls back your previous login** if verification fails — so a mistyped token never clobbers a working session.
 
-The token has to be a **JWT session token**: the credential store validates that it has three dot-separated parts and an unexpired `exp` claim, and silently deletes the file otherwise (`CredentialsService.get()`). An `ew_live_…` [API key](../features/api-keys.md) is accepted by the API but **not** by the CLI's credential store — use API keys with `curl`, CI, or the MCP server instead.
+The token can be a session token or an `ew_live_…` [API key](../features/api-keys.md). An API key does not end after 7 days, so it suits a CI runner.
 
 ### Check and end the session
 
@@ -105,7 +105,7 @@ ever-works auth status   # email, username, email-verified, API URL, expiry, liv
 ever-works auth logout   # deletes ~/.ever-works/.credentials.json
 ```
 
-`auth status` prints the stored identity and time left on the token, then verifies it against the API. If the token is expired or malformed, the credentials file is removed on the spot and you are told to log in again.
+`auth status` prints the stored identity, then verifies the token against the API. The time left is shown only for a token that says it. If the token is expired or malformed, the credentials file is removed on the spot and you are told to log in again.
 
 One safety rule applies to every request: the client refuses to attach your bearer token to a cleartext `http://` URL for a non-loopback host. `http://localhost:3100` for local development is fine; `http://some-remote-host` is refused.
 
@@ -387,7 +387,6 @@ Honest gaps, all of which have another supported route today:
 - **No `kb create` / `kb update`.** Body editing lives in the workbench and the MCP tools; `kb upload` covers file-driven creation.
 - **No device-auth subcommand.** Connect Codex — the one pipeline that uses the device-code flow — in `/settings/plugins/pipeline`
   or through `/api/device-auth/codex/*`. The other coding-agent pipelines take a token or API key on the same settings page.
-- **API keys are not accepted by `auth login --manual`.** The credential store requires a JWT. Use `ew_live_…` keys with `curl`, CI, or the MCP server.
 - **The default API and web URLs are compiled in.** `--api-url` fixes the API side per login; the web URL used for the OAuth page is fixed at build time (the exception is `work register`, which honours `$EVER_WORKS_API_URL` at runtime).
 - **`kb lock --mode additions-only` is not accepted by the CLI validator** even though the platform supports it.
 

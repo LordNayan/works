@@ -65,14 +65,8 @@ export class CredentialsService {
                 return null;
             }
 
-            // Validate token format (basic JWT structure check)
-            const tokenParts = credentials.token.split('.');
-            if (tokenParts.length !== 3) {
-                await this.remove();
-                return null;
-            }
-
-            // Check if JWT token is expired
+            // The API signs people in with opaque session tokens, and API keys are opaque
+            // too, so only a token that is a JWT carries an expiry we can read here.
             try {
                 if (isJWTExpired(credentials.token)) {
                     await this.remove();
