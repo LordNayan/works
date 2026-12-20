@@ -32,6 +32,7 @@ import type { AuthenticatedUser, IntegrationPrincipal } from '../../auth/types/a
 import { digest } from './access';
 import { FeedKeys } from './keys';
 import { FeedExchangeController, FeedConnectionController } from './connection.controller';
+import { IntegrationEventsController } from '../../integrations-api/v1/events.controller';
 import { IntegrationWhoamiController } from '../../integrations-api/v1/whoami.controller';
 import { SiFeedController } from './feed.controller';
 import {
@@ -70,6 +71,7 @@ it('allows just the two annotated operations on one pin, with no alternate user 
         edit: Partial<IntegrationPrincipal> = {},
         headers: Record<string, string> = {},
         enabled = 'true',
+        controller: object = SiFeedController,
     ) => {
         process.env.EVER_WORKS_SI_FEED_ENABLED = enabled;
         const guard = new IntegrationPrincipalGuard(
@@ -84,17 +86,22 @@ it('allows just the two annotated operations on one pin, with no alternate user 
         return guard.canActivate({
             getType: () => 'http',
             getHandler: () => handler,
-            getClass: () => SiFeedController,
+            getClass: () => controller,
             switchToHttp: () => ({ getRequest: () => req }),
         } as unknown as ExecutionContext);
     };
     const { catalog, propose } = SiFeedController.prototype;
     await expect(check(catalog, 'GET')).resolves.toBe(true);
     await expect(check(propose, 'POST')).resolves.toBe(true);
-    await expect(check(IntegrationWhoamiController.prototype.whoami, 'GET')).rejects.toMatchObject({
-        status: 403,
-        code: 'never_for_ever_si',
-    });
+    for (const [controller, handler] of [
+        [IntegrationWhoamiController, IntegrationWhoamiController.prototype.whoami],
+        [IntegrationEventsController, IntegrationEventsController.prototype.events],
+    ] as const) {
+        await expect(check(handler, 'GET', {}, {}, 'true', controller)).rejects.toMatchObject({
+            status: 403,
+            code: 'never_for_ever_si',
+        });
+    }
     await expect(check(catalog, 'GET', { scopes: ['works:read'] })).resolves.toBe(true);
     await expect(check(propose, 'POST', { scopes: ['works:read'] })).rejects.toThrow();
     for (const handler of [
@@ -259,7 +266,10 @@ it('verifies a fresh signed permission, including separate feed and action autho
         supply({ ...g, si_act_works: [] });
         await expect(reader.current(org)).resolves.toMatchObject({ si_act_works: [] });
         supply({ ...g, si_feed_works: [] });
-        await expect(reader.current(org)).rejects.toMatchObject({ code: 'consent_missing' });
+        await expect(reader.current(org)).rejects.toMatchObject({
+            status: 403,
+            code: 'consent_missing',
+        });
         supply(g, 'broken');
         await expect(reader.current(org)).rejects.toMatchObject({
             status: 503,
@@ -274,6 +284,7 @@ it('verifies a fresh signed permission, including separate feed and action autho
         ]) {
             supply({ ...g, ...edit });
             await expect(reader.current(org)).rejects.toMatchObject({
+                status: 503,
                 code: 'consent_unavailable',
             });
         }
