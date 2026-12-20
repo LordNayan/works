@@ -152,7 +152,12 @@ past the end of a list, are `not_spliceable` in every version.
 
 The callers answer one code for both reasons: the ready handler fails with `works_yml_not_writable` and its `app.source.failed` Activity row carries `notWritable`
 (`reason`, `path`, `value`); the Blueprint apply refuses with `worksYmlNotWritable` (its camelCase spelling, beside `worksYmlUnparseable`) and the same `notWritable`, which
-the ready handler records as `blueprint_worksYmlNotWritable`. The App source card shows both with one sentence (`failedReasons.works_yml_not_writable`, 21 locales).
+the ready handler records as `blueprint_worksYmlNotWritable`. The App source card shows both with one sentence (`failedReasons.works_yml_not_writable`, 21 locales) that sends the person to the Work's Activity, with an
+**Open Activity** link (decided by the lead on 2026-12-20, Q-Y7). There the failed entry's summary names the change: the file, the path joined with dots and the value,
+plain or as compact JSON and cut to 200 characters ending with "…" (`works-config/works-yaml-change-summary.ts`, within the 500 characters of
+`activity_log.summary`); the details keep the whole value. A value that may hold a secret is shown as "(hidden)" and kept as `valueHidden: true` without the value: a
+path under `env`, `secrets` or build arguments, a key whose name says secret (`redactBody`'s names), a URL with credentials (`redactUrl`'s rule, now in
+`utils/url-credentials.ts`), a token-like query (`token`, `access_token`, `key`, `sig`, `…signature`) and a value the shared `containsSecret` flags.
 `works_yml_unparseable` and `blueprintUnparseable` stay for a file that does not parse. The 239 rows of the shared `patch.json` are a test of this product
 (`works-config/__tests__/works-yaml-patch.vectors.spec.ts`), with the switch on and off: 234 give their `written` text byte for byte, 5 are refused as `aliased_value`.
 Both vector files are pinned with the shared rules at `d0e90273` (`packages/contracts/vendor/primitives/PIN.json`) and read where they are vendored.
