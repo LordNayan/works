@@ -248,13 +248,13 @@ Every number is a decision; the operator can change each cap.
 
 ## 6. Key entities
 
-| Entity                   | Meaning                                                                                                                                         |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Target kind / choice** | where an App can run (`kubernetes`, `edge-cloud`, …) / the stored answer of a person. "Deploy target" of the vocabulary stays                   |
-| **App environment**      | an App's named place, for example production or preview, with own target, data, values and address; not an agent sandbox                        |
-| **Plan**                 | what a change would do, for a person to read; ends by itself                                                                                    |
-| **Release**              | a published set of Deployments across App environments, from one package by digest with its stages; a Deployment is one attempt to make it live |
-| **Ledger, lease**        | [`contracts/S6-app-package.md`](../contracts/S6-app-package.md) §4; our copy is called the resource list                                        |
+| Entity                   | Meaning                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Target kind / choice** | where an App can run (`kubernetes`, `edge-cloud`, …) / the stored answer of a person. "Deploy target" of the vocabulary stays                                |
+| **App environment**      | an App's named place, for example production or preview, with own target, data, values and address; not an agent sandbox                                     |
+| **Plan**                 | what a change would do, for a person to read; ends by itself                                                                                                 |
+| **Release**              | a published version of an App's Deployments for one App environment, from one package by digest with its stages; a Deployment is one attempt to make it live |
+| **Ledger, lease**        | [`contracts/S6-app-package.md`](../contracts/S6-app-package.md) §4; our copy is called the resource list                                                     |
 
 ## 7. Activity, notices
 
