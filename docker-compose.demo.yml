@@ -24,6 +24,8 @@ services:
             DATABASE_PATH: /app/apps/api/data/database.db
             APP_TYPE: api
             PORT: 3100
+            # Local evaluation only: this stack sends no e-mail, so accounts sign in unconfirmed. Never expose it as a real install.
+            REQUIRE_EMAIL_VERIFICATION: 'false'
         volumes:
             - api_data:/app/apps/api/data
         ports:
