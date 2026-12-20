@@ -39,6 +39,11 @@ vi.mock('screenshotone-api-sdk', () => {
 	};
 });
 
+vi.stubGlobal(
+	'fetch',
+	vi.fn(async () => new Response('{}', { status: 200 }))
+);
+
 describe('ScreenshotOnePlugin', () => {
 	let plugin: ScreenshotOnePlugin;
 	let mockContext: PluginContext;
@@ -249,7 +254,75 @@ describe('ScreenshotOnePlugin', () => {
 		});
 	});
 
+	describe('connection test', () => {
+		const answer = (status: number, body: unknown) =>
+			vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+
+		it('asks ScreenshotOne about the key without taking a screenshot', async () => {
+			answer(200, { total: 100, available: 90, used: 10 });
+
+			const result = await plugin.validateConnection({ accessKey: 'good-key' });
+
+			expect(result).toEqual({ success: true, message: 'ScreenshotOne connection verified.' });
+			expect(String(vi.mocked(fetch).mock.calls.at(-1)?.[0])).toBe(
+				'https://api.screenshotone.com/usage?access_key=good-key'
+			);
+		});
+
+		it('reports a wrong key', async () => {
+			answer(400, {
+				is_successful: false,
+				error_code: 'access_key_invalid',
+				error_message: '"access_key" is invalid'
+			});
+
+			const result = await plugin.validateConnection({ accessKey: 'wrong-key' });
+
+			expect(result.success).toBe(false);
+			expect(result.message).toContain('"access_key" is invalid');
+			expect(result.message).not.toContain('wrong-key');
+		});
+
+		it('does not call a key wrong when ScreenshotOne cannot answer', async () => {
+			vi.mocked(fetch).mockResolvedValueOnce(new Response('Bad gateway', { status: 502 }));
+
+			const result = await plugin.validateConnection({ accessKey: 'good-key' });
+
+			expect(result.success).toBe(false);
+			expect(result.message).toContain('status 502');
+			expect(result.message).not.toContain('refused');
+		});
+
+		it('says to try again when ScreenshotOne does not answer in time', async () => {
+			vi.mocked(fetch).mockRejectedValueOnce(new DOMException('signal timed out', 'TimeoutError'));
+
+			const result = await plugin.validateConnection({ accessKey: 'good-key' });
+
+			expect(result).toEqual({
+				success: false,
+				message: 'ScreenshotOne connection failed: ScreenshotOne did not answer. Try again in a moment.'
+			});
+		});
+
+		it('needs a key', async () => {
+			const result = await plugin.validateConnection({});
+
+			expect(result).toEqual({ success: false, message: 'ScreenshotOne access key is not configured.' });
+			expect(fetch).not.toHaveBeenCalled();
+		});
+	});
+
 	describe('IScreenshotPlugin - validateCredentials', () => {
+		it('should return invalid when ScreenshotOne refuses the key', async () => {
+			vi.mocked(mockContext.getSettings).mockResolvedValue({ accessKey: 'wrong-key' });
+			vi.mocked(fetch).mockResolvedValueOnce(
+				new Response(JSON.stringify({ error_code: 'access_key_invalid' }), { status: 400 })
+			);
+			await plugin.onLoad(mockContext);
+
+			expect((await plugin.validateCredentials()).valid).toBe(false);
+		});
+
 		it('should return invalid when plugin not initialized', async () => {
 			const result = await plugin.validateCredentials();
 

@@ -254,7 +254,84 @@ describe('UrlboxPlugin', () => {
 		});
 	});
 
+	describe('connection test', () => {
+		const settings = { apiKey: 'my-key', apiSecret: 'my-secret' };
+		const refuse = (status: number, code: string, message: string) =>
+			vi
+				.mocked(fetch)
+				.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code, message } }), { status }));
+
+		it('asks Urlbox with a page that cannot be rendered, so no render is used up', async () => {
+			const Urlbox = vi.mocked((await import('urlbox')).default);
+			const generateRenderLink = vi.fn().mockReturnValue('https://api.urlbox.com/v1/my-key/token/png?url=x');
+			Urlbox.mockReturnValueOnce({ generateRenderLink } as never);
+			refuse(400, 'URLDoesNotResolveError', 'The URL does not resolve');
+
+			const result = await plugin.validateConnection(settings);
+
+			expect(result).toEqual({ success: true, message: 'Urlbox connection verified.' });
+			expect(new URL(generateRenderLink.mock.calls[0][0].url).hostname).toMatch(/\.invalid$/);
+		});
+
+		it.each([
+			['ApiKeyNotFound', 'Api Key does not exist'],
+			['TokenNotMatchedError', 'The token does not match'],
+			['NotActive', 'The subscription has expired']
+		])('reports credentials that Urlbox refuses (%s)', async (code, message) => {
+			refuse(400, code, message);
+
+			const result = await plugin.validateConnection(settings);
+
+			expect(result).toEqual({ success: false, message: `Urlbox refused the credentials: ${message}` });
+		});
+
+		it('reports a key that does not look like one, which Urlbox answers with a bare 404', async () => {
+			vi.mocked(fetch).mockResolvedValueOnce(new Response('Not found', { status: 404 }));
+
+			const result = await plugin.validateConnection(settings);
+
+			expect(result).toEqual({
+				success: false,
+				message: 'Urlbox refused the credentials: the API key is wrong'
+			});
+		});
+
+		it('says to try again when Urlbox does not answer in time', async () => {
+			vi.mocked(fetch).mockRejectedValueOnce(new DOMException('signal timed out', 'TimeoutError'));
+
+			const result = await plugin.validateConnection(settings);
+
+			expect(result).toEqual({
+				success: false,
+				message: 'Urlbox connection failed: Urlbox did not answer. Try again in a moment.'
+			});
+		});
+
+		it.each([
+			[502, 'Bad gateway'],
+			[429, JSON.stringify({ error: { code: 'RateLimitExceededError', message: 'Slow down' } })]
+		])('does not call the key wrong when Urlbox cannot answer (%i)', async (status, body) => {
+			vi.mocked(fetch).mockResolvedValueOnce(new Response(body, { status }));
+
+			const result = await plugin.validateConnection(settings);
+
+			expect(result.success).toBe(false);
+			expect(result.message).toContain(`status ${status}`);
+			expect(result.message).not.toContain('refused');
+		});
+	});
+
 	describe('IScreenshotPlugin - validateCredentials', () => {
+		it('should return invalid when Urlbox refuses the key', async () => {
+			vi.mocked(mockContext.getSettings).mockResolvedValue({ apiKey: 'wrong-key' });
+			vi.mocked(fetch).mockResolvedValueOnce(
+				new Response(JSON.stringify({ error: { code: 'ApiKeyNotFound' } }), { status: 400 })
+			);
+			await plugin.onLoad(mockContext);
+
+			expect((await plugin.validateCredentials()).valid).toBe(false);
+		});
+
 		it('should return invalid when plugin not initialized', async () => {
 			const result = await plugin.validateCredentials();
 
