@@ -209,7 +209,11 @@ const UNIONS: Array<[name: string, actual: readonly string[], expected: readonly
 		]
 	],
 	['APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE', APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE, ['imageNotPinned']],
-	['APP_DEPLOY_WARNING_CODES', APP_DEPLOY_WARNING_CODES, ['volume_state_unknown']] // APW-15
+	[
+		'APP_DEPLOY_WARNING_CODES',
+		APP_DEPLOY_WARNING_CODES,
+		['volume_state_unknown', 'storage_class_kept', 'storage_class_invalid']
+	] // APW-15
 ];
 
 /** The `failures.*` leaves of plan §10.3:1625-1627, in that order: the plan's fourteen, then APW-15's one. */

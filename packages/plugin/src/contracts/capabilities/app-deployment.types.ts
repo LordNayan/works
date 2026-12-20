@@ -253,6 +253,13 @@ export interface AppRenderInput {
 	readonly ingress: AppIngressInput;
 	readonly network: AppNetworkInput;
 	readonly policy: AppPolicyInput;
+	/**
+	 * The `StorageClass` a new PersistentVolumeClaim of this Deployment names (`plan.md` §4.6): the
+	 * target setting `storageClass`, a DNS-1123 subdomain. A claim that already exists keeps its own
+	 * class, which cannot change. Absent when the target names none, and then the cluster's default
+	 * class applies. Never set on `ever-works-apps`, whose tier owns its storage. Added by APW-15.
+	 */
+	readonly storageClass?: string;
 	readonly preview?: AppPreviewInput;
 }
 

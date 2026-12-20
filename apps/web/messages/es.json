@@ -8056,7 +8056,9 @@
                     "verificationNamespaceForbidden": "Ese namespace está reservado para ejecuciones de verificación."
                 },
                 "warnings": {
-                    "volumeStateUnknown": "{reason, select, forbidden {La credencial del clúster no puede listar las reclamaciones de volumen de esta app} timeout {Se agotó el tiempo al listar las reclamaciones de volumen de esta app} other {No se pudieron listar las reclamaciones de volumen de esta app}}, así que no se comprobó el tamaño de los volúmenes antes de este despliegue y no se asignó ninguna clase de almacenamiento a un volumen."
+                    "volumeStateUnknown": "{reason, select, forbidden {La credencial del clúster no puede listar las reclamaciones de volumen de esta app} timeout {Se agotó el tiempo al listar las reclamaciones de volumen de esta app} other {No se pudieron listar las reclamaciones de volumen de esta app}}, así que no se comprobó el tamaño de los volúmenes antes de este despliegue y no se asignó ninguna clase de almacenamiento a un volumen.",
+                    "storageClassKept": "La reclamación de volumen {claim} ya existe, así que conserva la clase de almacenamiento con la que se creó: la clase de una reclamación no se puede cambiar. La clase de almacenamiento del destino, {class}, solo se aplica a las reclamaciones de volumen nuevas.",
+                    "storageClassInvalid": "La clase de almacenamiento guardada no es un nombre válido de Kubernetes, así que no se usó y las reclamaciones de volumen nuevas reciben la clase predeterminada del clúster. Vuelve a guardar el ajuste con un nombre válido."
                 },
                 "license": {
                     "loading": "Leyendo la licencia…",

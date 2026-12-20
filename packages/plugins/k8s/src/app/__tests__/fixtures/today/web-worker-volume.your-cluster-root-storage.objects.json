@@ -378,7 +378,8 @@
 						"requests": {
 							"storage": "2Gi"
 						}
-					}
+					},
+					"storageClassName": "fast-ssd"
 				}
 			},
 			{

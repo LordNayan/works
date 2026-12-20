@@ -32,6 +32,8 @@ export interface KubernetesTargetPart {
 	readonly ingress: AppIngressInput;
 	readonly network: AppNetworkInput;
 	readonly policy: AppPolicyInput;
+	/** The `StorageClass` the target setting names; absent = the cluster's default class. */
+	readonly storageClass?: string;
 }
 
 /**

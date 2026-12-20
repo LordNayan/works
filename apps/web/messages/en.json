@@ -10633,7 +10633,9 @@
                     "verificationNamespaceForbidden": "That namespace is reserved for verification runs."
                 },
                 "warnings": {
-                    "volumeStateUnknown": "{reason, select, forbidden {The cluster credential may not list this app's volume claims} timeout {Listing this app's volume claims timed out} other {This app's volume claims could not be listed}}, so volume sizes were not checked before this Deployment and no storage class was set on a volume."
+                    "volumeStateUnknown": "{reason, select, forbidden {The cluster credential may not list this app's volume claims} timeout {Listing this app's volume claims timed out} other {This app's volume claims could not be listed}}, so volume sizes were not checked before this Deployment and no storage class was set on a volume.",
+                    "storageClassKept": "The volume claim {claim} already exists, so it keeps the storage class it was created with: a claim's class cannot change. The target's storage class {class} applies to new volume claims only.",
+                    "storageClassInvalid": "The saved storage class is not a valid Kubernetes name, so it was not used and new volume claims get the cluster's default class. Save the setting again with a valid name."
                 },
                 "license": {
                     "loading": "Reading the license…",

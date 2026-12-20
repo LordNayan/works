@@ -7982,7 +7982,9 @@
                     "verificationNamespaceForbidden": "Bu namespace doğrulama çalıştırmaları için ayrılmış."
                 },
                 "warnings": {
-                    "volumeStateUnknown": "{reason, select, forbidden {Küme kimlik bilgileri bu uygulamanın birim taleplerini listeleyemiyor} timeout {Bu uygulamanın birim taleplerini listeleme işlemi zaman aşımına uğradı} other {Bu uygulamanın birim talepleri listelenemedi}}, bu nedenle birim boyutları bu Dağıtımdan önce denetlenmedi ve hiçbir birime depolama sınıfı atanmadı."
+                    "volumeStateUnknown": "{reason, select, forbidden {Küme kimlik bilgileri bu uygulamanın birim taleplerini listeleyemiyor} timeout {Bu uygulamanın birim taleplerini listeleme işlemi zaman aşımına uğradı} other {Bu uygulamanın birim talepleri listelenemedi}}, bu nedenle birim boyutları bu Dağıtımdan önce denetlenmedi ve hiçbir birime depolama sınıfı atanmadı.",
+                    "storageClassKept": "{claim} birim talebi zaten var, bu nedenle oluşturulduğu depolama sınıfını korur: bir talebin sınıfı değiştirilemez. Hedefin depolama sınıfı {class} yalnızca yeni birim taleplerine uygulanır.",
+                    "storageClassInvalid": "Kaydedilen depolama sınıfı geçerli bir Kubernetes adı değil, bu nedenle kullanılmadı ve yeni birim talepleri kümenin varsayılan sınıfını alır. Ayarı geçerli bir adla yeniden kaydedin."
                 },
                 "license": {
                     "loading": "Lisans okunuyor…",

@@ -7982,7 +7982,9 @@
                     "verificationNamespaceForbidden": "Die namespace is gereserveerd voor verificatieruns."
                 },
                 "warnings": {
-                    "volumeStateUnknown": "{reason, select, forbidden {De clustergegevens mogen de volumeclaims van deze app niet opvragen} timeout {Het opvragen van de volumeclaims van deze app duurde te lang} other {De volumeclaims van deze app konden niet worden opgevraagd}}, dus de volumegroottes zijn vóór deze deployment niet gecontroleerd en er is op geen enkel volume een opslagklasse ingesteld."
+                    "volumeStateUnknown": "{reason, select, forbidden {De clustergegevens mogen de volumeclaims van deze app niet opvragen} timeout {Het opvragen van de volumeclaims van deze app duurde te lang} other {De volumeclaims van deze app konden niet worden opgevraagd}}, dus de volumegroottes zijn vóór deze deployment niet gecontroleerd en er is op geen enkel volume een opslagklasse ingesteld.",
+                    "storageClassKept": "De volumeclaim {claim} bestaat al en houdt daarom de opslagklasse waarmee hij is aangemaakt: de klasse van een claim kan niet veranderen. De opslagklasse van het doel, {class}, geldt alleen voor nieuwe volumeclaims.",
+                    "storageClassInvalid": "De opgeslagen opslagklasse is geen geldige Kubernetes-naam, dus is ze niet gebruikt en krijgen nieuwe volumeclaims de standaardklasse van het cluster. Sla de instelling opnieuw op met een geldige naam."
                 },
                 "license": {
                     "loading": "Licentie lezen…",

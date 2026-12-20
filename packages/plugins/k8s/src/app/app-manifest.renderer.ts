@@ -40,9 +40,11 @@
  *
  * ## Reported gaps (not invented)
  *
- * - **The storage class.** §4.6 says `storageClassName: <target setting or cluster default>`, and
- *   §3's `AppRenderInput` carries no such field (the cluster check reports the classes, §3.1). It is
- *   a parameter: `options.storageClassName`.
+ * - **The storage class.** §4.6 says `storageClassName: <target setting or cluster default>`. The
+ *   target setting arrives as `input.storageClass` (§3, APW-15) and is written only on a claim the
+ *   cluster does not hold yet, and only when the live claims were read (below): without that read a
+ *   claim that exists cannot be told from a new one. `options.storageClassName` stays the plugin's
+ *   own default, used when the input names none. Neither set: the cluster's default class.
  * - **The previously applied claims.** §4.6 refuses a shrink "before apply", which needs the
  *   live claim's size; §3's input has no such field. It is a parameter:
  *   `options.existingVolumes` (claim name → quantity), which the deployer fills from the
@@ -194,7 +196,7 @@ export interface AppRenderOptions {
 	 * leaving out a field this manager set would ask the API server to clear it, which it refuses.
 	 */
 	existingVolumeClasses?: Record<string, string | null | undefined> | null;
-	/** §4.6: `<target setting or cluster default>`. Omitted when the cluster's default applies. */
+	/** §4.6: the plugin's default class, used when `input.storageClass` names none. */
 	storageClassName?: string | null;
 	/** The strategy `IngressStrategyRegistry` selected for the IngressClass's controller (§4.11). */
 	ingressStrategy?: IngressStrategy | null;
@@ -208,7 +210,7 @@ export interface AppRenderOptions {
 
 /** A warning a caller may show — plan §4.10's and §4.11's codes only. */
 export interface AppRenderWarning {
-	code: 'no_ingress_controller' | AppNetworkPolicyWarning['code'];
+	code: 'no_ingress_controller' | 'storage_class_kept' | AppNetworkPolicyWarning['code'];
 	message: string;
 }
 
@@ -566,7 +568,7 @@ export function renderPvc(
 	}
 
 	const claim = pvcName(component.name, volume.name);
-	const storageClassName = claimStorageClass(claim, options);
+	const storageClassName = claimStorageClass(claim, input, options);
 	const spec: Record<string, unknown> = {
 		accessModes: ['ReadWriteOnce'],
 		resources: { requests: { storage: volume.size } }
@@ -591,17 +593,23 @@ export function renderPvc(
 /**
  * The `storageClassName` one claim is rendered with, or `null` to leave the field out.
  *
- * A claim that exists (named in `options.existingVolumeClasses`) keeps its live class exactly,
- * `""` included, and has none written when it has none. Any other claim is new and gets the
- * plugin's default, `options.storageClassName`, when one is set.
+ * - A claim that exists (named in `options.existingVolumeClasses`) keeps its live class exactly,
+ *   `""` included, and has none written when it has none: the field cannot change once the claim
+ *   exists, so the target's class is never written onto it.
+ * - A claim the read did not find is new, and gets the target's class (`input.storageClass`), else
+ *   the plugin's default.
+ * - When the claims were not read (`existingVolumeClasses` absent: the list failed, or the caller
+ *   never read them), no claim takes the target's class, since a claim that exists cannot be told
+ *   from a new one; only the plugin's default applies, as before APW-15.
  */
-function claimStorageClass(claim: string, options: AppRenderOptions): string | null {
+function claimStorageClass(claim: string, input: AppRenderInput, options: AppRenderOptions): string | null {
 	const live = options?.existingVolumeClasses;
 	if (live && Object.prototype.hasOwnProperty.call(live, claim)) {
 		const value = live[claim];
 		return typeof value === 'string' ? value : null;
 	}
-	return normaliseText(options?.storageClassName);
+	const target = live ? normaliseText(input?.storageClass) : null;
+	return target ?? normaliseText(options?.storageClassName);
 }
 
 /** The pod-spec volume source for one declared volume: a claim, or the verification `emptyDir`. */
@@ -1011,7 +1019,11 @@ export function planAppRender(input: AppRenderInput, options: AppRenderOptions =
 
 	return {
 		objects,
-		warnings: [...noIngressControllerWarning(input, options), ...renderNetworkWarnings(input, options)],
+		warnings: [
+			...noIngressControllerWarning(input, options),
+			...renderNetworkWarnings(input, options),
+			...storageClassKeptWarnings(input, options)
+		],
 		refusals: [...validation.refusals],
 		validation,
 		envChecksum,
@@ -1397,6 +1409,35 @@ function noIngressControllerWarning(input: AppRenderInput, options: AppRenderOpt
 				'No ingress controller was found on your cluster, so the app is reachable only inside the cluster. Install an ingress controller and run Check connection.'
 		}
 	];
+}
+
+/**
+ * §4.6, APW-15: one warning per claim that exists and keeps a class other than the target's. The
+ * claim is still rendered with its own class (see `claimStorageClass`); this only says so. Nothing
+ * is said when the claims were not read, since then no claim takes the target's class and
+ * `volume_state_unknown` already tells why.
+ */
+function storageClassKeptWarnings(input: AppRenderInput, options: AppRenderOptions): AppRenderWarning[] {
+	const wanted = normaliseText(input?.storageClass);
+	const live = options?.existingVolumeClasses;
+	if (!wanted || !live || input?.purpose === 'verification') {
+		return [];
+	}
+
+	const warnings: AppRenderWarning[] = [];
+	for (const component of componentsOf(input)) {
+		for (const volume of volumesOf(component)) {
+			const claim = pvcName(component.name, volume.name);
+			if (!Object.prototype.hasOwnProperty.call(live, claim) || live[claim] === wanted) {
+				continue;
+			}
+			warnings.push({
+				code: 'storage_class_kept',
+				message: `The volume claim ${claim} already exists, so it keeps the storage class it was created with: a claim's class cannot change. The target's storage class ${wanted} applies to new volume claims only.`
+			});
+		}
+	}
+	return warnings;
 }
 
 /* ------------------------------------------------------------------------- *

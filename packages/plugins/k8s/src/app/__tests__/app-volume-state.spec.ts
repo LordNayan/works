@@ -12,6 +12,7 @@ import {
 	APP_VOLUME_STATE_TIMEOUT_MS,
 	claimNamesOf,
 	readAppVolumeState,
+	storageClassNeedsClaimsFailure,
 	volumeStateUnknownMessage,
 	withVolumeState,
 	type AppVolumeStateApi
@@ -130,5 +131,14 @@ describe('APW-15 — the claim read', () => {
 			/^Listing this app's volume claims timed out, .+ \(no answer within 10 s\)$/
 		);
 		expect(volumeStateUnknownMessage('other', 'boom')).toMatch(/^This app's volume claims could not be listed, /);
+	});
+
+	it('names the existing code of each reason when a storage class makes the read necessary', () => {
+		expect(storageClassNeedsClaimsFailure('forbidden', 'forbidden').code).toBe('apply_forbidden');
+		expect(storageClassNeedsClaimsFailure('timeout', 'no answer within 10 s').code).toBe('cluster_unreachable');
+		expect(storageClassNeedsClaimsFailure('other', 'boom').code).toBe('cluster_unreachable');
+		expect(storageClassNeedsClaimsFailure('timeout', 'no answer within 10 s').message).toBe(
+			"Listing this app's volume claims timed out (no answer within 10 s). The target names a storage class, so the claims must be read before a Deployment: a claim that already exists keeps the class it was created with. Nothing was changed, and a retry is safe."
+		);
 	});
 });

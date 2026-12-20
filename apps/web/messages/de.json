@@ -8056,7 +8056,9 @@
                     "verificationNamespaceForbidden": "Dieser Namespace ist für Verifizierungsläufe reserviert."
                 },
                 "warnings": {
-                    "volumeStateUnknown": "{reason, select, forbidden {Die Cluster-Zugangsdaten dürfen die Volume-Claims dieser App nicht auflisten} timeout {Das Auflisten der Volume-Claims dieser App hat zu lange gedauert} other {Die Volume-Claims dieser App konnten nicht aufgelistet werden}}, daher wurden die Volume-Größen vor dieser Bereitstellung nicht geprüft, und keinem Volume wurde eine Storage-Klasse zugewiesen."
+                    "volumeStateUnknown": "{reason, select, forbidden {Die Cluster-Zugangsdaten dürfen die Volume-Claims dieser App nicht auflisten} timeout {Das Auflisten der Volume-Claims dieser App hat zu lange gedauert} other {Die Volume-Claims dieser App konnten nicht aufgelistet werden}}, daher wurden die Volume-Größen vor dieser Bereitstellung nicht geprüft, und keinem Volume wurde eine Storage-Klasse zugewiesen.",
+                    "storageClassKept": "Der Volume-Claim {claim} existiert bereits und behält daher die Storage-Klasse, mit der er erstellt wurde: Die Klasse eines Claims kann nicht geändert werden. Die Storage-Klasse des Ziels, {class}, gilt nur für neue Volume-Claims.",
+                    "storageClassInvalid": "Die gespeicherte Storage-Klasse ist kein gültiger Kubernetes-Name, daher wurde sie nicht verwendet, und neue Volume-Claims erhalten die Standardklasse des Clusters. Speichern Sie die Einstellung erneut mit einem gültigen Namen."
                 },
                 "license": {
                     "loading": "Lizenz wird gelesen…",
