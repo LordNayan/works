@@ -476,7 +476,8 @@ export default function NewWorkClient({
                 </div>
             </aside>
             {/* Main Content */}
-            <div className="flex-1 min-w-96">
+            {/* Never wider than the row: a phone has less than 24rem beside the padding. */}
+            <div className="flex-1 min-w-[min(24rem,100%)]">
                 <div className="mb-8">
                     <button
                         onClick={() => setCreationMode(null)}
