@@ -373,7 +373,13 @@ jobs:
             if docker buildx imagetools create --prefer-index=false "${TAGS[@]}" "${SRC}"; then
               exit 0
             fi
-            echo "::warning::Copy attempt ${attempt}/3 failed; retrying in $((attempt * 30))s."
+            if (( attempt == 3 )); then break; fi
+            # A large layer can hit the same HTTP/2 stream reset on every
+            # copy. Retry over HTTP/1.1 with the same TLS and digest checks.
+            if (( attempt == 1 )); then
+              export GODEBUG="${GODEBUG:+$GODEBUG,}http2client=0"
+            fi
+            echo "::warning::Copy attempt ${attempt}/3 failed. Retrying over HTTP/1.1 in $((attempt * 30))s."
             sleep $((attempt * 30))
           done
           echo "::error::Could not copy ${SRC} to ${DEST} after 3 attempts."
