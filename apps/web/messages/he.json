@@ -8028,6 +8028,9 @@
                     "namespaceForeign": "ה-namespace הזה כבר שייך למשהו אחר באשכול.",
                     "verificationNamespaceForbidden": "ה-namespace הזה שמור להרצות אימות."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {פרטי הגישה לאשכול אינם מאפשרים להציג את בקשות ה-volume של האפליקציה הזו} timeout {הצגת בקשות ה-volume של האפליקציה הזו חרגה מזמן ההמתנה} other {לא ניתן היה להציג את בקשות ה-volume של האפליקציה הזו}}, ולכן גודלי ה-volume לא נבדקו לפני הפריסה הזו ולא הוגדרה מחלקת אחסון לאף volume."
+                },
                 "license": {
                     "loading": "קורא את הרישיון…",
                     "unavailable": "פרטי הרישיון עדיין אינם זמינים במופע זה.",

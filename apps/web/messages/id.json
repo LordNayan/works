@@ -7954,6 +7954,9 @@
                     "namespaceForeign": "Namespace tersebut sudah dimiliki oleh hal lain di kluster.",
                     "verificationNamespaceForbidden": "Namespace tersebut dicadangkan untuk proses verifikasi."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {Kredensial kluster tidak diizinkan menampilkan daftar klaim volume aplikasi ini} timeout {Waktu habis saat menampilkan daftar klaim volume aplikasi ini} other {Daftar klaim volume aplikasi ini tidak dapat ditampilkan}}, sehingga ukuran volume tidak diperiksa sebelum Penerapan ini dan tidak ada kelas penyimpanan yang ditetapkan pada volume mana pun."
+                },
                 "license": {
                     "loading": "Membaca lisensi…",
                     "unavailable": "Detail lisensi belum tersedia di instans ini.",

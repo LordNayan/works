@@ -93,7 +93,9 @@ export type AppFailureCode =
 	// The API server rejected an apply: an invalid object (400/422), or a refusal by the
 	// credential's RBAC / an admission policy (401/403). Not an unreachable cluster.
 	| 'manifest_invalid'
-	| 'apply_forbidden';
+	| 'apply_forbidden'
+	// APW-15: a volume that would shrink, refused in `prepare` before the first write (§4.6).
+	| 'volume_shrink';
 
 /**
  * The App state FR-46 reports, mapped from `health` + `paused` + `removedAt` +
