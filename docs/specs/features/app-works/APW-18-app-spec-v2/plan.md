@@ -102,37 +102,55 @@ them.
 ### 2.5 The YAML step and the round trip (decided by the lead on 2026-12-20, from spike 4)
 
 **Which files.** Today's reading decides whether a file is of version 2, as S1 §1 says: the switch `EVER_WORKS_APP_SPEC_V2_ENABLED` is on and `spec.appSpecVersion`, as
-today's YAML step reads it, is a number above 1. When today's step refuses a file only for its alias limit (99 alias nodes), the version is read from the parsed document
-without expanding anything. Such a file goes through the YAML step of S1 §1 (`schema/v2/app-spec-v2.yaml-step.ts`) instead of the rest of today's step. A version 1
-file, and every file with the switch off, is read exactly as today: `duplicate_key` not fatal, `%YAML 1.1` honoured, depth counted from the root with the limit 12, tags
-read.
+today's YAML step reads it, is a number above 1, or is there but is not a version at all (a text, a boolean, `null`, a block, a list, zero, a negative
+number or a fraction below 1, as the shared `appSpecVersionOf` reads it). Such a statement is read by the newest version (`newestAppSpecVersion`, 2), whose rules refuse it as they always did. A file
+with no `appSpecVersion` is of version 1. When today's step cannot make a value at all (its alias limit of 99, an unknown alias, an alias inside its own anchor), the
+version is read from the parsed document without expanding anything. Such a file goes through the YAML step of S1 §1 (`schema/v2/app-spec-v2.yaml-step.ts`) instead of
+the rest of today's step. A version 1 file, and every file with the switch off, is read exactly as today: `duplicate_key` not fatal, `%YAML 1.1` honoured, depth counted
+from `spec` with the limit 12, tags read. `validateAppSpecObject` leaves depth to the shared rules for an object of version 2 and newer and keeps its own check of 12
+levels from `spec` for version 1.
 
-**The step.** It reads YAML 1.2 with the core schema only: `-0` is 0 and `<<` is a plain key. It refuses the whole file:
+**The step.** It reads YAML 1.2 with the core schema only: `-0` is 0 and `<<` is a plain key. As the shared rules' README says (section "The text"), the whole text is
+judged first — its size (more than 256 KiB is `file_too_large`, as today), a carriage return alone as a line end, a directive other than `%YAML 1.2`, more than one
+document and every other syntax error, each `yaml_syntax` at the root — and then every place in the order of the text, where the first refusal counts:
 
-- with `yaml_syntax` for a directive other than `%YAML 1.2`, any tag, more than one document, a carriage return alone as a line end, and an escape that is a lone
-  surrogate (a pair is one character);
-- with `invalid_type` for a key that is not text and `duplicate_key` for a key that is there twice, both at the block that holds the key;
-- with `out_of_range` for a number that is not finite or a whole number beyond ±9,007,199,254,740,991 in any form (`1e20` too), at its place;
-- with `yaml_alias_limit` for more than 100 alias nodes, or more than 10,000 nodes made by them, at the alias that passes the limit. Each alias counts every node of the
-  value it stands for, keys included and the aliases inside it expanded. The node limit is given in the existing parameter `limit`;
-- with `out_of_range` for more than 128 levels from the root, at the first place that is too deep. Depth 12 from `spec` is left to the shared rules.
+- `yaml_syntax` for any tag, an escape that is a lone surrogate (a pair is one character), an alias whose anchor is not defined and an alias inside its own anchor;
+- `invalid_type` for a key that is not text, and `yaml_syntax` for a tagged key or a key with a lone surrogate, at the block that holds the key; `duplicate_key` for a
+  key that is there twice, at the key itself (its own path);
+- `out_of_range` for a number that is not finite or a whole number beyond ±9,007,199,254,740,991 in any form (`1e20` too), at its place;
+- `yaml_alias_limit` for more than 100 alias nodes, or more than 10,000 nodes made by them, at the alias that passes the limit. A node is a block, a list or a value;
+  keys do not count. Each alias counts every node of the value it stands for, the aliases inside it expanded. The node limit is given in the existing parameter `limit`;
+- `out_of_range` for more than 128 levels (the root is level 1, a value adds none), at the first place that is too deep. Depth 12 from `spec` is left to the shared
+  rules.
 
-Of several refusals the first in the order of the text counts. A file of more than 256 KiB is `file_too_large`, as today. A refused file has one error and the rules
-do not run; its result still carries `appSpecVersion` and a version 2 reading that holds the one problem. No code is new.
+A refused file has one error and the rules do not run; its result still carries `appSpecVersion` and a version 2 reading that holds the one problem. No issue code is
+new. The loader (`works-yaml.ts`) allows 128 levels in every version (`MAX_WORKS_YAML_DEPTH`, 64 before), so a file the step reads is never refused by the loader for
+its depth. The 189 rows of the shared `yaml.json` are a test of the step end to end through `validateAppSpecDocument`, and the rows at 128 and 129 levels through the
+loader too (`schema/v2/__tests__/yaml-vectors.spec.ts`).
 
 **The round trip.** `patchWorksYamlText` (`works-config/works-yaml-patch.ts`) splices the changed node into the text in blocks, in lists (block and flow: an item
 changed, added after the last one or removed, a new key in a flow mapping inside a list) and in block texts (literal and folded: the style stays when the new text allows
-it, the chomping follows the new text). A path may hold list indexes. In every version, a change whose path passes a YAML alias is refused with
-`WorksYamlAliasedValueError`, code `aliased_value`, and nothing is written; a change of the value under an anchor is written there, so its aliases read the new value.
-The ready handler reports the refusal as `works_yml_unparseable` and the Blueprint apply as `blueprintUnparseable`, as both report a file they cannot keep.
+it, the chomping follows the new text). A path may hold list indexes. A change it cannot write so is refused with `WorksYamlNotWritableError` (`reason`, `path` and the
+`value` that was to be written), and nothing is written; S1 §8 says the document is never written anew:
 
-The Document fallback is still there. Over the 1,540 changes of spike 4's corpus at this commit, 1,535 are spliced, 5 are refused (`aliased_value`) and none goes to
-the Document or the `yaml.stringify` fallback. What still goes to the Document fallback: a file with a `__proto__`, `constructor` or `prototype` key, removing the only key
-of a block or the only item of a block list, removing the first key of a list item when a comment stands before the next key, a block text whose first line starts with a
-blank or whose header has an indentation indicator, a block item replaced by a value of another kind, and a file whose root is not a mapping. A path into a list item that
-is a text, or an index past the end of a list, still goes to `yaml.stringify`. S1 §8 says the document is never written anew; refusing these for version 2 is an open
-question. The 234 splice vectors of spike 4 are a test of this product (`works-config/__tests__/works-yaml-patch.vectors.json`) until the copy in the shared rules is
-pinned.
+- `aliased_value`, in every version: the path passes a YAML alias. A change of the value under an anchor is written there, so its aliases read the new value.
+- `not_spliceable`: the splice cannot make the change, or its result does not read back as the document the caller computed. A file of version 1 keeps the Document
+  fallback (comments kept, layout re-rendered) as before; a file of version 2 and newer never takes it. The version is read from the text being patched with the gate's
+  own reading (`appSpecVersion2OfDocument` of `app-spec.validate.ts`). Writing the document anew (`yaml.stringify`) is refused in every version, and so is a text that
+  does not parse.
+
+Over the 1,540 changes of spike 4's corpus, 1,535 are spliced, 5 are refused (`aliased_value`) and none needs a fallback. What a splice cannot make, so the Document
+fallback in version 1 and `not_spliceable` in version 2: a file with a `__proto__`, `constructor` or `prototype` key, removing the only key of a block or the only item
+of a block list, removing the first key of a list item when a comment stands before the next key, a block text whose first line starts with a blank or whose header has
+an indentation indicator, a block item replaced by a value of another kind, and a file whose root is not a mapping. A path into a list item that is a text, and an index
+past the end of a list, are `not_spliceable` in every version.
+
+The callers answer one code for both reasons: the ready handler fails with `works_yml_not_writable` and its `app.source.failed` Activity row carries `notWritable`
+(`reason`, `path`, `value`); the Blueprint apply refuses with `worksYmlNotWritable` (its camelCase spelling, beside `worksYmlUnparseable`) and the same `notWritable`, which
+the ready handler records as `blueprint_worksYmlNotWritable`. The App source card shows both with one sentence (`failedReasons.works_yml_not_writable`, 21 locales).
+`works_yml_unparseable` and `blueprintUnparseable` stay for a file that does not parse. The 239 rows of the shared `patch.json` are a test of this product
+(`works-config/__tests__/works-yaml-patch.vectors.spec.ts`), with the switch on and off: 234 give their `written` text byte for byte, 5 are refused as `aliased_value`.
+Both vector files are pinned with the shared rules at `d0e90273` (`packages/contracts/vendor/primitives/PIN.json`) and read where they are vendored.
 
 ## 3. Data model
 
@@ -241,15 +259,15 @@ entries as R-34 asks. `app.spec.newer_accepted` (T6) records who accepted, the W
 content; its feed row is narrated by action (`FEED_ACTION_NARRATORS`, key `appSpecNewerAccepted`, 21 locales). Notification
 `app_rights_requested` (manager, normal, key `work:<id>:rights`).
 
-| Failure                                        | Behaviour                                                                                                                                                 |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Git provider does not answer                   | Effective version stays; state `unreadable`; retried by the next read                                                                                     |
-| Report cannot be read                          | `target_unknown_now`; approval is not possible, old Deployment untouched                                                                                  |
-| Splice cannot keep the rest of the text        | The form save is refused; the text tab opens with the wanted value marked                                                                                 |
-| A change passes a YAML alias (`aliased_value`) | Nothing is written: the ready handler answers `works_yml_unparseable`, the Blueprint apply `blueprintUnparseable`, a form save is refused as above (§2.5) |
-| Two evaluations at once                        | Existing sequence numbers of `work_app_spec_states`; only the newest writes rights                                                                        |
-| Crash between effective version and request    | The next evaluation computes the same difference and opens it; no right is ever granted by default                                                        |
-| Switch turned off with version 2 Apps running  | They keep their last Deployment; new ones answer `spec_v2_off`                                                                                            |
+| Failure                                                                 | Behaviour                                                                                                                                                                         |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Git provider does not answer                                            | Effective version stays; state `unreadable`; retried by the next read                                                                                                             |
+| Report cannot be read                                                   | `target_unknown_now`; approval is not possible, old Deployment untouched                                                                                                          |
+| Splice cannot keep the rest of the text                                 | The form save is refused; the text tab opens with the wanted value marked                                                                                                         |
+| A change cannot be written in place (`aliased_value`, `not_spliceable`) | Nothing is written: the ready handler answers `works_yml_not_writable`, the Blueprint apply `worksYmlNotWritable`, both naming the change; a form save is refused as above (§2.5) |
+| Two evaluations at once                                                 | Existing sequence numbers of `work_app_spec_states`; only the newest writes rights                                                                                                |
+| Crash between effective version and request                             | The next evaluation computes the same difference and opens it; no right is ever granted by default                                                                                |
+| Switch turned off with version 2 Apps running                           | They keep their last Deployment; new ones answer `spec_v2_off`                                                                                                                    |
 
 ## 9. Tests
 

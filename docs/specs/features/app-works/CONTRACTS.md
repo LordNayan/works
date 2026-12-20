@@ -859,11 +859,19 @@ for a different situation and never removed; a renamed code keeps its old value 
 | `spec_base_moved`            | 409    | the App spec changed after it was read (FR-47, FR-6)            | APW-18 | `specBaseMoved`            |
 | `app_file_limit`             | 429    | more Apps in one repository than the §7A cap (FR-40)            | APW-18 | `appFileLimit`             |
 | `spec_v2_off`                | 503    | `EVER_WORKS_APP_SPEC_V2_ENABLED` is off                         | APW-18 | `specV2Off`                |
+| `works_yml_not_writable`     | —      | `.works/works.yml` parses but cannot be written in place        | APW-18 | `works_yml_not_writable`   |
 
 The existing snake_case literals already on `develop` (for example `gh_repo_access_denied`,
 `backup_not_found`) keep their values; the epic plans' camelCase codes (`provisioningUnavailable`,
 `notAppWork`, `everIdDisabled`, …) are aligned to the snake_case column above in each owner's own file, with the
 camelCase form kept only as the web i18n leaf.
+
+**`works_yml_not_writable` (added by APW-18)** is a failure reason, not an HTTP answer: the App source ready handler fails with it
+(`app.source.failed`) when a change it writes cannot be made by changing the text of its node only, and the Blueprint apply refuses with its camelCase spelling
+`worksYmlNotWritable` (recorded as `blueprint_worksYmlNotWritable`, which the web shows with the same sentence). Both carry `notWritable`: `reason` (`aliased_value`, the
+path passes a YAML alias; `not_spliceable`, only writing the file anew could make it), `path` and the `value` that was to be written, so the person can set it
+themselves ([APW-18 plan §2.5](./APW-18-app-spec-v2/plan.md#25-the-yaml-step-and-the-round-trip-decided-by-the-lead-on-2026-12-20-from-spike-4)). A file that does
+not parse stays `works_yml_unparseable`.
 
 **App spec problem codes (added by APW-18).** Problems of an App spec are not HTTP errors: they are appended to
 `APP_SPEC_ISSUE_CODES` (`packages/contracts/src/apps/app-spec-issues.ts`), append-only like the codes above, and
