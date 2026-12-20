@@ -128,6 +128,16 @@ silently cap future upgrades and accumulate maintenance debt.
   via direct version bumps in their `package.json`, not via the
   root override block.
 
+**Two major bumps that are safe here (added 2026-12-20).** The advisories on `glob` and `css-what` are fixed
+only in a newer major, and no release of their parents asks for it yet. Both overrides stay because the parents
+use a part of the API that did not change, and the docs build and the tests run on them:
+
+- `glob` 9 to 13 → 14: the same named exports, still with a CommonJS build. `glob` 7 has another API, so its
+  range is left out of the override.
+- `css-what` → 8: the same `parse` and `stringify`, but published as an ES module only. Node 26 loads it through
+  `require`. Whatever loads `css-select` or `cheerio-select` without Node's own loader (a bundler, a test runner)
+  has to be checked before the next bump.
+
 ### When there is no patched version at all
 
 An override can only move a dependency to a version that exists. Some
