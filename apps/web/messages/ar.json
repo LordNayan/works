@@ -2897,7 +2897,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> لم يجد اليوم شيئًا جديدًا لتسجيله على أعمال التطبيقات أو المستودعات الخاصة بمهمة"
+                "missionNothingToFile": "<b>{actor}</b> لم يجد اليوم شيئًا جديدًا لتسجيله على أعمال التطبيقات أو المستودعات الخاصة بمهمة",
+                "appSpecNewerAccepted": "<b>{actor}</b> قبِل {hasVersion, select, yes {ملف App spec بالإصدار {version}} other {ملف App spec أحدث}} كما تُقرأ{hasWork, select, yes { لـ “{work}”} other {}}"
             }
         },
         "works": {

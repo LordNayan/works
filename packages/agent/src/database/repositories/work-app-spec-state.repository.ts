@@ -149,6 +149,11 @@ export interface AppSpecEvaluationResult {
     readonly appSpecVersion?: number | null;
     /** APW-18 T7 — `present` or `missing` as this evaluation found the file; omitted when it could not tell. */
     readonly fileState?: AppSpecFileState;
+    /**
+     * APW-18 T6 — the sha256 of the file bytes this evaluation read; `null` when there was no file. Omitted when the
+     * file could not be read, which leaves the stored one.
+     */
+    readonly headFileHash?: string | null;
 }
 
 /**
@@ -451,8 +456,27 @@ export class WorkAppSpecStateRepository {
         if (result.fileState !== undefined) {
             patch.fileState = result.fileState;
         }
+        // APW-18 T6 — the hash of the file bytes read, which a manager's acceptance names.
+        if (result.headFileHash !== undefined) {
+            patch.headFileHash = result.headFileHash;
+        }
 
         return this.applyGuardedWrite(workId, 'evaluatedSeq', seq, patch);
+    }
+
+    /**
+     * APW-18 T6 (FR-6) — record that a manager accepted the newer file whose bytes hash to `fileHash`. Guarded by the
+     * hash the last evaluation read, so an acceptance that raced a new head writes nothing (`409 spec_base_moved`).
+     */
+    async acceptNewerFile(workId: string, fileHash: string): Promise<boolean> {
+        const result = await this.repository
+            .createQueryBuilder()
+            .update(WorkAppSpecState)
+            .set({ acceptedNewerHash: fileHash })
+            .where('workId = :workId', { workId })
+            .andWhere('"headFileHash" = :fileHash', { fileHash })
+            .execute();
+        return (result.affected ?? 0) > 0;
     }
 
     /**

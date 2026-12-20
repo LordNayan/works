@@ -12,6 +12,7 @@ import {
     type AppSpecSourceRelation,
     type AppSpecValidationStatus,
 } from '@ever-works/contracts';
+import { newestAppSpecVersion } from '@ever-works/contracts/app-spec';
 import { parseWorksYaml } from '../works-config/works-yaml';
 import { WorkAppSpecState } from '../entities/work-app-spec-state.entity';
 import {
@@ -42,7 +43,8 @@ import {
     type AppSpecValidationResult,
     type RuleContext,
 } from '../works-config/schema/app-spec.validate';
-import { hashAppSpec, appSpecHashesEqual } from './app-spec-hash';
+import { readAppSpecV2Switch } from '../works-config/schema/v2/app-spec-v2.read';
+import { hashAppSpec, hashAppSpecFile, appSpecHashesEqual } from './app-spec-hash';
 import { diffGuardedSpecBlocks } from './app-spec-guarded-blocks';
 import {
     APP_SPEC_TELEMETRY_EVENTS,
@@ -149,7 +151,50 @@ export const APP_SPEC_ACTIVITY_ACTIONS = {
     validated: 'app.spec.validated',
     invalid: 'app.spec.invalid',
     applied: 'app.spec.applied',
+    /** APW-18 T6 (FR-6, plan §8): a manager accepted a newer file as it is read. */
+    newerAccepted: 'app.spec.newer_accepted',
 } as const;
+
+/** APW-18 T6 — the digits of the accepted file's hash an Activity row keeps (never any file content). */
+export const APP_SPEC_NEWER_ACCEPTED_HASH_DIGITS = 12;
+
+/** A file hash as {@link hashAppSpecFile} writes it: 64 lowercase hex digits. */
+const APP_SPEC_FILE_HASH = /^[0-9a-f]{64}$/;
+
+/**
+ * APW-18 T6 (FR-6) — the newer-file half of the App spec state as the GET answer shows it: `headFileHash` and
+ * `newerAccepted`, present only while the head is a file newer than the version 2 reader knows (its declared
+ * `appSpecVersion` is above {@link newestAppSpecVersion}) and the switch is on. With the switch off a newer file is
+ * never accepted (`spec_v2_off`), so there is nothing to offer; with no newer head both fields are left out.
+ */
+export function appSpecNewerFileOf(
+    state: Pick<WorkAppSpecState, 'appSpecVersion' | 'headFileHash' | 'acceptedNewerHash'>,
+    v2On: boolean = readAppSpecV2Switch(),
+): { readonly headFileHash?: string; readonly newerAccepted?: boolean } {
+    const version = state.appSpecVersion;
+    const hash = state.headFileHash;
+    if (!v2On || typeof version !== 'number' || version <= newestAppSpecVersion || !hash) return {};
+    return { headFileHash: hash, newerAccepted: state.acceptedNewerHash === hash };
+}
+
+/** What {@link AppSpecService.acceptNewerFile} answered (APW-18 T6, FR-6). */
+export type AppSpecAcceptNewerOutcome =
+    | {
+          readonly status: 'accepted';
+          readonly workId: string;
+          /** The declared version of the accepted file. */
+          readonly appSpecVersion: number;
+          /** `true` when this hash was already accepted: nothing was written, recorded or requested again. */
+          readonly alreadyAccepted: boolean;
+          /** One evaluation was requested, so the page keeps polling. */
+          readonly evaluationPending: boolean;
+      }
+    | {
+          readonly status: 'refused';
+          readonly code: 'spec_v2_off' | 'spec_base_moved';
+          readonly httpStatus: 503 | 409;
+          readonly message: string;
+      };
 
 /** The five named failure codes this service records in `lastEvaluationError`. */
 export const APP_SPEC_EVALUATION_ERRORS = {
@@ -828,7 +873,9 @@ export class AppSpecService {
                 evaluatedAt: new Date(now()),
                 // APW-18 T7: a missing file is recorded as such; an unreadable one
                 // leaves the last known file state and version.
-                ...(missing ? { fileState: 'missing' as const, appSpecVersion: null } : {}),
+                ...(missing
+                    ? { fileState: 'missing' as const, appSpecVersion: null, headFileHash: null }
+                    : {}),
             });
             return {
                 outcome: this.baseOutcome(workId, {
@@ -846,12 +893,19 @@ export class AppSpecService {
             };
         }
 
+        // APW-18 T6 (FR-6): the hash of the bytes read, and whether a manager accepted exactly this file. Only the
+        // version 2 reader honours the acceptance, for a file newer than it knows.
+        const headFileHash = hashAppSpecFile(file.text as string);
+        const acceptNewer =
+            typeof state.acceptedNewerHash === 'string' && state.acceptedNewerHash === headFileHash;
+
         // ── the validator (FR-18; its own contract: never throws) ──────────────
         let validation: AppSpecValidationResult;
         try {
             validation = validateAppSpecDocument(file.text as string, {
                 mode: 'data-repository',
                 context: this.ruleContext(context, true),
+                acceptNewer,
             });
         } catch (error) {
             // Plan §9.2: "Validator bug throws ⇒ Caught at the job boundary ⇒
@@ -873,6 +927,7 @@ export class AppSpecService {
                 // APW-18 T7: the file is there; its version could not be told.
                 fileState: 'present',
                 appSpecVersion: null,
+                headFileHash,
             });
             return {
                 outcome: this.baseOutcome(workId, {
@@ -924,6 +979,7 @@ export class AppSpecService {
             // the last version 1 spec stays in force — the last good version rule.
             fileState: 'present',
             appSpecVersion: appSpecVersionOf(validation),
+            headFileHash,
             ...(accepted
                 ? {
                       // The effective commit advances even when the hash does not
@@ -1277,6 +1333,97 @@ export class AppSpecService {
             return false;
         }
         return !isSourceOnlyAppSpec(validation.spec);
+    }
+
+    /**
+     * APW-18 T6 (FR-6, ACC-18-07) — a manager accepts the head's newer file as it is read.
+     *
+     * The caller has already checked the person: a manager of the Work, in a signed-in session (the route is
+     * human-only). Here the file is checked:
+     *
+     * - the switch is on — with it off a newer file is never accepted, because an ignored `access`, network or
+     *   policy block could make an App less restricted than its author wrote (`503 spec_v2_off`);
+     * - `fileHash` is the hash of the head's file as the last evaluation read it, and that file is newer than the
+     *   version 2 reader knows (`409 spec_base_moved` otherwise, so a manager never accepts a file they did not see).
+     *
+     * The write is guarded by the same hash, so an acceptance that raced a new head writes nothing. Then one Activity
+     * row `app.spec.newer_accepted` (who, the Work, the version and the first
+     * {@link APP_SPEC_NEWER_ACCEPTED_HASH_DIGITS} hex digits of the hash; never any file content) and one
+     * evaluation, which reads the file again without its `newer_version_not_effective`. Under T7 option (b) the
+     * reading still does not come into force: the version 1 spec in force stays.
+     *
+     * Accepting the hash already accepted answers `accepted` again and does nothing more.
+     */
+    async acceptNewerFile(
+        workId: string,
+        userId: string,
+        fileHash: string,
+        deps: AppSpecServiceDeps & { v2On?: boolean } = {},
+    ): Promise<AppSpecAcceptNewerOutcome> {
+        if (!(deps.v2On ?? readAppSpecV2Switch())) {
+            return {
+                status: 'refused',
+                code: 'spec_v2_off',
+                httpStatus: 503,
+                message:
+                    'Reading App spec version 2 is switched off in this installation, so a newer App spec file cannot be accepted.',
+            };
+        }
+        const moved = (message: string): AppSpecAcceptNewerOutcome => ({
+            status: 'refused',
+            code: 'spec_base_moved',
+            httpStatus: 409,
+            message,
+        });
+        const state = await this.states.findByWorkId(workId);
+        const newer = state ? appSpecNewerFileOf(state, true) : {};
+        if (!state || newer.headFileHash === undefined) {
+            return moved(
+                'The App spec file at the head is not newer than this installation reads, so there is nothing to accept. Read it again.',
+            );
+        }
+        if (!APP_SPEC_FILE_HASH.test(fileHash) || newer.headFileHash !== fileHash) {
+            return moved(
+                'The App spec file changed after it was read, so the file you saw is not the one at the head. Read it again before you accept it.',
+            );
+        }
+        const appSpecVersion = state.appSpecVersion as number;
+        if (newer.newerAccepted) {
+            return {
+                status: 'accepted',
+                workId,
+                appSpecVersion,
+                alreadyAccepted: true,
+                evaluationPending: false,
+            };
+        }
+        if (!(await this.states.acceptNewerFile(workId, fileHash))) {
+            return moved(
+                'The App spec file changed while it was accepted, so nothing was accepted. Read it again before you accept it.',
+            );
+        }
+
+        const context = await this.loadContext(workId, state);
+        if (context) {
+            await this.record(context, {
+                action: APP_SPEC_ACTIVITY_ACTIONS.newerAccepted,
+                status: ActivityStatus.COMPLETED,
+                summary: `Newer App spec file (version ${appSpecVersion}) accepted as it is read`,
+                details: {
+                    appSpecVersion,
+                    fileHash: fileHash.slice(0, APP_SPEC_NEWER_ACCEPTED_HASH_DIGITS),
+                },
+                userId,
+            });
+        }
+        const requested = await this.requestEvaluation(workId, 'manual', {}, deps);
+        return {
+            status: 'accepted',
+            workId,
+            appSpecVersion,
+            alreadyAccepted: false,
+            evaluationPending: requested.requested,
+        };
     }
 
     /**
@@ -1656,9 +1803,12 @@ export class AppSpecService {
             status: ActivityStatus;
             summary: string;
             details: Record<string, unknown>;
+            /** The person who acted, when a person did (APW-18 T6); the Work's owner otherwise. */
+            userId?: string;
         },
     ): Promise<boolean> {
-        if (!this.activity || !context.ownerUserId) {
+        const userId = entry.userId ?? context.ownerUserId;
+        if (!this.activity || !userId) {
             this.logger.warn(
                 `App spec: ${entry.action} for work ${context.workId} was not recorded — ${
                     this.activity
@@ -1671,7 +1821,7 @@ export class AppSpecService {
 
         try {
             await this.activity.log({
-                userId: context.ownerUserId,
+                userId,
                 workId: context.workId,
                 actionType: ActivityActionType.APP_SPEC,
                 action: entry.action,

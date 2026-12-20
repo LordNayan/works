@@ -33,7 +33,7 @@ import {
     type WorkAppSpecStateDto,
 } from '@ever-works/contracts';
 import type { WorkAppSpecState } from '@ever-works/agent/entities';
-import type { AppSpecDraftValidation } from '@ever-works/agent/app-spec';
+import { appSpecNewerFileOf, type AppSpecDraftValidation } from '@ever-works/agent/app-spec';
 
 /**
  * APW-03 T15 — the DTOs of `GET /api/works/:id/app-spec` and
@@ -502,6 +502,49 @@ export class WorkAppSpecStateResponseDto implements WorkAppSpecStateDto {
 
     @ApiProperty({ type: () => WorkAppSpecLinksDto })
     links!: WorkAppSpecLinksDto;
+
+    @ApiPropertyOptional({
+        description:
+            'APW-18 T6 (FR-6): the sha256 of the head’s file bytes as the last evaluation read them. Present only ' +
+            'while the head is a file newer than this installation reads; `POST …/app-spec/accept-newer` takes it.',
+    })
+    headFileHash?: string;
+
+    @ApiPropertyOptional({
+        description:
+            'APW-18 T6 (FR-6): with `headFileHash`; `true` when a manager accepted that file as it is read.',
+    })
+    newerAccepted?: boolean;
+}
+
+/** `POST /api/works/:id/app-spec/accept-newer` — APW-18 T6 (FR-6). */
+export class AppSpecAcceptNewerRequestDto {
+    @ApiProperty({
+        description:
+            'The `headFileHash` of the newer file the manager read: 64 lowercase hex digits. Any other file is refused ' +
+            'with `409 spec_base_moved`.',
+        example: 'a'.repeat(64),
+    })
+    @IsString()
+    @Matches(/^[0-9a-f]{64}$/)
+    hash!: string;
+}
+
+/** `POST /api/works/:id/app-spec/accept-newer` — the `202` body. */
+export class AppSpecAcceptNewerAcceptedDto {
+    @ApiProperty({ enum: ['accepted'] })
+    status!: 'accepted';
+
+    @ApiProperty({ description: 'The declared `appSpecVersion` of the accepted file.' })
+    appSpecVersion!: number;
+
+    @ApiProperty({
+        description: '`true` when this file was already accepted; nothing was done again.',
+    })
+    alreadyAccepted!: boolean;
+
+    @ApiProperty({ description: 'An evaluation was requested, so the page keeps polling.' })
+    evaluationPending!: boolean;
 }
 
 /** `POST …/app-spec/validate { source: 'branch' }` — the `202` body (plan §4.1:548). */
@@ -646,6 +689,8 @@ export function toWorkAppSpecStateResponse(
         updatedAt: iso(state.updatedAt) as string,
         evaluationPending: input.evaluationPending,
         links: input.links,
+        // APW-18 T6: only while the head is a newer file (and reading version 2 is on).
+        ...appSpecNewerFileOf(state),
     };
 }
 

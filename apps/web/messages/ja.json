@@ -2823,7 +2823,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> は今日、ミッションの App Works または Repository Works に登録する新しいものを見つけませんでした"
+                "missionNothingToFile": "<b>{actor}</b> は今日、ミッションの App Works または Repository Works に登録する新しいものを見つけませんでした",
+                "appSpecNewerAccepted": "<b>{actor}</b> は{hasVersion, select, yes {バージョン {version} の App spec ファイル} other {より新しい App spec ファイル}}を読み取られたとおりに承認しました{hasWork, select, yes {（「{work}」）} other {}}"
             }
         },
         "works": {

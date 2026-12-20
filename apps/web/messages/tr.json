@@ -2823,7 +2823,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> bugün bir Görevin App Works veya Repository Works’üne kaydedecek yeni bir şey bulamadı"
+                "missionNothingToFile": "<b>{actor}</b> bugün bir Görevin App Works veya Repository Works’üne kaydedecek yeni bir şey bulamadı",
+                "appSpecNewerAccepted": "<b>{actor}</b> {hasVersion, select, yes {{version} sürümlü bir App spec dosyasını} other {daha yeni bir App spec dosyasını}} okunduğu hâliyle kabul etti{hasWork, select, yes { (“{work}” için)} other {}}"
             }
         },
         "works": {

@@ -40,6 +40,8 @@ import type { AuthenticatedUser } from '../auth/types/auth.types';
 import { requireHumanSession } from '../auth/machine-principal';
 import { appLicenseAttestSessionOnly } from './app-owner-gate';
 import {
+    AppSpecAcceptNewerAcceptedDto,
+    AppSpecAcceptNewerRequestDto,
     AppBlueprintApplyRequestDto,
     AppBlueprintDismissRequestDto,
     AppBlueprintRunAcceptedDto,
@@ -134,6 +136,9 @@ export const APP_SPEC_VALIDATE_WINDOW_MS = 60_000;
  */
 export const APP_BLUEPRINT_RUN_WINDOW_MS = 3_600_000;
 export const APP_BLUEPRINT_DISMISSALS_PER_MINUTE = 30;
+
+/** APW-18 T6 (FR-6) — `accept-newer`: 10 per minute per member; a person accepts one file at a time. */
+export const APP_SPEC_ACCEPT_NEWER_PER_MINUTE = 10;
 
 /**
  * The two per-resource allowances of §4.1:548.
@@ -620,6 +625,72 @@ export class WorkAppSpecController {
     // ────────────────────────────────────────────────────────────────────────
     // The two gates §4.2 fixes
     // ────────────────────────────────────────────────────────────────────────
+
+    /**
+     * `POST /api/works/:id/app-spec/accept-newer` — APW-18 T6 (FR-6, ACC-18-07): a manager accepts the head's newer
+     * App spec file as it is read, after seeing what it ignores.
+     *
+     * The caller must see the Work (`404 not_found`), the Work must be an App (`422 notAnAppWork`), the caller must be
+     * one of its managers (`403 managerOnly`) and a person in a signed-in session (plan §5: human only). Then the
+     * service checks the file: reading version 2 is switched on (`503 spec_v2_off`), and `hash` is the head's
+     * `headFileHash` while the head is a newer file (`409 spec_base_moved`). 10 per minute per member. `202` with one
+     * evaluation requested; under T7 option (b) the reading still does not come into force.
+     */
+    @Post(':id/app-spec/accept-newer')
+    @Throttle({ long: { limit: APP_SPEC_ACCEPT_NEWER_PER_MINUTE, ttl: 60_000 } })
+    @ApiOperation({
+        summary: 'Accept a newer App spec file as it is read (manager, a person only)',
+        description:
+            'Errors: 404 not_found, 422 notAnAppWork, 403 managerOnly, 403 a person in a signed-in session only, ' +
+            '409 spec_base_moved, 503 spec_v2_off, 429.',
+    })
+    @ApiParam({ name: 'id', description: 'Work ID' })
+    @ApiResponse({ status: 202, type: AppSpecAcceptNewerAcceptedDto })
+    @ApiResponse({
+        status: 403,
+        description: '`managerOnly` — only a manager of the Work may accept.',
+    })
+    @ApiResponse({
+        status: 409,
+        description: '`spec_base_moved` — `hash` is not the newer file at the head.',
+    })
+    @ApiResponse({
+        status: 503,
+        description: '`spec_v2_off` — reading App spec version 2 is switched off.',
+    })
+    async acceptNewerAppSpec(
+        @CurrentUser() auth: AuthenticatedUser,
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() dto: AppSpecAcceptNewerRequestDto,
+        @Res({ passthrough: true }) response: StatusOnlyResponse,
+    ): Promise<AppSpecAcceptNewerAcceptedDto> {
+        await this.authorize(id, auth.userId, 'view');
+        try {
+            await this.ownership.ensureCanManageMembers(id, auth.userId);
+        } catch (error) {
+            if (error instanceof HttpException && error.getStatus() === HttpStatus.FORBIDDEN) {
+                throw this.refusal(
+                    'managerOnly',
+                    'Only a manager of this Work can accept a newer App spec file.',
+                    HttpStatus.FORBIDDEN,
+                );
+            }
+            throw error;
+        }
+        requireHumanSession(auth, 'accept a newer App spec file');
+        this.takeAllowance(`accept-newer:${auth.userId}`, APP_SPEC_ACCEPT_NEWER_PER_MINUTE);
+        const outcome = await this.appSpec.acceptNewerFile(id, auth.userId, dto.hash);
+        if (outcome.status === 'refused') {
+            throw this.refusal(outcome.code, outcome.message, outcome.httpStatus);
+        }
+        response.status(HttpStatus.ACCEPTED);
+        return {
+            status: 'accepted',
+            appSpecVersion: outcome.appSpecVersion,
+            alreadyAccepted: outcome.alreadyAccepted,
+            evaluationPending: outcome.evaluationPending,
+        };
+    }
 
     /**
      * The Work behind one request, the access level §4.1 requires, and §4.2's

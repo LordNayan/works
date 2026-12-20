@@ -2823,7 +2823,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> को आज किसी Mission के App या Repository Works पर दर्ज करने के लिए कुछ नया नहीं मिला"
+                "missionNothingToFile": "<b>{actor}</b> को आज किसी Mission के App या Repository Works पर दर्ज करने के लिए कुछ नया नहीं मिला",
+                "appSpecNewerAccepted": "<b>{actor}</b> ने {hasVersion, select, yes {संस्करण {version} की App spec फ़ाइल} other {एक नई App spec फ़ाइल}} को जैसी पढ़ी जाती है वैसी ही स्वीकार किया{hasWork, select, yes { (“{work}” के लिए)} other {}}"
             }
         },
         "works": {

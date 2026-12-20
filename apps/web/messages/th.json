@@ -2823,7 +2823,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> ไม่พบสิ่งใหม่ที่จะบันทึกลงใน App Works หรือ Repository Works ของภารกิจในวันนี้"
+                "missionNothingToFile": "<b>{actor}</b> ไม่พบสิ่งใหม่ที่จะบันทึกลงใน App Works หรือ Repository Works ของภารกิจในวันนี้",
+                "appSpecNewerAccepted": "<b>{actor}</b> ยอมรับ{hasVersion, select, yes {ไฟล์ App spec เวอร์ชัน {version}} other {ไฟล์ App spec ที่ใหม่กว่า}}ตามที่อ่านได้{hasWork, select, yes { สำหรับ “{work}”} other {}}"
             }
         },
         "works": {

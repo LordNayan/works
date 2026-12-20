@@ -317,4 +317,12 @@ export interface WorkAppSpecStateDto {
 	/** `evaluatedSeq < requestedSeq` — an evaluation is queued or running (plan §2.3:409). */
 	evaluationPending: boolean;
 	links: WorkAppSpecLinks;
+	/**
+	 * APW-18 T6 (FR-6): the sha256 of the head's file bytes as the last evaluation read them, present only while the
+	 * head is a file newer than this installation reads (and reading version 2 is switched on). It is what
+	 * `POST …/app-spec/accept-newer` takes, so a manager accepts exactly the file that was read.
+	 */
+	headFileHash?: string;
+	/** APW-18 T6 (FR-6): present with {@link headFileHash}; `true` when a manager accepted that file as it is read. */
+	newerAccepted?: boolean;
 }

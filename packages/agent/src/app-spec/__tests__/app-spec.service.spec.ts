@@ -19,10 +19,11 @@ import {
     APP_SPEC_EVALUATE_MAX_PASSES,
     AppSpecService,
     appSpecEvaluateLockKey,
+    appSpecNewerFileOf,
     type AppSpecEvaluationOutcome,
     type AppSpecWorkContext,
 } from '../app-spec.service';
-import { hashAppSpec } from '../app-spec-hash';
+import { hashAppSpec, hashAppSpecFile } from '../app-spec-hash';
 
 /**
  * APW-03 T12 — `AppSpecService`, against a **real** in-memory database.
@@ -751,6 +752,218 @@ describe('AppSpecService (APW-03 T12)', () => {
 
             expect(outcome.validationStatus).toBe('unreadable');
             expect(await stored()).toMatchObject({ fileState: 'missing', appSpecVersion: null });
+        });
+    });
+
+    describe('a newer file accepted as it is read (APW-18 T6, FR-6)', () => {
+        const SWITCH = 'EVER_WORKS_APP_SPEC_V2_ENABLED';
+        const saved = process.env[SWITCH];
+        const MANAGER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+        afterEach(() => {
+            if (saved === undefined) delete process.env[SWITCH];
+            else process.env[SWITCH] = saved;
+        });
+
+        /** A container App that declares version 3: newer than the version 2 reader knows. */
+        const version3Document =
+            'version: 2\nkind: app\nname: notes\nspec:\n    appSpecVersion: 3\n    runtime: { form: container }\n';
+        const codesOf = (row: WorkAppSpecState) =>
+            (row.issues ?? []).map((issue) => (issue as { code: string }).code);
+
+        /** A version 1 head in force, then the version 3 head read once. */
+        async function newerHead(): Promise<WorkAppSpecState> {
+            process.env[SWITCH] = 'true';
+            await seedState();
+            await service.evaluate(WORK);
+            setBranch('main', SHA_B, version3Document);
+            await service.evaluate(WORK);
+            return stored();
+        }
+
+        it('stores the sha256 of the file bytes as read on every evaluation, and null for a missing file', async () => {
+            await seedState();
+            await service.evaluate(WORK);
+            expect((await stored()).headFileHash).toBe(hashAppSpecFile(validDocument()));
+            expect((await stored()).headFileHash).toMatch(/^[0-9a-f]{64}$/);
+
+            // No newline or encoding normalisation: one more newline is another file.
+            setBranch('main', SHA_B, `${validDocument()}\n`);
+            await service.evaluate(WORK);
+            expect((await stored()).headFileHash).toBe(hashAppSpecFile(`${validDocument()}\n`));
+            expect((await stored()).headFileHash).not.toBe(hashAppSpecFile(validDocument()));
+
+            setBranch('main', SHA_C, null);
+            await service.evaluate(WORK);
+            expect((await stored()).headFileHash).toBeNull();
+        });
+
+        it('reads a version 3 head as not in force and offers its hash while the switch is on', async () => {
+            const row = await newerHead();
+
+            expect(row.validationStatus).toBe('invalid');
+            expect(row.appSpecVersion).toBe(3);
+            expect(codesOf(row)).toContain('newer_version_not_effective');
+            expect(appSpecNewerFileOf(row)).toEqual({
+                headFileHash: hashAppSpecFile(version3Document),
+                newerAccepted: false,
+            });
+            // Off, nothing is offered: a newer file is never accepted with the switch off (D2).
+            expect(appSpecNewerFileOf(row, false)).toEqual({});
+        });
+
+        it('offers nothing for a version 1 or version 2 head', async () => {
+            await seedState();
+            await service.evaluate(WORK);
+            expect(appSpecNewerFileOf(await stored(), true)).toEqual({});
+        });
+
+        it('accepts the hash for a manager: one Activity row without file content and one evaluation', async () => {
+            const row = await newerHead();
+            const hash = row.headFileHash as string;
+            activityLog.mockClear();
+            dispatchAppSpecEvaluate.mockClear();
+
+            const outcome = await service.acceptNewerFile(WORK, MANAGER, hash, { now });
+
+            expect(outcome).toEqual({
+                status: 'accepted',
+                workId: WORK,
+                appSpecVersion: 3,
+                alreadyAccepted: false,
+                evaluationPending: true,
+            });
+            expect((await stored()).acceptedNewerHash).toBe(hash);
+            expect(activityRows()).toEqual([
+                expect.objectContaining({
+                    userId: MANAGER,
+                    workId: WORK,
+                    action: APP_SPEC_ACTIVITY_ACTIONS.newerAccepted,
+                    status: ActivityStatus.COMPLETED,
+                    details: { appSpecVersion: 3, fileHash: hash.slice(0, 12) },
+                }),
+            ]);
+            expect(JSON.stringify(activityRows())).not.toContain('notes');
+            expect(dispatchAppSpecEvaluate).toHaveBeenCalledTimes(1);
+            expect(appSpecNewerFileOf(await stored())).toEqual({
+                headFileHash: hash,
+                newerAccepted: true,
+            });
+        });
+
+        it('the next evaluation reads the accepted file without newer_version_not_effective, still not in force', async () => {
+            const row = await newerHead();
+            const before = await stored();
+            await service.acceptNewerFile(WORK, MANAGER, row.headFileHash as string, { now });
+            const appliedBefore = emitted.length;
+
+            const outcome = await service.evaluate(WORK);
+
+            const after = await stored();
+            expect(codesOf(after)).not.toContain('newer_version_not_effective');
+            expect(outcome.validationStatus).not.toBe('invalid');
+            expect(outcome.applied).toBe(false);
+            expect(after.effectiveCommitSha).toBe(before.effectiveCommitSha);
+            expect(after.effectiveSpecHash).toBe(before.effectiveSpecHash);
+            expect(after.effectiveSpec).toEqual(before.effectiveSpec);
+            expect(emitted).toHaveLength(appliedBefore);
+        });
+
+        it('a new head file is read as newer again: an acceptance belongs to one file', async () => {
+            const row = await newerHead();
+            await service.acceptNewerFile(WORK, MANAGER, row.headFileHash as string, { now });
+            const changed = version3Document.replace('notes', 'notes-two');
+            setBranch('main', SHA_C, changed);
+
+            await service.evaluate(WORK);
+
+            const after = await stored();
+            expect(codesOf(after)).toContain('newer_version_not_effective');
+            expect(appSpecNewerFileOf(after)).toEqual({
+                headFileHash: hashAppSpecFile(changed),
+                newerAccepted: false,
+            });
+        });
+
+        it('answers alreadyAccepted for the same hash and writes nothing more', async () => {
+            const row = await newerHead();
+            await service.acceptNewerFile(WORK, MANAGER, row.headFileHash as string, { now });
+            activityLog.mockClear();
+            dispatchAppSpecEvaluate.mockClear();
+
+            const again = await service.acceptNewerFile(WORK, MANAGER, row.headFileHash as string, {
+                now,
+            });
+
+            expect(again).toMatchObject({
+                status: 'accepted',
+                alreadyAccepted: true,
+                evaluationPending: false,
+            });
+            expect(activityLog).not.toHaveBeenCalled();
+            expect(dispatchAppSpecEvaluate).not.toHaveBeenCalled();
+        });
+
+        it('refuses with 503 spec_v2_off when the switch is off, and writes nothing', async () => {
+            const row = await newerHead();
+            activityLog.mockClear();
+
+            const outcome = await service.acceptNewerFile(
+                WORK,
+                MANAGER,
+                row.headFileHash as string,
+                {
+                    now,
+                    v2On: false,
+                },
+            );
+
+            expect(outcome).toMatchObject({
+                status: 'refused',
+                code: 'spec_v2_off',
+                httpStatus: 503,
+            });
+            expect((await stored()).acceptedNewerHash ?? null).toBeNull();
+            expect(activityLog).not.toHaveBeenCalled();
+        });
+
+        it('refuses with 409 spec_base_moved for another hash, a malformed one, a head that is not newer and no state', async () => {
+            const row = await newerHead();
+            const hash = row.headFileHash as string;
+            for (const other of ['0'.repeat(64), hash.toUpperCase(), hash.slice(0, 63), '']) {
+                await expect(
+                    service.acceptNewerFile(WORK, MANAGER, other, { now }),
+                ).resolves.toMatchObject({
+                    status: 'refused',
+                    code: 'spec_base_moved',
+                    httpStatus: 409,
+                });
+            }
+
+            setBranch('main', SHA_C, validDocument());
+            await service.evaluate(WORK);
+            const current = (await stored()).headFileHash as string;
+            await expect(
+                service.acceptNewerFile(WORK, MANAGER, current, { now }),
+            ).resolves.toMatchObject({
+                code: 'spec_base_moved',
+            });
+            await expect(
+                service.acceptNewerFile('99999999-9999-4999-8999-999999999999', MANAGER, current, {
+                    now,
+                }),
+            ).resolves.toMatchObject({ code: 'spec_base_moved' });
+            expect((await stored()).acceptedNewerHash ?? null).toBeNull();
+        });
+
+        it('the guarded write stores nothing when the head file changed in between', async () => {
+            const row = await newerHead();
+            await dataSource
+                .getRepository(WorkAppSpecState)
+                .update({ workId: WORK }, { headFileHash: 'f'.repeat(64) });
+
+            expect(await states.acceptNewerFile(WORK, row.headFileHash as string)).toBe(false);
+            expect((await stored()).acceptedNewerHash ?? null).toBeNull();
+            expect(await states.acceptNewerFile(WORK, 'f'.repeat(64))).toBe(true);
         });
     });
 

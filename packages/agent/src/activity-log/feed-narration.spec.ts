@@ -1,6 +1,7 @@
 import { FEED_NARRATION_PARAM_MAX_CHARS } from '@ever-works/contracts';
 import { ActivityActionType, ActivityStatus } from '../entities/activity-log.types';
 import {
+    FEED_ACTION_NARRATORS,
     FEED_NARRATION_FALLBACK_KEY,
     FEED_NARRATORS,
     humanizeActionType,
@@ -25,6 +26,55 @@ const row = (
 });
 
 describe('feed narration', () => {
+    describe('by action (APW-18 T6)', () => {
+        const accepted = (
+            details: Record<string, unknown> | null,
+            work: { name: string } | null = null,
+        ) => ({
+            ...row(ActivityActionType.APP_SPEC, { details, work }),
+            action: 'app.spec.newer_accepted',
+        });
+
+        it('narrates an accepted newer App spec file by its action, with the version and the Work', () => {
+            expect(
+                narrate(
+                    accepted({ appSpecVersion: 3, fileHash: 'abcdef012345' }, { name: 'Tools' }),
+                    'Ivy',
+                ),
+            ).toEqual({
+                key: 'appSpecNewerAccepted',
+                params: {
+                    actor: 'Ivy',
+                    version: 3,
+                    hasVersion: 'yes',
+                    work: 'Tools',
+                    hasWork: 'yes',
+                },
+            });
+        });
+
+        it('never reads the hash, and flags a missing version', () => {
+            const narration = narrate(accepted({ fileHash: 'abcdef012345' }), 'Ivy');
+            expect(narration.params).toEqual({ actor: 'Ivy', hasVersion: 'no', hasWork: 'no' });
+            expect(JSON.stringify(narration)).not.toContain('abcdef');
+        });
+
+        it('keeps the type narration for another App spec action, and uses only own keys', () => {
+            const other = { ...row(ActivityActionType.APP_SPEC), action: 'app.spec.applied' };
+            expect(narrate(other, 'Ivy').key).toBe(
+                FEED_NARRATORS[ActivityActionType.APP_SPEC]?.key ?? FEED_NARRATION_FALLBACK_KEY,
+            );
+            const inherited = { ...row(ActivityActionType.APP_SPEC), action: 'toString' };
+            expect(narrate(inherited, 'Ivy').key).not.toBe('appSpecNewerAccepted');
+        });
+
+        it('uses camelCase message keys', () => {
+            for (const entry of Object.values(FEED_ACTION_NARRATORS)) {
+                expect(entry.key).toMatch(/^[a-z][a-zA-Z0-9]*$/);
+            }
+        });
+    });
+
     it('covers at least 48 action types with bespoke narration', () => {
         expect(Object.keys(FEED_NARRATORS).length).toBeGreaterThanOrEqual(48);
     });

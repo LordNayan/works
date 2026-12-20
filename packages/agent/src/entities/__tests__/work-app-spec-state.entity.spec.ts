@@ -59,6 +59,8 @@ describe('WorkAppSpecState entity', () => {
                 'draft',
                 'fileState',
                 'specPath',
+                // APW-18 T6 (migration 1798400001000) — the hash of the head's file as read.
+                'headFileHash',
                 'createdAt',
                 'dispatchedAt',
                 'displayName',
@@ -103,7 +105,7 @@ describe('WorkAppSpecState entity', () => {
                 'workId',
             ].sort(),
         );
-        expect(columns).toHaveLength(64);
+        expect(columns).toHaveLength(65);
     });
 
     describe('the three indexes of plan §3.1:451-452', () => {
@@ -362,6 +364,14 @@ describe('WorkAppSpecState entity', () => {
                     nullable: true,
                 });
             }
+        });
+
+        it('keeps the head file hash a nullable 64-character text (APW-18 T6)', () => {
+            expect(column('headFileHash')?.options).toMatchObject({
+                type: 'varchar',
+                length: 64,
+                nullable: true,
+            });
         });
     });
 
