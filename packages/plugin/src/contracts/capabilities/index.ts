@@ -22,6 +22,9 @@ export * from './app-deployment.types.js';
 // App Works (APW-15 T3) — a deploy input: the neutral part of `@ever-works/contracts`
 // and exactly one target part (`kubernetes`, `edge-cloud`). Additive only.
 export * from './app-deploy-input.types.js';
+// App Works (APW-15 T4) — the descriptor of a target and the driver that serves it,
+// `IDeploymentPlugin.appDriver`. Additive only.
+export * from './app-target.interface.js';
 export * from './screenshot.interface.js';
 export * from './search.interface.js';
 export * from './content-extractor.interface.js';
