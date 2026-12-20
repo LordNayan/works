@@ -1,9 +1,9 @@
 # Feature Specification: Integration API v1
 
 **Feature ID**: `integrations-api-v1`
-**Status**: `Draft` — contract `v1-draft.17`; P1 resources live, P2 Ideas (EW-P2-1), Goals (EW-P2-2), Project Works (EW-P2-4), Missions (EW-P2-5) and organization create (EW-P2-6), P3 inbox (+ the integration inbox push, CR-15), P4 email
+**Status**: `Draft` — contract `v1-draft.18`; P1 resources live, P2 Ideas (EW-P2-1), Goals (EW-P2-2), Project Works (EW-P2-4), Missions (EW-P2-5) and organization create (EW-P2-6), P3 inbox (+ the integration inbox push, CR-15), P4 email
 **Created**: 2026-10-15
-**Last updated**: 2026-10-29
+**Last updated**: 2026-12-20
 **Owner**: Product (Ruslan); contract owner: the Ever Works integration lane
 **Plan items**: EW-P1-4, EW-P1-5, EW-P1-6 (P1); EW-P2-1/2/5, EW-P3-1/2, EW-P4-1/2 (later resources)
 **Source of truth**: integration plan doc 03 Part B (private `ever-co/homelab`,
@@ -51,14 +51,15 @@ relative to it. The plan's shorthand `GET /integrations/whoami` and `GET /integr
 | ------ | ------------------------------------------------------------------------------------------------------------------ |
 | 400    | `validation_failed` (details: `fields[{path, message}]`)                                                           |
 | 401    | `invalid_key`                                                                                                      |
-| 403    | `scope_missing`, `org_not_pinned`, `act_as_forbidden`                                                              |
+| 403    | `scope_missing`, `org_not_pinned`, `act_as_forbidden`, `never_for_ever_si`, `consent_missing`                      |
 | 404    | `not_found`                                                                                                        |
 | 409    | `transition_blocked` (details: `blockers[]`, `pendingApprovers[]`, `path[]`), `duplicate_external_ref`, `conflict` |
 | 410    | `cursor_expired`                                                                                                   |
 | 412    | `version_mismatch`                                                                                                 |
 | 422    | `domain_rule`                                                                                                      |
 | 429    | `rate_limited` (with `Retry-After`)                                                                                |
-| 5xx    | `internal_error` (retry with back-off)                                                                             |
+| 503    | `consent_unavailable` when the SI feed cannot verify permission                                                    |
+| 5xx    | `internal_error` for unexpected failures (retry with back-off)                                                     |
 
 ### 1.3 Visibility
 
@@ -71,7 +72,7 @@ a record with no team is organization-scoped. `private` records never leave Ever
 
 | Method | Path      | Scope         | Notes                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------ | --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/whoami` | any           | `{keyId, keyName, tenant{id,slug}, organizations[{id,slug,displayName}], scopes[], apiVersion:"1", feedHead:"<seq>", limits{readsPerMin,writesPerMin}}` ([schema](./contract/schemas/resources/whoami.schema.json))                                                                                                                                                                   |
+| GET    | `/whoami` | any (see §20) | `{keyId, keyName, tenant{id,slug}, organizations[{id,slug,displayName}], scopes[], apiVersion:"1", feedHead:"<seq>", limits{readsPerMin,writesPerMin}}` ([schema](./contract/schemas/resources/whoami.schema.json))                                                                                                                                                                   |
 | GET    | `/events` | `events:read` | `?after=<seq>&limit=≤1000&types=task.*,goal.*&excludeOrigin=gauzy:<id>` → `{events:[Envelope], nextCursor, hasMore, head}` ([schema](./contract/schemas/resources/events-page.schema.json)). Only pinned orgs, and never events of `private` aggregates except the id-only `*.visibility_changed` notice (below). A cursor older than retention → `410 cursor_expired` (full resync). |
 
 - Events come in ascending `seq`. `nextCursor` is the `seq` to pass as `after` next time; `head` is the newest feed
@@ -789,3 +790,20 @@ for its Inbox push.
   adds `integration`.
 - **Status mapping**: the integration's `state: resolved` is the inbox status `answered`; `choices` are the DTO's
   `options`.
+
+## 20. Changes in `v1-draft.18` (CR-16, Ever SI feed)
+
+The integration key vocabulary includes `ever-si`. A key of this kind works only on the two feed operations below
+when `EVER_WORKS_SI_FEED_ENABLED=true`. It must have exactly one organization pin. The caller cannot act as
+another user or provide a sync origin. The ordinary `/whoami` and `/events` routes remain unavailable to these keys.
+
+- `GET /ever-si/catalog` returns the approved Work ID, item slug, release and text. The key must have exactly
+  `works:read` or the two scopes listed below.
+- `POST /ever-si/ideas` requires exactly `works:read` and `ideas:write`. The approved request goes through
+  `?dryRun=true` first. Return the preview proof in `X-Ever-SI-Preview` with the approved request ID as
+  `Idempotency-Key`. Submission creates a pending Idea for review.
+
+Both routes require current approval and return `Cache-Control: no-store` on success. A disallowed key,
+method or operation returns `403 never_for_ever_si`. Missing or withdrawn approval returns `403 consent_missing`.
+If the service cannot verify approval, it returns `503 consent_unavailable`. Stop the operation until current
+permission can be verified. No scopes or operations change for other integration keys.

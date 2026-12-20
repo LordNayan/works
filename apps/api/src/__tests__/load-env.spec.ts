@@ -14,7 +14,7 @@ import { join } from 'path';
  * Every other test passed an explicit environment object and could not see it.
  *
  * This spec runs `main.ts` itself from a working directory holding a `.env`,
- * with nothing in `process.env`. Two things are replaced, and nothing else:
+ * with nothing in `process.env`. The test isolates these imports:
  *
  *   - `./api.module` by a root module whose decorator evaluates exactly what
  *     `ApiModule`'s does for statistics (`...instanceStatsModuleImports()`),
@@ -22,6 +22,10 @@ import { join } from 'path';
  *     be loaded under this app's jest (see `app-works-di-reachability.spec.ts`),
  *     and `off.spec.ts` pins that this spread is the only way it reaches the
  *     module;
+ *   - the agent services barrel by the actual Work SI site registry used by
+ *     the CORS setup. The full barrel also loads the auth module, including
+ *     ESM-only dependencies that this Jest runner cannot evaluate.
+ *   - the integration OpenAPI helper, which needs the full route graph.
  *   - `NestFactory.create`, which records the root module it is given instead
  *     of booting it;
  *   - `@scalar/nestjs-api-reference`, which jest cannot load (an ESM-only
@@ -80,6 +84,9 @@ function bootMain(dotenv: string | null, env: Record<string, string> = {}): Boot
             // boot-order check needs none of it.
             jest.doMock('../integrations-api/v1/integration-openapi', () => ({
                 serveIntegrationOpenApi: () => undefined,
+            }));
+            jest.doMock('@ever-works/agent/services', () => ({
+                WorkSiSiteRegistry: jest.requireActual('@src/work-si/bindings').SiteRegistry,
             }));
             jest.doMock('@scalar/nestjs-api-reference', () => ({
                 apiReference: () => () => undefined,

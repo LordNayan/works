@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://ever.works/schemas/integrations/v1/resources/whoami.schema.json",
 	"title": "GET /whoami response (B.2)",
-	"description": "Answers any valid integration key; needs no X-Scope-Slug. `feedHead` is the newest feed position overall (global, never below the retention floor): record it before an initial sync and replay the feed from it afterwards (C.6).",
+	"description": "Answers an integration key allowed to use this route; needs no X-Scope-Slug. `feedHead` is the newest feed position overall (global, never below the retention floor): record it before an initial sync and replay the feed from it afterwards (C.6).",
 	"type": "object",
 	"required": ["keyId", "keyName", "tenant", "organizations", "scopes", "apiVersion", "feedHead", "limits"],
 	"properties": {
@@ -15,7 +15,8 @@
 		},
 		"integrationKind": {
 			"type": "string",
-			"examples": ["ever-gauzy", "generic"]
+			"description": "Known key kinds. An ever-si key is restricted to the approved SI feed and cannot call /whoami.",
+			"examples": ["ever-gauzy", "generic", "ever-si"]
 		},
 		"tenant": {
 			"type": "object",
