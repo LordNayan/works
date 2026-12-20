@@ -50,6 +50,8 @@ jest.mock('@src/notifications', () => ({
 // Provider classes — replace with empty shells so the metadata still records
 // the right class identities without dragging in the full implementations.
 jest.mock('./work-detail.service', () => ({ WorkDetailService: class {} }));
+jest.mock('../work-si/work-si.service', () => ({ WorkSiService: class {} }));
+jest.mock('../work-si/store', () => ({ ReleaseStore: class {} }));
 jest.mock('./work-ownership.service', () => ({ WorkOwnershipService: class {} }));
 jest.mock('./work-query.service', () => ({ WorkQueryService: class {} }));
 jest.mock('./work-lifecycle.service', () => ({ WorkLifecycleService: class {} }));
@@ -135,6 +137,8 @@ import {
     EverWorksDnsService,
 } from '@src/ever-works-providers';
 import { WorkDetailService } from './work-detail.service';
+import { WorkSiService } from '../work-si/work-si.service';
+import { ReleaseStore } from '../work-si/store';
 import { WorkOwnershipService } from './work-ownership.service';
 import { WorkQueryService } from './work-query.service';
 import { WorkLifecycleService } from './work-lifecycle.service';
@@ -229,6 +233,8 @@ describe('WorkModule', () => {
 
     describe('providers', () => {
         const expectedProviders = [
+            WorkSiService,
+            ReleaseStore,
             WorkOwnershipService,
             WorkWebsiteRepositoryStateService,
             WorkQueryService,
@@ -330,41 +336,31 @@ describe('WorkModule', () => {
     });
 
     describe('exports', () => {
-        it('exports every service that is also a provider EXCEPT the listener and the schema-validator (intentional internal-only)', () => {
+        it('exports the public services and keeps internal providers private', () => {
             const exports = meta('exports');
             const providers = meta('providers');
 
-            // Pinned: WorksConfigSyncListener is NOT exported (Nest doesn't
-            // export listeners, they're internal) and SettingsSchemaValidatorService
-            // is NOT exported (consumers go through PluginOperationsService).
-            // PluginOperationsService IS now exported (campaign activation pins
-            // the Work's pipeline provider through it from CampaignsModule);
-            // the global PluginsModule does not export it, so WorkModule is the
-            // single reachable instance.
+            const internal = new Set<unknown>([
+                // Consumers access releases through WorkSiService.
+                ReleaseStore,
+                WorksConfigSyncListener,
+                // Consumers validate settings through PluginOperationsService.
+                SettingsSchemaValidatorService,
+                EverWorksDeployQuotaService,
+                // WorkLifecycleService creates Works. DeployService manages the cluster and DNS.
+                EverWorksGitProvider,
+                EverWorksK8sDeployProvider,
+                EverWorksDnsService,
+                AgentRepository,
+                // The cleanup service is available only through the cleanup alias.
+                AnonymousUserWorkCleanupService,
+            ]);
             for (const provider of providers) {
-                // Skip non-class providers (the EVER_WORKS_DEPLOY_QUOTA_COUNTER
-                // factory is an object, not a class).
+                // Check classes here. The quota factory and cleanup alias have separate checks.
                 if (typeof provider !== 'function') {
                     continue;
                 }
-                if (
-                    provider === WorksConfigSyncListener ||
-                    provider === SettingsSchemaValidatorService ||
-                    provider === EverWorksDeployQuotaService ||
-                    provider === EverWorksGitProvider ||
-                    provider === EverWorksK8sDeployProvider ||
-                    provider === EverWorksDnsService ||
-                    provider === AgentRepository ||
-                    provider === AnonymousUserWorkCleanupService
-                ) {
-                    // EW-614: EverWorksGitProvider is consumed inside the
-                    // module (by WorkLifecycleService.createWork); not exported.
-                    // EverWorksK8sDeployProvider is likewise consumed internally
-                    // by DeployService and not exported through WorkModule.
-                    // EW-617 G5: EverWorksDnsService is consumed by DeployService;
-                    // not exported through WorkModule.
-                    // Handover C4b: AnonymousUserWorkCleanupService is consumed by
-                    // AnonymousUserCleanupService only (ANON_CLEANUP_WORK_CLEANUP); not exported.
+                if (internal.has(provider)) {
                     expect(exports).not.toContain(provider);
                 } else {
                     expect(exports).toContain(provider);
@@ -379,7 +375,7 @@ describe('WorkModule', () => {
             expect(exports).toContain(TemplateCatalogModule);
         });
 
-        it('keeps the exports list at the documented 36-entry shape (33 services + 3 re-exported modules)', () => {
+        it('keeps the exports list at the documented 37-entry shape (34 services + 3 re-exported modules)', () => {
             // Bumped to 28 with the PlatformSyncSecretService resurrection for
             // EW-120 dual-mode (pull/push/disabled) Activity Feed sync.
             // Bumped to 29 with AnonymousUserCleanupService for EW-617 G2
@@ -395,7 +391,8 @@ describe('WorkModule', () => {
             // Bumped to 35 with PluginOperationsService, now exported so
             // CampaignsModule can pin `gtm-pipeline` on a campaign Work.
             // Bumped to 36 with WorkSourceRepositoryRefreshService (follow a moved repository).
-            expect(meta('exports')).toHaveLength(36);
+            // WorkSiService is public. ReleaseStore belongs to this module only.
+            expect(meta('exports')).toHaveLength(37);
         });
 
         it('does NOT re-export DatabaseModule (callers must import it explicitly when they need entities/repositories)', () => {
