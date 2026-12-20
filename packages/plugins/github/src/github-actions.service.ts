@@ -14,6 +14,12 @@ import { ACTIVE_WORKFLOW_NAMES, ACTIVE_WORKFLOW_FILES } from './types.js';
 /** A commit status read that does not answer by then fails (the caller tries again later). */
 const COMMIT_STATUS_TIMEOUT_MS = 20_000;
 
+function isDeploymentWorkflow(workflow: GitHubWorkflow): boolean {
+	const listedByName = ACTIVE_WORKFLOW_NAMES.includes(workflow.name as (typeof ACTIVE_WORKFLOW_NAMES)[number]);
+	const listedByFile = ACTIVE_WORKFLOW_FILES.includes(workflow.path as (typeof ACTIVE_WORKFLOW_FILES)[number]);
+	return listedByName || listedByFile;
+}
+
 export class GitHubActionsService {
 	private createOctokit(token: string, baseUrl?: string): Octokit {
 		return new Octokit({
@@ -339,16 +345,19 @@ export class GitHubActionsService {
 
 		const workflows = await this.listWorkflows(owner, repo, token, baseUrl);
 
-		const promises = workflows.map((workflow) => {
-			const isActive =
-				ACTIVE_WORKFLOW_NAMES.includes(workflow.name as (typeof ACTIVE_WORKFLOW_NAMES)[number]) ||
-				ACTIVE_WORKFLOW_FILES.includes(workflow.path as (typeof ACTIVE_WORKFLOW_FILES)[number]);
-
-			if (isActive) {
-				return this.enableWorkflow(owner, repo, workflow.id, token, baseUrl);
+		// Only a workflow in the wrong state gets a call: on a redeploy most are already right, and each call
+		// counts against the member's GitHub quota.
+		const promises: Promise<void>[] = [];
+		for (const workflow of workflows) {
+			const keepEnabled = isDeploymentWorkflow(workflow);
+			const isEnabled = workflow.state === 'active';
+			if (keepEnabled && !isEnabled) {
+				promises.push(this.enableWorkflow(owner, repo, workflow.id, token, baseUrl));
 			}
-			return this.disableWorkflow(owner, repo, workflow.id, token, baseUrl);
-		});
+			if (!keepEnabled && isEnabled) {
+				promises.push(this.disableWorkflow(owner, repo, workflow.id, token, baseUrl));
+			}
+		}
 
 		await Promise.allSettled(promises);
 	}

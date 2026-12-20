@@ -25,23 +25,30 @@ const OWNER = 'ever-works';
 const REPO = 'awesome-crm-website';
 const TOKEN = 'token';
 
-const workflow = (id: number, name: string, path: string): GitHubWorkflow =>
-	({ id, name, path, state: 'active' }) as unknown as GitHubWorkflow;
+type WorkflowState = GitHubWorkflow['state'];
 
-const WORKFLOWS: GitHubWorkflow[] = [
-	workflow(1, 'CI', '.github/workflows/ci.yml'),
-	workflow(2, 'Cloudflare deployment', '.github/workflows/deploy_cloudflare.yaml'),
-	workflow(3, 'Kubernetes Deployment', '.github/workflows/deploy_k8s.yaml'),
-	workflow(4, 'Production deployment', '.github/workflows/deploy_prod.yaml'),
-	workflow(5, 'Vercel Deployment', '.github/workflows/deploy_vercel.yaml'),
-	workflow(6, 'k8s-build', '.github/workflows/k8s-build.yml'),
-	workflow(7, 'Lighthouse CI', '.github/workflows/lighthouse.yml')
+const workflow = (id: number, name: string, path: string, state: WorkflowState = 'active'): GitHubWorkflow => ({
+	id,
+	name,
+	path,
+	state
+});
+
+const allWorkflows = (states: Record<number, WorkflowState> = {}): GitHubWorkflow[] => [
+	workflow(1, 'CI', '.github/workflows/ci.yml', states[1]),
+	workflow(2, 'Cloudflare deployment', '.github/workflows/deploy_cloudflare.yaml', states[2]),
+	workflow(3, 'Kubernetes Deployment', '.github/workflows/deploy_k8s.yaml', states[3]),
+	workflow(4, 'Production deployment', '.github/workflows/deploy_prod.yaml', states[4]),
+	workflow(5, 'Vercel Deployment', '.github/workflows/deploy_vercel.yaml', states[5]),
+	workflow(6, 'k8s-build', '.github/workflows/k8s-build.yml', states[6]),
+	workflow(7, 'Lighthouse CI', '.github/workflows/lighthouse.yml', states[7])
 ];
 
 describe('GitHubActionsService.enableDeploymentWorkflows', () => {
 	let svc: GitHubActionsService;
 	let enabled: number[];
 	let disabled: number[];
+	let listWorkflows: ReturnType<typeof vi.spyOn>;
 
 	beforeEach(() => {
 		svc = new GitHubActionsService();
@@ -56,7 +63,7 @@ describe('GitHubActionsService.enableDeploymentWorkflows', () => {
 			}
 		};
 		vi.spyOn(svc as unknown as { createOctokit: () => unknown }, 'createOctokit').mockReturnValue(octokit);
-		vi.spyOn(svc, 'listWorkflows').mockResolvedValue(WORKFLOWS);
+		listWorkflows = vi.spyOn(svc, 'listWorkflows').mockResolvedValue(allWorkflows());
 		vi.spyOn(svc, 'enableWorkflow').mockImplementation(async (_o, _r, id) => {
 			enabled.push(id as number);
 		});
@@ -65,17 +72,40 @@ describe('GitHubActionsService.enableDeploymentWorkflows', () => {
 		});
 	});
 
-	it('keeps the Cloudflare deploy workflow enabled', async () => {
+	it('never disables the Cloudflare deploy workflow', async () => {
 		await svc.enableDeploymentWorkflows(OWNER, REPO, TOKEN, undefined, false);
 
-		expect(enabled).toContain(2);
 		expect(disabled).not.toContain(2);
 	});
 
-	it('keeps every provider deploy workflow enabled and disables the others', async () => {
+	it('turns the Cloudflare deploy workflow back on when an earlier deploy disabled it', async () => {
+		listWorkflows.mockResolvedValue(allWorkflows({ 2: 'disabled_manually' }));
+
 		await svc.enableDeploymentWorkflows(OWNER, REPO, TOKEN, undefined, false);
 
-		expect(enabled.sort()).toEqual([2, 3, 4, 5]);
-		expect(disabled.sort()).toEqual([1, 6, 7]);
+		expect(enabled).toEqual([2]);
+		expect(disabled).not.toContain(2);
+	});
+
+	it('turns on the provider deploy workflows that are off and turns off the other workflows that are on', async () => {
+		listWorkflows.mockResolvedValue(
+			allWorkflows({ 2: 'disabled_manually', 4: 'disabled_inactivity', 6: 'disabled_manually' })
+		);
+
+		await svc.enableDeploymentWorkflows(OWNER, REPO, TOKEN, undefined, false);
+
+		expect(enabled.sort()).toEqual([2, 4]);
+		expect(disabled.sort()).toEqual([1, 7]);
+	});
+
+	it('makes no workflow call on a redeploy where every workflow is already in its state', async () => {
+		listWorkflows.mockResolvedValue(
+			allWorkflows({ 1: 'disabled_manually', 6: 'disabled_manually', 7: 'disabled_inactivity' })
+		);
+
+		await svc.enableDeploymentWorkflows(OWNER, REPO, TOKEN, undefined, false);
+
+		expect(enabled).toEqual([]);
+		expect(disabled).toEqual([]);
 	});
 });
