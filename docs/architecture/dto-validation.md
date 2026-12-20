@@ -54,6 +54,7 @@ Demonstrates slug regex validation, length limits, transforms, nested objects, a
 ```typescript
 export class CreateWorkDto {
 	@ApiProperty({
+		// The 92-character limit depends on the kind, so `WorkLifecycleService.createWork` applies it.
 		description: 'URL-friendly identifier',
 		example: 'my-awesome-work'
 	})

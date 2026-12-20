@@ -580,6 +580,47 @@ describe('WorkQueryService', () => {
             });
         });
 
+        it('shortens a slug derived from a long name to the 92 characters a new Work may have', async () => {
+            workRepository.existsByUserAndSlug.mockResolvedValue(false);
+
+            const result = await service.checkSlugAvailability('Long name '.repeat(25), user, {
+                fromName: true,
+            });
+
+            expect(result.available).toBe(true);
+            expect(result.slug.length).toBeLessThanOrEqual(92);
+            expect(result.slug).toMatch(/^long-name(-[a-z]+)+$/);
+        });
+
+        it('answers about the very slug that was typed, however long it is', async () => {
+            workRepository.existsByUserAndSlug.mockResolvedValue(false);
+            const typed = 'a'.repeat(120);
+
+            await expect(service.checkSlugAvailability(typed, user)).resolves.toEqual({
+                available: true,
+                slug: typed,
+            });
+        });
+
+        it('suggests a slug a new Work may have when the taken one is already at the limit', async () => {
+            const taken = 'a'.repeat(92);
+            workRepository.existsByUserAndSlug.mockImplementation(
+                async (_userId: string, slug: string) => slug === taken,
+            );
+
+            const result = await service.checkSlugAvailability(taken, user);
+
+            expect(result.suggestion).toBe(`${'a'.repeat(90)}-2`);
+        });
+
+        it('keeps the last-resort suggestion within the limit as well', async () => {
+            workRepository.existsByUserAndSlug.mockResolvedValue(true);
+
+            const result = await service.checkSlugAvailability('a'.repeat(92), user);
+
+            expect(result.suggestion).toHaveLength(92);
+        });
+
         it('treats an empty/symbol-only slug as unavailable without hitting the repo', async () => {
             const result = await service.checkSlugAvailability('***', user);
 

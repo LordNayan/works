@@ -11,6 +11,7 @@ import {
     recordAfterWrite,
 } from '../domain-events/domain-event-publisher.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { truncateWorkSlug, workSlugWithSuffix } from '@ever-works/contracts';
 import { WorkRepository } from '@src/database/repositories/work.repository';
 import { WorkGenerationHistoryRepository } from '@src/database/repositories/work-generation-history.repository';
 import { DataGeneratorService } from '@src/generators/data-generator/data-generator.service';
@@ -363,7 +364,13 @@ export class WorkImportService {
             dto.sourceType === ImportSourceTypeEnum.LINK_EXISTING
                 ? dto.name
                 : this.normalizeWorkName(dto.name, dto.sourceType);
-        let slug = slugifyText(workName);
+        const nameSlug = slugifyText(workName);
+        // A linked repository keeps its own name, so only the other imports,
+        // which create repositories named after the slug, are held to the limit.
+        let slug =
+            dto.sourceType === ImportSourceTypeEnum.LINK_EXISTING
+                ? nameSlug
+                : truncateWorkSlug(nameSlug);
 
         const existingDir = await this.workRepository.findByOwnerAndSlug({
             userId: user.id,
@@ -1264,7 +1271,7 @@ export class WorkImportService {
             }
         }
 
-        const fallback = `${slug}-${Date.now()}`;
+        const fallback = workSlugWithSuffix(slug, Date.now());
         this.logger.log(`Slug conflict fallback: "${slug}" → "${fallback}" for ${repoOwner}`);
         return fallback;
     }

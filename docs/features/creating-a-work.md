@@ -188,7 +188,7 @@ Manual creation is the simplest method. It creates an empty work scaffold — no
 ### What You Provide
 
 - **Name** (required) — the work title.
-- **Slug** (required) — the URL-friendly identifier, auto-generated from the name but editable. Must match the pattern `[a-z0-9]+(-[a-z0-9]+)*` (lowercase, hyphens only between words).
+- **Slug** (required) — the URL-friendly identifier, auto-generated from the name but editable. Must match the pattern `[a-z0-9]+(-[a-z0-9]+)*` (lowercase, hyphens only between words) and be at most 92 characters long, because it also names the repositories.
 - **Description** (required) — a short description of the work (max 500 characters).
 - **Repository owner** — your personal git account or an organization you belong to. Requires a connected git provider.
 

@@ -17,6 +17,8 @@ import { ValidateTokenDto } from './deploy.dto';
 import { BatchDeployDto, BatchDeployItemDto } from './batch-deploy.dto';
 import { GenerateWorkDetailDto } from './generate-detail.dto';
 import { GenerateManualComparisonDto } from './generate-manual-comparison.dto';
+import { CreateCampaignWorkDto } from './create-campaign-work.dto';
+import { CreateProjectWorkDto } from './create-project-work.dto';
 
 const constraintsFor = (errs: any[], property: string) =>
     errs.find((e) => e.property === property)?.constraints ?? {};
@@ -232,6 +234,23 @@ describe('works DTOs validation', () => {
             });
             const errs = await validate(dto);
             expect(constraintsFor(errs, 'ai_provider').isString).toBeDefined();
+        });
+    });
+
+    describe.each([
+        ['CreateProjectWorkDto', CreateProjectWorkDto],
+        ['CreateCampaignWorkDto', CreateCampaignWorkDto],
+    ])('%s.slug', (_name, Dto: new () => object) => {
+        const withSlug = (slug: string) =>
+            plainToInstance(Dto, { name: 'n', objective: 'o', slug }) as object;
+
+        it('accepts 92 characters', async () => {
+            expect(await validate(withSlug('a'.repeat(92)))).toHaveLength(0);
+        });
+
+        it('refuses 93 and says the limit', async () => {
+            const errs = await validate(withSlug('a'.repeat(93)));
+            expect(constraintsFor(errs, 'slug').maxLength).toContain('92');
         });
     });
 

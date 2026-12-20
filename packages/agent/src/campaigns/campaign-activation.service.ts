@@ -118,7 +118,9 @@ export class CampaignActivationService {
         const channels = this.normalizeChannels(brief.channels);
         const metricId = this.resolveMetricId(brief.target?.metricId);
         const targetValue = this.resolveTargetValue(brief.target?.value);
-        const slug = await this.resolveSlug(brief.slug ?? name, user);
+        const slug = brief.slug
+            ? await this.resolveSlug(brief.slug, user)
+            : await this.resolveSlug(name, user, { fromName: true });
 
         // Rollback ledger — reverse order on failure.
         const createdTaskIds: string[] = [];
@@ -336,8 +338,12 @@ export class CampaignActivationService {
     }
 
     /** First free `<slug>` / `<slug>-N` for this user, via the existing check. */
-    private async resolveSlug(source: string, user: User): Promise<string> {
-        const availability = await this.workQuery.checkSlugAvailability(source, user);
+    private async resolveSlug(
+        source: string,
+        user: User,
+        options?: { readonly fromName: boolean },
+    ): Promise<string> {
+        const availability = await this.workQuery.checkSlugAvailability(source, user, options);
         if (availability.available) return availability.slug;
         if (availability.suggestion) return availability.suggestion;
         throw new BadRequestException(

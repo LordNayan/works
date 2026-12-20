@@ -406,6 +406,35 @@ describe('WorkImportService.initiateImport', () => {
         ]);
     });
 
+    it('shortens the slug of an import that creates repositories, and not of a linked one', async () => {
+        const { service, workRepository } = createLinkedImportService();
+        const user = { id: 'user-1', username: 'ever-works' } as any;
+        const name = 'n'.repeat(100);
+        const dto = {
+            sourceUrl: 'https://github.com/ever-works/example',
+            name,
+            owner: 'ever-works',
+            organization: true,
+            restoreWorksConfig: false,
+            sync: false,
+            gitProvider: 'github',
+        };
+
+        await service.initiateImport(
+            { ...dto, sourceType: ImportSourceTypeEnum.DATA_REPO } as any,
+            user,
+        );
+        await service.initiateImport(
+            { ...dto, sourceType: ImportSourceTypeEnum.LINK_EXISTING } as any,
+            user,
+        );
+
+        expect(workRepository.create.mock.calls.map(([input]) => input.slug)).toEqual([
+            'n'.repeat(92),
+            name,
+        ]);
+    });
+
     it('keeps explicit display names exact after the existing security and length transform', async () => {
         for (const name of ['Ever Works Platform', 'Ever Works Website']) {
             const dto = plainToInstance(ImportWorkDto, {

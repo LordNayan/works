@@ -98,8 +98,11 @@ import {
 import {
     getWorkCapabilities,
     isRepositoryWorkKind,
+    isWorkSlugLimitedForKind,
+    isWorkSlugTooLong,
     normalizeWorkRepoDeclaredCommandPolicy,
     workKindHasRepository,
+    workSlugTooLongMessage,
     type AppSourceRecord,
 } from '@ever-works/contracts';
 import type { OnboardingWizardStateV2 } from '@ever-works/contracts/api';
@@ -669,6 +672,15 @@ export class WorkLifecycleService {
             return options
                 ? this.appWorkCreate.create(createWorkDto, user, options)
                 : this.appWorkCreate.create(createWorkDto, user);
+        }
+
+        // Refused before any side effect. The rule is here, not in the DTO: it
+        // depends on the kind, and the internal CLI calls this service directly.
+        if (isWorkSlugLimitedForKind(normalizedKind) && isWorkSlugTooLong(slug)) {
+            throw new BadRequestException({
+                status: 'error',
+                message: workSlugTooLongMessage(slug),
+            });
         }
 
         // Repository Work (self-build slice D, EW-766) — resolve and verify

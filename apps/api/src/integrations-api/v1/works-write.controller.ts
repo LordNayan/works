@@ -206,7 +206,9 @@ export class IntegrationWorksWriteController {
             const owner = await this.users.findById(user.userId);
             if (!owner) throw domainRule('The Work owner is not an active user.');
             const name = dto.name.trim();
-            const availability = await this.workQuery.checkSlugAvailability(name, owner);
+            const availability = await this.workQuery.checkSlugAvailability(name, owner, {
+                fromName: true,
+            });
             const slug = availability.available
                 ? availability.slug
                 : (availability.suggestion ?? null);

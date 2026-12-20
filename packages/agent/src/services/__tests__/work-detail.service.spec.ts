@@ -277,6 +277,23 @@ describe('WorkDetailService', () => {
             expect(workRepository.existsByUserAndSlug).toHaveBeenCalledTimes(4);
         });
 
+        it('shortens the slug of a long name, numbered or not, to the 92 characters a new Work may have', async () => {
+            const name = 'x'.repeat(100);
+            workRepository.existsByUserAndSlug
+                .mockResolvedValueOnce(false) // first call: free
+                .mockResolvedValueOnce(true) // second call: base taken
+                .mockResolvedValueOnce(false); // base-1
+            aiFacade.askJson.mockResolvedValue({
+                result: { description: 'd', keywords: [], categories: [] },
+            });
+
+            const free = await service.generateWorkDetails(name, 'p', buildUser({ id: 'u-1' }));
+            const numbered = await service.generateWorkDetails(name, 'p', buildUser({ id: 'u-1' }));
+
+            expect(free.slug).toBe('x'.repeat(92));
+            expect(numbered.slug).toBe(`${'x'.repeat(90)}-1`);
+        });
+
         it('scopes the existence check to the user (regression guard against cross-user slug clashes)', async () => {
             // Pinned: slugs are PER-USER unique; a future swap to a global
             // slug check would force a different user collision-resolution

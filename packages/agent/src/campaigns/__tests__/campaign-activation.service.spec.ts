@@ -196,6 +196,16 @@ describe('CampaignActivationService — provisioning', () => {
         expect(doubles.pluginOperations.enablePluginForWork.mock.calls[0][2]).toBe(USER.id);
     });
 
+    it('asks for a shortened slug when it derives one from the name, never for a typed slug', async () => {
+        await service.activate(USER, BRIEF);
+        await service.activate(USER, { ...BRIEF, slug: 'my-launch' });
+
+        expect(doubles.workQuery.checkSlugAvailability.mock.calls).toEqual([
+            [BRIEF.name, USER, { fromName: true }],
+            ['my-launch', USER, undefined],
+        ]);
+    });
+
     it('de-duplicates the slug through the existing availability check', async () => {
         doubles.workQuery.checkSlugAvailability.mockResolvedValue({
             available: false,

@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { workSlugWithSuffix } from '@ever-works/contracts';
 import type {
     CheckSlugAvailabilityResponse,
     OrganizationResponse,
@@ -116,7 +117,10 @@ export class OrganizationsController {
         // provisioning), so it goes through `createCompanyWork` rather than
         // the heavy `createWork` path. A short random suffix keeps the
         // per-user Work slug unique without a lookup loop.
-        const workSlug = `${this.usernameAllocator.normalize(dto.name)}-${Date.now().toString(36)}`;
+        const workSlug = workSlugWithSuffix(
+            this.usernameAllocator.normalize(dto.name),
+            Date.now().toString(36),
+        );
         const work = await this.workLifecycle.createCompanyWork({ id: userId } as User, {
             name: dto.name,
             slug: workSlug,

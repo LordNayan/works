@@ -13,7 +13,9 @@ import { assertNotRepositoryWork, isRepositoryWork } from '@src/works/repository
 import { isAppWork } from '@src/works/app-work-guard';
 import {
     canConfigureDirectoryChat,
+    truncateWorkSlug,
     workKindHasRepository,
+    workSlugWithSuffix,
     type DirectoryChatConfig,
 } from '@ever-works/contracts';
 import { WebsiteTemplateResolverService } from '@src/generators/website-generator/website-template-resolver.service';
@@ -589,12 +591,19 @@ export class WorkQueryService {
      * **per user**, so the lookup is scoped to `user.id`. Returns the
      * normalized slug we actually checked plus, when taken, a free
      * `<slug>-N` suggestion the UI can offer as a one-click fix.
+     *
+     * `fromName` is for a caller that derives the new Work's slug from its name
+     * instead of passing on one somebody typed: a long name is then shortened
+     * to the limit of a new Work's slug before the check. A suggestion always
+     * fits that limit.
      */
     async checkSlugAvailability(
         rawSlug: string,
         user: User,
+        options: { readonly fromName?: boolean } = {},
     ): Promise<{ available: boolean; slug: string; suggestion?: string }> {
-        const slug = this.normalizeSlug(rawSlug);
+        const normalized = this.normalizeSlug(rawSlug);
+        const slug = options.fromName ? truncateWorkSlug(normalized) : normalized;
         if (!slug) {
             return { available: false, slug: '' };
         }
@@ -610,14 +619,14 @@ export class WorkQueryService {
         // unique even in the (degenerate) case where -2..-20 are all taken.
         let suggestion: string | undefined;
         for (let i = 2; i <= 20; i += 1) {
-            const candidate = `${slug}-${i}`;
+            const candidate = workSlugWithSuffix(slug, i);
             if (!(await this.workRepository.existsByUserAndSlug(user.id, candidate))) {
                 suggestion = candidate;
                 break;
             }
         }
         if (!suggestion) {
-            suggestion = `${slug}-${Date.now().toString(36)}`;
+            suggestion = workSlugWithSuffix(slug, Date.now().toString(36));
         }
 
         return { available: false, slug, suggestion };

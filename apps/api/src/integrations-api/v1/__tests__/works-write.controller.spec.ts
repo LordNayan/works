@@ -97,11 +97,11 @@ describe('IntegrationWorksWriteController', () => {
             resources as never,
             scope as never,
         );
-        return { controller, lifecycle, teamResources, links, resources };
+        return { controller, lifecycle, workQuery, teamResources, links, resources };
     };
 
     it('creates a Project Work with a derived free slug, its Teams and its link', async () => {
-        const { controller, lifecycle, teamResources, links } = setup();
+        const { controller, lifecycle, workQuery, teamResources, links } = setup();
         const response = res();
         await controller.create(
             user,
@@ -115,6 +115,12 @@ describe('IntegrationWorksWriteController', () => {
             'gauzy:conn-1',
             req(),
             response,
+        );
+        // A name may be 255 characters long; the slug made from it is shortened.
+        expect(workQuery.checkSlugAvailability).toHaveBeenCalledWith(
+            'Site',
+            { id: 'owner-1' },
+            { fromName: true },
         );
         expect(lifecycle.createProjectWork).toHaveBeenCalledWith(
             { id: 'owner-1' },

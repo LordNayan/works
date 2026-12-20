@@ -13,7 +13,11 @@ import {
     MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { APP_REPOSITORY_MODES, type AppRepositoryMode } from '@ever-works/contracts';
+import {
+    APP_REPOSITORY_MODES,
+    WORK_SLUG_MAX_LENGTH,
+    type AppRepositoryMode,
+} from '@ever-works/contracts';
 import {
     MarkdownReadmeConfig,
     normalizeCreateWorkKind,
@@ -61,7 +65,10 @@ export class MarkdownReadmeConfigDto implements MarkdownReadmeConfig {
 
 export class CreateWorkDto {
     @ApiProperty({
-        description: 'URL-friendly identifier (lowercase letters, numbers, hyphens only)',
+        description:
+            'URL-friendly identifier (lowercase letters, numbers, hyphens only). ' +
+            `At most ${WORK_SLUG_MAX_LENGTH} characters, except for a Work that links an existing ` +
+            'repository (kind `repo` or `app`)',
         example: 'my-awesome-work',
     })
     @IsString()

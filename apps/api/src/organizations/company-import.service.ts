@@ -10,6 +10,7 @@ import { TeamsService } from '@ever-works/agent/teams';
 import { WorkLifecycleService } from '@ever-works/agent/services';
 import { UserRepository } from '@ever-works/agent/database';
 import { Organization, OrganizationCompanyImport } from '@ever-works/agent/entities';
+import { workSlugWithSuffix } from '@ever-works/contracts';
 import { ScopeContextService } from '../scope/scope-context.service';
 import { OrganizationService } from './organization.service';
 import {
@@ -532,7 +533,7 @@ export class CompanyImportService {
                     try {
                         const work = await this.workLifecycle.createDraftWork(user, {
                             name: str(doc.fm.name) ?? doc.slug,
-                            slug: `${doc.slug}-${Date.now().toString(36)}`,
+                            slug: workSlugWithSuffix(doc.slug, Date.now().toString(36)),
                             description: doc.body || undefined,
                         });
                         workIdByProjectSlug.set(doc.slug, work.id);

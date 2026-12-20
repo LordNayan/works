@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { workSlugWithSuffix } from '@ever-works/contracts';
 import { GitFacadeService } from '@src/facades/git.facade';
 import { ImportSourceType } from '@src/entities/work.entity';
 import {
@@ -719,7 +720,7 @@ export class SourceRepoAnalyzerService {
         // Try slug-2 through slug-10
         let suggestedSlug = slug;
         for (let i = 2; i <= 10; i++) {
-            const candidate = `${slug}-${i}`;
+            const candidate = workSlugWithSuffix(slug, i);
             const candidateRepos = Array.from(
                 new Set(
                     options?.includeRepoNames?.length
@@ -757,7 +758,7 @@ export class SourceRepoAnalyzerService {
         }
 
         if (suggestedSlug === slug) {
-            suggestedSlug = `${slug}-${Date.now()}`;
+            suggestedSlug = workSlugWithSuffix(slug, Date.now());
         }
 
         return { hasConflict: true, conflictingRepos, suggestedSlug };

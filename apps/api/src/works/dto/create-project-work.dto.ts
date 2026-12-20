@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { WORK_SLUG_MAX_LENGTH } from '@ever-works/contracts';
 
 /**
  * EW-P2-4 — body of `POST /api/works/projects`: a repo-less Project Work.
@@ -18,10 +19,13 @@ export class CreateProjectWorkDto {
     @ApiPropertyOptional({
         description:
             'Explicit slug for the Project Work. Derived from `name` (and de-duplicated) when omitted.',
+        maxLength: WORK_SLUG_MAX_LENGTH,
     })
     @IsOptional()
     @IsString()
-    @MaxLength(100)
+    @MaxLength(WORK_SLUG_MAX_LENGTH, {
+        message: `Slug can have at most ${WORK_SLUG_MAX_LENGTH} characters`,
+    })
     @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
         message: 'Slug can only contain lowercase letters, numbers, and hyphens',
     })

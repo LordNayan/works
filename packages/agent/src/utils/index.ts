@@ -24,3 +24,6 @@ export * from './untrusted-content';
 // The ONE check that refuses a custom domain under the platform's own root
 // domains (`config.everWorks.platformRootDomains()` supplies the roots).
 export * from './platform-host';
+// Re-exported for the internal CLI, which derives a new Work's slug from its
+// name and depends on this package, not on `@ever-works/contracts`.
+export { truncateWorkSlug } from '@ever-works/contracts';

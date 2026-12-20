@@ -15,6 +15,7 @@ import { IdentityProviderFacadeService } from '@ever-works/agent/facades';
 import { MissionsService } from '@ever-works/agent/missions';
 import { WorkLifecycleService } from '@ever-works/agent/services';
 import { isUniqueConstraintError } from '@ever-works/agent/utils';
+import { workSlugWithSuffix } from '@ever-works/contracts';
 import { EverIdSealError, EverIdSealService } from '../../auth/services/ever-id-seal.service';
 import {
     CompanyImportIncompleteError,
@@ -598,7 +599,10 @@ export class EverConnectProvisionService {
                             { id: userId } as User,
                             {
                                 name: plan.name,
-                                slug: `${this.usernames.normalize(plan.name)}-${Date.now().toString(36)}`,
+                                slug: workSlugWithSuffix(
+                                    this.usernames.normalize(plan.name),
+                                    Date.now().toString(36),
+                                ),
                                 companyName: plan.legalName,
                                 status: 'draft',
                             },

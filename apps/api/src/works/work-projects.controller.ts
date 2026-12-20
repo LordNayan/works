@@ -59,7 +59,9 @@ export class WorkProjectsController {
         @Body() dto: CreateProjectWorkDto,
     ) {
         const user = await this.authService.getUser(auth.userId);
-        const availability = await this.workQuery.checkSlugAvailability(dto.slug ?? dto.name, user);
+        const availability = dto.slug
+            ? await this.workQuery.checkSlugAvailability(dto.slug, user)
+            : await this.workQuery.checkSlugAvailability(dto.name, user, { fromName: true });
         // An explicit slug that is taken is refused; a derived one takes the
         // first free `<slug>-N`.
         const slug = availability.available

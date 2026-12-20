@@ -57,7 +57,9 @@ describe('WorkProjectsController', () => {
             description: 'Q4',
         });
         expect(authService.getUser).toHaveBeenCalledWith('u1');
-        expect(query.checkSlugAvailability).toHaveBeenCalledWith('Website relaunch', user);
+        expect(query.checkSlugAvailability).toHaveBeenCalledWith('Website relaunch', user, {
+            fromName: true,
+        });
         expect(lifecycle.createProjectWork).toHaveBeenCalledWith(user, {
             name: 'Website relaunch',
             slug: 'website-relaunch',
@@ -88,6 +90,8 @@ describe('WorkProjectsController', () => {
         await expect(
             controller.createProjectWork(auth, { name: 'X', slug: 'mine' }),
         ).rejects.toBeInstanceOf(BadRequestException);
+        // Checked exactly as typed: only a slug made from the name is shortened.
+        expect(query.checkSlugAvailability).toHaveBeenCalledWith('mine', user);
         expect(lifecycle.createProjectWork).not.toHaveBeenCalled();
     });
 

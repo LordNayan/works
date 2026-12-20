@@ -20,8 +20,8 @@ no code and no generated site: it needs a Work that holds Tasks, Goals, Missions
   default). Registered with `scripts/ci/check-default-off-switches.mjs`, so a deploy manifest cannot turn it on
   silently.
 - **Create**: `POST /api/works/projects` `{ name, slug?, description? }` → `201` + the Work. With the switch off:
-  `400 { code: 'project_works_disabled' }`. A derived slug takes the first free `<slug>-N`; an explicit slug that is
-  taken is refused (`400`). `WorkLifecycleService.createProjectWork` writes a bare row (`deployProvider: null`, no
+  `400 { code: 'project_works_disabled' }`. A derived slug is shortened to 92 characters and takes the first free
+  `<slug>-N`; an explicit slug that is taken or longer than 92 characters is refused (`400`). `WorkLifecycleService.createProjectWork` writes a bare row (`deployProvider: null`, no
   template, no repository, no generation, not counted against the Deploy quota), stamped with the request's
   tenant/organization scope like every Work.
 - **Pipelines refuse it**: `assertNotRepositoryWork` — the guard every generation, item, README, comparison,

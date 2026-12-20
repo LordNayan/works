@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
+import { truncateWorkSlug, workSlugWithSuffix } from '@ever-works/contracts';
 import { AiFacadeService } from '../facades/ai.facade';
 import { User } from '../entities/user.entity';
 import { WorkRepository } from '../database';
@@ -197,18 +198,20 @@ export class WorkDetailService {
     }
 
     /**
-     * Generates a unique slug by checking for conflicts and appending numbers
+     * Generates a unique slug by checking for conflicts and appending numbers,
+     * shortened to the limit of a new Work's slug: the client creates the Work
+     * with it.
      * @param baseSlug The base slug to check
      * @param userId The user ID to check conflicts for
      * @returns Unique slug
      */
     private async generateUniqueSlug(baseSlug: string, userId: string): Promise<string> {
-        let slug = baseSlug;
+        let slug = truncateWorkSlug(baseSlug);
         let counter = 1;
 
         // Check if base slug exists
         while (await this.workRepository.existsByUserAndSlug(userId, slug)) {
-            slug = `${baseSlug}-${counter}`;
+            slug = workSlugWithSuffix(baseSlug, counter);
             counter++;
         }
 

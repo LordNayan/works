@@ -19,16 +19,16 @@ Used when creating a new work.
 
 **Source:** `dto/create-work.dto.ts`
 
-| Field            | Type                      | Required | Validation                                                              | Description                                 |
-| ---------------- | ------------------------- | -------- | ----------------------------------------------------------------------- | ------------------------------------------- |
-| `slug`           | `string`                  | Yes      | Lowercase alphanumeric + hyphens, regex: `/^[a-z0-9]+(?:-[a-z0-9]+)*$/` | URL-friendly identifier                     |
-| `name`           | `string`                  | Yes      | Max 100 chars, sanitized via `sanitizeName()`                           | Display name                                |
-| `description`    | `string`                  | Yes      | Max 500 chars, sanitized via `sanitizeDescription()`                    | Brief description                           |
-| `owner`          | `string`                  | No       | Trimmed                                                                 | Username or organization for repo ownership |
-| `organization`   | `boolean`                 | Yes      | --                                                                      | Whether the owner is an organization        |
-| `gitProvider`    | `string`                  | No       | Trimmed, lowercased, default: `'github'`                                | Git provider plugin ID                      |
-| `deployProvider` | `string`                  | No       | Trimmed, lowercased                                                     | Deploy provider (e.g., `'vercel'`)          |
-| `readmeConfig`   | `MarkdownReadmeConfigDto` | No       | Nested validation                                                       | Custom README header/footer                 |
+| Field            | Type                      | Required | Validation                                                                                                             | Description                                 |
+| ---------------- | ------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `slug`           | `string`                  | Yes      | Lowercase alphanumeric + hyphens, regex: `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`; max 92 chars, except for kind `repo` or `app` | URL-friendly identifier                     |
+| `name`           | `string`                  | Yes      | Max 100 chars, sanitized via `sanitizeName()`                                                                          | Display name                                |
+| `description`    | `string`                  | Yes      | Max 500 chars, sanitized via `sanitizeDescription()`                                                                   | Brief description                           |
+| `owner`          | `string`                  | No       | Trimmed                                                                                                                | Username or organization for repo ownership |
+| `organization`   | `boolean`                 | Yes      | --                                                                                                                     | Whether the owner is an organization        |
+| `gitProvider`    | `string`                  | No       | Trimmed, lowercased, default: `'github'`                                                                               | Git provider plugin ID                      |
+| `deployProvider` | `string`                  | No       | Trimmed, lowercased                                                                                                    | Deploy provider (e.g., `'vercel'`)          |
+| `readmeConfig`   | `MarkdownReadmeConfigDto` | No       | Nested validation                                                                                                      | Custom README header/footer                 |
 
 ### MarkdownReadmeConfigDto
 

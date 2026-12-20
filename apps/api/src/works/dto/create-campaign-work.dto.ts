@@ -13,6 +13,7 @@ import {
     ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { WORK_SLUG_MAX_LENGTH } from '@ever-works/contracts';
 
 const GOAL_WINDOWS = ['day', 'week', 'month', 'total', 'point'] as const;
 
@@ -79,10 +80,13 @@ export class CreateCampaignWorkDto {
     @ApiPropertyOptional({
         description:
             'Explicit slug for the campaign Work. Derived from `name` (and de-duplicated) when omitted.',
+        maxLength: WORK_SLUG_MAX_LENGTH,
     })
     @IsOptional()
     @IsString()
-    @MaxLength(100)
+    @MaxLength(WORK_SLUG_MAX_LENGTH, {
+        message: `Slug can have at most ${WORK_SLUG_MAX_LENGTH} characters`,
+    })
     @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
         message: 'Slug can only contain lowercase letters, numbers, and hyphens',
     })

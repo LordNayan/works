@@ -10,6 +10,7 @@ import {
     MaxLength,
     ValidateNested,
 } from 'class-validator';
+import { WORK_SLUG_MAX_LENGTH } from '@ever-works/contracts';
 import { MarkdownReadmeConfigDto } from './create-work.dto';
 import { sanitizeDescription, sanitizeName, sanitizePrompt } from '../utils/sanitize.util';
 import { normalizeCreateWorkKind, USER_SELECTABLE_WORK_KINDS } from '../entities/work.entity';
@@ -32,6 +33,7 @@ export class QuickCreateWorkDto {
     @ApiProperty({
         description: 'URL-friendly identifier (lowercase letters, numbers, hyphens only)',
         example: 'ai-coding-assistants',
+        maxLength: WORK_SLUG_MAX_LENGTH,
     })
     @IsString()
     @IsNotEmpty()

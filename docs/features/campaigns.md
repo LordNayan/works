@@ -250,7 +250,7 @@ curl -s -X POST https://api.ever.works/api/works/from-campaign-template \
 | ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`      | yes      | 1–100 characters                                                                                                                       |
 | `objective` | yes      | 1–500 characters                                                                                                                       |
-| `slug`      | no       | Lowercase letters, digits and hyphens; derived from `name` and de-duplicated when omitted                                              |
+| `slug`      | no       | Lowercase letters, digits and hyphens, up to 92 characters; derived from `name`, shortened and de-duplicated when omitted              |
 | `target`    | no       | `metricId` from the campaign metric set, positive `value`, `unit` ≤ 32 chars, `window` one of `day`, `week`, `month`, `total`, `point` |
 | `channels`  | no       | Up to 10 strings, each ≤ 40 characters                                                                                                 |
 

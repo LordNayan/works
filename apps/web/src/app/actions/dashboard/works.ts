@@ -212,11 +212,11 @@ const getCreateWorkSchema = async () => {
     // the round-trip; the API's validation pipe says the same thing.
     return createWorkSchema
         .superRefine((data, ctx) => {
-            // The API's slug rule has no length cap, so a slug over 92 characters
-            // was accepted and the create failed late, at repository creation
-            // (`<slug>-website` past GitHub's 100). Only for the kinds whose new
-            // repositories are named after the slug: a Repository or App Work
-            // keeps the name of the repository it registers or forks.
+            // The API refuses a slug over 92 characters (`<slug>-website` has to
+            // fit GitHub's 100); said here in the person's own language. Only for
+            // the kinds whose new repositories are named after the slug: a
+            // Repository or App Work keeps the name of the repository it
+            // registers or forks.
             if (workKindNamesRepositoriesAfterSlug(data.kind) && isWorkSlugTooLong(data.slug)) {
                 ctx.addIssue({
                     code: 'custom',

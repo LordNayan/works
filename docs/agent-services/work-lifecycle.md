@@ -49,10 +49,11 @@ constructor(
 The `createWork` method accepts a `CreateWorkDto` and a `User` context. It performs the following steps:
 
 1. Extracts fields from the DTO: `slug`, `name`, `description`, `owner`, `readmeConfig`, `organization`, `gitProvider`, `deployProvider`.
-2. Persists the work record via `workRepository.create()`.
-3. Sets the computed `owner` field from `dir.getRepoOwner()`.
-4. Attempts to fetch existing items from the data repository. If items already exist, the generate status is updated to `GENERATED`.
-5. Returns a success response with the created work entity.
+2. Refuses a slug over 92 characters with a `400` that says the limit (see [Slug length](#slug-length)).
+3. Persists the work record via `workRepository.create()`.
+4. Sets the computed `owner` field from `dir.getRepoOwner()`.
+5. Attempts to fetch existing items from the data repository. If items already exist, the generate status is updated to `GENERATED`.
+6. Returns a success response with the created work entity.
 
 ```typescript
 const result = await lifecycleService.createWork(
@@ -67,6 +68,16 @@ const result = await lifecycleService.createWork(
 );
 // result.work contains the persisted entity
 ```
+
+### Slug length
+
+A new Work's slug has at most **92 characters** (`WORK_SLUG_MAX_LENGTH` in `@ever-works/contracts`). The slug names the Work's repositories, GitHub caps a repository name at 100 characters, and the longest suffix is `-website`.
+
+- A slug a person or an API client **typed** is refused with a `400` when it is longer. This covers `POST /api/works`, `POST /api/works/quick-create`, the `create_work` MCP tool, Project Works and campaigns.
+- A slug the platform **derives** from a name is shortened instead, the `-2` or timestamp suffix included. This covers Project Works and campaigns created without a slug, the integrations API, companies, company templates, repository imports, Idea builds and the suggestion of `GET /api/works/check-slug`.
+- Works that link an existing repository (kind `repo` or `app`, or an import in `link_existing` mode) and account imports are **exempt**: their repositories already have a name.
+
+Works that already have a longer slug keep it and can be updated as before.
 
 ### Initial State
 

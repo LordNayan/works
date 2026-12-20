@@ -67,6 +67,18 @@ describe('SourceRepoAnalyzerService.checkSlugConflicts', () => {
         expect(checkedRepos).toContain('compare-cloud-pricing-2-data');
         expect(checkedRepos).toContain('compare-cloud-pricing-2-website');
     });
+
+    it('suggests a slug within the 92 characters a new Work may have', async () => {
+        const taken = 'a'.repeat(92);
+        const repositoryExists = jest
+            .fn()
+            .mockImplementation(async (_owner: string, repo: string) => repo.startsWith(taken));
+        const service = new SourceRepoAnalyzerService({ repositoryExists } as any, {} as any);
+
+        const result = await service.checkSlugConflicts('ever-works', taken, 'token', 'github');
+
+        expect(result.suggestedSlug).toBe(`${'a'.repeat(90)}-2`);
+    });
 });
 
 describe('SourceRepoAnalyzerService.analyzeRepository', () => {

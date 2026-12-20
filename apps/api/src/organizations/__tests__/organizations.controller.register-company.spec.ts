@@ -98,6 +98,19 @@ describe('OrganizationsController.registerCompany (EW-665 Phase 13)', () => {
         expect(res.linkedWorkId).toBe('w-100');
     });
 
+    it('shortens the slug of a long company name to the 92 characters a new Work may have', async () => {
+        const { controller, workLifecycle } = makeController();
+
+        await controller.registerCompany({ user: { userId: 'u-1' } }, {
+            name: 'A'.repeat(200),
+        } as never);
+
+        const [, workParams] = workLifecycle.createCompanyWork.mock.calls[0];
+        expect(workParams.slug).toHaveLength(92);
+        expect(workParams.slug).toMatch(/^a+-[a-z0-9]+$/);
+        expect(workParams.name).toHaveLength(200);
+    });
+
     it('orders the steps: Work create → Org register → status transition', async () => {
         const { controller, organizationService, workLifecycle } = makeController();
         const order: string[] = [];

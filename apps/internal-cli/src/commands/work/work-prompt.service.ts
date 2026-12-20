@@ -4,6 +4,7 @@ import inquirer from 'inquirer';
 import { MarkdownReadmeConfigDto } from '@ever-works/agent/dto';
 import { WorkRepository, WorkMemberRepository, UserRepository } from '@ever-works/agent/database';
 import { Work, WorkMemberRole } from '@ever-works/agent/entities';
+import { truncateWorkSlug } from '@ever-works/agent/utils';
 import { validateSlug, BasePromptService } from '@ever-works/cli-shared';
 
 export interface WorkInputData {
@@ -50,8 +51,8 @@ export class WorkPromptService extends BasePromptService {
             this.validateName.bind(this),
         );
 
-        // Generate initial slug from name
-        const initialSlug = this.slugifyName(name);
+        // Generate initial slug from name, short enough for a new Work
+        const initialSlug = truncateWorkSlug(this.slugifyName(name));
 
         const description = await this.promptRequiredText(
             'Work description:',
