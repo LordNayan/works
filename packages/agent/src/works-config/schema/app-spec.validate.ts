@@ -107,6 +107,11 @@ import {
     readAppSpecV2,
     readAppSpecV2Switch,
 } from './v2/app-spec-v2.read';
+import {
+    appSpecV2YamlRefusalOf,
+    appSpecV2YamlValueOf,
+    appSpecVersionInDocument,
+} from './v2/app-spec-v2.yaml-step';
 
 // ---------------------------------------------------------------------------
 // Versions, modes and the context
@@ -1863,6 +1868,59 @@ function version2Result(
 }
 
 /**
+ * A file of version 2 or newer, read through the YAML step of S1 §1 (APW-18, decided by the lead on 2026-12-20).
+ *
+ * `document` is the one today's reading composed; the step only adds its refusals. A refused file is refused whole:
+ * the rules do not run (as for today's four fatal inputs), and the result still says which version the file declares,
+ * with the one problem in its reading. A file the step accepts is read by the version 2 reader.
+ */
+function strictVersion2Result(
+    text: string,
+    document: ReturnType<typeof parseDocument>,
+    counter: LineCounter,
+    lookup: AppSpecRulePositionLookup,
+    declaredVersion: number,
+    rootKind: string | null,
+    options: AppSpecValidationOptions,
+): AppSpecValidationResult {
+    const refusal = appSpecV2YamlRefusalOf(text, document);
+    if (refusal === null) {
+        const value = appSpecV2YamlValueOf(document);
+        if (isPlainObject(value)) {
+            return version2Result(value, declaredVersion, lookup, [], options);
+        }
+    }
+    const position =
+        refusal !== null && refusal.code === 'yaml_syntax'
+            ? positionOfYamlError({ pos: [refusal.offset] }, counter)
+            : null;
+    const fatal: StructuralFinding =
+        refusal === null
+            ? { code: 'yaml_syntax', severity: 'error', pointer: DOCUMENT_POINTER }
+            : {
+                  code: refusal.code,
+                  severity: 'error',
+                  pointer: refusal.pointer,
+                  params: {
+                      ...(refusal.params ?? {}),
+                      ...(position === null
+                          ? {}
+                          : { line: position.line, column: position.column }),
+                  },
+              };
+    const result = runPipeline({ specBlock: null, lookup, rootKind, fatal, leading: [] }, options);
+    return {
+        ...result,
+        appSpecVersion: declaredVersion,
+        appSpecV2: {
+            appSpecVersion: declaredVersion,
+            document: null,
+            issues: result.issues.map((issue): AppSpecV2Issue => ({ ...issue })),
+        },
+    };
+}
+
+/**
  * Every problem of a result: the version 2 reading's own list when there is one, else `issues`. Since T5 every code
  * of the shared rules is in `APP_SPEC_ISSUE_CODES`, so for a version 2 result the two lists agree on the errors and
  * warnings; the reading's own list adds the notes (`info`) and each problem's `rule` and `fix`, which is why a caller
@@ -2009,6 +2067,23 @@ export function validateAppSpecDocument(
         raw = document.toJS({ maxAliasCount: APP_SPEC_YAML_MAX_ALIASES });
     } catch (error) {
         if (isAliasExpansionError(error)) {
+            // APW-18: the alias limit of a version 2 file is higher than today's, so its version is read from the
+            // document as today's reading composed it.
+            const version2 = version2Of(
+                { appSpecVersion: appSpecVersionInDocument(document) },
+                options,
+            );
+            if (version2 !== null) {
+                return strictVersion2Result(
+                    text,
+                    document,
+                    counter,
+                    lookup,
+                    version2,
+                    rootKind,
+                    options,
+                );
+            }
             const pointer = firstAliasPointer(document.contents) ?? DOCUMENT_POINTER;
             return runPipeline(
                 {
@@ -2030,6 +2105,25 @@ export function validateAppSpecDocument(
             { specBlock: null, lookup, rootKind, fatal: yamlSyntaxFinding(error), leading: [] },
             options,
         );
+    }
+
+    // ── version 2 and newer: the YAML step of S1 §1 (APW-18) ───────────────
+    // Today's reading decides whether a file is of version 2 (S1 §1); the switch on, such a file is read by the
+    // strict step instead of the rest of today's (decided by the lead on 2026-12-20). A version 1 file goes on below,
+    // unchanged.
+    if (isPlainObject(raw) && isPlainObject(raw['spec'])) {
+        const version2 = version2Of(raw['spec'], options);
+        if (version2 !== null) {
+            return strictVersion2Result(
+                text,
+                document,
+                counter,
+                lookup,
+                version2,
+                rootKind,
+                options,
+            );
+        }
     }
 
     // ── depth (§2.5:78, FR-7) ──────────────────────────────────────────────
@@ -2112,9 +2206,6 @@ export function validateAppSpecDocument(
             options,
         );
     }
-
-    const version2 = version2Of(raw['spec'], options);
-    if (version2 !== null) return version2Result(raw, version2, lookup, leading, options);
 
     return runPipeline(
         {

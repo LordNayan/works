@@ -457,10 +457,17 @@ const DESCRIBERS: Readonly<Record<string, (p?: AppSpecIssueParams) => AppSpecIss
         } bytes.`,
         hint: 'Keep `.works/works.yml` at or below 256 KiB — move long values out of the spec.',
     }),
-    yaml_alias_limit: (p) => ({
-        message: `The document expands more than ${numeric(p, 'max') ?? '?'} YAML aliases.`,
-        hint: 'Inline the anchored values, or split the file; aliases are counted after expansion.',
-    }),
+    yaml_alias_limit: (p) =>
+        // APW-18: a file of version 2 is also refused when its aliases make too many nodes (`limit`).
+        numeric(p, 'limit') === null
+            ? {
+                  message: `The document expands more than ${numeric(p, 'max') ?? '?'} YAML aliases.`,
+                  hint: 'Inline the anchored values, or split the file; aliases are counted after expansion.',
+              }
+            : {
+                  message: `The YAML aliases of the document make more than ${numeric(p, 'limit')} nodes.`,
+                  hint: 'Inline the anchored values, or split the file; each alias counts every node of the value it stands for.',
+              },
     duplicate_key: (p) => ({
         message: `${named(p, 'key', 'A key')} is declared more than once in the same mapping.`,
         hint: 'Delete the duplicate — only the last value is read today, so the earlier one is silently lost.',
