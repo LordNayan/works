@@ -10,6 +10,7 @@ import { getWorkOwner } from '../../utils/work.utils';
 import * as fs from 'node:fs/promises';
 import { cloneFreshRepository } from '../../utils/fresh-repository-clone.utils';
 import { assertCreatedRepositoryTarget } from '../../utils/git-repository.utils';
+import { withOwnCheckouts } from '../../utils/own-checkout.utils';
 import { throwIfGenerationCancelled } from '../../utils/generation-cancellation.utils';
 import { WebsiteTemplateResolverService } from './website-template-resolver.service';
 import { assertNotAppWorkTemplateTarget } from '../../works/repository-work-guard';
@@ -118,82 +119,82 @@ export class WebsiteGeneratorService {
         await this.cleanup(work);
         throwIfGenerationCancelled(options.signal);
 
-        // Clone template repo
-        const templateDir = await this.gitFacade.cloneOrPull(
-            {
-                owner: template.owner,
-                repo: template.repo,
-                branch: template.branch,
-                committer,
-            },
-            {
-                userId: workOwner.id,
-                providerId: work.gitProvider,
-                workId: work.id,
-            },
-        );
-        throwIfGenerationCancelled(options.signal);
+        // Clone the template repo into a working copy of this run's own: its `origin` is pointed at
+        // this Work's website repository below, and every Work on the template clones the same one.
+        const gitOptions = {
+            userId: workOwner.id,
+            providerId: work.gitProvider,
+            workId: work.id,
+        };
+        await withOwnCheckouts(
+            this.gitFacade,
+            `work:${work.id}:website-create`,
+            [
+                {
+                    owner: template.owner,
+                    repo: template.repo,
+                    branch: template.branch,
+                    committer,
+                },
+            ],
+            gitOptions,
+            async ([templateDir]) => {
+                throwIfGenerationCancelled(options.signal);
 
-        // Create target repo — or reuse it only when it is this Work's (see createOwnWebsiteRepository)
-        const websiteOwner = work.getRepoOwner('website');
-        const websiteRepository = await this.createOwnWebsiteRepository(
-            work,
-            workOwner.id,
-            (name) =>
-                this.gitFacade.createRepository(
-                    {
-                        name,
-                        description: `Website for ${work.name}`,
-                        organization: work.organization ? websiteOwner : undefined,
-                        isPrivate: true,
-                    },
-                    {
-                        userId: workOwner.id,
-                        providerId: work.gitProvider,
-                        workId: work.id,
-                    },
-                ),
-        );
-        if (!websiteRepository) {
-            throw new Error(
-                `Website repository ${websiteOwner}/${work.getWebsiteRepo()} was not created`,
-            );
-        }
+                // Create target repo — or reuse it only when it is this Work's (see createOwnWebsiteRepository)
+                const websiteOwner = work.getRepoOwner('website');
+                const websiteRepository = await this.createOwnWebsiteRepository(
+                    work,
+                    workOwner.id,
+                    (name) =>
+                        this.gitFacade.createRepository(
+                            {
+                                name,
+                                description: `Website for ${work.name}`,
+                                organization: work.organization ? websiteOwner : undefined,
+                                isPrivate: true,
+                            },
+                            gitOptions,
+                        ),
+                );
+                if (!websiteRepository) {
+                    throw new Error(
+                        `Website repository ${websiteOwner}/${work.getWebsiteRepo()} was not created`,
+                    );
+                }
 
-        await this.waitForTargetRepository(
-            work,
-            user,
-            websiteRepository.owner,
-            websiteRepository.name,
-            options,
-        );
-        throwIfGenerationCancelled(options.signal);
+                await this.waitForTargetRepository(
+                    work,
+                    user,
+                    websiteRepository.owner,
+                    websiteRepository.name,
+                    options,
+                );
+                throwIfGenerationCancelled(options.signal);
 
-        // Push template to target repo
-        const targetCloneUrl = await this.gitFacade.getCloneUrl(
-            work.gitProvider,
-            websiteRepository.owner,
-            websiteRepository.name,
-        );
-        throwIfGenerationCancelled(options.signal);
+                // Push template to target repo
+                const targetCloneUrl = await this.gitFacade.getCloneUrl(
+                    work.gitProvider,
+                    websiteRepository.owner,
+                    websiteRepository.name,
+                );
+                throwIfGenerationCancelled(options.signal);
 
-        // Remove origin and add new one pointing to target
-        await this.gitFacade.replaceRemote(work.gitProvider, templateDir, 'origin', targetCloneUrl);
+                // Remove origin and add new one pointing to target
+                await this.gitFacade.replaceRemote(
+                    work.gitProvider,
+                    templateDir,
+                    'origin',
+                    targetCloneUrl,
+                );
 
-        // Push to target
-        await this.gitFacade.push(
-            { dir: templateDir, force: true },
-            {
-                userId: workOwner.id,
-                providerId: work.gitProvider,
-                workId: work.id,
+                // Push to target
+                await this.gitFacade.push({ dir: templateDir, force: true }, gitOptions);
             },
         );
         throwIfGenerationCancelled(options.signal);
 
         await this.ensureTemplateDefaultBranch(work, workOwner.id);
-
-        return templateDir;
     }
 
     private async createUsingTemplate(
@@ -397,7 +398,6 @@ export class WebsiteGeneratorService {
         // would delete its other branches. Refused before anything runs.
         assertNotAppWorkTemplateTarget(work, 'website repository setup');
 
-        let path: string | undefined;
         const workOwner = getWorkOwner(work);
 
         // A content kind's posts and copy are read and checked BEFORE the
@@ -407,37 +407,31 @@ export class WebsiteGeneratorService {
             signal: options.signal,
         });
 
-        try {
-            throwIfGenerationCancelled(options.signal);
+        throwIfGenerationCancelled(options.signal);
 
-            if (operation === WebsiteRepositoryCreationMethod.DUPLICATE) {
-                path = await this.duplicate(work, user, options);
-            } else if (operation === WebsiteRepositoryCreationMethod.CREATE_USING_TEMPLATE) {
-                try {
-                    await this.createUsingTemplate(work, user, options);
-                } catch {
-                    throwIfGenerationCancelled(options.signal);
-                    path = await this.duplicate(work, user, options);
-                }
-            } else {
-                path = await this.duplicate(work, user, options);
+        if (operation === WebsiteRepositoryCreationMethod.DUPLICATE) {
+            await this.duplicate(work, user, options);
+        } else if (operation === WebsiteRepositoryCreationMethod.CREATE_USING_TEMPLATE) {
+            try {
+                await this.createUsingTemplate(work, user, options);
+            } catch {
+                throwIfGenerationCancelled(options.signal);
+                await this.duplicate(work, user, options);
             }
+        } else {
+            await this.duplicate(work, user, options);
+        }
 
-            throwIfGenerationCancelled(options.signal);
-            await this.syncAllBranchesFromTemplate(work, user, true);
-            throwIfGenerationCancelled(options.signal);
-            await this.ensureTemplateDefaultBranch(work, workOwner.id);
-            // The sync just reset the website to its template: put a content
-            // kind's generated content back (nothing to do for a directory).
-            if (siteContent && !('skipped' in siteContent)) {
-                await this.siteContentRenderer.apply(work, user, siteContent, {
-                    signal: options.signal,
-                });
-            }
-        } finally {
-            if (path) {
-                await fs.rm(path, { recursive: true, force: true });
-            }
+        throwIfGenerationCancelled(options.signal);
+        await this.syncAllBranchesFromTemplate(work, user, true);
+        throwIfGenerationCancelled(options.signal);
+        await this.ensureTemplateDefaultBranch(work, workOwner.id);
+        // The sync just reset the website to its template: put a content
+        // kind's generated content back (nothing to do for a directory).
+        if (siteContent && !('skipped' in siteContent)) {
+            await this.siteContentRenderer.apply(work, user, siteContent, {
+                signal: options.signal,
+            });
         }
     }
 
