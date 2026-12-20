@@ -20,5 +20,6 @@ export default new DataSource({
     migrationsRun: false,
     migrationsTableName: 'migrations',
     migrationsTransactionMode: 'all',
-    migrations: [__dirname + '/src/migrations/**/*{.js,.ts}'],
+    // Top-level files only, as the API loads them at start: `__tests__` beside them holds their specs.
+    migrations: [__dirname + '/src/migrations/*{.js,.ts}'],
 });

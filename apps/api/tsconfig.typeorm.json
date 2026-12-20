@@ -3,11 +3,12 @@
     "compilerOptions": {
         "module": "CommonJS",
         "moduleResolution": "Node",
+        "resolveJsonModule": true,
         "baseUrl": "./",
         "paths": {
             "@src/*": ["../../packages/agent/src/*"],
-            "@ever-works/contracts": ["../../packages/contracts/dist/index.d.ts"],
-            "@ever-works/contracts/*": ["../../packages/contracts/dist/*"]
+            "@ever-works/contracts": ["../../packages/contracts/dist/index.cjs"],
+            "@ever-works/contracts/*": ["../../packages/contracts/dist/*/index.cjs"]
         }
     }
 }
