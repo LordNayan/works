@@ -49,6 +49,7 @@
                 "everIdDisabled": "여기서는 Ever ID로 로그인할 수 없습니다.",
                 "providerUnavailable": "Ever ID가 응답하지 않습니다. 1분 후에 다시 시도하거나 다른 방법으로 로그인하세요.",
                 "transactionInvalid": "이 로그인은 만료되었거나 이미 사용되었습니다. 처음부터 다시 시작하세요.",
+                "signInExpired": "시간이 너무 오래 걸렸거나 이미 사용되어 Ever ID가 이 로그인을 거부했습니다. 처음부터 다시 시작하세요.",
                 "emailNotVerified": "먼저 Ever ID에서 이메일 주소를 인증한 다음 다시 시도하세요.",
                 "emailInUse": "이 이메일 주소는 이미 Ever Works 계정에서 사용 중입니다. 평소처럼 해당 계정에 로그인한 다음 설정 → 보안에서 Ever ID를 연결하세요.",
                 "signUpNotAllowed": "여기서는 Ever ID로 새 계정을 만들 수 없습니다. 관리자에게 초대를 요청하세요.",

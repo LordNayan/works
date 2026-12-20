@@ -267,6 +267,32 @@ describe('Ever ID flow (API, in-memory database, fake provider)', () => {
             expect(identities.body.items[0]).not.toHaveProperty('subject');
         });
 
+        it('answers sign_in_expired for a code Ever ID no longer accepts, and signs nobody in', async () => {
+            const start = await request(server(harness))
+                .post('/api/auth/ever-id/authorize')
+                .send({});
+            const redirect = await fetch(start.body.authorizationUrl, { redirect: 'manual' });
+            const location = new URL(String(redirect.headers.get('location')));
+
+            const callback = await request(server(harness))
+                .post('/api/auth/ever-id/callback')
+                .send({
+                    code: 'a-code-ever-id-has-forgotten',
+                    state: location.searchParams.get('state'),
+                    transaction: start.body.transaction,
+                });
+
+            expect(callback.status).toBe(401);
+            expect(callback.body).toEqual({
+                status: 'error',
+                code: 'sign_in_expired',
+                message:
+                    'Ever ID refused this sign-in because it took too long or was already used. Start again.',
+            });
+            expect(await count(harness, User)).toBe(0);
+            expect(await count(harness, AuthSession)).toBe(0);
+        });
+
         it('never links by e-mail: an existing account’s address answers emailInUse and creates nothing (ACC-12-15)', async () => {
             await harness.createUser({ email: 'Existing@Example.com' });
             harness.fake!.setUser({ subject: 'subject-x', email: 'existing@example.com' });

@@ -317,6 +317,7 @@ describe('GET /api/auth/ever-id/callback — errors go where the intent says', (
 
     it.each([
         ['transaction_invalid', 400],
+        ['sign_in_expired', 401],
         ['email_not_verified', 422],
         ['sign_up_not_allowed', 403],
         ['subject_linked', 409],
@@ -338,6 +339,7 @@ describe('GET /api/auth/ever-id/callback — errors go where the intent says', (
 
     it.each([
         ['reauth_required', 403],
+        ['sign_in_expired', 401],
         ['user_has_issuer', 409],
         ['subject_linked', 409],
         ['session_required', 403],

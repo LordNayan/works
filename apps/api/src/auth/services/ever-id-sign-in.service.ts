@@ -373,7 +373,10 @@ export class EverIdSignInService {
         return everIdError('providerUnavailable');
     }
 
-    /** A refused token: `401 transactionInvalid`, the closed reason logged server-side only (plan §5.2). */
+    /**
+     * A refused token: `401 transactionInvalid`, the closed reason logged server-side only (plan §5.2).
+     * A code the provider no longer accepts is the person's own stale sign-in: `401 signInExpired`.
+     */
     private mapTokenError(error: unknown, connect: boolean): HttpException {
         if (error instanceof IdentityTokenRejectedError) {
             if (error.code === 'providerUnavailable') {
@@ -384,6 +387,7 @@ export class EverIdSignInService {
             }
             if (connect && error.code === 'tooOld') return everIdError('reauthRequired');
             this.logger.warn(`Ever ID token refused: ${error.code}`);
+            if (error.code === 'invalidGrant') return everIdError('signInExpired');
             return everIdError('transactionInvalid', HttpStatus.UNAUTHORIZED);
         }
         return this.mapProviderError(error);

@@ -29,6 +29,7 @@ const DEFAULT_STATUS: Readonly<Record<EverIdErrorCode, number>> = {
     everIdSignedOut: HttpStatus.UNAUTHORIZED,
     tokenInQuery: HttpStatus.BAD_REQUEST,
     insufficientScope: HttpStatus.FORBIDDEN,
+    signInExpired: HttpStatus.UNAUTHORIZED,
 };
 
 const MESSAGES: Readonly<Record<EverIdErrorCode, string>> = {
@@ -49,6 +50,8 @@ const MESSAGES: Readonly<Record<EverIdErrorCode, string>> = {
     everIdSignedOut: 'You were signed out of Ever ID.',
     tokenInQuery: 'Tokens must not be sent in the query string.',
     insufficientScope: 'The token does not carry the permission this endpoint needs.',
+    signInExpired:
+        'Ever ID refused this sign-in because it took too long or was already used. Start again.',
 };
 
 /** The body every Ever ID refusal carries. */

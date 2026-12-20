@@ -883,6 +883,7 @@ for a different situation and never removed; a renamed code keeps its old value 
 | `quota_ceiling_exceeded`     | 429    | tenant quota ceiling                                            | APW-10 | `quotaCeilingExceeded`     |
 | `ever_id_disabled`           | 404    | Ever ID plugin off (APW-12 §5.2)                                | APW-12 | `everIdDisabled`           |
 | `transaction_invalid`        | 400    | bad/expired/replayed Ever ID transaction                        | APW-12 | `transactionInvalid`       |
+| `sign_in_expired`            | 401    | Ever ID refused the sign-in's code: expired or already used     | APW-12 | `signInExpired`            |
 | `token_in_query`             | 400    | a token in a query parameter (FR-17)                            | APW-12 | `tokenInQuery`             |
 | `ever_id_signed_out`         | 401    | the session was ended by a sign-out notice (S6)                 | APW-12 | `signedOutByProvider`      |
 | `origin_not_allowed`         | 403    | a delegated read from an origin not on the allow-list (FR-50)   | APW-11 | `originNotAllowed`         |

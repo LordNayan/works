@@ -301,7 +301,8 @@ export type EverIdErrorCode =
 	| 'accountDisabled'
 	| 'everIdSignedOut'
 	| 'tokenInQuery'
-	| 'insufficientScope';
+	| 'insufficientScope'
+	| 'signInExpired';
 export type EverIdCallbackOutcome =
 	| { outcome: 'signedIn'; access_token: string; user: { id: string; email: string | null; username: string } }
 	| { outcome: 'confirmSignUp'; pending: string; identity: { email: string; name: string | null } }
@@ -542,6 +543,7 @@ without the session guard. The predicate is shared by both, so the two cannot dr
 | Discovery/JWKS/token endpoint unavailable or > 5 s        | 503    | `providerUnavailable`                                      |
 | Bad/expired/replayed transaction or pending value         | 400    | `transactionInvalid`                                       |
 | ID token rejected                                         | 401    | `transactionInvalid` (detail code logged server-side only) |
+| Ever ID refuses the code: expired or already used         | 401    | `signInExpired`                                            |
 | `email_verified` not true                                 | 422    | `emailNotVerified`                                         |
 | Sign-up disabled                                          | 403    | `signUpNotAllowed`                                         |
 | Pair linked to another user / user already has issuer     | 409    | `subjectLinked` / `userHasIssuer`                          |
@@ -756,6 +758,7 @@ auth.error.everId.userHasIssuer            "This account already has an Ever ID 
 auth.error.everId.reauthRequired           "For your security, sign in again before connecting Ever ID."
 auth.error.everId.providerUnavailable      "Ever ID isn't responding. Try again in a minute, or sign in another way."
 auth.error.everId.transactionInvalid       "That sign-in expired or was already used. Start again."
+auth.error.everId.signInExpired            "Ever ID refused this sign-in because it took too long or was already used. Start again."
 auth.error.everId.signUpNotAllowed         "New accounts can't be created with Ever ID here. Ask an administrator for an invitation."
 auth.error.everId.rateLimited              "Too many attempts. Try again in {seconds} seconds."
 dashboard.settings.security.connectedIdentities.title          "Connected identities"

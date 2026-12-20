@@ -49,6 +49,7 @@
                 "everIdDisabled": "Inloggen met Ever ID is hier niet beschikbaar.",
                 "providerUnavailable": "Ever ID reageert niet. Probeer het over een minuut opnieuw of log op een andere manier in.",
                 "transactionInvalid": "Die aanmelding is verlopen of al gebruikt. Begin opnieuw.",
+                "signInExpired": "Ever ID heeft deze aanmelding geweigerd omdat die te lang duurde of al is gebruikt. Begin opnieuw.",
                 "emailNotVerified": "Bevestig eerst uw e-mailadres bij Ever ID en probeer het daarna opnieuw.",
                 "emailInUse": "Een Ever Works-account gebruikt dit e-mailadres al. Log daar in zoals u gewend bent en koppel Ever ID daarna via Instellingen → Beveiliging.",
                 "signUpNotAllowed": "Hier kunnen geen nieuwe accounts met Ever ID worden aangemaakt. Vraag een beheerder om een uitnodiging.",

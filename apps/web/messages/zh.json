@@ -49,6 +49,7 @@
                 "everIdDisabled": "此处无法使用 Ever ID 登录。",
                 "providerUnavailable": "Ever ID 没有响应。请一分钟后重试，或使用其他方式登录。",
                 "transactionInvalid": "此次登录已过期或已被使用。请重新开始。",
+                "signInExpired": "Ever ID 拒绝了此次登录，因为耗时过长或已被使用。请重新开始。",
                 "emailNotVerified": "请先在 Ever ID 中验证您的电子邮件地址，然后重试。",
                 "emailInUse": "已有 Ever Works 帐户使用此电子邮件地址。请按平常的方式登录该帐户，然后在 设置 → 安全 中关联 Ever ID。",
                 "signUpNotAllowed": "此处无法使用 Ever ID 创建新帐户。请向管理员申请邀请。",

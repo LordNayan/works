@@ -1015,7 +1015,7 @@ describe('Ever ID error codes (APW-12 plan.md:288-304 against CONTRACTS.md:762-7
 		expect(EVER_ID_WIRE_ERROR_CODES).toContain('ever_id_signed_out');
 	});
 
-	it('the plan’s camelCase union still has its sixteen members (R-26: nothing is removed)', () => {
+	it('the plan’s camelCase union keeps its members and only grows at the end (R-26: nothing is removed)', () => {
 		const planMembers: EverIdErrorCode[] = [
 			'everIdDisabled',
 			'providerUnavailable',
@@ -1032,10 +1032,11 @@ describe('Ever ID error codes (APW-12 plan.md:288-304 against CONTRACTS.md:762-7
 			'accountDisabled',
 			'everIdSignedOut',
 			'tokenInQuery',
-			'insufficientScope'
+			'insufficientScope',
+			'signInExpired'
 		];
-		expect(planMembers).toHaveLength(16);
-		expect(EVER_ID_WIRE_ERROR_CODES).toHaveLength(16);
+		expect(planMembers).toHaveLength(17);
+		expect(EVER_ID_WIRE_ERROR_CODES).toHaveLength(17);
 		expect(Object.keys(EVER_ID_ERROR_CODE_WIRE_VALUES)).toEqual(planMembers);
 	});
 });

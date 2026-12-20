@@ -308,6 +308,7 @@ describe('Ever ID copy — every key plan §8 names', () => {
         'auth.error.everId.reauthRequired',
         'auth.error.everId.providerUnavailable',
         'auth.error.everId.transactionInvalid',
+        'auth.error.everId.signInExpired',
         'auth.error.everId.signUpNotAllowed',
         'auth.error.everId.rateLimited',
         'dashboard.settings.security.connectedIdentities.title',

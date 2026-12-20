@@ -353,7 +353,8 @@ export type EverIdErrorCode =
 	| 'accountDisabled'
 	| 'everIdSignedOut'
 	| 'tokenInQuery'
-	| 'insufficientScope';
+	| 'insufficientScope'
+	| 'signInExpired';
 
 /**
  * The snake_case wire codes.
@@ -380,7 +381,9 @@ export const EVER_ID_WIRE_ERROR_CODES = [
 	'account_disabled',
 	'ever_id_signed_out',
 	'token_in_query',
-	'insufficient_scope'
+	'insufficient_scope',
+	// The provider refused the sign-in's code: it expired or was already used.
+	'sign_in_expired'
 ] as const;
 
 /** Union derived from {@link EVER_ID_WIRE_ERROR_CODES}. */
@@ -408,7 +411,8 @@ export const EVER_ID_ERROR_CODE_WIRE_VALUES: Readonly<Record<EverIdErrorCode, Ev
 	accountDisabled: 'account_disabled',
 	everIdSignedOut: 'ever_id_signed_out',
 	tokenInQuery: 'token_in_query',
-	insufficientScope: 'insufficient_scope'
+	insufficientScope: 'insufficient_scope',
+	signInExpired: 'sign_in_expired'
 };
 
 /**

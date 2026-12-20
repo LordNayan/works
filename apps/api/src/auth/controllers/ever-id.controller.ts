@@ -197,7 +197,11 @@ export class EverIdController {
     })
     @ApiResponse({ status: 200, description: 'An `EverIdCallbackOutcome`.' })
     @ApiResponse({ status: 400, description: '`transaction_invalid`, `token_in_query`' })
-    @ApiResponse({ status: 401, description: '`transaction_invalid` — the ID token was refused' })
+    @ApiResponse({
+        status: 401,
+        description:
+            '`transaction_invalid` — the ID token was refused; `sign_in_expired` — Ever ID no longer accepts the code',
+    })
     @ApiResponse({
         status: 403,
         description:

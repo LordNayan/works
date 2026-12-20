@@ -49,6 +49,7 @@
                 "everIdDisabled": "Masuk dengan Ever ID tidak tersedia di sini.",
                 "providerUnavailable": "Ever ID tidak merespons. Coba lagi dalam satu menit, atau masuk dengan cara lain.",
                 "transactionInvalid": "Proses masuk itu sudah kedaluwarsa atau sudah digunakan. Mulai lagi.",
+                "signInExpired": "Ever ID menolak proses masuk ini karena terlalu lama atau sudah digunakan. Mulai lagi.",
                 "emailNotVerified": "Verifikasi dulu alamat email Anda di Ever ID, lalu coba lagi.",
                 "emailInUse": "Alamat email ini sudah digunakan oleh akun Ever Works. Masuk ke akun tersebut seperti biasa, lalu hubungkan Ever ID di Pengaturan → Keamanan.",
                 "signUpNotAllowed": "Akun baru tidak dapat dibuat dengan Ever ID di sini. Minta undangan kepada administrator.",

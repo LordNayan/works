@@ -49,6 +49,7 @@
                 "everIdDisabled": "La connexion avec Ever ID n'est pas disponible ici.",
                 "providerUnavailable": "Ever ID ne répond pas. Réessayez dans une minute ou connectez-vous autrement.",
                 "transactionInvalid": "Cette connexion a expiré ou a déjà été utilisée. Recommencez.",
+                "signInExpired": "Ever ID a refusé cette connexion, car elle a pris trop de temps ou a déjà été utilisée. Recommencez.",
                 "emailNotVerified": "Vérifiez d'abord votre adresse e-mail auprès d'Ever ID, puis réessayez.",
                 "emailInUse": "Un compte Ever Works utilise déjà cette adresse e-mail. Connectez-vous-y comme d'habitude, puis connectez Ever ID dans Paramètres → Sécurité.",
                 "signUpNotAllowed": "Impossible de créer de nouveaux comptes avec Ever ID ici. Demandez une invitation à un administrateur.",

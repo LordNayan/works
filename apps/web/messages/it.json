@@ -49,6 +49,7 @@
                 "everIdDisabled": "L'accesso con Ever ID non è disponibile qui.",
                 "providerUnavailable": "Ever ID non risponde. Riprova tra un minuto o accedi in un altro modo.",
                 "transactionInvalid": "Questo accesso è scaduto o è già stato usato. Ricomincia.",
+                "signInExpired": "Ever ID ha rifiutato questo accesso perché ha richiesto troppo tempo o è già stato usato. Ricomincia.",
                 "emailNotVerified": "Prima verifica il tuo indirizzo email con Ever ID, poi riprova.",
                 "emailInUse": "Un account Ever Works usa già questo indirizzo email. Accedi come fai di solito, poi collega Ever ID in Impostazioni → Sicurezza.",
                 "signUpNotAllowed": "Qui non è possibile creare nuovi account con Ever ID. Chiedi un invito a un amministratore.",

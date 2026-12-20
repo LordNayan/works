@@ -541,7 +541,7 @@ components:
                 `email_not_verified` (422), `sign_up_not_allowed` (403), `subject_linked`/`user_has_issuer`
                 (409), `reauth_required` (403), `session_required` (403), `last_sign_in_method` (409),
                 `not_connected` (403), `account_disabled` (403), `ever_id_signed_out` (401),
-                `token_in_query` (400), `insufficient_scope` (403).
+                `token_in_query` (400), `insufficient_scope` (403), `sign_in_expired` (401).
             x-source: docs/specs/features/app-works/APW-12-ever-id/plan.md section 5.2
             content:
                 application/json:

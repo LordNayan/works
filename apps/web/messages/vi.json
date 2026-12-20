@@ -49,6 +49,7 @@
                 "everIdDisabled": "Không thể đăng nhập bằng Ever ID tại đây.",
                 "providerUnavailable": "Ever ID không phản hồi. Hãy thử lại sau một phút hoặc đăng nhập bằng cách khác.",
                 "transactionInvalid": "Lượt đăng nhập đó đã hết hạn hoặc đã được dùng. Hãy bắt đầu lại.",
+                "signInExpired": "Ever ID đã từ chối lượt đăng nhập này vì mất quá nhiều thời gian hoặc đã được dùng. Hãy bắt đầu lại.",
                 "emailNotVerified": "Hãy xác minh địa chỉ email của bạn với Ever ID trước, rồi thử lại.",
                 "emailInUse": "Một tài khoản Ever Works đã dùng địa chỉ email này. Hãy đăng nhập vào tài khoản đó như bạn vẫn làm, rồi kết nối Ever ID trong Cài đặt → Bảo mật.",
                 "signUpNotAllowed": "Không thể tạo tài khoản mới bằng Ever ID tại đây. Hãy xin lời mời từ quản trị viên.",

@@ -49,6 +49,7 @@
                 "everIdDisabled": "Die Anmeldung mit Ever ID ist hier nicht verfügbar.",
                 "providerUnavailable": "Ever ID antwortet nicht. Versuchen Sie es in einer Minute erneut oder melden Sie sich auf andere Weise an.",
                 "transactionInvalid": "Diese Anmeldung ist abgelaufen oder wurde bereits verwendet. Beginnen Sie von vorn.",
+                "signInExpired": "Ever ID hat diese Anmeldung abgelehnt, weil sie zu lange gedauert hat oder bereits verwendet wurde. Beginnen Sie von vorn.",
                 "emailNotVerified": "Bestätigen Sie zuerst Ihre E-Mail-Adresse bei Ever ID und versuchen Sie es dann erneut.",
                 "emailInUse": "Diese E-Mail-Adresse wird bereits von einem Ever Works-Konto verwendet. Melden Sie sich dort wie gewohnt an und verbinden Sie Ever ID dann unter Einstellungen → Sicherheit.",
                 "signUpNotAllowed": "Hier können mit Ever ID keine neuen Konten erstellt werden. Bitten Sie einen Administrator um eine Einladung.",

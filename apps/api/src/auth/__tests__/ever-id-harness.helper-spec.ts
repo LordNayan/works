@@ -255,7 +255,12 @@ export class TestIdentityProviderPlugin implements IIdentityProviderPlugin {
                 code_verifier: input.codeVerifier,
             }).toString(),
         });
-        if (!response.ok) throw rejection('badSignature');
+        if (!response.ok) {
+            // As the published plugin reads the token endpoint's refusal.
+            const refusal = (await response.json().catch(() => ({}))) as { error?: string };
+            const isCodeRefused = refusal.error === 'invalid_grant';
+            throw rejection(isCodeRefused ? 'invalidGrant' : 'providerUnavailable');
+        }
         const tokens = (await response.json()) as { id_token: string };
         const payload = await this.verifyJws(tokens.id_token, document);
         const now = Math.floor(Date.now() / 1000);

@@ -49,6 +49,7 @@
                 "everIdDisabled": "Ever ID ile oturum açma burada kullanılamıyor.",
                 "providerUnavailable": "Ever ID yanıt vermiyor. Bir dakika sonra tekrar deneyin veya başka bir yolla oturum açın.",
                 "transactionInvalid": "Bu oturum açma işleminin süresi doldu veya zaten kullanıldı. Baştan başlayın.",
+                "signInExpired": "Ever ID bu oturum açma işlemini, çok uzun sürdüğü veya zaten kullanıldığı için reddetti. Baştan başlayın.",
                 "emailNotVerified": "Önce Ever ID'de e-posta adresinizi doğrulayın, ardından tekrar deneyin.",
                 "emailInUse": "Bu e-posta adresi zaten bir Ever Works hesabı tarafından kullanılıyor. O hesapta her zamanki gibi oturum açın, ardından Ever ID'yi Ayarlar → Güvenlik bölümünden bağlayın.",
                 "signUpNotAllowed": "Burada Ever ID ile yeni hesap oluşturulamaz. Bir yöneticiden davet isteyin.",
