@@ -10632,6 +10632,9 @@
                     "namespaceForeign": "That namespace already belongs to something else on the cluster.",
                     "verificationNamespaceForbidden": "That namespace is reserved for verification runs."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {The cluster credential may not list this app's volume claims} timeout {Listing this app's volume claims timed out} other {This app's volume claims could not be listed}}, so volume sizes were not checked before this Deployment and no storage class was set on a volume."
+                },
                 "license": {
                     "loading": "Reading the license…",
                     "unavailable": "License details aren't available on this instance yet.",

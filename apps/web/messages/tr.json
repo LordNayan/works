@@ -7981,6 +7981,9 @@
                     "namespaceForeign": "Bu namespace kümede zaten başka bir şeye ait.",
                     "verificationNamespaceForbidden": "Bu namespace doğrulama çalıştırmaları için ayrılmış."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {Küme kimlik bilgileri bu uygulamanın birim taleplerini listeleyemiyor} timeout {Bu uygulamanın birim taleplerini listeleme işlemi zaman aşımına uğradı} other {Bu uygulamanın birim talepleri listelenemedi}}, bu nedenle birim boyutları bu Dağıtımdan önce denetlenmedi ve hiçbir birime depolama sınıfı atanmadı."
+                },
                 "license": {
                     "loading": "Lisans okunuyor…",
                     "unavailable": "Lisans ayrıntıları bu örnekte henüz kullanılamıyor.",

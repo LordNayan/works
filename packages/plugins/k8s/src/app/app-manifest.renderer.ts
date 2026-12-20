@@ -43,11 +43,14 @@
  * - **The storage class.** §4.6 says `storageClassName: <target setting or cluster default>`, and
  *   §3's `AppRenderInput` carries no such field (the cluster check reports the classes, §3.1). It is
  *   a parameter: `options.storageClassName`.
- * - **The previously applied claim sizes.** §4.6 refuses a shrink "before apply", which needs the
+ * - **The previously applied claims.** §4.6 refuses a shrink "before apply", which needs the
  *   live claim's size; §3's input has no such field. It is a parameter:
- *   `options.existingVolumes` (claim name → quantity). A claim that is absent from it is not
+ *   `options.existingVolumes` (claim name → quantity), which the deployer fills from the
+ *   namespace's claims before it renders (APW-15). A claim that is absent from it is not
  *   compared, and an unparseable quantity is **not** refused — a refusal that cannot be proven is
- *   worse than none, so the gap is named here rather than guessed at.
+ *   worse than none, so the gap is named here rather than guessed at. The same read fills
+ *   `options.existingVolumeClasses`: a claim that exists keeps the class it has, because a claim's
+ *   `storageClassName` cannot change once it is created.
  * - **The platform values.** §4.7 fixes the ConfigMap's keys but §3's input carries no
  *   `EVER_WORKS_*` block: `AppRuntimeEnvSource` (APW-07) resolves them next to `env.values`. They
  *   are derived where §3 *does* determine them (`EVER_WORKS_APP_HOST` from `hosts.primary`,
@@ -183,6 +186,14 @@ export interface AppRenderOptions {
 	platform?: Record<string, string | null | undefined> | null;
 	/** The live claim sizes, for the `volume_shrink` refusal of §4.6: claim name → quantity. */
 	existingVolumes?: Record<string, string | null | undefined> | null;
+	/**
+	 * The live claims' classes, read with {@link existingVolumes}: claim name → the claim's
+	 * `spec.storageClassName` as the cluster holds it (`null` when it has none). A claim named here
+	 * exists, and its class is immutable, so it is rendered with exactly that class: `""` stays `""`
+	 * and `null` leaves the field out. Server-side apply of the same value changes nothing, while
+	 * leaving out a field this manager set would ask the API server to clear it, which it refuses.
+	 */
+	existingVolumeClasses?: Record<string, string | null | undefined> | null;
 	/** §4.6: `<target setting or cluster default>`. Omitted when the cluster's default applies. */
 	storageClassName?: string | null;
 	/** The strategy `IngressStrategyRegistry` selected for the IngressClass's controller (§4.11). */
@@ -554,12 +565,13 @@ export function renderPvc(
 		return null;
 	}
 
-	const storageClassName = normaliseText(options?.storageClassName);
+	const claim = pvcName(component.name, volume.name);
+	const storageClassName = claimStorageClass(claim, options);
 	const spec: Record<string, unknown> = {
 		accessModes: ['ReadWriteOnce'],
 		resources: { requests: { storage: volume.size } }
 	};
-	if (storageClassName) {
+	if (storageClassName !== null) {
 		spec.storageClassName = storageClassName;
 	}
 
@@ -567,13 +579,29 @@ export function renderPvc(
 		apiVersion: 'v1',
 		kind: 'PersistentVolumeClaim',
 		metadata: {
-			name: pvcName(component.name, volume.name),
+			name: claim,
 			namespace: String(input?.ref?.namespace ?? ''),
 			labels: pvcLabels({ ...labelsInput(input), component: component.name }),
 			annotations: { [APP_BACKUP_ANNOTATION]: volume.backup === false ? 'false' : 'true' }
 		},
 		spec
 	};
+}
+
+/**
+ * The `storageClassName` one claim is rendered with, or `null` to leave the field out.
+ *
+ * A claim that exists (named in `options.existingVolumeClasses`) keeps its live class exactly,
+ * `""` included, and has none written when it has none. Any other claim is new and gets the
+ * plugin's default, `options.storageClassName`, when one is set.
+ */
+function claimStorageClass(claim: string, options: AppRenderOptions): string | null {
+	const live = options?.existingVolumeClasses;
+	if (live && Object.prototype.hasOwnProperty.call(live, claim)) {
+		const value = live[claim];
+		return typeof value === 'string' ? value : null;
+	}
+	return normaliseText(options?.storageClassName);
 }
 
 /** The pod-spec volume source for one declared volume: a claim, or the verification `emptyDir`. */

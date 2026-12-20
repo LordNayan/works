@@ -8055,6 +8055,9 @@
                     "namespaceForeign": "Dieser Namespace gehört im Cluster bereits zu etwas anderem.",
                     "verificationNamespaceForbidden": "Dieser Namespace ist für Verifizierungsläufe reserviert."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {Die Cluster-Zugangsdaten dürfen die Volume-Claims dieser App nicht auflisten} timeout {Das Auflisten der Volume-Claims dieser App hat zu lange gedauert} other {Die Volume-Claims dieser App konnten nicht aufgelistet werden}}, daher wurden die Volume-Größen vor dieser Bereitstellung nicht geprüft, und keinem Volume wurde eine Storage-Klasse zugewiesen."
+                },
                 "license": {
                     "loading": "Lizenz wird gelesen…",
                     "unavailable": "Lizenzdetails sind auf dieser Instanz noch nicht verfügbar.",

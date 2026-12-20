@@ -7981,6 +7981,9 @@
                     "namespaceForeign": "Quel namespace appartiene già a qualcos'altro sul cluster.",
                     "verificationNamespaceForbidden": "Quel namespace è riservato alle esecuzioni di verifica."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {Le credenziali del cluster non possono elencare le richieste di volume di questa app} timeout {L'elenco delle richieste di volume di questa app è scaduto} other {Non è stato possibile elencare le richieste di volume di questa app}}, quindi le dimensioni dei volumi non sono state verificate prima di questa distribuzione e nessuna classe di storage è stata impostata su un volume."
+                },
                 "license": {
                     "loading": "Lettura della licenza…",
                     "unavailable": "I dettagli della licenza non sono ancora disponibili su questa istanza.",

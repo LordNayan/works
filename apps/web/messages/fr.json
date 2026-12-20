@@ -8055,6 +8055,9 @@
                     "namespaceForeign": "Ce namespace appartient déjà à autre chose sur le cluster.",
                     "verificationNamespaceForbidden": "Ce namespace est réservé aux exécutions de vérification."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {Les identifiants du cluster ne permettent pas de lister les demandes de volume de cette app} timeout {La liste des demandes de volume de cette app a expiré} other {Les demandes de volume de cette app n’ont pas pu être listées}}, donc la taille des volumes n’a pas été vérifiée avant ce Déploiement et aucune classe de stockage n’a été définie sur un volume."
+                },
                 "license": {
                     "loading": "Lecture de la licence…",
                     "unavailable": "Les détails de licence ne sont pas encore disponibles sur cette instance.",

@@ -7981,6 +7981,9 @@
                     "namespaceForeign": "Namespace đó đã thuộc về một thứ khác trên cụm.",
                     "verificationNamespaceForbidden": "Namespace đó được dành riêng cho các lượt chạy xác minh."
                 },
+                "warnings": {
+                    "volumeStateUnknown": "{reason, select, forbidden {Thông tin xác thực của cụm không được phép liệt kê các yêu cầu volume của ứng dụng này} timeout {Việc liệt kê các yêu cầu volume của ứng dụng này đã hết thời gian} other {Không thể liệt kê các yêu cầu volume của ứng dụng này}}, vì vậy kích thước volume chưa được kiểm tra trước Lượt triển khai này và không volume nào được đặt lớp lưu trữ."
+                },
                 "license": {
                     "loading": "Đang đọc giấy phép…",
                     "unavailable": "Thông tin giấy phép chưa khả dụng trên phiên bản này.",

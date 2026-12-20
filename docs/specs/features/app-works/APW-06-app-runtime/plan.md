@@ -371,7 +371,9 @@ failure?: { code: AppFailureCode; message: string } }` — what `scaleApp('resum
   `create_container_config`, `rollout_timeout`, `job_failed`, `smoke_failed`, `publish_failed`,
   `rollback_failed`, `cluster_unreachable`, `worker_failed`, `isolation_not_enforced`,
   `managed_root_forbidden`, `image_user_unverifiable`, `deadline_exceeded`, `image_not_found`,
-  `image_private_unsupported`, `image_unresolvable`. T1's `APP_FAILURE_CODES` pins exactly this list.
+  `image_private_unsupported`, `image_unresolvable`, then (appended later) the two apply rejections
+  `manifest_invalid` and `apply_forbidden` (2026-10-18) and `volume_shrink` (APW-15, §4.6). T1's
+  `APP_FAILURE_CODES` pins exactly this list, in this order; it is append-only.
 - `AppPrecondition` — unchanged: `{ code, names?, message, fixUrl? }`.
 
 ---
@@ -524,6 +526,15 @@ an absent `cpuLimit` becomes `max(1, 4 × cpu)` so the quota admits the pod.
 <target setting or cluster default> }`, annotation `ever-works.io/backup: "true|false"`. Mounted at `path`.
 SSA only ever raises `storage`; a lower value is refused before apply (`volume_shrink`). `replicas > 1` with
 volumes is refused (`volume_replicas`) — see spec §9.
+
+Added by APW-15: before it renders, the deployer lists the App namespace's claims once (the `list
+persistentvolumeclaims` of §6.3) and hands the renderer each claim's requested size and `storageClassName`.
+A lower size ends the Deployment `failed` in `prepare` with `volume_shrink`, before the first write. A claim
+that exists is rendered with the class the cluster holds (`""` kept, none when it has none), because the
+field cannot change after creation and server-side apply would refuse a different value or a dropped one.
+When the list fails (refused, no answer within 10 s, any other error) the Deployment renders as before, with
+no class and no shrink check, and carries the warning `volume_state_unknown` naming the reason; it does not
+fail and is not downgraded.
 
 ### 4.7 Env and pull Secrets
 
@@ -1675,7 +1686,9 @@ files. Leaf names camelCase, no `.`. Sub-trees: `targets` (`none` = "None — do
 states incl. `deleting` and `cancelledQuarantined`), `phases.*` (11), `preconditions.*` (one per §5.1 code),
 `ops.*` (one per §9.10 op), `failures.*` (`crashLoop`, `oomKilled`,
 `imagePull`, `imageRunsAsRoot`, `imageUserUnverifiable`, `rolloutTimeout`, `jobFailed`, `smokeFailed`, `publishFailed`,
-`rollbackFailed`, `imageNotPinned`, `imageNotFound`, `imagePrivateUnsupported`, `imageUnresolvable`),
+`rollbackFailed`, `imageNotPinned`, `imageNotFound`, `imagePrivateUnsupported`, `imageUnresolvable`,
+`volumeShrink` — APW-15, the same sentence as `preconditions.volumeShrink`), `warnings.*` (APW-15: one per
+`APP_DEPLOY_WARNING_CODES` entry, e.g. `volumeStateUnknown`; the older deploy warnings have none yet),
 `smoke.{inCluster,public,hairpin,hairpinWarning}`, `jobs.*`, `cron.*`, `history.*`,
 `rollback.{confirm,disclaimer}`, `logs.*`, `lifecycle.{pause,resume,remove,deleteData,typeToConfirm,refusedDuringDeploy}`,
 `deletion.{kept,alsoDeleteStoredData,typeToConfirm,generatedValuesWarning,deleting,mayRemain}`,
