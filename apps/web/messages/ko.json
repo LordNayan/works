@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "매시간 템플릿 업데이트를 확인하고 자동 적용",
                         "useBeta": "템플릿 베타 버전 사용",
                         "useBetaDescription": "안정적인 main 브랜치 대신 stage 브랜치를 사용",
+                        "redeploy": "템플릿 업데이트 후 다시 배포",
+                        "redeployDescription": "켜면 템플릿이 업데이트될 때마다 이 사이트를 다시 배포합니다. 다시 배포하면 GitHub 호출이 발생하며, 소유자 GitHub 계정의 시간당 한도에 포함됩니다. 꺼져 있는 동안에는 다음 배포 때 새 템플릿이 사이트에 적용됩니다.",
                         "lastUpdated": "마지막 업데이트",
                         "lastChecked": "마지막 확인",
                         "lastError": "마지막 오류",

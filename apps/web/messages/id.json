@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "Periksa pembaruan template setiap jam dan terapkan secara otomatis.",
                         "useBeta": "Gunakan versi beta template",
                         "useBetaDescription": "Gunakan cabang stage alih-alih cabang utama stabil.",
+                        "redeploy": "Sebarkan ulang setelah pembaruan template",
+                        "redeployDescription": "Jika aktif, setiap pembaruan template akan menyebarkan ulang situs ini. Penyebaran ulang melakukan panggilan ke GitHub yang dihitung ke batas per jam akun GitHub pemilik. Selama opsi ini nonaktif, situs mendapat template baru pada penyebaran berikutnya.",
                         "lastUpdated": "Terakhir diperbarui",
                         "lastChecked": "Terakhir diperiksa",
                         "lastError": "Kesalahan terakhir",

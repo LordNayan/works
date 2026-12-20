@@ -458,6 +458,19 @@ describe('agent/dto submodule', () => {
             await expectValid(plainToInstance(UpdateWorkDto, { organization: false }));
         });
 
+        it('requires websiteTemplateAutoRedeploy to be a boolean, and leaves it out when not sent', async () => {
+            for (const value of ['true', 1, null]) {
+                const dto = plainToInstance(UpdateWorkDto, { websiteTemplateAutoRedeploy: value });
+                // `@IsOptional()` lets null through, as for the other template settings.
+                if (value === null) await expectValid(dto);
+                else expect(await expectValidationErrors(dto)).toContain('isBoolean');
+            }
+            await expectValid(
+                plainToInstance(UpdateWorkDto, { websiteTemplateAutoRedeploy: true }),
+            );
+            expect(plainToInstance(UpdateWorkDto, {}).websiteTemplateAutoRedeploy).toBeUndefined();
+        });
+
         it('rejects an invalid committerEmail', async () => {
             const dto = plainToInstance(UpdateWorkDto, {
                 committerEmail: 'not-an-email',

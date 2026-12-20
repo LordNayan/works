@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { isAppWorkKind } from '@ever-works/contracts';
 import { CACHE_MANAGER, Cache, DistributedTaskLockService } from '@ever-works/agent/cache';
+import { config } from '@ever-works/agent/config';
 import { WorkDeploymentRepository, WorkRepository } from '@ever-works/agent/database';
 import {
     DeploymentEnvironment,
@@ -20,6 +22,7 @@ import { DataRepositoryChangedEvent } from '../../data-sync/data-repository-chan
 import {
     WebsiteTemplateSyncedEvent,
     isTemplateSyncRedeployEnabled,
+    redeploysAfterTemplateSync,
 } from '../../works/tasks/website-template-synced.event';
 import { DeployService } from './deploy.service';
 import {
@@ -145,14 +148,15 @@ const LOCK_TTL_MS = 5 * 60 * 1000;
  * A managed site is also left behind by a website template release: the
  * hourly template sync pushes the new template to its website repository,
  * the in-cluster builder builds a new image from it, and the site keeps the
- * digest of its last deploy. With `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC=true`
- * (off by default), a sync that moved the production branch
- * ({@link WebsiteTemplateSyncedEvent}) of a live managed site, any template
- * and kind, registers a template wait ({@link SiteImageWaitService}): the site
- * is redeployed once the image of that website commit is built, paced so a
- * template release does not redeploy every site at once. One request per
- * website commit. Other sites need nothing: their provider builds on the
- * push itself.
+ * digest of its last deploy. For a Work that turned "Redeploy after template
+ * updates" on (`websiteTemplateAutoRedeploy`, off by default), or for every
+ * Work with `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC=true`, a sync that moved the
+ * production branch ({@link WebsiteTemplateSyncedEvent}) of a live managed
+ * site, any template and kind, registers a template wait
+ * ({@link SiteImageWaitService}): the site is redeployed once the image of
+ * that website commit is built, paced so a template release does not redeploy
+ * every site at once. One request per website commit. Other sites need
+ * nothing: their provider builds on the push itself.
  */
 @Injectable()
 export class SiteRebuildService {
@@ -213,6 +217,34 @@ export class SiteRebuildService {
                 }`,
             );
             return { status: 'skipped', reason: 'failed' };
+        }
+    }
+
+    /**
+     * Whether the Work's own "Redeploy after template updates" setting can have
+     * an effect: the hourly template sync runs here, the setting is not already
+     * on for every Work, and the site is managed and built from a GitHub
+     * repository. Whether the Work takes automatic template updates at all is
+     * its own setting (`websiteTemplateAutoUpdate`), left to the caller. Never
+     * throws: a Work whose deploy cannot be described has no managed site.
+     */
+    async canRedeployAfterTemplateSync(work: Work): Promise<boolean> {
+        if (isTemplateSyncRedeployEnabled()) return false;
+        if (!config.websiteTemplate.autoUpdateEnabled()) return false;
+        if (isAppWorkKind(work.kind)) return false;
+        if (work.gitProvider && work.gitProvider !== 'github') return false;
+        try {
+            const next = await this.deployService.describeDeploy(
+                work.id,
+                work.user?.id ?? work.userId,
+            );
+            return next.prebuiltImage;
+        } catch (error: unknown) {
+            this.logger.debug(
+                `Work ${work.id}: its deploy cannot be described, so it is not offered a redeploy after ` +
+                    `template updates: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            return false;
         }
     }
 
@@ -380,15 +412,16 @@ export class SiteRebuildService {
     private async decideTemplateRedeploy(
         sync: Pick<WebsiteTemplateSyncedEvent, 'workId' | 'branch' | 'headBefore' | 'headAfter'>,
     ): Promise<TemplateSyncRedeployOutcome> {
-        if (!isTemplateSyncRedeployEnabled()) {
-            return { status: 'skipped', reason: 'disabled' };
-        }
         if (!sync.headAfter || sync.headAfter === sync.headBefore) {
             return { status: 'skipped', reason: 'website-unchanged' };
         }
         const work = await this.workRepository.findById(sync.workId);
         if (!work) {
             return { status: 'skipped', reason: 'work-not-found' };
+        }
+        if (!redeploysAfterTemplateSync(work)) {
+            // Turned off since the scheduler read it.
+            return { status: 'skipped', reason: 'disabled' };
         }
         const template = await this.websiteTemplateResolver.resolveForWork(work);
         if (sync.branch !== template.branch) {

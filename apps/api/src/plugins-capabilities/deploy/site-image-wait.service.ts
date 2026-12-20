@@ -7,7 +7,7 @@ import { WorkRepository } from '@ever-works/agent/database';
 import { CacheEntry, DeploymentTriggerSource, type Work } from '@ever-works/agent/entities';
 import { GitFacadeService } from '@ever-works/agent/facades';
 import { PluginRegistryService } from '@ever-works/agent/plugins';
-import { isTemplateSyncRedeployEnabled } from '../../works/tasks/website-template-synced.event';
+import { redeploysAfterTemplateSync } from '../../works/tasks/website-template-synced.event';
 import { DeployService } from './deploy.service';
 import {
     type ImageLabelReader,
@@ -94,9 +94,8 @@ export const siteTemplateWaitKey = (workId: string): string =>
  * Redeploys after template syncs are paced: at most one per sweep, and this
  * long apart (any replica may run the next sweep: the time of the last one is
  * shared through the cache). A template release reaches every managed site
- * within the hour's scheduler run; each redeploy writes the site's build
- * secrets again (about a hundred GitHub REST calls on its owner's token), so
- * at most 20 an hour.
+ * within the hour's scheduler run; each redeploy makes dozens of GitHub REST
+ * calls on its owner's token, so at most 20 an hour.
  */
 export const TEMPLATE_REDEPLOY_SPACING_MS = 3 * 60 * 1000;
 export const TEMPLATE_REDEPLOY_LAST_AT_KEY = 'site-rebuild:template-redeploy:last-at';
@@ -124,14 +123,6 @@ export interface SiteTemplateWait {
     nextCheckAt: number;
     /** The build of `websiteSha` was superseded by a newer commit: the branch head's build is waited for. */
     followBranch?: boolean;
-}
-
-/** Which kinds of wait the sweep handles (each has its own switch). */
-export interface SiteImageWaitKinds {
-    /** `SITE_REBUILD_ON_DATA_CHANGE` (on unless `false`). */
-    data: boolean;
-    /** `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC` (off unless `true`). */
-    template: boolean;
 }
 
 type CommitStatus = { state: string; description: string | null; updatedAt?: string | null } | null;
@@ -221,10 +212,12 @@ type BuildStatusRead =
  * stops the sweep of these waits too.
  *
  * The same holds for a template sync that changed a managed site's website
- * repository (`SITE_REDEPLOY_AFTER_TEMPLATE_SYNC=true`): the in-cluster
- * builder builds the pushed commit like any push, and {@link SiteRebuildService}
- * registers a template wait for it ({@link addTemplateWait}, one row per
- * Work, `site-template-wait:`). The sweep reads that commit's build status:
+ * repository, when the Work is redeployed after template syncs
+ * ({@link redeploysAfterTemplateSync}): the in-cluster builder builds the
+ * pushed commit like any push, and {@link SiteRebuildService} registers a
+ * template wait for it ({@link addTemplateWait}, one row per Work,
+ * `site-template-wait:`). The sweep forgets the wait of a Work that turned
+ * this off meanwhile, and reads the commit's build status for the others:
  * `success` redeploys (TEMPLATE_UPDATE), `failure` gives up, `error`
  * (superseded by a newer commit) waits for the branch head's build instead,
  * anything else is checked again on the same schedule and given up after
@@ -293,25 +286,13 @@ export class SiteImageWaitService {
         );
     }
 
-    /** The kinds of wait whose switch is on now. */
-    static enabledKinds(): SiteImageWaitKinds {
-        return {
-            data: isSiteRebuildOnDataChangeEnabled(),
-            template: isTemplateSyncRedeployEnabled(),
-        };
-    }
-
     @Cron(CronExpression.EVERY_MINUTE)
     async sweep(): Promise<void> {
-        const kinds = SiteImageWaitService.enabledKinds();
-        if (!kinds.data && !kinds.template) {
-            return;
-        }
         await this.taskLockService.runExclusive(
             SWEEP_LOCK,
             async () => {
                 try {
-                    await this.sweepOnce(Date.now(), kinds);
+                    await this.sweepOnce();
                 } catch (error: unknown) {
                     this.logger.error(
                         `Managed site image wait sweep failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -332,15 +313,14 @@ export class SiteImageWaitService {
     }
 
     /**
-     * Check every due wait once and store what became of each: the data
-     * waits, then (unless GitHub rate-limited a data read) the template waits.
+     * Check every due wait once and store what became of each: the data waits
+     * (unless `SITE_REBUILD_ON_DATA_CHANGE=false`), then, unless GitHub
+     * rate-limited a data read, the template waits.
      */
-    async sweepOnce(
-        now = Date.now(),
-        kinds: SiteImageWaitKinds = SiteImageWaitService.enabledKinds(),
-    ): Promise<void> {
-        const rateLimited = kinds.data ? await this.sweepDataWaits(now) : false;
-        if (kinds.template && !rateLimited) await this.sweepTemplateWaits(now);
+    async sweepOnce(now = Date.now()): Promise<void> {
+        const sweepsData = isSiteRebuildOnDataChangeEnabled();
+        const rateLimited = sweepsData ? await this.sweepDataWaits(now) : false;
+        if (!rateLimited) await this.sweepTemplateWaits(now);
     }
 
     /** The data waits; `true` when GitHub rate-limited a read (nothing else is read this minute). */
@@ -574,6 +554,10 @@ export class SiteImageWaitService {
         if (access.kind === 'drop')
             return access.message ? drop(access.message) : { action: 'drop' };
         if (access.kind === 'later') return later({}, access.stop);
+        if (!redeploysAfterTemplateSync(access.work)) {
+            this.logger.log(`${label}: redeploy after template updates was turned off.`);
+            return { action: 'drop' };
+        }
         const read = await this.readBuildStatus(
             access.work,
             access.token,

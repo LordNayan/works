@@ -197,13 +197,13 @@ Full CRUD for three taxonomy types, all following the same pattern with auth che
 
 **File**: `src/app/actions/dashboard/deploy.ts`
 
-| Action                          | Parameters                                                        | Description                                           |
-| ------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------- |
-| `deploy`                        | `workId, teamScope?`                                              | Triggers deployment, verifies git provider connection |
-| `updateWebsiteRepository`       | `workId`                                                          | Updates the website repository                        |
-| `getDeploymentTeams`            | `workId?`                                                         | Lists available deployment teams                      |
-| `lookupExistingDeployment`      | `workId`                                                          | Checks for existing deployment and returns state      |
-| `updateWebsiteTemplateSettings` | `workId, { websiteTemplateAutoUpdate?, websiteTemplateUseBeta? }` | Updates template auto-update settings                 |
+| Action                          | Parameters                                                                                      | Description                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `deploy`                        | `workId, teamScope?`                                                                            | Triggers deployment, verifies git provider connection |
+| `updateWebsiteRepository`       | `workId`                                                                                        | Updates the website repository                        |
+| `getDeploymentTeams`            | `workId?`                                                                                       | Lists available deployment teams                      |
+| `lookupExistingDeployment`      | `workId`                                                                                        | Checks for existing deployment and returns state      |
+| `updateWebsiteTemplateSettings` | `workId, { websiteTemplateAutoUpdate?, websiteTemplateAutoRedeploy?, websiteTemplateUseBeta? }` | Updates template auto-update settings                 |
 
 ## Navigation Actions
 

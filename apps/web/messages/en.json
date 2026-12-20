@@ -9335,6 +9335,8 @@
                         "autoUpdateDescription": "Check for template updates every hour and apply automatically.",
                         "useBeta": "Use beta version of template",
                         "useBetaDescription": "Use the stage branch instead of the stable main branch.",
+                        "redeploy": "Redeploy after template updates",
+                        "redeployDescription": "When this is on, each template update redeploys this site, which uses GitHub calls from the hourly limit of the Work owner's GitHub account. When it is off, the site gets the new template with its next deploy.",
                         "lastUpdated": "Last updated",
                         "lastChecked": "Last checked",
                         "lastError": "Last error",

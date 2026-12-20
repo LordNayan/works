@@ -2257,6 +2257,10 @@ export class WorkLifecycleService {
                 updateData.websiteTemplateAutoUpdate = updateDto.websiteTemplateAutoUpdate;
             }
 
+            if (updateDto.websiteTemplateAutoRedeploy !== undefined) {
+                updateData.websiteTemplateAutoRedeploy = updateDto.websiteTemplateAutoRedeploy;
+            }
+
             if (updateDto.websiteTemplateUseBeta !== undefined) {
                 updateData.websiteTemplateUseBeta = updateDto.websiteTemplateUseBeta;
                 // Clear last commit when switching branches to force re-check

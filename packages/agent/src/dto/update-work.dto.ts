@@ -82,6 +82,16 @@ export class UpdateWorkDto {
     @IsBoolean()
     websiteTemplateAutoUpdate?: boolean;
 
+    @ApiPropertyOptional({
+        description:
+            'Whether to redeploy the live site after each automatic template update. Defaults to false: ' +
+            "every redeploy makes GitHub calls, which count toward the hourly limit of the Work owner's " +
+            'GitHub account.',
+    })
+    @IsOptional()
+    @IsBoolean()
+    websiteTemplateAutoRedeploy?: boolean;
+
     @ApiPropertyOptional({ description: 'Whether to use the beta website template' })
     @IsOptional()
     @IsBoolean()

@@ -166,6 +166,12 @@ export interface SubdomainState {
 export type SubdomainResponseDto = APIResponse<SubdomainState>;
 
 /**
+ * `GET /api/deploy/works/:id/template-redeploy`: whether the Work's
+ * `websiteTemplateAutoRedeploy` setting can have an effect for its site.
+ */
+export type TemplateRedeployResponseDto = APIResponse<{ available: boolean }>;
+
+/**
  * One selectable Kubernetes `clusterSource` option, as returned by
  * `GET /api/deploy/cluster-sources`. `label`/`description` are human copy;
  * the admin-only `k8s-works` option is omitted server-side for non-admins.
@@ -190,6 +196,13 @@ export const deployAPI = {
     // (admin-filtered server-side).
     getClusterSources: async () => {
         return serverFetch<ClusterSourcesResponseDto>('/deploy/cluster-sources');
+    },
+
+    // Whether the Work's "Redeploy after template updates" setting can have an effect
+    getTemplateRedeploy: async (workId: string) => {
+        return serverFetch<TemplateRedeployResponseDto>(
+            `/deploy/works/${encodeURIComponent(workId)}/template-redeploy`,
+        );
     },
 
     // Check if a provider is configured for the current user

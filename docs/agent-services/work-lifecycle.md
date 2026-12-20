@@ -93,6 +93,7 @@ The `updateWork` method requires at least **Editor** role. It performs validatio
 | `readmeConfig`                                 | Replaces the existing README configuration                                                       |
 | `deployProvider`                               | Validated against `DeployFacadeService.getAvailableProviders()`                                  |
 | `websiteTemplateAutoUpdate`                    | Toggles automatic website template updates                                                       |
+| `websiteTemplateAutoRedeploy`                  | Toggles the redeploy of a managed site after automatic template updates                          |
 | `websiteTemplateUseBeta`                       | Switches between stable and beta template branches; clears `websiteTemplateLastCommit` on change |
 | `communityPrEnabled`, `communityPrAutoClose`   | Controls community pull request processing                                                       |
 

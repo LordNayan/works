@@ -112,7 +112,7 @@ The `Work` entity (`works` table) is the central domain object representing a ge
 
 **Community PR fields**: `communityPrEnabled`, `communityPrAutoClose`, `communityPrState` (JSON).
 
-**Website template fields**: `websiteTemplateAutoUpdate`, `websiteTemplateUseBeta`, `websiteTemplateLastCommit`, `websiteTemplateLastError`, `websiteTemplateLastUpdatedAt`, `websiteTemplateLastCheckedAt`.
+**Website template fields**: `websiteTemplateAutoUpdate`, `websiteTemplateAutoRedeploy`, `websiteTemplateUseBeta`, `websiteTemplateLastCommit`, `websiteTemplateLastError`, `websiteTemplateLastUpdatedAt`, `websiteTemplateLastCheckedAt`.
 
 **Helper methods**:
 

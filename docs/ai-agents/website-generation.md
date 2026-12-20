@@ -209,6 +209,7 @@ Works can enable automatic template updates via the `websiteTemplateAutoUpdate` 
 | Field                          | Type      | Purpose                             |
 | ------------------------------ | --------- | ----------------------------------- |
 | `websiteTemplateAutoUpdate`    | `boolean` | Enable automatic updates            |
+| `websiteTemplateAutoRedeploy`  | `boolean` | Redeploy after automatic updates    |
 | `websiteTemplateUseBeta`       | `boolean` | Use beta/staging template branch    |
 | `websiteTemplateLastCommit`    | `string`  | Last applied template commit SHA    |
 | `websiteTemplateLastError`     | `string`  | Last update error message           |

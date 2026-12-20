@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "Her saat şablon güncellemelerini kontrol edin ve otomatik uygulayın.",
                         "useBeta": "Şablonun beta sürümünü kullan",
                         "useBetaDescription": "Kararlı ana dal yerine stage dalını kullanın.",
+                        "redeploy": "Şablon güncellemelerinden sonra yeniden dağıt",
+                        "redeployDescription": "Açık olduğunda her şablon güncellemesi bu siteyi yeniden dağıtır. Yeniden dağıtım GitHub çağrıları yapar ve bunlar, sahibin GitHub hesabının saatlik sınırından düşülür. Kapalıyken site yeni şablonu bir sonraki dağıtımında alır.",
                         "lastUpdated": "Son güncelleme",
                         "lastChecked": "Son kontrol",
                         "lastError": "Son hata",

@@ -63,18 +63,19 @@ Used when updating work metadata.
 
 ### Fields
 
-| Field                       | Type                      | Required | Description                        |
-| --------------------------- | ------------------------- | -------- | ---------------------------------- |
-| `name`                      | `string`                  | No       | Max 100 chars                      |
-| `description`               | `string`                  | No       | Max 500 chars                      |
-| `owner`                     | `string`                  | No       | Repository owner override          |
-| `organization`              | `boolean`                 | No       | Organization flag                  |
-| `deployProvider`            | `string`                  | No       | Deploy provider                    |
-| `readmeConfig`              | `MarkdownReadmeConfigDto` | No       | README configuration               |
-| `websiteTemplateAutoUpdate` | `boolean`                 | No       | Auto-update website template       |
-| `websiteTemplateUseBeta`    | `boolean`                 | No       | Use beta website template          |
-| `communityPrEnabled`        | `boolean`                 | No       | Enable community PR processing     |
-| `communityPrAutoClose`      | `boolean`                 | No       | Auto-close processed community PRs |
+| Field                         | Type                      | Required | Description                        |
+| ----------------------------- | ------------------------- | -------- | ---------------------------------- |
+| `name`                        | `string`                  | No       | Max 100 chars                      |
+| `description`                 | `string`                  | No       | Max 500 chars                      |
+| `owner`                       | `string`                  | No       | Repository owner override          |
+| `organization`                | `boolean`                 | No       | Organization flag                  |
+| `deployProvider`              | `string`                  | No       | Deploy provider                    |
+| `readmeConfig`                | `MarkdownReadmeConfigDto` | No       | README configuration               |
+| `websiteTemplateAutoUpdate`   | `boolean`                 | No       | Auto-update website template       |
+| `websiteTemplateAutoRedeploy` | `boolean`                 | No       | Redeploy after template updates    |
+| `websiteTemplateUseBeta`      | `boolean`                 | No       | Use beta website template          |
+| `communityPrEnabled`          | `boolean`                 | No       | Enable community PR processing     |
+| `communityPrAutoClose`        | `boolean`                 | No       | Auto-close processed community PRs |
 
 ## GenerateDataDto
 

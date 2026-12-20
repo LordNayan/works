@@ -314,7 +314,7 @@ describe('WebsiteTemplateSchedulerService', () => {
         );
     });
 
-    describe('announcing a sync that moved the production branch (SITE_REDEPLOY_AFTER_TEMPLATE_SYNC)', () => {
+    describe('announcing a sync that moved the production branch', () => {
         const BEFORE = 'b'.repeat(40);
         const AFTER = 'c'.repeat(40);
         const work = {
@@ -324,6 +324,7 @@ describe('WebsiteTemplateSchedulerService', () => {
             user: { id: 'u1' },
             getRepoOwner: () => 'ever-works',
             getWebsiteRepo: () => 's1-website',
+            websiteTemplateAutoRedeploy: true,
         } as unknown as Work;
         let gitFacade: { getLatestCommit: jest.Mock };
         let resolver: { resolveForWork: jest.Mock };
@@ -331,7 +332,6 @@ describe('WebsiteTemplateSchedulerService', () => {
         let announcing: WebsiteTemplateSchedulerService;
 
         beforeEach(() => {
-            process.env.SITE_REDEPLOY_AFTER_TEMPLATE_SYNC = 'true';
             gitFacade = {
                 getLatestCommit: jest
                     .fn()
@@ -411,7 +411,10 @@ describe('WebsiteTemplateSchedulerService', () => {
             expect(eventEmitter.emit).not.toHaveBeenCalled();
         });
 
-        it('reads and announces nothing with the switch off (the default)', async () => {
+        it('reads and announces nothing for a Work whose setting is off (the default)', async () => {
+            workRepository.findWithWebsiteAutoUpdateEnabled.mockResolvedValue([
+                Object.assign(Object.create(work), { websiteTemplateAutoRedeploy: false }),
+            ]);
             for (const value of [undefined, 'false', '1']) {
                 if (value === undefined) delete process.env.SITE_REDEPLOY_AFTER_TEMPLATE_SYNC;
                 else process.env.SITE_REDEPLOY_AFTER_TEMPLATE_SYNC = value;
@@ -423,6 +426,17 @@ describe('WebsiteTemplateSchedulerService', () => {
             expect(resolver.resolveForWork).not.toHaveBeenCalled();
             expect(gitFacade.getLatestCommit).not.toHaveBeenCalled();
             expect(eventEmitter.emit).not.toHaveBeenCalled();
+        });
+
+        it('announces the sync of every Work with SITE_REDEPLOY_AFTER_TEMPLATE_SYNC=true, its setting off too', async () => {
+            process.env.SITE_REDEPLOY_AFTER_TEMPLATE_SYNC = 'true';
+            workRepository.findWithWebsiteAutoUpdateEnabled.mockResolvedValue([
+                Object.assign(Object.create(work), { websiteTemplateAutoRedeploy: false }),
+            ]);
+
+            await announcing.handleScheduledTemplateUpdates();
+
+            expect(eventEmitter.emit).toHaveBeenCalledTimes(1);
         });
 
         it('announces a sync whose head before could not be read (taken as a change)', async () => {
@@ -464,13 +478,13 @@ describe('WebsiteTemplateSchedulerService', () => {
             );
         });
 
-        it('says so, and still syncs, when the switch is on but its dependencies are missing', async () => {
+        it('says so, and still syncs, when the setting is on but its dependencies are missing', async () => {
             // `service` is built with the three original arguments only.
             await service.handleScheduledTemplateUpdates();
 
             expect(websiteUpdateService.updateRepository).toHaveBeenCalledTimes(1);
             expect(warnSpy).toHaveBeenCalledWith(
-                "SITE_REDEPLOY_AFTER_TEMPLATE_SYNC is on, but the git facade, template resolver or event emitter is not available here: s1's site is not redeployed after the sync",
+                's1 is to be redeployed after template updates, but the git facade, template resolver or event emitter is not available here: its site is not redeployed after the sync',
             );
             expect(gitFacade.getLatestCommit).not.toHaveBeenCalled();
             expect(eventEmitter.emit).not.toHaveBeenCalled();

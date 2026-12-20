@@ -743,7 +743,7 @@ describe('SiteImageWaitService', () => {
         expect(rows.size).toBe(0);
     });
 
-    it('sweeps under the task lock (bounded), logs a failed sweep, and does nothing with SITE_REBUILD_ON_DATA_CHANGE=false', async () => {
+    it('sweeps under the task lock (bounded), logs a failed sweep, and leaves the data waits alone with SITE_REBUILD_ON_DATA_CHANGE=false', async () => {
         const { service, taskLockService, repo } = build();
         repo.find.mockRejectedValueOnce(new Error('db down'));
 
@@ -756,18 +756,20 @@ describe('SiteImageWaitService', () => {
         );
         expect(error).toHaveBeenCalledWith(expect.stringContaining('db down'));
 
-        taskLockService.runExclusive.mockClear();
+        repo.find.mockClear();
         process.env.SITE_REBUILD_ON_DATA_CHANGE = 'false';
         await service.sweep();
-        expect(taskLockService.runExclusive).not.toHaveBeenCalled();
+        // Only the template waits were looked up.
+        expect(repo.find.mock.calls.map(([query]) => query.where.key.value)).toEqual([
+            `${SITE_TEMPLATE_WAIT_KEY_PREFIX}%`,
+        ]);
     });
 
-    describe('template waits (SITE_REDEPLOY_AFTER_TEMPLATE_SYNC)', () => {
+    describe('template waits', () => {
         const SITE = 'd'.repeat(40);
         const SITE2 = 'e'.repeat(40);
         const OTHER_WORK = '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
         const TKEY = siteTemplateWaitKey(WORK_ID);
-        const ON = { data: true, template: true };
         const buildOf = (state = 'success', at = T0 + 10 * MIN) => ({
             state,
             description: 'built by awesome-website-main-ddddddd-9a111',
@@ -775,6 +777,7 @@ describe('SiteImageWaitService', () => {
         });
         const setup = () => {
             const built = build();
+            Object.assign(built.work, { websiteTemplateAutoRedeploy: true });
             const addTemplate = (websiteSha = SITE, at = T0, workId = WORK_ID) =>
                 built.service.addTemplateWait(
                     {
@@ -821,19 +824,29 @@ describe('SiteImageWaitService', () => {
             await expect(addTemplate()).rejects.toThrow('connection reset');
         });
 
-        it('is neither read nor dropped while the switch is off (the default)', async () => {
-            const { addTemplate, service, github, rows, repo } = setup();
+        it('is forgotten, without a GitHub read or a redeploy, when its Work turned the setting off meanwhile', async () => {
+            const { addTemplate, service, github, deployService, work, rows } = setup();
             await addTemplate();
+            Object.assign(work, { websiteTemplateAutoRedeploy: false });
+            github.getCommitStatus.mockResolvedValue(buildOf());
 
             await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
 
+            expect(rows.has(TKEY)).toBe(false);
             expect(github.getCommitStatus).not.toHaveBeenCalled();
-            expect(rows.has(TKEY)).toBe(true);
-            // Only the data waits were looked up.
-            expect(repo.find).toHaveBeenCalledTimes(1);
-            expect(repo.find.mock.calls[0][0].where.key.value).toBe(
-                `${SITE_IMAGE_WAIT_KEY_PREFIX}%`,
-            );
+            expect(deployService.deploy).not.toHaveBeenCalled();
+        });
+
+        it('is kept for a Work whose setting is off while SITE_REDEPLOY_AFTER_TEMPLATE_SYNC=true', async () => {
+            process.env.SITE_REDEPLOY_AFTER_TEMPLATE_SYNC = 'true';
+            const { addTemplate, service, github, deployService, work } = setup();
+            await addTemplate();
+            Object.assign(work, { websiteTemplateAutoRedeploy: false });
+            github.getCommitStatus.mockResolvedValue(buildOf());
+
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
+
+            expect(deployService.deploy).toHaveBeenCalledTimes(1);
         });
 
         it('redeploys once the image of the synced website commit is built, after claiming the wait', async () => {
@@ -854,7 +867,7 @@ describe('SiteImageWaitService', () => {
                 return { dispatched: true, deploymentId: 'deployment-9' };
             });
 
-            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS, ON);
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
 
             expect(github.getCommitStatus).toHaveBeenCalledWith(
                 {
@@ -882,7 +895,7 @@ describe('SiteImageWaitService', () => {
             // The data-commit entry is not touched.
             expect(store.has(siteRebuildLastRequestedKey(WORK_ID))).toBe(false);
 
-            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS + TEMPLATE_REDEPLOY_SPACING_MS, ON);
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS + TEMPLATE_REDEPLOY_SPACING_MS);
             expect(deployService.deploy).toHaveBeenCalledTimes(1);
         });
 
@@ -899,13 +912,13 @@ describe('SiteImageWaitService', () => {
                 .mockResolvedValue(null);
 
             let at = T0 + FIRST_CHECK_AFTER_MS;
-            await service.sweepOnce(at, ON);
+            await service.sweepOnce(at);
             expect(twait().nextCheckAt).toBe(at + 2 * MIN);
             at = twait().nextCheckAt;
-            await service.sweepOnce(at, ON);
+            await service.sweepOnce(at);
             expect(twait().nextCheckAt).toBe(at + 2 * MIN);
 
-            await service.sweepOnce(T0 + GIVE_UP_AFTER_MS + MIN, ON);
+            await service.sweepOnce(T0 + GIVE_UP_AFTER_MS + MIN);
             expect(rows.has(TKEY)).toBe(false);
             expect(warn).toHaveBeenCalledWith(
                 expect.stringContaining('no image built from this website commit'),
@@ -922,7 +935,7 @@ describe('SiteImageWaitService', () => {
                 updatedAt: iso(T0 + 8 * MIN),
             });
 
-            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS, ON);
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
 
             expect(rows.has(TKEY)).toBe(false);
             expect(deployService.deploy).not.toHaveBeenCalled();
@@ -940,12 +953,12 @@ describe('SiteImageWaitService', () => {
                 updatedAt: iso(T0 + 2 * MIN),
             });
 
-            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS, ON);
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
             expect(twait()).toMatchObject({ websiteSha: SITE, followBranch: true });
             expect(deployService.deploy).not.toHaveBeenCalled();
 
             github.getCommitStatus.mockResolvedValueOnce(buildOf('success', T0 + 9 * MIN));
-            await service.sweepOnce(twait().nextCheckAt, ON);
+            await service.sweepOnce(twait().nextCheckAt);
             expect(github.getCommitStatus).toHaveBeenLastCalledWith(
                 expect.objectContaining({ ref: 'main' }),
                 'token',
@@ -958,9 +971,9 @@ describe('SiteImageWaitService', () => {
             await addTemplate();
 
             github.getCommitStatus.mockResolvedValueOnce(buildOf('success', T0 - 60 * MIN));
-            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS, ON);
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
             github.getCommitStatus.mockResolvedValueOnce(buildOf('failure', T0 - 60 * MIN));
-            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS + 2 * MIN, ON);
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS + 2 * MIN);
 
             expect(deployService.deploy).not.toHaveBeenCalled();
             expect(rows.has(TKEY)).toBe(true);
@@ -973,7 +986,7 @@ describe('SiteImageWaitService', () => {
                 await addTemplate();
                 github.getCommitStatus.mockResolvedValueOnce({ ...buildOf(), updatedAt });
 
-                await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS, ON);
+                await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
 
                 expect(deployService.deploy).toHaveBeenCalledTimes(1);
                 expect(rows.has(TKEY)).toBe(false);
@@ -992,7 +1005,7 @@ describe('SiteImageWaitService', () => {
             github.getCommitStatus.mockResolvedValue(buildOf());
 
             const first = T0 + MIN + FIRST_CHECK_AFTER_MS;
-            await service.sweepOnce(first, ON);
+            await service.sweepOnce(first);
             expect(deployService.deploy).toHaveBeenCalledTimes(1);
             expect(deployService.deploy).toHaveBeenLastCalledWith(WORK_ID, 'owner-1', {
                 triggerSource: 'template-update',
@@ -1000,11 +1013,11 @@ describe('SiteImageWaitService', () => {
             expect(github.getCommitStatus).toHaveBeenCalledTimes(1); // the other one is not read
 
             github.getCommitStatus.mockClear();
-            await service.sweepOnce(first + TEMPLATE_REDEPLOY_SPACING_MS - 1, ON);
+            await service.sweepOnce(first + TEMPLATE_REDEPLOY_SPACING_MS - 1);
             expect(github.getCommitStatus).not.toHaveBeenCalled();
             expect(deployService.deploy).toHaveBeenCalledTimes(1);
 
-            await service.sweepOnce(first + TEMPLATE_REDEPLOY_SPACING_MS, ON);
+            await service.sweepOnce(first + TEMPLATE_REDEPLOY_SPACING_MS);
             expect(deployService.deploy).toHaveBeenCalledTimes(2);
             expect(deployService.deploy).toHaveBeenLastCalledWith(OTHER_WORK, 'owner-1', {
                 triggerSource: 'template-update',
@@ -1022,7 +1035,7 @@ describe('SiteImageWaitService', () => {
                 target: 'vercel',
             });
 
-            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS, ON);
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
 
             expect(deployService.deploy).not.toHaveBeenCalled();
             expect(rows.has(TKEY)).toBe(false);
@@ -1035,7 +1048,7 @@ describe('SiteImageWaitService', () => {
                 Object.assign(new Error('Resource not accessible by integration'), { status: 403 }),
             );
 
-            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS, ON);
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
 
             expect(rows.has(TKEY)).toBe(false);
             expect(warn).toHaveBeenCalledWith(
@@ -1053,17 +1066,16 @@ describe('SiteImageWaitService', () => {
                 Object.assign(new Error('API rate limit exceeded'), { status: 403 }),
             );
 
-            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS, ON);
+            await service.sweepOnce(T0 + FIRST_CHECK_AFTER_MS);
 
             expect(github.getCommitStatus).toHaveBeenCalledTimes(1);
             expect(github.getCommitStatus.mock.calls[0][0].ref).toBe('main'); // the data wait's read
             expect(rows.has(TKEY)).toBe(true);
         });
 
-        it('sweeps the template waits alone when only SITE_REDEPLOY_AFTER_TEMPLATE_SYNC is on', async () => {
+        it('sweeps the template waits alone with SITE_REBUILD_ON_DATA_CHANGE=false', async () => {
             const { add, addTemplate, service, github, taskLockService, rows } = setup();
             process.env.SITE_REBUILD_ON_DATA_CHANGE = 'false';
-            process.env.SITE_REDEPLOY_AFTER_TEMPLATE_SYNC = 'true';
             await add();
             await addTemplate();
             github.getCommitStatus.mockResolvedValue(buildOf());

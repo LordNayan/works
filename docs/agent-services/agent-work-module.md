@@ -165,7 +165,7 @@ Input sanitization is applied via `sanitizeName`, `sanitizeDescription`, and `sa
 
 ### UpdateWorkDto
 
-Optional fields: `name`, `description`, `owner`, `organization`, `deployProvider`, `readmeConfig`, `websiteTemplateAutoUpdate`, `websiteTemplateUseBeta`, `communityPrEnabled`, `communityPrAutoClose`.
+Optional fields: `name`, `description`, `owner`, `organization`, `deployProvider`, `readmeConfig`, `websiteTemplateAutoUpdate`, `websiteTemplateAutoRedeploy`, `websiteTemplateUseBeta`, `communityPrEnabled`, `communityPrAutoClose`.
 
 ## Dependencies
 

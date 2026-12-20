@@ -10,7 +10,7 @@ import { GitFacadeService } from '@ever-works/agent/facades';
 import { WebsiteTemplateResolverService, WebsiteUpdateService } from '@ever-works/agent/generators';
 import {
     WebsiteTemplateSyncedEvent,
-    isTemplateSyncRedeployEnabled,
+    redeploysAfterTemplateSync,
 } from './website-template-synced.event';
 
 /** The head of the website branch a production site is built from. */
@@ -27,7 +27,7 @@ export class WebsiteTemplateSchedulerService {
         private readonly workRepository: WorkRepository,
         private readonly websiteUpdateService: WebsiteUpdateService,
         private readonly taskLockService: DistributedTaskLockService,
-        // Only for `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC`: read the production
+        // Only for a Work redeployed after template syncs: read the production
         // branch head around the sync and announce the change. Appended and
         // optional, so existing positional constructions keep working.
         @Optional() private readonly gitFacade?: GitFacadeService,
@@ -163,19 +163,19 @@ export class WebsiteTemplateSchedulerService {
     /**
      * The head of the website branch the Work's production site is built
      * from (`template.branch`), read before a sync. `null` (nothing read, and
-     * nothing announced after the sync) unless
-     * `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC=true`. A failed read gives a head of
-     * `null`: the sync applies a newer template, so the site is taken as
-     * changed rather than left behind. Never throws.
+     * nothing announced after the sync) unless the Work is redeployed after
+     * template syncs. A failed read gives a head of `null`: the sync applies a
+     * newer template, so the site is taken as changed rather than left
+     * behind. Never throws.
      */
     private async readProductionHead(work: Work, owner: User): Promise<ProductionHead | null> {
-        if (!isTemplateSyncRedeployEnabled()) {
+        if (!redeploysAfterTemplateSync(work)) {
             return null;
         }
         if (!this.gitFacade || !this.websiteTemplateResolver || !this.eventEmitter) {
             this.logger.warn(
-                `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC is on, but the git facade, template resolver or event emitter ` +
-                    `is not available here: ${work.slug}'s site is not redeployed after the sync`,
+                `${work.slug} is to be redeployed after template updates, but the git facade, template resolver ` +
+                    `or event emitter is not available here: its site is not redeployed after the sync`,
             );
             return null;
         }

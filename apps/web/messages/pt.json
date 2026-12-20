@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "Verificar atualizações de template a cada hora e aplicar automaticamente.",
                         "useBeta": "Usar versão beta do template",
                         "useBetaDescription": "Usar a branch stage em vez da branch principal estável.",
+                        "redeploy": "Reimplantar após atualizações do template",
+                        "redeployDescription": "Cada atualização do template reimplanta este site. Uma reimplantação faz chamadas ao GitHub, que contam para o limite por hora da conta do GitHub do proprietário. Enquanto estiver desativado, o site recebe o novo template na próxima implantação.",
                         "lastUpdated": "Última atualização",
                         "lastChecked": "Última verificação",
                         "lastError": "Último erro",

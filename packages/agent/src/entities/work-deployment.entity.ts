@@ -29,7 +29,7 @@ export enum DeploymentTriggerSource {
     /**
      * The platform redeployed a managed site once its image was rebuilt after
      * the website template sync changed its website repository
-     * (`SITE_REDEPLOY_AFTER_TEMPLATE_SYNC`).
+     * (`Work.websiteTemplateAutoRedeploy`, `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC`).
      */
     TEMPLATE_UPDATE = 'template-update',
 }

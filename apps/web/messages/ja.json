@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "1時間ごとにテンプレート更新をチェックし、自動的に適用します。",
                         "useBeta": "テンプレートのベータ版を使用",
                         "useBetaDescription": "安定したメインbranchの代わりにstage branchを使用します。",
+                        "redeploy": "テンプレート更新後に再デプロイ",
+                        "redeployDescription": "オンにすると、テンプレートが更新されるたびにこのサイトを再デプロイします。再デプロイではGitHubへの呼び出しが発生し、所有者のGitHubアカウントの1時間あたりの上限に加算されます。オフの間は、次回のデプロイ時に新しいテンプレートがサイトに反映されます。",
                         "lastUpdated": "最終更新",
                         "lastChecked": "最終チェック",
                         "lastError": "最終エラー",

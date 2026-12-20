@@ -174,6 +174,7 @@ export interface UpdateWorkDto {
     websiteTemplateId?: string | null;
     readmeConfig?: MarkdownReadmeConfig;
     websiteTemplateAutoUpdate?: boolean;
+    websiteTemplateAutoRedeploy?: boolean;
     websiteTemplateUseBeta?: boolean;
     communityPrEnabled?: boolean;
     communityPrAutoClose?: boolean;
@@ -426,6 +427,7 @@ export interface Work {
     // Website template auto-update settings
     websiteTemplateId?: string;
     websiteTemplateAutoUpdate?: boolean;
+    websiteTemplateAutoRedeploy?: boolean;
     websiteTemplateUseBeta?: boolean;
     websiteTemplateLastCommit?: string | null;
     websiteTemplateLastError?: string | null;

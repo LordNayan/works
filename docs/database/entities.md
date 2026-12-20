@@ -42,17 +42,17 @@ export const ENTITIES = [
 
 The central domain entity representing a work project. Contains 40+ columns spanning generation state, deployment, scheduling, community PRs, comparisons, and website template tracking.
 
-| Column Group         | Key Fields                                                                                                     | Notes                           |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| **Identity**         | `id`, `name`, `slug`, `userId`                                                                                 | Slug used for repository naming |
-| **Git**              | `owner`, `gitProvider`, `repoVisibility`                                                                       | Default provider: `github`      |
-| **Deploy**           | `deployProvider`, `deploymentState`, `deploymentStartedAt`                                                     | Default: `vercel`               |
-| **Generation**       | `generateStatus`, `generationStartedAt`, `generationProgressedAt`, `generationFinishedAt`                      | Status stored as `simple-json`  |
-| **Domain Type**      | `domainType`, `domainTypeConfidence`, `domainTypeManuallySet`                                                  | For smart image routing         |
-| **Scheduling**       | `scheduledUpdatesEnabled`, `scheduledCadence`, `scheduledNextRunAt`, `scheduledStatus`                         | Inline schedule fields          |
-| **Website Template** | `websiteTemplateAutoUpdate`, `websiteTemplateUseBeta`, `websiteTemplateLastCommit`, `websiteTemplateLastError` | Auto-update tracking            |
-| **Community PR**     | `communityPrEnabled`, `communityPrAutoClose`, `communityPrState`                                               | PR processing state as JSON     |
-| **Timestamps**       | `createdAt`, `updatedAt`                                                                                       | Auto-managed by TypeORM         |
+| Column Group         | Key Fields                                                                                                                                    | Notes                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| **Identity**         | `id`, `name`, `slug`, `userId`                                                                                                                | Slug used for repository naming |
+| **Git**              | `owner`, `gitProvider`, `repoVisibility`                                                                                                      | Default provider: `github`      |
+| **Deploy**           | `deployProvider`, `deploymentState`, `deploymentStartedAt`                                                                                    | Default: `vercel`               |
+| **Generation**       | `generateStatus`, `generationStartedAt`, `generationProgressedAt`, `generationFinishedAt`                                                     | Status stored as `simple-json`  |
+| **Domain Type**      | `domainType`, `domainTypeConfidence`, `domainTypeManuallySet`                                                                                 | For smart image routing         |
+| **Scheduling**       | `scheduledUpdatesEnabled`, `scheduledCadence`, `scheduledNextRunAt`, `scheduledStatus`                                                        | Inline schedule fields          |
+| **Website Template** | `websiteTemplateAutoUpdate`, `websiteTemplateAutoRedeploy`, `websiteTemplateUseBeta`, `websiteTemplateLastCommit`, `websiteTemplateLastError` | Auto-update tracking            |
+| **Community PR**     | `communityPrEnabled`, `communityPrAutoClose`, `communityPrState`                                                                              | PR processing state as JSON     |
+| **Timestamps**       | `createdAt`, `updatedAt`                                                                                                                      | Auto-managed by TypeORM         |
 
 **Relations**:
 

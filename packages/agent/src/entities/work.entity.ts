@@ -719,6 +719,14 @@ export class Work {
     @Column({ type: 'boolean', default: false })
     websiteTemplateAutoUpdate: boolean;
 
+    /**
+     * Redeploy the live site after the hourly sync gave it a newer template. Off by default: every redeploy makes
+     * GitHub calls on the Work owner's account. `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC=true` turns it on for every Work,
+     * whatever this says.
+     */
+    @Column({ type: 'boolean', default: false })
+    websiteTemplateAutoRedeploy: boolean;
+
     @Column({ type: 'boolean', default: false })
     websiteTemplateUseBeta: boolean;
 

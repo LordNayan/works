@@ -228,11 +228,11 @@ Used when `MAILER_PROVIDER=resend`:
 
 ## Website Template
 
-| Variable                               | Description                                                                                                                                          | Type      | Default | Required |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------- |
-| `WEBSITE_TEMPLATE_AUTO_UPDATE_ENABLED` | Enable automatic template updates                                                                                                                    | `boolean` | `true`  | No       |
-| `WEBSITE_TEMPLATE_BETA_BRANCH`         | Git branch for beta template updates                                                                                                                 | `string`  | `stage` | No       |
-| `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC`    | Redeploy a managed (server-side k8s) site once its image is rebuilt after a template update changed its website repository; paced, one per 3 minutes | `boolean` | `false` | No       |
+| Variable                               | Description                                                                                                                                         | Type      | Default | Required |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------- | -------- |
+| `WEBSITE_TEMPLATE_AUTO_UPDATE_ENABLED` | Enable automatic template updates                                                                                                                   | `boolean` | `true`  | No       |
+| `WEBSITE_TEMPLATE_BETA_BRANCH`         | Git branch for beta template updates                                                                                                                | `string`  | `stage` | No       |
+| `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC`    | `true`: redeploy every managed (server-side k8s) site after a template update; otherwise only the Works that turned it on. Paced, one per 3 minutes | `boolean` | `false` | No       |
 
 ---
 

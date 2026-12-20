@@ -47,18 +47,19 @@ Used when updating an existing work.
 
 **Source:** `dto/update-work.dto.ts`
 
-| Field                       | Type                      | Required | Description                             |
-| --------------------------- | ------------------------- | -------- | --------------------------------------- |
-| `name`                      | `string`                  | No       | Updated display name (max 100 chars)    |
-| `description`               | `string`                  | No       | Updated description (max 500 chars)     |
-| `owner`                     | `string`                  | No       | Updated repo owner                      |
-| `organization`              | `boolean`                 | No       | Updated organization flag               |
-| `deployProvider`            | `string`                  | No       | Updated deploy provider                 |
-| `readmeConfig`              | `MarkdownReadmeConfigDto` | No       | Updated README configuration            |
-| `websiteTemplateAutoUpdate` | `boolean`                 | No       | Toggle auto-update for website template |
-| `websiteTemplateUseBeta`    | `boolean`                 | No       | Toggle beta branch for website template |
-| `communityPrEnabled`        | `boolean`                 | No       | Enable community PR processing          |
-| `communityPrAutoClose`      | `boolean`                 | No       | Auto-close community PRs                |
+| Field                         | Type                      | Required | Description                             |
+| ----------------------------- | ------------------------- | -------- | --------------------------------------- |
+| `name`                        | `string`                  | No       | Updated display name (max 100 chars)    |
+| `description`                 | `string`                  | No       | Updated description (max 500 chars)     |
+| `owner`                       | `string`                  | No       | Updated repo owner                      |
+| `organization`                | `boolean`                 | No       | Updated organization flag               |
+| `deployProvider`              | `string`                  | No       | Updated deploy provider                 |
+| `readmeConfig`                | `MarkdownReadmeConfigDto` | No       | Updated README configuration            |
+| `websiteTemplateAutoUpdate`   | `boolean`                 | No       | Toggle auto-update for website template |
+| `websiteTemplateAutoRedeploy` | `boolean`                 | No       | Toggle redeploy after template updates  |
+| `websiteTemplateUseBeta`      | `boolean`                 | No       | Toggle beta branch for website template |
+| `communityPrEnabled`          | `boolean`                 | No       | Enable community PR processing          |
+| `communityPrAutoClose`        | `boolean`                 | No       | Auto-close community PRs                |
 
 ## Import DTOs
 

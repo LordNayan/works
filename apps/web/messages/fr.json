@@ -6887,6 +6887,8 @@
                         "autoUpdateDescription": "Vérifier les mises à jour du modèle toutes les heures et les appliquer automatiquement.",
                         "useBeta": "Utiliser la version bêta du modèle",
                         "useBetaDescription": "Utiliser la branche stage au lieu de la branche principale stable.",
+                        "redeploy": "Redéployer après les mises à jour du modèle",
+                        "redeployDescription": "Chaque mise à jour du modèle redéploie alors ce site. Un redéploiement effectue des appels à GitHub, décomptés de la limite horaire du compte GitHub du propriétaire. Tant que l'option est désactivée, le site reçoit le nouveau modèle à son prochain déploiement.",
                         "lastUpdated": "Dernière mise à jour",
                         "lastChecked": "Dernière vérification",
                         "lastError": "Dernière erreur",

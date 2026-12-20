@@ -323,6 +323,7 @@ improvements reach your website repository on their own.
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | **Work template**                                    | Selects the template for this Work; the inherited option hands the Work back to your account default. | `websiteTemplateId`                                                                          |
 | **Update automatically**                             | "Check for template updates every hour and apply automatically."                                      | `websiteTemplateAutoUpdate`                                                                  |
+| **Redeploy after template updates**                  | Redeploys the live site after each automatic template update. Off by default.                         | `websiteTemplateAutoRedeploy`                                                                |
 | **Use beta version of template**                     | "Use the stage branch instead of the stable main branch."                                             | `websiteTemplateUseBeta`                                                                     |
 | **Last updated** / **Last checked** / **Last error** | Read-only outcome of the most recent check, shown as relative times.                                  | `websiteTemplateLastUpdatedAt` / `websiteTemplateLastCheckedAt` / `websiteTemplateLastError` |
 
@@ -336,6 +337,30 @@ improvements reach your website repository on their own.
    template's beta branch instead of its stable branch.
 4. Watch **Last checked** and **Last updated** on the same card. A failed run
    leaves its message in **Last error**.
+
+### Redeploy the live site after an update
+
+A template update changes the website repository. What happens to the live
+site depends on who builds it:
+
+- A site on a provider that builds from the repository (Vercel, or your own
+  cluster through a GitHub Actions deploy) rebuilds itself from the update.
+- A site the platform deploys itself (Ever Works hosting, or a shared `k8s`
+  cluster) keeps running its current build until it is deployed again.
+
+For the second kind, the card shows one more switch once **Update
+automatically** is on: **Redeploy after template updates**. It is off by
+default. Whoever may edit the Work can turn it on, or set
+`websiteTemplateAutoRedeploy` with `PUT /api/works/:id`.
+
+With it on, the platform waits until the update is built and then redeploys
+the site. Each of these redeploys makes dozens of GitHub calls, and they count
+toward the hourly limit of the Work owner's GitHub account. While it is off,
+the site gets the new template with its next deploy.
+
+After a template release the sites are redeployed one at a time, at least
+3 minutes apart, so a site can wait several hours for its turn. Turning the
+switch off also cancels a redeploy that is still waiting.
 
 ### What the hourly run does
 
@@ -379,7 +404,7 @@ Only templates that declare a `betaBranch` have a beta channel:
 | Environment variable                   | Default                          | Effect                                                                                               |
 | -------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `WEBSITE_TEMPLATE_AUTO_UPDATE_ENABLED` | enabled                          | Set to `false` to stop the hourly pass for the whole deployment. Per-Work toggles keep their values. |
-| `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC`    | disabled                         | Set to `true` to redeploy a managed (k8s) site after the hourly pass changed it (once rebuilt).      |
+| `SITE_REDEPLOY_AFTER_TEMPLATE_SYNC`    | disabled                         | `true` redeploys every managed site after an update; otherwise each Work's own switch decides.       |
 | `WEBSITE_TEMPLATE_DEFAULT_ID`          | `classic`                        | The system-wide fallback template id (step 4 of the resolution order).                               |
 | `WEBSITE_TEMPLATE_BETA_BRANCH`         | `stage`                          | The `classic` template's beta branch.                                                                |
 | `WEBSITE_TEMPLATE_CATALOG_ORG`         | `ever-works`                     | GitHub organization the catalog treats as the source of built-in templates.                          |

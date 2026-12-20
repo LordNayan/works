@@ -6887,6 +6887,8 @@
                         "autoUpdateDescription": "Stündlich nach Template-Updates prüfen und automatisch anwenden.",
                         "useBeta": "Beta-Version des Templates verwenden",
                         "useBetaDescription": "Den Stage-Branch anstelle des stabilen Main-Branchs verwenden.",
+                        "redeploy": "Nach Template-Updates neu bereitstellen",
+                        "redeployDescription": "Jedes Template-Update stellt diese Website dann neu bereit. Dabei werden GitHub-Aufrufe gemacht, die auf das Stundenlimit des GitHub-Kontos des Eigentümers angerechnet werden. Solange die Option aus ist, erhält die Website das neue Template mit der nächsten Bereitstellung.",
                         "lastUpdated": "Zuletzt aktualisiert",
                         "lastChecked": "Zuletzt geprüft",
                         "lastError": "Letzter Fehler",

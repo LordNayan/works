@@ -171,6 +171,9 @@ export default async function DeployPage({ params }: DeployPageParams) {
         }
     }
 
+    // The setting is left out when it cannot have an effect, or when the API cannot tell.
+    const templateRedeploy = await deployAPI.getTemplateRedeploy(id).catch(() => null);
+
     return (
         <div className="space-y-4">
             <DeployProviderSelector
@@ -183,6 +186,7 @@ export default async function DeployPage({ params }: DeployPageParams) {
                 isDeploying={isDeploying(work)}
                 providerName={providerName}
                 websiteTemplates={websiteTemplates}
+                canRedeployAfterTemplateUpdates={templateRedeploy?.available === true}
             />
             <DeployProgressPanel workId={work.id} isDeploying={isDeploying(work)} />
             {/*

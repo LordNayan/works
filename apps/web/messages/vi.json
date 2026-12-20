@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "Kiểm tra cập nhật mẫu mỗi giờ và áp dụng tự động.",
                         "useBeta": "Sử dụng phiên bản beta của mẫu",
                         "useBetaDescription": "Sử dụng nhánh stage thay vì nhánh chính ổn định.",
+                        "redeploy": "Triển khai lại sau khi mẫu được cập nhật",
+                        "redeployDescription": "Khi bật, mỗi lần mẫu được cập nhật, trang web này sẽ được triển khai lại. Mỗi lần triển khai lại thực hiện các lệnh gọi đến GitHub, được tính vào giới hạn theo giờ của tài khoản GitHub của chủ sở hữu. Khi tắt, trang web nhận mẫu mới trong lần triển khai tiếp theo.",
                         "lastUpdated": "Cập nhật lần cuối",
                         "lastChecked": "Kiểm tra lần cuối",
                         "lastError": "Lỗi lần cuối",

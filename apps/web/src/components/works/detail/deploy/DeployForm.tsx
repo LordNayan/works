@@ -38,6 +38,8 @@ interface DeployFormProps {
     isDeploying?: boolean;
     providerName?: string;
     websiteTemplates?: WebsiteTemplateOption[];
+    /** Whether the Work's "Redeploy after template updates" setting can have an effect for its site. */
+    canRedeployAfterTemplateUpdates?: boolean;
 }
 
 /**
@@ -68,6 +70,7 @@ export function DeployForm({
     isDeploying,
     providerName,
     websiteTemplates = [],
+    canRedeployAfterTemplateUpdates = false,
 }: DeployFormProps) {
     const t = useTranslations('dashboard.workDetail.deploy');
     const [isPending, startTransition] = useTransition();
@@ -282,7 +285,11 @@ export function DeployForm({
             <UpdateWebsiteRepository work={work} />
 
             {/* Website Template Settings Section */}
-            <WebsiteTemplateSettings work={work} websiteTemplates={websiteTemplates} />
+            <WebsiteTemplateSettings
+                work={work}
+                websiteTemplates={websiteTemplates}
+                canRedeployAfterTemplateUpdates={canRedeployAfterTemplateUpdates}
+            />
 
             {/* Info Section */}
             <div className="p-6 rounded-lg bg-info/5 dark:bg-info-dark/5 border border-info/20 dark:border-info-dark/20 hidden">
@@ -378,11 +385,13 @@ function UpdateWebsiteRepository({ work }: DeployFormProps) {
 function WebsiteTemplateSettings({
     work,
     websiteTemplates = [],
-}: Pick<DeployFormProps, 'work' | 'websiteTemplates'>) {
+    canRedeployAfterTemplateUpdates = false,
+}: Pick<DeployFormProps, 'work' | 'websiteTemplates' | 'canRedeployAfterTemplateUpdates'>) {
     const t = useTranslations('dashboard.workDetail.deploy');
     const [isPending, startTransition] = useTransition();
     const router = useRouter();
     const [autoUpdate, setAutoUpdate] = useState(work.websiteTemplateAutoUpdate ?? false);
+    const [autoRedeploy, setAutoRedeploy] = useState(work.websiteTemplateAutoRedeploy ?? false);
     const [useBeta, setUseBeta] = useState(work.websiteTemplateUseBeta ?? false);
     const [selectedTemplateId, setSelectedTemplateId] = useState(work.websiteTemplateId || '');
     const [confirmSwitchOpen, setConfirmSwitchOpen] = useState(false);
@@ -408,6 +417,29 @@ function WebsiteTemplateSettings({
             } catch (error) {
                 setAutoUpdate(!checked); // Revert on failure
                 console.error('Update auto-update setting failed:', error);
+                toast.error(t('form.websiteTemplate.updateFailed'));
+            }
+        });
+    };
+
+    const handleAutoRedeployChange = (checked: boolean) => {
+        setAutoRedeploy(checked);
+        startTransition(async () => {
+            try {
+                const result = await updateWebsiteTemplateSettings(work.id, {
+                    websiteTemplateAutoRedeploy: checked,
+                });
+
+                if (result.success) {
+                    toast.success(t('form.websiteTemplate.updateSuccess'));
+                    router.refresh();
+                } else {
+                    setAutoRedeploy(!checked); // Revert on failure
+                    toast.error(result.error || t('form.websiteTemplate.updateFailed'));
+                }
+            } catch (error) {
+                setAutoRedeploy(!checked); // Revert on failure
+                console.error('Update redeploy after template updates setting failed:', error);
                 toast.error(t('form.websiteTemplate.updateFailed'));
             }
         });
@@ -621,6 +653,18 @@ function WebsiteTemplateSettings({
                             label={t('form.websiteTemplate.autoUpdate')}
                             helperText={t('form.websiteTemplate.autoUpdateDescription')}
                         />
+
+                        {autoUpdate && canRedeployAfterTemplateUpdates && (
+                            <Switch
+                                className="ms-4 sm:ms-12"
+                                checked={autoRedeploy}
+                                onChange={handleAutoRedeployChange}
+                                disabled={isPending}
+                                label={t('form.websiteTemplate.redeploy')}
+                                helperText={t('form.websiteTemplate.redeployDescription')}
+                                data-testid="website-template-auto-redeploy"
+                            />
+                        )}
 
                         <Switch
                             checked={useBeta}

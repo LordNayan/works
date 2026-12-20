@@ -6887,6 +6887,8 @@
                         "autoUpdateDescription": "Verifica actualizaciones de plantilla cada hora y aplícalas automáticamente.",
                         "useBeta": "Usar versión beta de la plantilla",
                         "useBetaDescription": "Usa la rama stage en lugar de la rama principal estable.",
+                        "redeploy": "Volver a desplegar tras actualizar la plantilla",
+                        "redeployDescription": "Cada actualización de la plantilla vuelve a desplegar este sitio. Cada despliegue hace llamadas a GitHub que cuentan para el límite por hora de la cuenta de GitHub del propietario. Mientras esté desactivado, el sitio recibe la nueva plantilla en su próximo despliegue.",
                         "lastUpdated": "Última actualización",
                         "lastChecked": "Última verificación",
                         "lastError": "Último error",

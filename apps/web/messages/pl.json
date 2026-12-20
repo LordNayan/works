@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "Sprawdzaj aktualizacje szablonu co godzinę i stosuj automatycznie.",
                         "useBeta": "Używaj wersji beta szablonu",
                         "useBetaDescription": "Używaj gałęzi stage zamiast stabilnej gałęzi main.",
+                        "redeploy": "Wdrażaj ponownie po aktualizacji szablonu",
+                        "redeployDescription": "Każda aktualizacja szablonu ponownie wdraża wtedy tę stronę. Ponowne wdrożenie wykonuje wywołania GitHub, które wliczają się do godzinnego limitu konta GitHub właściciela. Gdy opcja jest wyłączona, strona otrzymuje nowy szablon przy następnym wdrożeniu.",
                         "lastUpdated": "Ostatnia aktualizacja",
                         "lastChecked": "Ostatnio sprawdzono",
                         "lastError": "Ostatni błąd",

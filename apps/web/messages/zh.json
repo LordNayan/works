@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "每小时检查模板更新并自动应用。",
                         "useBeta": "使用模板的 beta 版本",
                         "useBetaDescription": "使用 stage 分支而不是稳定的 main 分支。",
+                        "redeploy": "模板更新后重新部署",
+                        "redeployDescription": "开启后，每次模板更新都会重新部署此网站。重新部署会调用 GitHub，并计入所有者 GitHub 账户的每小时限额。关闭时，网站会在下次部署时使用新模板。",
                         "lastUpdated": "最后更新",
                         "lastChecked": "最后检查",
                         "lastError": "最后错误",

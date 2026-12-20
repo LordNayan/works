@@ -522,6 +522,7 @@ export async function updateWebsiteTemplateSettings(
     workId: string,
     settings: {
         websiteTemplateAutoUpdate?: boolean;
+        websiteTemplateAutoRedeploy?: boolean;
         websiteTemplateUseBeta?: boolean;
     },
 ) {

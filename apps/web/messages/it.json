@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "Controlla gli aggiornamenti del template ogni ora e applicali automaticamente.",
                         "useBeta": "Usa versione beta del template",
                         "useBetaDescription": "Usa il branch stage invece del branch main stabile.",
+                        "redeploy": "Ridistribuisci dopo gli aggiornamenti del template",
+                        "redeployDescription": "Ogni aggiornamento del template ridistribuisce questo sito. Una ridistribuzione effettua chiamate a GitHub, che contano nel limite orario dell'account GitHub del proprietario. Finché è disattivato, il sito riceve il nuovo template alla prossima distribuzione.",
                         "lastUpdated": "Ultimo aggiornamento",
                         "lastChecked": "Ultimo controllo",
                         "lastError": "Ultimo errore",

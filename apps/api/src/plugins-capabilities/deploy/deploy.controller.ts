@@ -39,7 +39,9 @@ import { BatchDeployDto, BatchDeployResponseDto } from './dto/batch-deploy.dto';
 import { AddDomainDto } from './dto/domain.dto';
 import { SetRuntimeEnvDto, TestDbConnectionDto, type DatabaseMode } from './dto/runtime-env.dto';
 import { SubdomainResponseDto, UpdateSubdomainDto } from './dto/subdomain.dto';
+import { TemplateRedeployResponseDto } from './dto/template-redeploy.dto';
 import { ManagedSubdomainService } from './managed-subdomain.service';
+import { SiteRebuildService } from './site-rebuild.service';
 import {
     EverWorksDbProvisionService,
     summarizeDbProvisionError,
@@ -109,6 +111,7 @@ export class DeployController {
         private readonly managedSubdomainService: ManagedSubdomainService,
         private readonly userRepository: UserRepository,
         private readonly dbProvisionService: EverWorksDbProvisionService,
+        private readonly siteRebuildService: SiteRebuildService,
     ) {}
 
     /**
@@ -1037,6 +1040,28 @@ export class DeployController {
                 message: 'Failed to verify domain',
             });
         }
+    }
+
+    /**
+     * Whether the Work's "Redeploy after template updates" setting
+     * (`websiteTemplateAutoRedeploy`, changed with `PUT /api/works/:id`) can
+     * have an effect, so a client offers it only then.
+     */
+    @Get('/works/:id/template-redeploy')
+    @ApiOperation({
+        summary: 'Check whether a Work can be redeployed after template updates',
+        description:
+            "Tells whether the Work's websiteTemplateAutoRedeploy setting can have an effect for its site.",
+    })
+    @ApiParam({ name: 'id', description: 'Work ID' })
+    @ApiResponse({ status: 200, type: TemplateRedeployResponseDto })
+    async getTemplateRedeploy(
+        @CurrentUser() auth: AuthenticatedUser,
+        @Param('id', new ParseUUIDPipe()) id: string,
+    ): Promise<TemplateRedeployResponseDto> {
+        const { work } = await this.ownershipService.ensureCanView(id, auth.userId);
+        const available = await this.siteRebuildService.canRedeployAfterTemplateSync(work);
+        return { status: 'success', available };
     }
 
     /**

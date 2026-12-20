@@ -6813,6 +6813,8 @@
                         "autoUpdateDescription": "Controleer elk uur op sjabloonupdates en pas automatisch toe.",
                         "useBeta": "Beta-versie van sjabloon gebruiken",
                         "useBetaDescription": "Gebruik de stage-branch in plaats van de stabiele main-branch.",
+                        "redeploy": "Opnieuw uitrollen na sjabloonupdates",
+                        "redeployDescription": "Elke sjabloonupdate rolt deze site dan opnieuw uit. Daarbij worden GitHub-aanroepen gedaan die meetellen voor de uurlimiet van het GitHub-account van de eigenaar. Zolang dit uit staat, krijgt de site het nieuwe sjabloon bij de volgende uitrol.",
                         "lastUpdated": "Laatst bijgewerkt",
                         "lastChecked": "Laatst gecontroleerd",
                         "lastError": "Laatste fout",

@@ -33,6 +33,7 @@ jest.mock('@ever-works/agent/events', () => ({
         constructor(public readonly payload: unknown) {}
     },
 }));
+jest.mock('./site-rebuild.service', () => ({ SiteRebuildService: class {} }));
 jest.mock('../../auth', () => ({
     AuthSessionGuard: class {},
     CurrentUser: () => () => undefined,
@@ -108,6 +109,7 @@ describe('DeployController', () => {
         testConnection: jest.Mock;
     };
     let userRepository: { findById: jest.Mock };
+    let siteRebuildService: { canRedeployAfterTemplateSync: jest.Mock };
     let controller: DeployController;
 
     const buildWork = (overrides: Record<string, unknown> = {}) => ({
@@ -183,6 +185,8 @@ describe('DeployController', () => {
             findById: jest.fn().mockResolvedValue({ id: 'caller-1', isPlatformAdmin: false }),
         };
 
+        siteRebuildService = { canRedeployAfterTemplateSync: jest.fn() };
+
         controller = new DeployController(
             deployService as unknown as DeployService,
             deployFacade as unknown as DeployFacadeService,
@@ -194,6 +198,7 @@ describe('DeployController', () => {
             managedSubdomainService as never,
             userRepository as never,
             dbProvisionService as never,
+            siteRebuildService as never,
         );
     });
 
@@ -1644,6 +1649,35 @@ describe('DeployController', () => {
             ).rejects.toMatchObject({
                 response: { message: 'Failed to verify domain' },
             });
+        });
+    });
+
+    describe('getTemplateRedeploy', () => {
+        it.each([true, false])(
+            'answers whether the setting can have an effect (%s) to a member who sees the Work',
+            async (available) => {
+                const work = buildWork({ deployProvider: 'ever-works' });
+                ownershipService.ensureCanView.mockResolvedValue({ work, isCreator: false });
+                siteRebuildService.canRedeployAfterTemplateSync.mockResolvedValue(available);
+
+                await expect(controller.getTemplateRedeploy(auth, 'work-1')).resolves.toEqual({
+                    status: 'success',
+                    available,
+                });
+                expect(ownershipService.ensureCanView).toHaveBeenCalledWith('work-1', 'caller-1');
+                expect(siteRebuildService.canRedeployAfterTemplateSync).toHaveBeenCalledWith(work);
+            },
+        );
+
+        it('tells a stranger nothing', async () => {
+            ownershipService.ensureCanView.mockRejectedValue(
+                new BadRequestException('Work not found'),
+            );
+
+            await expect(controller.getTemplateRedeploy(auth, 'work-1')).rejects.toThrow(
+                'Work not found',
+            );
+            expect(siteRebuildService.canRedeployAfterTemplateSync).not.toHaveBeenCalled();
         });
     });
 
