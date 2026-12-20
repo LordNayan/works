@@ -787,7 +787,7 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
             expect(h.git.commitFiles).not.toHaveBeenCalled();
         });
 
-        it('refuses a file whose spec is a YAML alias (aliased_value), untouched', async () => {
+        it('refuses a file whose spec is a YAML alias as not writable, untouched, naming the change', async () => {
             const h = harness({
                 current: [
                     'version: 2',
@@ -802,11 +802,28 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
 
             const outcome = await h.run();
 
+            expect(APP_SOURCE_INITIALIZER_FAILURES.worksYmlNotWritable).toBe(
+                'works_yml_not_writable',
+            );
             expect(outcome).toEqual({
                 result: 'failed',
-                reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlUnparseable,
+                reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlNotWritable,
             });
             expect(h.git.commitFiles).not.toHaveBeenCalled();
+            // The Activity row carries the reason, the path and the value to write, so the member
+            // can set it themselves.
+            expect(h.activity.log).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    details: {
+                        reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlNotWritable,
+                        notWritable: {
+                            reason: 'aliased_value',
+                            path: ['spec', 'source'],
+                            value: expect.objectContaining({ relation: expect.any(String) }),
+                        },
+                    },
+                }),
+            );
         });
 
         it('refuses a file that declares another kind, untouched', async () => {

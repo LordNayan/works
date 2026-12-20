@@ -13,6 +13,7 @@ import {
     type YAMLMap,
     type YAMLSeq,
 } from 'yaml';
+import { appSpecVersion2OfDocument } from './schema/app-spec.validate';
 import { parseWorksYaml } from './works-yaml';
 
 /**
@@ -27,18 +28,18 @@ import { parseWorksYaml } from './works-yaml';
  * touches, and nothing outside those ranges moves: in blocks, in lists (block and flow),
  * and in block texts (literal and folded), APW-18.
  *
- * A change through a YAML alias (a path that passes an `*alias`) is refused with a
- * {@link WorksYamlAliasedValueError} (code `aliased_value`), in every version of the file:
- * the alias stands for its anchor's value, so the change would change every place that
- * value stands, and no text can say that by changing one node (APW-18, decided by the lead
- * on 2026-12-20). A change of the value under an anchor is written there, and every alias
- * of it reads the new value.
+ * A change that cannot be written so is refused with a {@link WorksYamlNotWritableError},
+ * and the text is left as it was (S1 §8: "the document is never written anew"; decided by
+ * the lead on 2026-12-20):
  *
- * Every result is checked: it must parse to exactly `expected` (the document the caller
- * computed the old way). A change this splicer does not handle, or a result that does not
- * parse to `expected`, falls back to editing a `yaml` Document (comments kept, layout
- * re-rendered), and a fallback that still disagrees falls back to `yaml.stringify` of
- * `expected` — so the DATA written is always exactly what the caller asked for.
+ * - `aliased_value`, in every version: the path passes a YAML alias, which stands for its
+ *   anchor's value, so the change would change every place that value stands. A change of
+ *   the value under an anchor is written there, and every alias of it reads the new value.
+ * - `not_spliceable`: the splice cannot make the change, or its result does not parse to
+ *   `expected` (the document the caller computed the old way). A file of version 1 still
+ *   gets the Document fallback (comments kept, layout re-rendered) as before; a file of
+ *   version 2 and newer never does, as the validator's gate reads the text. Writing
+ *   `expected` anew (`yaml.stringify`) is refused in every version.
  */
 
 /** One step of a path: a mapping key, or the index of a list item (a number, or its digits). */
@@ -50,23 +51,50 @@ export interface WorksYamlChange {
     readonly value: unknown;
 }
 
-/** The code of a change refused because its path passes a YAML alias. */
+/** A change refused because its path passes a YAML alias. */
 export const WORKS_YAML_ALIASED_VALUE = 'aliased_value';
 
-/**
- * A change whose path passes a YAML alias: refused, and the text is left as it was. The
- * caller reports it as it reports a file it cannot write.
- */
-export class WorksYamlAliasedValueError extends Error {
-    readonly code = WORKS_YAML_ALIASED_VALUE;
+/** A change refused because only writing the document anew could make it. */
+export const WORKS_YAML_NOT_SPLICEABLE = 'not_spliceable';
 
-    constructor(readonly path: readonly WorksYamlPathSegment[]) {
+export type WorksYamlNotWritableReason =
+    typeof WORKS_YAML_ALIASED_VALUE | typeof WORKS_YAML_NOT_SPLICEABLE;
+
+/**
+ * A change that cannot be written by changing the text of its node only: refused, and the
+ * text is left as it was. It names the change (its `path` and the `value` that was to be
+ * written; `undefined` for a removal), so a caller can show the person what to put in the
+ * file themselves.
+ */
+export class WorksYamlNotWritableError extends Error {
+    constructor(
+        readonly reason: WorksYamlNotWritableReason,
+        readonly path: readonly WorksYamlPathSegment[],
+        readonly value: unknown,
+    ) {
         super(
-            `.works/works.yml: ${path.map(String).join('.')} is reached through a YAML alias, ` +
-                'so changing it would change every place its anchor stands; the file is left as it is',
+            reason === WORKS_YAML_ALIASED_VALUE
+                ? `.works/works.yml: ${path.map(String).join('.')} is reached through a YAML alias, ` +
+                      'so changing it would change every place its anchor stands; the file is left as it is'
+                : `.works/works.yml: ${path.map(String).join('.')} cannot be written without writing ` +
+                      'the file anew; the file is left as it is',
         );
-        this.name = 'WorksYamlAliasedValueError';
+        this.name = 'WorksYamlNotWritableError';
     }
+}
+
+/** A refused change as data a caller keeps (an Activity row, a refusal). */
+export interface WorksYamlNotWritable {
+    readonly reason: WorksYamlNotWritableReason;
+    readonly path: readonly WorksYamlPathSegment[];
+    /** The value that was to be written; absent for a removal. */
+    readonly value?: unknown;
+}
+
+/** How a text is read when it is patched. */
+export interface PatchWorksYamlOptions {
+    /** The switch `EVER_WORKS_APP_SPEC_V2_ENABLED`; read from the environment when absent. */
+    readonly appSpecV2?: boolean;
 }
 
 const DANGEROUS_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
@@ -175,7 +203,11 @@ function hasDangerousKey(doc: Document): boolean {
  * Refuse a change whose path passes a YAML alias: a step before the last that is an alias.
  * The last step may be one (the alias itself is replaced or removed).
  */
-function assertNoAliasOnPath(doc: Document, path: readonly WorksYamlPathSegment[]): void {
+function assertNoAliasOnPath(
+    doc: Document,
+    path: readonly WorksYamlPathSegment[],
+    value: unknown,
+): void {
     let node: unknown = doc.contents;
     for (let index = 0; index < path.length - 1; index += 1) {
         let child: unknown;
@@ -186,7 +218,8 @@ function assertNoAliasOnPath(doc: Document, path: readonly WorksYamlPathSegment[
             child = at === null ? undefined : node.items[at];
         }
         if (child === undefined || child === null) return;
-        if (isAlias(child)) throw new WorksYamlAliasedValueError(path);
+        if (isAlias(child))
+            throw new WorksYamlNotWritableError(WORKS_YAML_ALIASED_VALUE, path, value);
         node = child;
     }
 }
@@ -492,7 +525,9 @@ function parentOf(
             const at = indexOf(path[index]);
             if (at === null) throw new UnsupportedYamlEdit('a list step that is not an index');
             const item = node.items[at];
-            if (isAlias(item)) throw new WorksYamlAliasedValueError(path);
+            if (isAlias(item)) {
+                throw new WorksYamlNotWritableError(WORKS_YAML_ALIASED_VALUE, path, value);
+            }
             if (isMap(item) || isSeq(item)) {
                 node = item;
                 continue;
@@ -501,7 +536,9 @@ function parentOf(
             throw new UnsupportedYamlEdit('a path into a list item that is not a block or list');
         }
         const pair = findPair(node, String(path[index]));
-        if (pair && isAlias(pair.value)) throw new WorksYamlAliasedValueError(path);
+        if (pair && isAlias(pair.value)) {
+            throw new WorksYamlNotWritableError(WORKS_YAML_ALIASED_VALUE, path, value);
+        }
         if (pair && (isMap(pair.value) || isSeq(pair.value))) {
             node = pair.value;
             continue;
@@ -741,52 +778,85 @@ function parsesTo(text: string, expected: unknown): boolean {
 }
 
 /**
+ * Whether the validator's gate reads a text as version 2 or newer (S1 §1): the switch on,
+ * and `spec.appSpecVersion` above 1 or a statement that is not a version.
+ */
+function readsAsVersion2(
+    document: Document.Parsed | null,
+    options: PatchWorksYamlOptions,
+): boolean {
+    if (document === null) return false;
+    try {
+        return appSpecVersion2OfDocument(document, { appSpecV2: options.appSpecV2 }) !== null;
+    } catch {
+        // Never expected (the gate reads a parsed document); a text whose version cannot be
+        // read is held to the stricter rule.
+        return true;
+    }
+}
+
+/**
  * Apply `changes` to `text`, keeping every byte outside the changed nodes, and return a
- * text that parses to exactly `expected` (see the module comment for the fallbacks). A
- * document with a prototype-polluting key is never spliced: the Document fallback drops
- * those keys.
+ * text that parses to exactly `expected` (see the module comment). A document with a
+ * prototype-polluting key is never spliced: in version 1 the Document fallback drops those
+ * keys; in version 2 and newer the change is refused.
  *
- * @throws {WorksYamlAliasedValueError} when a change's path passes a YAML alias (code
- *   `aliased_value`); nothing is written.
+ * @throws {WorksYamlNotWritableError} with `aliased_value` when a change's path passes a
+ *   YAML alias, and with `not_spliceable` when only writing the document anew could make
+ *   the change (in version 1, when the Document fallback cannot either); nothing is
+ *   written. It names the change that failed, or the first one when the changes spliced
+ *   but did not read back.
  */
 export function patchWorksYamlText(
     text: string,
     changes: readonly WorksYamlChange[],
     expected: unknown,
+    options: PatchWorksYamlOptions = {},
 ): string {
     const target = clean(expected);
     let original: Document.Parsed | null = null;
     try {
         original = parseStrict(text);
     } catch {
-        // Not even readable: the plain rendering below.
+        // Not even readable: nothing can be spliced into it, and it is never written anew.
     }
     if (original !== null) {
         for (const change of changes) {
-            assertNoAliasOnPath(original, change.path);
+            assertNoAliasOnPath(original, change.path, change.value);
         }
     }
+    let failed: WorksYamlChange | undefined = changes[0];
     try {
         if (original !== null && !hasDangerousKey(original)) {
             let next = text;
             for (const change of changes) {
+                failed = change;
                 next = setAt(next, change.path, change.value);
             }
+            failed = changes[0];
             if (parsesTo(next, target)) {
                 return next;
             }
         }
     } catch (error) {
-        if (error instanceof WorksYamlAliasedValueError) throw error;
-        // Unsupported by the splicer: the Document fallback below.
+        if (error instanceof WorksYamlNotWritableError) throw error;
+        // Unsupported by the splicer: refused, or the Document fallback of version 1 below.
     }
+    const refuse = (): never => {
+        throw new WorksYamlNotWritableError(
+            WORKS_YAML_NOT_SPLICEABLE,
+            failed?.path ?? [],
+            failed?.value,
+        );
+    };
+    if (original === null || readsAsVersion2(original, options)) return refuse();
     try {
         const edited = editDocument(text, changes);
         if (parsesTo(edited, target)) {
             return edited;
         }
     } catch {
-        // Not even a Document edit: the plain rendering below.
+        // Not even a Document edit: refused below.
     }
-    return stringify(target);
+    return refuse();
 }

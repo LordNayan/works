@@ -381,7 +381,7 @@ describe('AppBlueprintApplyService (APW-03 T28)', () => {
             expect(h.states.markBlueprintMatched).not.toHaveBeenCalled();
         });
 
-        it('refuses a Blueprint whose spec.blueprint is a YAML alias (aliased_value), writing nothing', async () => {
+        it('refuses a Blueprint whose spec.blueprint is a YAML alias as not writable, writing nothing', async () => {
             const aliased = [
                 'version: 2',
                 'kind: app',
@@ -402,9 +402,15 @@ describe('AppBlueprintApplyService (APW-03 T28)', () => {
                 relation: 'fork',
             });
 
+            expect(APP_BLUEPRINT_APPLY_CODES.worksYmlNotWritable).toBe('worksYmlNotWritable');
             expect(composed).toEqual({
                 status: 'refused',
-                code: APP_BLUEPRINT_APPLY_CODES.blueprintUnparseable,
+                code: APP_BLUEPRINT_APPLY_CODES.worksYmlNotWritable,
+                notWritable: {
+                    reason: 'aliased_value',
+                    path: ['spec', 'blueprint', 'sha'],
+                    value: expect.any(String),
+                },
             });
             expect(h.states.markBlueprintMatched).not.toHaveBeenCalled();
         });

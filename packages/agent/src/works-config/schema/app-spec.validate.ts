@@ -84,7 +84,7 @@ import {
 } from '@ever-works/contracts';
 import { appSpecVersionOf, newestAppSpecVersion } from '@ever-works/contracts/app-spec';
 import { z } from 'zod/v4';
-import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument } from 'yaml';
+import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, type Document } from 'yaml';
 import { assertNoRecursiveAlias } from '../works-yaml';
 import { scanForSecrets } from '../../utils/secret-scan';
 import { describeIssue, suggestKey, type AppSpecIssueParams } from './app-spec.issues';
@@ -1834,6 +1834,24 @@ function version2Of(specBlock: unknown, options: AppSpecValidationOptions): numb
         Object.prototype.hasOwnProperty.call(specBlock, 'appSpecVersion') &&
         appSpecVersionOf({ spec: specBlock }) === undefined;
     return statesNoVersion ? newestAppSpecVersion : null;
+}
+
+/**
+ * The version a parsed `.works/works.yml` is read by when the version 2 reader takes it — the gate of S1 §1 as
+ * {@link validateAppSpecDocument} applies it — or `null` (version 1, or the switch off). The writer holds a file of
+ * version 2 and newer to the stricter round trip by it (APW-18, decided by the lead on 2026-12-20).
+ */
+export function appSpecVersion2OfDocument(
+    document: Document,
+    options: Pick<AppSpecValidationOptions, 'appSpecV2'> = {},
+): number | null {
+    let raw: unknown;
+    try {
+        raw = document.toJS({ maxAliasCount: APP_SPEC_YAML_MAX_ALIASES });
+    } catch {
+        return version2Of(appSpecVersionBlockInDocument(document), options);
+    }
+    return isPlainObject(raw) ? version2Of(raw['spec'], options) : null;
 }
 
 /**

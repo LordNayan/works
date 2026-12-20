@@ -5,16 +5,16 @@ import { parseWorksYaml } from '../works-yaml';
 import {
     patchWorksYamlText,
     WORKS_YAML_ALIASED_VALUE,
-    WorksYamlAliasedValueError,
+    WORKS_YAML_NOT_SPLICEABLE,
+    WorksYamlNotWritableError,
     type WorksYamlPathSegment,
 } from '../works-yaml-patch';
 
 /**
- * The round trip of APW-18 (S1 §8, spike 4): read, change one value, write, and every byte outside the changed node
- * stays. `works-yaml-patch.vectors.json` holds the 234 splice vectors of spike 4: five forms of one document with
- * comments everywhere (plain, CRLF, four-space indentation, byte order mark, `---`/`...` markers), each row a change and
- * the exact text written. The copy in the shared rules (`spec/app-spec/vectors/patch.json`) replaces this file at the
- * next pin.
+ * The round trip of APW-18 (S1 §8): read, change one value, write, and every byte outside the changed node stays. The
+ * vectors are the shared rules' own (`spec/app-spec/vectors/patch.json`, pinned in `vendor/primitives/PIN.json`): five
+ * forms of one document with comments everywhere (plain, CRLF, four-space indentation, byte order mark, `---`/`...`
+ * markers), each row a change and either the exact text written or the reason it is refused.
  */
 
 interface VectorRow {
@@ -22,13 +22,23 @@ interface VectorRow {
     readonly note: string;
     readonly path: readonly string[];
     readonly value: unknown;
-    readonly remove: boolean;
-    readonly written: string;
+    readonly written?: string;
+    readonly refused?: string;
 }
 
-const vectors = JSON.parse(
-    readFileSync(join(__dirname, 'works-yaml-patch.vectors.json'), 'utf8'),
-) as { documents: Record<string, string>; rows: VectorRow[] };
+const vectorsDir = join(
+    __dirname,
+    '..',
+    '..',
+    '..',
+    '..',
+    'contracts/vendor/primitives/spec/app-spec/vectors',
+);
+
+const vectors = JSON.parse(readFileSync(join(vectorsDir, 'patch.json'), 'utf8')) as {
+    documents: Record<string, string>;
+    rows: VectorRow[];
+};
 
 /** `value` set at `path` in a copy of `document`: what a caller computes the old way. */
 function setIn(document: unknown, path: readonly WorksYamlPathSegment[], value: unknown): unknown {
@@ -49,13 +59,40 @@ function setIn(document: unknown, path: readonly WorksYamlPathSegment[], value: 
     return copy;
 }
 
-function write(text: string, path: readonly WorksYamlPathSegment[], value: unknown): string {
-    return patchWorksYamlText(text, [{ path, value }], setIn(parseWorksYaml(text), path, value));
+/** The switch off unless a test says otherwise, so no test reads the environment. */
+function write(
+    text: string,
+    path: readonly WorksYamlPathSegment[],
+    value: unknown,
+    appSpecV2 = false,
+): string {
+    return patchWorksYamlText(text, [{ path, value }], setIn(parseWorksYaml(text), path, value), {
+        appSpecV2,
+    });
 }
 
-describe('the splice vectors of spike 4', () => {
+/** The refusal `write` throws, or a failure when it writes. */
+function refusalOf(call: () => string): WorksYamlNotWritableError {
+    let error: unknown;
+    let written: string | undefined;
+    try {
+        written = call();
+    } catch (thrown) {
+        error = thrown;
+    }
+    expect(written).toBeUndefined();
+    expect(error).toBeInstanceOf(WorksYamlNotWritableError);
+    return error as WorksYamlNotWritableError;
+}
+
+const written = vectors.rows.filter((row) => row.refused === undefined);
+const refused = vectors.rows.filter((row) => row.refused !== undefined);
+
+describe('the shared write-back vectors (patch.json)', () => {
     it('holds every row and document', () => {
-        expect(vectors.rows).toHaveLength(234);
+        expect(vectors.rows).toHaveLength(239);
+        expect(written).toHaveLength(234);
+        expect(refused).toHaveLength(5);
         expect(Object.keys(vectors.documents).sort()).toEqual([
             'shapes',
             'shapes-bom',
@@ -65,14 +102,36 @@ describe('the splice vectors of spike 4', () => {
         ]);
     });
 
-    it.each(
-        vectors.rows.map((row, index) => [
-            `${String(index).padStart(3, '0')} ${row.document}: ${row.note}`,
-            row,
-        ]),
-    )('%s', (_name, row) => {
-        const text = vectors.documents[row.document];
-        expect(write(text, row.path, row.remove ? undefined : row.value)).toBe(row.written);
+    // The documents state `appSpecVersion: 2`: with the switch on, nothing but a splice may write them, so every row
+    // is written by the splice alone; with it off they are read as today and must give the same bytes.
+    describe.each([
+        ['the switch on (version 2: splice only)', true],
+        ['the switch off', false],
+    ])('%s', (_name, appSpecV2) => {
+        it.each(
+            written.map((row) => [
+                `${String(vectors.rows.indexOf(row)).padStart(3, '0')} ${row.document}: ${row.note}`,
+                row,
+            ]),
+        )('%s', (_label, row) => {
+            const text = vectors.documents[row.document];
+            expect(write(text, row.path, row.value, appSpecV2)).toBe(row.written);
+        });
+
+        it.each(
+            refused.map((row) => [
+                `${String(vectors.rows.indexOf(row)).padStart(3, '0')} ${row.document}: ${row.note}`,
+                row,
+            ]),
+        )('%s is refused with its reason, the text untouched', (_label, row) => {
+            const text = vectors.documents[row.document];
+            const before = `${text}`;
+            const error = refusalOf(() => write(text, row.path, row.value, appSpecV2));
+            expect(error.reason).toBe(row.refused);
+            expect(error.path).toEqual(row.path);
+            expect(error.value).toEqual(row.value);
+            expect(text).toBe(before);
+        });
     });
 });
 
@@ -83,40 +142,114 @@ describe('a change through a YAML alias (aliased_value)', () => {
         ['a value the alias stands for', ['spec', 'x-copy', 'retries'], 4],
         ['a new key under the alias', ['spec', 'x-copy', 'other'], 1],
         ['a removed key under the alias', ['spec', 'x-copy', 'retries'], undefined],
-    ])('is refused for %s, and the text is left as it is', (_name, path, value) => {
-        let error: unknown;
-        try {
-            write(text, path, value);
-        } catch (thrown) {
-            error = thrown;
-        }
-        expect(error).toBeInstanceOf(WorksYamlAliasedValueError);
-        expect((error as WorksYamlAliasedValueError).code).toBe(WORKS_YAML_ALIASED_VALUE);
+    ])('is refused for %s, naming the change', (_name, path, value) => {
+        const error = refusalOf(() => write(text, path, value));
         expect(WORKS_YAML_ALIASED_VALUE).toBe('aliased_value');
-        expect((error as WorksYamlAliasedValueError).path).toEqual(path);
+        expect(error.reason).toBe(WORKS_YAML_ALIASED_VALUE);
+        expect(error.path).toEqual(path);
+        expect(error.value).toEqual(value);
     });
 
     it('is refused through an alias that is a list item', () => {
         const list = 'a: &a { b: 1 }\nl:\n  - *a\n';
-        expect(() => write(list, ['l', 0, 'b'], 2)).toThrow(WorksYamlAliasedValueError);
-    });
-
-    it('is refused in every form of the document', () => {
-        for (const form of Object.values(vectors.documents)) {
-            expect(() => write(form, ['spec', 'x-copy', 'retries'], 4)).toThrow(
-                WorksYamlAliasedValueError,
-            );
-        }
+        expect(refusalOf(() => write(list, ['l', 0, 'b'], 2)).reason).toBe(
+            WORKS_YAML_ALIASED_VALUE,
+        );
     });
 
     it('still writes a change of the value under the anchor (every alias reads it)', () => {
-        const written = write(text, ['spec', 'x-defaults', 'retries'], 5);
-        expect(written).toBe(text.replace('    retries: 3\n', '    retries: 5\n'));
+        const out = write(text, ['spec', 'x-defaults', 'retries'], 5);
+        expect(out).toBe(text.replace('    retries: 3\n', '    retries: 5\n'));
     });
 
     it('still replaces the alias itself', () => {
-        const written = write(text, ['spec', 'x-copy'], 'plain');
-        expect(written).toBe(text.replace('x-copy: *defaults', 'x-copy: plain'));
+        const out = write(text, ['spec', 'x-copy'], 'plain');
+        expect(out).toBe(text.replace('x-copy: *defaults', 'x-copy: plain'));
+    });
+});
+
+describe('a change only writing the file anew could make (not_spliceable)', () => {
+    const v1 = 'name: n\nspec:\n  x-a:\n    only: 1   # the one key\n  x-b: 2\n';
+    const v2 =
+        'name: n\nspec:\n  appSpecVersion: 2\n  x-a:\n    only: 1   # the one key\n  x-b: 2\n';
+
+    it('in version 1, keeps the Document fallback of today: the change is written, the comments kept', () => {
+        const out = write(v1, ['spec', 'x-a', 'only'], undefined);
+        expect(parseWorksYaml(out)).toEqual({ name: 'n', spec: { 'x-a': {}, 'x-b': 2 } });
+        expect(write(v2, ['spec', 'x-a', 'only'], undefined, false)).toContain('appSpecVersion: 2');
+    });
+
+    it('in version 2, refuses what reaches the Document fallback, and the text is left as it was', () => {
+        expect(WORKS_YAML_NOT_SPLICEABLE).toBe('not_spliceable');
+        const error = refusalOf(() => write(v2, ['spec', 'x-a', 'only'], undefined, true));
+        expect(error.reason).toBe(WORKS_YAML_NOT_SPLICEABLE);
+        expect(error.path).toEqual(['spec', 'x-a', 'only']);
+        expect(error.value).toBeUndefined();
+    });
+
+    it('reads the version as the gate does: a statement that is no version is version 2 with the switch on', () => {
+        const stated = v2.replace('appSpecVersion: 2', 'appSpecVersion: "2"');
+        expect(
+            refusalOf(() => write(stated, ['spec', 'x-a', 'only'], undefined, true)).reason,
+        ).toBe(WORKS_YAML_NOT_SPLICEABLE);
+        // No statement at all is version 1, the switch on or off.
+        expect(parseWorksYaml(write(v1, ['spec', 'x-a', 'only'], undefined, true))).toEqual({
+            name: 'n',
+            spec: { 'x-a': {}, 'x-b': 2 },
+        });
+    });
+
+    it('in version 2, never splices a document with a prototype-polluting key', () => {
+        const polluted = `${v2}  __proto__:\n    polluted: true\n`;
+        expect(refusalOf(() => write(polluted, ['spec', 'x-b'], 3, true)).reason).toBe(
+            WORKS_YAML_NOT_SPLICEABLE,
+        );
+    });
+
+    it.each([
+        ['a key under a list item that is text', 'a:\n  - one\n', ['a', 0, 'b'], 1],
+        ['an index past the end of a list', 'a:\n  - one\n', ['a', 3], 'x'],
+    ])(
+        'refuses %s in every version: the file is never written anew',
+        (_name, text, path, value) => {
+            for (const appSpecV2 of [false, true]) {
+                const error = refusalOf(() => write(text, path, value, appSpecV2));
+                expect(error.reason).toBe(WORKS_YAML_NOT_SPLICEABLE);
+                expect(error.path).toEqual(path);
+                expect(error.value).toEqual(value);
+            }
+        },
+    );
+
+    it('refuses a text that does not parse, in every version', () => {
+        for (const appSpecV2 of [false, true]) {
+            const error = refusalOf(() =>
+                patchWorksYamlText(
+                    'just: [unclosed',
+                    [{ path: ['spec', 'x'], value: 1 }],
+                    {},
+                    { appSpecV2 },
+                ),
+            );
+            expect(error.reason).toBe(WORKS_YAML_NOT_SPLICEABLE);
+            expect(error.path).toEqual(['spec', 'x']);
+            expect(error.value).toBe(1);
+        }
+    });
+
+    it('names the change whose splice failed when there are several', () => {
+        const error = refusalOf(() =>
+            patchWorksYamlText(
+                v2,
+                [
+                    { path: ['spec', 'x-b'], value: 3 },
+                    { path: ['spec', 'x-a', 'only'], value: undefined },
+                ],
+                { name: 'n', spec: { appSpecVersion: 2, 'x-a': {}, 'x-b': 3 } },
+                { appSpecV2: true },
+            ),
+        );
+        expect(error.path).toEqual(['spec', 'x-a', 'only']);
     });
 });
 

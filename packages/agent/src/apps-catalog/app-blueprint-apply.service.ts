@@ -63,8 +63,9 @@ import { APP_SOURCE_SPEC_KIND } from '@ever-works/contracts';
 import { parseWorksYaml } from '../works-config/works-yaml';
 import {
     patchWorksYamlText,
-    WorksYamlAliasedValueError,
+    WorksYamlNotWritableError,
     type WorksYamlChange,
+    type WorksYamlNotWritable,
 } from '../works-config/works-yaml-patch';
 import { mergeAppSpecDocuments, renderMergedAppSpecText } from './app-spec-merge';
 import { ActivityLogService } from '../activity-log/activity-log.service';
@@ -105,10 +106,6 @@ export const APP_BLUEPRINT_APPLY_CODES = {
     blueprintNotFound: 'blueprintNotFound',
     workNotFound: 'workNotFound',
     catalogUnavailable: 'catalogUnavailable',
-    /**
-     * The Blueprint's `.works/works.yml` is not a YAML mapping, or a field the apply writes
-     * is reached through a YAML alias in its text (`aliased_value`, APW-18).
-     */
     blueprintUnparseable: 'blueprintUnparseable',
     /** Plan §2.5 step 1: no commit could be named for the Blueprint — nothing is written. */
     blueprintShaMissing: 'blueprintShaMissing',
@@ -116,6 +113,14 @@ export const APP_BLUEPRINT_APPLY_CODES = {
     worksYmlUnparseable: 'worksYmlUnparseable',
     /** The Work Repository's `.works/works.yml` declares another kind: it is left as it is. */
     worksYmlOtherKind: 'worksYmlOtherKind',
+    /**
+     * The Blueprint's `.works/works.yml` parses, but a field the apply writes cannot be
+     * written by changing its text only (APW-18): it is reached through a YAML alias
+     * (`aliased_value`) or only writing the file anew could make the change
+     * (`not_spliceable`). Nothing is written; the refusal carries the change. The ready
+     * handler's `works_yml_not_writable`, in this service's spelling.
+     */
+    worksYmlNotWritable: 'worksYmlNotWritable',
 } as const;
 
 /**
@@ -206,13 +211,15 @@ export interface AppBlueprintComposeResult {
 export interface AppBlueprintComposeRefusal {
     readonly status: 'refused';
     readonly code: string;
+    /** With `worksYmlNotWritable`: the change that could not be written (APW-18). */
+    readonly notWritable?: WorksYamlNotWritable;
 }
 
 /** What the landing path did with the composed document. */
 export type AppBlueprintApplyLanding =
     | { kind: 'commit'; sha: string; url?: string }
     | { kind: 'pull_request'; number: number; url: string }
-    | { kind: 'failed'; reason: string };
+    | { kind: 'failed'; reason: string; notWritable?: WorksYamlNotWritable };
 
 /** The extended capability the ready handler prefers (see the class docstring). */
 export interface AppBlueprintInlineApplyCapability extends AppBlueprintApplyCapability {
@@ -338,8 +345,8 @@ export function adaptBlueprintForRelation(
  * other byte (comments, order, layout) stays the Blueprint's. Returns the text, the
  * document it parses to, and the keys GAP-02 dropped or forced.
  *
- * @throws {WorksYamlAliasedValueError} when a field it writes is reached through a YAML
- *   alias of the Blueprint's text (`aliased_value`, APW-18).
+ * @throws {WorksYamlNotWritableError} when a field it writes cannot be written by changing
+ *   the Blueprint's text only (`aliased_value`, `not_spliceable`; APW-18).
  */
 export function composeBlueprintText(
     text: string,
@@ -424,7 +431,10 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
             blueprintVersion:
                 record.blueprintId === blueprintId ? (record.blueprintVersion ?? null) : null,
         });
-        return composed.status === 'composed' ? { status: 'composed' } : { code: composed.code };
+        if (composed.status === 'composed') return { status: 'composed' };
+        return composed.notWritable === undefined
+            ? { code: composed.code }
+            : { code: composed.code, notWritable: composed.notWritable };
     }
 
     async compose(input: {
@@ -496,14 +506,18 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
         try {
             composed = composeBlueprintText(read.text, parsed, input.relation, read.sha);
         } catch (error) {
-            // APW-18: a field the apply writes is reached through a YAML alias in the
-            // Blueprint's text (`aliased_value`): nothing is written, and the Blueprint is
-            // refused as one whose text cannot be kept.
-            if (!(error instanceof WorksYamlAliasedValueError)) throw error;
+            // APW-18: a field the apply writes cannot be written by changing the Blueprint's
+            // text only (S1 §8): nothing is written, and the refusal names the change.
+            if (!(error instanceof WorksYamlNotWritableError)) throw error;
             this.logger.warn(
-                `Blueprint apply: "${input.blueprintId}" for work ${input.workId} is not written (${error.code}: ${error.path.join('.')}).`,
+                `Blueprint apply: "${input.blueprintId}" for work ${input.workId} is not written ` +
+                    `(${error.reason}: ${error.path.join('.')}).`,
             );
-            return { status: 'refused', code: APP_BLUEPRINT_APPLY_CODES.blueprintUnparseable };
+            return {
+                status: 'refused',
+                code: APP_BLUEPRINT_APPLY_CODES.worksYmlNotWritable,
+                notWritable: { reason: error.reason, path: error.path, value: error.value },
+            };
         }
 
         // FR-46 / APW-01 FR-29 — an App spec already in the Work Repository is kept: the
@@ -634,7 +648,14 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
                 details: {
                     blueprintId: state?.blueprintId ?? null,
                     blueprintVersion: state?.blueprintVersion ?? null,
-                    ...(failed ? { reason: landing.reason } : { ref }),
+                    ...(landing.kind === 'failed'
+                        ? {
+                              reason: landing.reason,
+                              ...(landing.notWritable === undefined
+                                  ? {}
+                                  : { notWritable: landing.notWritable }),
+                          }
+                        : { ref }),
                 },
             } as never);
         } catch (error) {
