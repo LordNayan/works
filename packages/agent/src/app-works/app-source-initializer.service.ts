@@ -12,7 +12,7 @@ import {
 import { GitProviderRequestError } from '@ever-works/plugin';
 import * as yaml from 'yaml';
 import { parseWorksYaml } from '../works-config/works-yaml';
-import { patchWorksYamlText } from '../works-config/works-yaml-patch';
+import { patchWorksYamlText, WorksYamlAliasedValueError } from '../works-config/works-yaml-patch';
 import { APP_LICENSE_SERVICE } from '../app-runtime/app-license-gate';
 import { AppSpecService } from '../app-spec/app-spec.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
@@ -167,7 +167,10 @@ export const APP_SOURCE_INITIALIZER_FAILURES = {
     worksConfigLoaderUnavailable: 'works_config_loader_unavailable',
     /** The default branch has no commit the provider will name. */
     headUnreadable: 'head_unreadable',
-    /** `.works/works.yml` is not a YAML object, or the loader refused it. */
+    /**
+     * `.works/works.yml` is not a YAML object, or the loader refused it, or a field to
+     * write is reached through a YAML alias (`aliased_value`, APW-18).
+     */
     worksYmlUnparseable: 'works_yml_unparseable',
     /** `.works/works.yml` declares another kind — refused, file untouched. */
     worksYmlOtherKind: 'works_yml_other_kind',
@@ -1059,7 +1062,18 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             return { text: current, unchanged: true };
         }
 
-        return { text: writeSourceBlock(current, parsed, source), unchanged: false };
+        try {
+            return { text: writeSourceBlock(current, parsed, source), unchanged: false };
+        } catch (error) {
+            // APW-18: a field this handler writes is reached through a YAML alias
+            // (`aliased_value`): the file is left untouched and reported as one it cannot
+            // keep, as a file the loader refused is.
+            if (!(error instanceof WorksYamlAliasedValueError)) throw error;
+            this.logger.warn(
+                `App source: work ${context.work.id}'s .works/works.yml is left as it is (${error.code}: ${error.path.join('.')}).`,
+            );
+            return APP_SOURCE_INITIALIZER_FAILURES.worksYmlUnparseable;
+        }
     }
 
     /**

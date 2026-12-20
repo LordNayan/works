@@ -61,7 +61,11 @@ import type {
 } from '@ever-works/contracts';
 import { APP_SOURCE_SPEC_KIND } from '@ever-works/contracts';
 import { parseWorksYaml } from '../works-config/works-yaml';
-import { patchWorksYamlText, type WorksYamlChange } from '../works-config/works-yaml-patch';
+import {
+    patchWorksYamlText,
+    WorksYamlAliasedValueError,
+    type WorksYamlChange,
+} from '../works-config/works-yaml-patch';
 import { mergeAppSpecDocuments, renderMergedAppSpecText } from './app-spec-merge';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { ActivityStatus, type ActivityActionType } from '../entities/activity-log.types';
@@ -101,6 +105,10 @@ export const APP_BLUEPRINT_APPLY_CODES = {
     blueprintNotFound: 'blueprintNotFound',
     workNotFound: 'workNotFound',
     catalogUnavailable: 'catalogUnavailable',
+    /**
+     * The Blueprint's `.works/works.yml` is not a YAML mapping, or a field the apply writes
+     * is reached through a YAML alias in its text (`aliased_value`, APW-18).
+     */
     blueprintUnparseable: 'blueprintUnparseable',
     /** Plan §2.5 step 1: no commit could be named for the Blueprint — nothing is written. */
     blueprintShaMissing: 'blueprintShaMissing',
@@ -329,6 +337,9 @@ export function adaptBlueprintForRelation(
  * relation adaptations and `spec.blueprint.sha = sha`, spliced into the text so every
  * other byte (comments, order, layout) stays the Blueprint's. Returns the text, the
  * document it parses to, and the keys GAP-02 dropped or forced.
+ *
+ * @throws {WorksYamlAliasedValueError} when a field it writes is reached through a YAML
+ *   alias of the Blueprint's text (`aliased_value`, APW-18).
  */
 export function composeBlueprintText(
     text: string,
@@ -481,7 +492,19 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
             return { status: 'refused', code: APP_BLUEPRINT_APPLY_CODES.blueprintUnparseable };
         }
 
-        const composed = composeBlueprintText(read.text, parsed, input.relation, read.sha);
+        let composed: ReturnType<typeof composeBlueprintText>;
+        try {
+            composed = composeBlueprintText(read.text, parsed, input.relation, read.sha);
+        } catch (error) {
+            // APW-18: a field the apply writes is reached through a YAML alias in the
+            // Blueprint's text (`aliased_value`): nothing is written, and the Blueprint is
+            // refused as one whose text cannot be kept.
+            if (!(error instanceof WorksYamlAliasedValueError)) throw error;
+            this.logger.warn(
+                `Blueprint apply: "${input.blueprintId}" for work ${input.workId} is not written (${error.code}: ${error.path.join('.')}).`,
+            );
+            return { status: 'refused', code: APP_BLUEPRINT_APPLY_CODES.blueprintUnparseable };
+        }
 
         // FR-46 / APW-01 FR-29 — an App spec already in the Work Repository is kept: the
         // Blueprint is merged into it (two-way, the member's values win every conflict and
