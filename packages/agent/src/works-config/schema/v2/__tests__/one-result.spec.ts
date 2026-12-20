@@ -19,7 +19,13 @@ import {
     validateAppSpecObject,
 } from '../../app-spec.validate';
 import { validateWorksConfig } from '../../works-config.schema';
-import { appSpecV2FactsOf, readAppSpecV2, readAppSpecV2Switch } from '../app-spec-v2.read';
+import { APP_SPEC_SHARED_ISSUE_CODES } from '../../app-spec.issues';
+import {
+    appSpecV2FactsOf,
+    productIssuesOf,
+    readAppSpecV2,
+    readAppSpecV2Switch,
+} from '../app-spec-v2.read';
 
 const vectorsDir = join(
     __dirname,
@@ -290,41 +296,156 @@ describe('what the product tells the shared rules (facts)', () => {
     });
 });
 
-describe('a caller that decides on problems sees every problem of a version 2 file', () => {
-    const known: ReadonlySet<string> = new Set(APP_SPEC_ISSUE_CODES);
-    // A file whose only errors carry codes of the shared rules that `APP_SPEC_ISSUE_CODES` does not have yet (T5).
-    const item = cases.find(
-        ({ row, document }) =>
-            row.facts === undefined &&
-            !hasHole(document) &&
-            row.issues.some((issue) => (issue as { level: string }).level === 'error') &&
-            row.issues.every((issue) => !known.has((issue as { code: string }).code)),
-    );
+/** The value at a JSON Pointer of a document, or `undefined`. */
+function valueAt(document: unknown, pointer: string): unknown {
+    return pointer
+        .slice(1)
+        .split('/')
+        .map((step) => step.replace(/~1/g, '/').replace(/~0/g, '~'))
+        .reduce<unknown>(
+            (place, step) =>
+                typeof place === 'object' && place !== null
+                    ? (place as Record<string, unknown>)[step]
+                    : undefined,
+            document,
+        );
+}
+
+/** The reading and the result of a shared row, with the facts the row was recorded with. */
+function readRow(item: (typeof cases)[number]) {
+    const { reading } = readAppSpecV2({
+        document: item.document as Record<string, unknown>,
+        declaredVersion: item.declared,
+        facts: factsOf(item.row.facts),
+        positionOf: () => ({}),
+    });
+    return { reading, issues: productIssuesOf(reading) };
+}
+
+/** An issue as the comparison of the two lists sees it. */
+function placeOf(issue: { code: string; severity: string; pointer: string; message: string }) {
+    return {
+        code: issue.code,
+        severity: issue.severity,
+        pointer: issue.pointer,
+        message: issue.message,
+    };
+}
+
+describe('since T5 the version 1 list and the version 2 reading agree (ACC-18-04)', () => {
+    const levels = ['error', 'warning'];
+    const reported = (item: (typeof cases)[number], code: string) =>
+        item.row.issues.some(
+            (issue) =>
+                (issue as { code: string }).code === code &&
+                levels.includes((issue as { level: string }).level),
+        );
+    // The codes no shared document of a newer version reports: `needs_spec_version_2` is
+    // for a version 1 file, which the version 1 rules read; the others need the facts of a
+    // target, which APW-15 and APW-19 give, or they are notes (`info`). Pinned, so a newer
+    // copy of the shared rules that starts to report one is noticed here.
+    const unreported = [
+        'needs_spec_version_2',
+        'target_excluded',
+        'form_unavailable',
+        'sql_engine_unavailable',
+        'settled_engine_unavailable',
+        'need_unavailable',
+        'need_option_missing',
+        'sqlite_one_copy',
+        'sign_in_mode_unavailable',
+        'limit_above_target',
+        'service_unavailable',
+        'rights_waiting',
+        'preview_rights_withheld',
+    ];
     const saved = process.env.EVER_WORKS_APP_SPEC_V2_ENABLED;
     afterEach(() => {
         if (saved === undefined) delete process.env.EVER_WORKS_APP_SPEC_V2_ENABLED;
         else process.env.EVER_WORKS_APP_SPEC_V2_ENABLED = saved;
     });
 
-    it('has such a shared document', () => {
-        expect(item).toBeDefined();
+    it('has a code of the version 1 list for every code of the shared rules', () => {
+        const known: ReadonlySet<string> = new Set(APP_SPEC_ISSUE_CODES);
+        expect(APP_SPEC_SHARED_ISSUE_CODES.filter((code) => !known.has(code))).toEqual([]);
+        expect(
+            cases.flatMap(({ row }) =>
+                row.issues
+                    .map((issue) => (issue as { code: string }).code)
+                    .filter((code) => !known.has(code)),
+            ),
+        ).toEqual([]);
     });
 
-    it('counts it invalid, and lists its problems in the reading', () => {
+    it('pins the codes of the shared rules that no shared document reports', () => {
+        expect(
+            APP_SPEC_SHARED_ISSUE_CODES.filter(
+                (code) => !cases.some((item) => reported(item, code)),
+            ),
+        ).toEqual(unreported);
+    });
+
+    it.each(
+        APP_SPEC_SHARED_ISSUE_CODES.filter((code) => !unreported.includes(code)).map((code) => [
+            code,
+            cases.find((item) => reported(item, code)),
+        ]),
+    )('keeps %s in the version 1 list of a document that reports it', (code, item) => {
+        const { reading, issues } = readRow(item as (typeof cases)[number]);
+        expect(reading.issues.some((issue) => issue.code === code)).toBe(true);
+        expect(issues.some((issue) => issue.code === code)).toBe(true);
+    });
+
+    it.each(cases.map((item) => [item.name, item]))(
+        '%s: the version 1 list is the reading without its notes',
+        (_name, item) => {
+            const { reading, issues } = readRow(item);
+            expect(issues.map(placeOf)).toEqual(
+                reading.issues.filter((issue) => issue.severity !== 'info').map(placeOf),
+            );
+        },
+    );
+
+    it('never shows the value of a secret in a problem', () => {
+        const secretCodes = ['secret_in_document', 'literal_secret_value', 'prompt_example_secret'];
+        const checked = cases.flatMap((item) => {
+            const { reading, issues } = readRow(item);
+            return reading.issues
+                .filter((issue) => secretCodes.includes(issue.code))
+                .map((issue) => ({
+                    value: valueAt(item.document, issue.pointer),
+                    text: JSON.stringify([reading.issues, issues]),
+                }))
+                .filter(({ value }) => typeof value === 'string' && value.length >= 3);
+        });
+        expect(checked.length).toBeGreaterThan(0);
+        for (const { value, text } of checked) expect(text).not.toContain(value as string);
+    });
+
+    it('is refused by the check of the whole works.yml for an error of the shared rules', () => {
+        const item = cases.find(
+            ({ row, document }) =>
+                row.facts === undefined &&
+                !hasHole(document) &&
+                row.issues.some((issue) => (issue as { level: string }).level === 'error') &&
+                row.issues.every((issue) =>
+                    APP_SPEC_SHARED_ISSUE_CODES.includes(
+                        (issue as { code: string })
+                            .code as (typeof APP_SPEC_SHARED_ISSUE_CODES)[number],
+                    ),
+                ),
+        );
+        expect(item).toBeDefined();
         const result = validateAppSpecObject(item?.document, { appSpecV2: true });
         expect(result.status).toBe('invalid');
-        expect(result.issues).toEqual([]);
-        expect(appSpecProblemsOf(result).map((issue) => issue.code)).toEqual(
+        expect(result.issues.map((issue) => issue.code)).toEqual(
             item?.row.issues.map((issue) => (issue as { code: string }).code),
         );
-    });
-
-    it('is refused by the check of the whole works.yml', () => {
         process.env.EVER_WORKS_APP_SPEC_V2_ENABLED = 'true';
         const document = { version: 2, kind: 'app', ...(item?.document as object) };
-        const result = validateWorksConfig(document);
-        expect(result.errors.length).toBeGreaterThan(0);
-        expect(result.data).toBeUndefined();
+        const checked = validateWorksConfig(document);
+        expect(checked.errors.length).toBeGreaterThan(0);
+        expect(checked.data).toBeUndefined();
     });
 
     it('gives the version 1 list for a version 1 file', () => {

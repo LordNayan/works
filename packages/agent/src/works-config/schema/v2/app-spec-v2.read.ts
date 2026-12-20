@@ -35,6 +35,7 @@ import {
     type AppIssue,
 } from '@ever-works/contracts/app-spec';
 import { RE2JS } from 're2js';
+import { describeIssue } from '../app-spec.issues';
 import { displayPathFor, pointerToPath, type AppSpecRuleContext } from '../app-spec.rules';
 
 const ON_VALUES = new Set(['true', '1', 'on', 'yes', 'enabled']);
@@ -165,10 +166,6 @@ export interface AppSpecV2ReadResult {
     readonly truncated: boolean;
 }
 
-/**
- * Read a version 2 file. The shared rules run once on the document as it stands (no target, no environment: those
- * readings come with the comparison, T10 to T12).
- */
 /** The typed document of a file the shared rules found no error in, or `null`. Never throws (FR-8). */
 function typedDocumentOf(
     document: Readonly<Record<string, unknown>>,
@@ -180,19 +177,43 @@ function typedDocumentOf(
     }
 }
 
+/**
+ * The one error of a file the shared rules failed to check: at the root of the file, with this product's own code
+ * `spec_not_checked`. Its sentence never quotes what failed (that text may hold anything the file held).
+ */
+function notCheckedIssueOf(input: AppSpecV2ReadInput): AppSpecV2Issue {
+    return {
+        code: 'spec_not_checked',
+        severity: 'error',
+        path: pointerToPath(''),
+        pointer: '',
+        displayPath: displayPathOf(input.document, ''),
+        ...input.positionOf(''),
+        ...describeIssue('spec_not_checked'),
+    };
+}
+
+/**
+ * Read a version 2 file. The shared rules run once on the document as it stands (no target, no environment: those
+ * readings come with the comparison, T10 to T12).
+ *
+ * A file the shared rules could not check fails closed: it gets the error `spec_not_checked`, so its status is
+ * `invalid` and the works.yml check refuses it.
+ */
 export function readAppSpecV2(input: AppSpecV2ReadInput): AppSpecV2ReadResult {
-    let shared: readonly AppIssue[];
+    let shared: readonly AppSpecV2Issue[];
     let checked = true;
     try {
-        shared = checkDocument(input.document, input.facts);
+        shared = checkDocument(input.document, input.facts).map((issue) => issueOf(issue, input));
     } catch {
-        // FR-8: the file of a user must not take the reader down. Never expected: the shared rules do not throw.
-        shared = [];
+        // FR-8: the file of a user must not take the reader down, and a file nobody checked is never valid. Never
+        // expected: the shared rules, and the place and sentence this product adds to their issues, do not throw.
+        shared = [notCheckedIssueOf(input)];
         checked = false;
     }
     const all = [
         ...(input.fileProblems ?? []).map((problem) => fileIssueOf(problem, input)),
-        ...shared.map((issue) => issueOf(issue, input)),
+        ...shared,
     ];
     const errorCount = all.filter((issue) => issue.severity === 'error').length;
     const warningCount = all.filter((issue) => issue.severity === 'warning').length;
@@ -214,9 +235,10 @@ const PRODUCT_CODES: ReadonlySet<string> = new Set(APP_SPEC_ISSUE_CODES);
 
 /**
  * The errors and warnings of a reading whose code is one of {@link APP_SPEC_ISSUE_CODES}, as the result's `issues`.
- * The other codes of the shared rules are appended to that list, with their sentences in every language, by T5;
- * until then they are in `appSpecV2.issues` only, and counted in the result either way. Notes (`info`) have no place
- * in the version 1 list.
+ * Since T5 every code of the shared rules is in that list (a contracts test holds it), so this keeps every error and
+ * warning; the filter only matters for a code that a newer copy of the shared rules adds before the list has it,
+ * which then stays in `appSpecV2.issues` and is counted in the result either way. Notes (`info`) have no place in the
+ * version 1 list.
  */
 export function productIssuesOf(reading: AppSpecV2Reading): readonly AppSpecIssue[] {
     return reading.issues.flatMap((issue): AppSpecIssue[] => {
