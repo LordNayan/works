@@ -99,6 +99,7 @@ import { FacadeError } from './base.facade';
 import { rollUpAppCiState } from '../tasks-domain/app-check-legs';
 import { config } from '@src/config';
 import { requestGitHubAppInstallationAccessTokenDetails } from '@src/utils';
+import { toRepositoryDescription } from '@src/utils/repository-description';
 
 // Facade-specific types that don't require token (facade resolves token internally)
 export interface FacadeCloneOptions {
@@ -264,6 +265,11 @@ export interface GitFacadeUserAuth extends GitFacadeBaseOptions {
 
 /** Git facade options: must provide at least token OR userId */
 export type GitFacadeOptions = GitFacadeTokenAuth | GitFacadeUserAuth;
+
+function withPlainDescription<T extends { readonly description?: string }>(request: T): T {
+    if (request.description === undefined) return request;
+    return { ...request, description: toRepositoryDescription(request.description) };
+}
 
 /** The per-call options a plugin read takes (only when there is something to pass). */
 function requestOptionsOf(options: GitFacadeOptions): { signal: AbortSignal } | undefined {
@@ -955,9 +961,10 @@ export class GitFacadeService implements IGitFacade {
      * refused before any provider call.
      */
     async createRepository(
-        createOptions: CreateRepoOptions,
+        requested: CreateRepoOptions,
         options: GitFacadeOptions,
     ): Promise<GitRepository> {
+        const createOptions = withPlainDescription(requested);
         const ledger = this.demoRepoLedgerForCreate(this.demoRepoLedger);
         const { plugin, token } = await this.resolvePluginAndToken(options);
         if (!ledger) {
@@ -987,7 +994,7 @@ export class GitFacadeService implements IGitFacade {
     ): Promise<GitRepository> {
         const { plugin, token } = await this.resolvePluginAndToken(options);
         if (plugin.updateRepository) {
-            return plugin.updateRepository(owner, repo, data, token);
+            return plugin.updateRepository(owner, repo, withPlainDescription(data), token);
         }
         throw new GitFacadeError(
             'Update repository not supported by this provider',
@@ -1047,9 +1054,10 @@ export class GitFacadeService implements IGitFacade {
     async createRepositoryFromTemplate(
         templateOwner: string,
         templateRepo: string,
-        createOptions: CreateRepoOptions,
+        requested: CreateRepoOptions,
         options: GitFacadeOptions,
     ): Promise<GitRepository | null> {
+        const createOptions = withPlainDescription(requested);
         const ledger = this.demoRepoLedgerForCreate(this.demoRepoLedger);
         const { plugin, token } = await this.resolvePluginAndToken(options);
         if (plugin.createRepositoryFromTemplate) {

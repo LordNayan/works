@@ -7,6 +7,7 @@ import {
 } from '../demo/demo-repo-ledger.port';
 import { demoRepoLedgerGate, tagAndRecordDemoRepository } from '../demo/demo-repo-ledger.helpers';
 import { assertDemoRepositoryName } from '../demo/demo-work-policy';
+import { toRepositoryDescription } from '../utils/repository-description';
 import { trimEdgeChars } from '../utils/text.utils';
 import {
     EverWorksGitDeletionRefusedError,
@@ -214,7 +215,7 @@ export class EverWorksGitProvider {
             },
             body: JSON.stringify({
                 name: args.name,
-                description: args.description ?? '',
+                description: toRepositoryDescription(args.description),
                 private: args.visibility === 'private',
                 auto_init: true,
                 has_issues: true,

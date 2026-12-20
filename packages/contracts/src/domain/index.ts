@@ -7,3 +7,4 @@ export * from './work-capabilities.js';
 export * from './directory-chat.js';
 export * from './work-si.js';
 export * from './record-visibility.js';
+export * from './markdown-plain-text.js';

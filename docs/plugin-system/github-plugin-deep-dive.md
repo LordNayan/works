@@ -143,7 +143,7 @@ Every API call creates a fresh `Octokit` instance with the provided token and op
 
 ### Description Sanitization
 
-Repository descriptions are sanitized by stripping newlines and truncating to 500 characters to comply with GitHub API constraints.
+Repository descriptions reach the plugin as plain text: `GitFacadeService` removes Markdown marks and control characters, puts the text on one line and cuts it to GitHub's limit of 350 characters after a whole word. The Work's own description keeps its Markdown.
 
 ## Usage Examples
 
