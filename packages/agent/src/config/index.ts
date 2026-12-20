@@ -1856,10 +1856,31 @@ export const config = {
             getPat() {
                 return process.env.EVER_WORKS_CUSTOMERS_GITHUB_PAT || '';
             },
+            /** Whether the platform holds a credential of its own for this storage. */
+            hasCredential(): boolean {
+                return this.getPat() !== '' || config.everWorks.serviceGitHubApp.isConfigured();
+            },
             getVisibility(): 'private' | 'public' {
                 return process.env.EVER_WORKS_CUSTOMERS_GITHUB_VISIBILITY === 'public'
                     ? 'public'
                     : 'private';
+            },
+        },
+
+        // The service GitHub App: the platform's own GitHub calls run on its
+        // installation tokens instead of a person's token. A second App beside
+        // `githubApp`, which is the one people install on their own accounts.
+        serviceGitHubApp: {
+            getAppId() {
+                return (process.env.EVER_WORKS_SERVICE_GITHUB_APP_ID || '').trim();
+            },
+            getPrivateKey() {
+                return (process.env.EVER_WORKS_SERVICE_GITHUB_APP_PRIVATE_KEY || '')
+                    .replace(/\\n/g, '\n')
+                    .trim();
+            },
+            isConfigured() {
+                return this.getAppId() !== '' && this.getPrivateKey() !== '';
             },
         },
 

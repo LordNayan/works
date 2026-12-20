@@ -46,6 +46,7 @@ import { StatsSinkFacadeService } from '../stats-sink.facade';
 import { MachineProviderFacadeService } from '../machine-provider.facade';
 // 1d63f662a (FL-18) — the actions-runners facade (runners on computers).
 import { ActionsRunnersFacadeService } from '../actions-runners.facade';
+import { ServiceGitHubAppTokenService } from '../../ever-works-providers/service-github-app-token.service';
 
 /**
  * Pins the `FacadesModule` provider/exports map AND the public
@@ -108,6 +109,9 @@ describe('FacadesModule + barrel re-exports', () => {
         ActionsRunnersFacadeService,
     ] as const;
 
+    // The router token and the platform's own GitHub credential, which GitFacadeService takes.
+    const OTHER_PROVIDERS = [WORK_SI_ROUTER, ServiceGitHubAppTokenService] as const;
+
     describe('@Module() decorator metadata', () => {
         function getMeta(key: 'imports' | 'providers' | 'exports'): unknown[] {
             return (Reflect.getMetadata(key, FacadesModule) ?? []) as unknown[];
@@ -126,7 +130,8 @@ describe('FacadesModule + barrel re-exports', () => {
             for (const cls of FACADE_CLASSES) {
                 expect(providers).toContain(cls);
             }
-            expect(providers).toHaveLength(FACADE_CLASSES.length + 1);
+            expect(providers).toContain(ServiceGitHubAppTokenService);
+            expect(providers).toHaveLength(FACADE_CLASSES.length + OTHER_PROVIDERS.length);
             expect(providers).toContainEqual({ provide: WORK_SI_ROUTER, useValue: { planWorkSi } });
         });
 
@@ -135,8 +140,10 @@ describe('FacadesModule + barrel re-exports', () => {
             for (const cls of FACADE_CLASSES) {
                 expect(exports).toContain(cls);
             }
-            expect(exports).toContain(WORK_SI_ROUTER);
-            expect(exports).toHaveLength(FACADE_CLASSES.length + 1);
+            for (const other of OTHER_PROVIDERS) {
+                expect(exports).toContain(other);
+            }
+            expect(exports).toHaveLength(FACADE_CLASSES.length + OTHER_PROVIDERS.length);
         });
 
         it('keeps the shared Work SI router immutable', () => {

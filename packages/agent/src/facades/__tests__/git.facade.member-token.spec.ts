@@ -186,7 +186,8 @@ describe('GitFacadeService — the member account token (APW-09 FR-24)', () => {
             name: 'NoGitCredentialsError',
         });
 
-        expect(platformSpy).toHaveBeenCalledWith(OPTIONS);
+        // `null`: `getUser` acts as a person, so no repository owner can offer an App token for it.
+        expect(platformSpy).toHaveBeenCalledWith(OPTIONS, null);
         expect(installationSpy).toHaveBeenCalledWith(OPTIONS);
     });
 });

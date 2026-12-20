@@ -2,6 +2,7 @@ import {
     createGitHubAppHeaders,
     createGitHubAppJwt,
     createGitHubOAuthHeaders,
+    findGitHubAppOrganizationInstallation,
     requestGitHubAppInstallationAccessToken,
     requestGitHubAppInstallationAccessTokenDetails,
     verifyGitHubWebhookSignature,
@@ -477,5 +478,61 @@ describe('verifyGitHubWebhookSignature', () => {
     it('returns true even for an empty body when the signature was computed over the empty body', () => {
         const emptySig = createHmac('sha256', secret).update('').digest('hex');
         expect(verifyGitHubWebhookSignature('', secret, `sha256=${emptySig}`)).toBe(true);
+    });
+});
+
+describe('findGitHubAppOrganizationInstallation', () => {
+    const credentials = { appId: '12345', privateKey: privateKeyPem };
+    let fetchMock: jest.SpyInstance;
+
+    const answerWith = (status: number, body: unknown) =>
+        fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status }));
+
+    beforeEach(() => {
+        fetchMock = jest.spyOn(globalThis, 'fetch');
+    });
+
+    afterEach(() => {
+        fetchMock.mockRestore();
+    });
+
+    it('answers the installation of the organization, asked as the App', async () => {
+        answerWith(200, { id: 987, suspended_at: null });
+
+        await expect(
+            findGitHubAppOrganizationInstallation('ever-works', credentials),
+        ).resolves.toEqual({ status: 'installed', installationId: '987' });
+
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe('https://api.github.com/orgs/ever-works/installation');
+        expect(init.headers.Authorization).toMatch(/^Bearer [^.]+\.[^.]+\.[^.]+$/);
+    });
+
+    it('tells an organization without the App from a suspended installation', async () => {
+        answerWith(404, { message: 'Not Found' });
+        await expect(
+            findGitHubAppOrganizationInstallation('ever-works', credentials),
+        ).resolves.toEqual({ status: 'not_installed' });
+
+        answerWith(200, { id: 987, suspended_at: '2026-12-01T00:00:00Z' });
+        await expect(
+            findGitHubAppOrganizationInstallation('ever-works', credentials),
+        ).resolves.toEqual({ status: 'suspended' });
+    });
+
+    it('throws on any other answer, so an outage is never read as "not installed"', async () => {
+        answerWith(503, {});
+
+        await expect(
+            findGitHubAppOrganizationInstallation('ever-works', credentials),
+        ).rejects.toThrow('503');
+    });
+
+    it('asks nothing for a name GitHub cannot have', async () => {
+        await expect(
+            findGitHubAppOrganizationInstallation('../user', credentials),
+        ).resolves.toEqual({ status: 'not_installed' });
+
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

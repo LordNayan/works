@@ -9,6 +9,7 @@ import { demoRepoLedgerGate, tagAndRecordDemoRepository } from '../demo/demo-rep
 import { assertDemoRepositoryName } from '../demo/demo-work-policy';
 import { toRepositoryDescription } from '../utils/repository-description';
 import { trimEdgeChars } from '../utils/text.utils';
+import { ServiceGitHubAppTokenService } from './service-github-app-token.service';
 import {
     EverWorksGitDeletionRefusedError,
     EverWorksGitDisabledError,
@@ -55,9 +56,9 @@ interface GitHubErrorApiResponse {
 }
 
 /**
- * Creates repositories under the Ever Works customers GitHub org using a
- * server-held PAT. Backs the "Ever Works Git" storage choice from the
- * onboarding wizard.
+ * Creates repositories under the Ever Works customers GitHub org using the
+ * platform's own token: one of the service GitHub App, else the server-held
+ * PAT. Backs the "Ever Works Git" storage choice from the onboarding wizard.
  *
  * This provider is intentionally narrow — it only handles repository
  * provisioning. The downstream push / commit flow keeps using the existing
@@ -81,13 +82,14 @@ export class EverWorksGitProvider {
         @Optional()
         @Inject(DEMO_REPO_LEDGER)
         private readonly ledger?: DemoRepoLedgerPort,
+        @Optional() private readonly serviceGitHubApp?: ServiceGitHubAppTokenService,
     ) {}
 
-    /** True when both the feature flag and the required PAT/org are present. */
+    /** True when the feature flag, the org and a credential (PAT or service App) are present. */
     isEnabled(): boolean {
         return (
             config.everWorks.git.isEnabled() &&
-            config.everWorks.git.getPat().length > 0 &&
+            config.everWorks.git.hasCredential() &&
             config.everWorks.git.getOrg().length > 0
         );
     }
@@ -141,44 +143,43 @@ export class EverWorksGitProvider {
             throw new EverWorksGitMisconfiguredError('customer GitHub org is empty');
         }
 
-        const pat = config.everWorks.git.getPat();
-        if (!pat && !options.fetchImpl) {
+        if (!config.everWorks.git.hasCredential() && !options.fetchImpl) {
             // fetchImpl can be a fully-mocked transport in tests; otherwise we
-            // need a real PAT to talk to GitHub.
+            // need a real credential to talk to GitHub.
             throw new EverWorksGitMisconfiguredError('customer GitHub PAT is empty');
         }
 
         // Platform demo mode — asked before the first GitHub call (ruling R22).
         const ledger = this.ledgerForCreate(this.ledger);
+        const { token, fetchImpl } = await this.githubAccess(org, options);
 
         const visibility = options.visibilityOverride ?? config.everWorks.git.getVisibility();
-        const fetchImpl = options.fetchImpl ?? fetch;
 
         const firstName = this.buildRepoName(options.work);
         const first = await this.tryCreate({
             org,
-            pat,
+            token,
             visibility,
             fetchImpl,
             name: firstName,
             description: options.work.description,
         });
         if (first.kind === 'ok') {
-            return this.recordCreated(ledger, options.work, first.repo, { pat, fetchImpl });
+            return this.recordCreated(ledger, options.work, first.repo, { token, fetchImpl });
         }
         if (first.kind !== 'name_taken') throw first.error;
 
         const fallbackName = this.buildRepoName(options.work, true);
         const second = await this.tryCreate({
             org,
-            pat,
+            token,
             visibility,
             fetchImpl,
             name: fallbackName,
             description: options.work.description,
         });
         if (second.kind === 'ok') {
-            return this.recordCreated(ledger, options.work, second.repo, { pat, fetchImpl });
+            return this.recordCreated(ledger, options.work, second.repo, { token, fetchImpl });
         }
         if (second.kind === 'name_taken') {
             throw new EverWorksGitRequestError(
@@ -191,7 +192,7 @@ export class EverWorksGitProvider {
 
     private async tryCreate(args: {
         org: string;
-        pat: string;
+        token: string;
         visibility: 'private' | 'public';
         fetchImpl: EverWorksGitHttpFetch;
         name: string;
@@ -210,7 +211,7 @@ export class EverWorksGitProvider {
         const response = await args.fetchImpl(url, {
             method: 'POST',
             headers: {
-                ...githubHeaders(args.pat),
+                ...githubHeaders(args.token),
                 'content-type': 'application/json',
             },
             body: JSON.stringify({
@@ -261,19 +262,20 @@ export class EverWorksGitProvider {
 
     /**
      * Platform demo mode — the live GitHub id of `owner/name`, or `null` when GitHub answers
-     * 404 (gone, or not visible to the PAT). Reads `GET /repos/{owner}/{name}` and follows no
-     * redirect: a renamed or transferred repository answers 3xx, which is not the repository
-     * asked for and throws, as does any other status, or a body naming another repository.
+     * 404 (gone, or not visible to the platform token). Reads `GET /repos/{owner}/{name}` and
+     * follows no redirect: a renamed or transferred repository answers 3xx, which is not the
+     * repository asked for and throws, as does any other status, or a body naming another
+     * repository.
      */
     async getRepositoryId(
         owner: string,
         name: string,
         options: GitHubCallOptions = {},
     ): Promise<number | null> {
-        const { pat, fetchImpl } = this.githubAccess(options);
+        const { token, fetchImpl } = await this.githubAccess(owner, options);
         const response = await fetchImpl(repositoryUrl(owner, name), {
             method: 'GET',
-            headers: githubHeaders(pat),
+            headers: githubHeaders(token),
             redirect: 'manual',
         });
 
@@ -296,10 +298,10 @@ export class EverWorksGitProvider {
     }
 
     /**
-     * Platform demo mode — delete `owner/name` with the platform PAT (`DELETE /repos/{owner}/
+     * Platform demo mode — delete `owner/name` with the platform token (`DELETE /repos/{owner}/
      * {name}`, no redirect followed): `'deleted'` on 204, `'gone'` on 404; any other answer
      * throws. Refuses before any GitHub call unless the demo is on, `DEMO_GITHUB_ORG` is set,
-     * `owner` is exactly it and `name` starts with `DEMO_REPO_PREFIX`: the PAT can delete every
+     * `owner` is exactly it and `name` starts with `DEMO_REPO_PREFIX`: the token can delete every
      * customer repository in the org, so this method can only ever reach a demo one. Which demo
      * repository is the demo sweeper's decision, from its ledger.
      */
@@ -309,10 +311,10 @@ export class EverWorksGitProvider {
         options: GitHubCallOptions = {},
     ): Promise<'deleted' | 'gone'> {
         assertDemoDeletionTarget(owner, name);
-        const { pat, fetchImpl } = this.githubAccess(options);
+        const { token, fetchImpl } = await this.githubAccess(owner, options);
         const response = await fetchImpl(repositoryUrl(owner, name), {
             method: 'DELETE',
-            headers: githubHeaders(pat),
+            headers: githubHeaders(token),
             redirect: 'manual',
         });
 
@@ -332,7 +334,7 @@ export class EverWorksGitProvider {
         ledger: DemoRepoLedgerPort | undefined,
         work: EverWorksProviderWorkRef,
         repo: EverWorksGitRepoRef,
-        github: { pat: string; fetchImpl: EverWorksGitHttpFetch },
+        github: { token: string; fetchImpl: EverWorksGitHttpFetch },
     ): Promise<EverWorksGitRepoRef> {
         if (!ledger) return repo;
         await tagAndRecordDemoRepository({
@@ -349,21 +351,21 @@ export class EverWorksGitProvider {
 
     /**
      * Tags a repository this provider just created with {@link DEMO_REPO_TOPIC}
-     * (`PUT /repos/{owner}/{name}/topics`, same PAT and transport as the create). The topics
+     * (`PUT /repos/{owner}/{name}/topics`, same token and transport as the create). The topics
      * endpoint replaces the whole list, which is safe here: the repository was created a moment
      * ago and has none. Best effort: a refusal or a failed call is logged at warn level and
      * never fails the create or the ledger record.
      */
     private async tagDemoRepository(
         repo: EverWorksGitRepoRef,
-        github: { pat: string; fetchImpl: EverWorksGitHttpFetch },
+        github: { token: string; fetchImpl: EverWorksGitHttpFetch },
     ): Promise<void> {
         try {
             const response = await github.fetchImpl(
                 `${repositoryUrl(repo.owner, repo.repo)}/topics`,
                 {
                     method: 'PUT',
-                    headers: { ...githubHeaders(github.pat), 'content-type': 'application/json' },
+                    headers: { ...githubHeaders(github.token), 'content-type': 'application/json' },
                     body: JSON.stringify({ names: [DEMO_REPO_TOPIC] }),
                     redirect: 'manual',
                 },
@@ -382,25 +384,34 @@ export class EverWorksGitProvider {
         }
     }
 
-    /** The PAT and transport a lookup or delete uses, as `createRepository` resolves them. */
-    private githubAccess(options: GitHubCallOptions): {
-        pat: string;
-        fetchImpl: EverWorksGitHttpFetch;
-    } {
-        const pat = config.everWorks.git.getPat();
-        if (!pat && !options.fetchImpl) {
-            throw new EverWorksGitMisconfiguredError('customer GitHub PAT is empty');
+    /**
+     * The platform's token for `owner`'s repositories and the transport a call uses: the service
+     * GitHub App's when it is installed there, else the PAT.
+     */
+    private async githubAccess(
+        owner: string,
+        options: GitHubCallOptions,
+    ): Promise<{ token: string; fetchImpl: EverWorksGitHttpFetch }> {
+        const appToken = await this.serviceGitHubApp?.tokenFor(owner);
+        const token = appToken || config.everWorks.git.getPat();
+        if (!token && !options.fetchImpl) {
+            throw new EverWorksGitMisconfiguredError(missingCredentialReason(owner));
         }
-        return { pat, fetchImpl: options.fetchImpl ?? fetch };
+        return { token, fetchImpl: options.fetchImpl ?? fetch };
     }
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function githubHeaders(pat: string): Record<string, string> {
+function missingCredentialReason(owner: string): string {
+    if (!config.everWorks.serviceGitHubApp.isConfigured()) return 'customer GitHub PAT is empty';
+    return `the service GitHub App gives no token for "${owner}" and the customer GitHub PAT is empty`;
+}
+
+function githubHeaders(token: string): Record<string, string> {
     return {
         accept: 'application/vnd.github+json',
-        authorization: `Bearer ${pat}`,
+        authorization: `Bearer ${token}`,
         'x-github-api-version': '2022-11-28',
     };
 }

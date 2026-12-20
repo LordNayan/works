@@ -95,6 +95,29 @@ For Actions runners on computers, also give it the repository permission **"Admi
 
 Also give it the organization permission **"Members: read"**. The setup callback uses it to confirm that whoever links an organization installation is an active admin of that organization. Without it, an organization installation can only be linked by the installer named in GitHub's installation webhook. See [Who can link an installation](./guides/connect-integrations.md#who-can-link-an-installation).
 
+### Service GitHub App
+
+The platform also makes GitHub calls of its own: it creates and syncs the repositories of Works kept in Ever Works Git, and it reads the Agent, skill, Organization and blueprint catalogs. By default those calls use personal access tokens, and a personal token shares one limit of 5,000 calls an hour with everything else its owner does on GitHub. With the service GitHub App they use the App's installation tokens, which have a limit of their own per organization.
+
+| Variable                                    | Description                                                | Type     | Default | Required |
+| ------------------------------------------- | ---------------------------------------------------------- | -------- | ------- | -------- |
+| `EVER_WORKS_SERVICE_GITHUB_APP_ID`          | App ID of the service GitHub App                           | `string` | --      | No       |
+| `EVER_WORKS_SERVICE_GITHUB_APP_PRIVATE_KEY` | Its private key (PEM). Real line breaks and `\n` both work | `string` | --      | No       |
+
+Set both on the API and on the Trigger.dev worker. The service App is separate from the GitHub App above, which people install on their own accounts; a customer's own connection is never replaced by it.
+
+The platform finds the App's installation on each organization by itself. It keeps a token until ten minutes before it expires and shares it between the API and the workers through the cache, encrypted with `PLUGIN_SECRET_ENCRYPTION_KEY`; without that key each process requests its own.
+
+The personal tokens stay in use as before when:
+
+- the App is not configured;
+- the App is not installed on the organization, or its installation is suspended;
+- GitHub refuses a token or does not answer;
+- the call acts as a user, such as listing that user's organizations;
+- the call spans two organizations, because a token reaches one. Creating a repository from a template in another organization is the common case.
+
+The second and third cases log one warning per organization with the reason. Keep the personal tokens set for this.
+
 ### Google OAuth
 
 | Variable               | Description                | Type     | Default                                | Required |

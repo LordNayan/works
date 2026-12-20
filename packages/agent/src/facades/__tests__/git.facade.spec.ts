@@ -15,6 +15,7 @@ import { PluginSettingsService } from '../../plugins/services/plugin-settings.se
 import { AuthAccountRepository } from '../../database/repositories/auth-account.repository';
 import { WorkRepository } from '../../database/repositories/work.repository';
 import { GitHubAppInstallationRepository } from '../../database/repositories/github-app-installation.repository';
+import { ServiceGitHubAppTokenService } from '../../ever-works-providers/service-github-app-token.service';
 import type { ResolvedSettings } from '@ever-works/plugin';
 import type {
     IGitProviderPlugin,
@@ -1188,6 +1189,153 @@ describe('GitFacadeService', () => {
                 'explicit-token-wins',
             );
             expect(workRepository.findById).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('service GitHub App: the platform token of each organization', () => {
+        const PLATFORM_PAT = 'github_pat_test_platform_value';
+        const MANAGED_WORK = { providerId: 'github', userId: 'user-1', workId: 'work-1' };
+        const ENV_KEYS = [
+            'STORAGE_EVER_WORKS_GIT_ENABLED',
+            'EVER_WORKS_CUSTOMERS_GITHUB_PAT',
+            'EVER_WORKS_CUSTOMERS_GITHUB_ORG',
+        ] as const;
+        const savedEnv = ENV_KEYS.map((key) => [key, process.env[key]] as const);
+        let tokenFor: jest.Mock;
+        let gitPlugin: ReturnType<typeof createMockGitPlugin>;
+
+        beforeEach(() => {
+            process.env.STORAGE_EVER_WORKS_GIT_ENABLED = 'true';
+            process.env.EVER_WORKS_CUSTOMERS_GITHUB_PAT = PLATFORM_PAT;
+            process.env.EVER_WORKS_CUSTOMERS_GITHUB_ORG = 'ever-works-cloud';
+
+            gitPlugin = createMockGitPlugin('github', 'GitHub');
+            const registered = createRegisteredPlugin(gitPlugin, {
+                capabilities: [PLUGIN_CAPABILITIES.GIT_PROVIDER],
+            });
+            registry.get.mockReturnValue(registered);
+            registry.getByCapability.mockReturnValue([registered]);
+            workRepository.findById.mockResolvedValue({
+                id: 'work-1',
+                storageProvider: 'ever-works-git',
+            } as never);
+
+            tokenFor = jest.fn(async (owner: string | null) => (owner ? `ghs_${owner}` : null));
+            service = new GitFacadeService(
+                registry,
+                authAccountRepository,
+                settingsService,
+                workRepository,
+                gitHubAppInstallationRepository,
+                undefined,
+                undefined,
+                undefined,
+                { tokenFor } as unknown as ServiceGitHubAppTokenService,
+            );
+        });
+
+        afterEach(() => {
+            for (const [key, value] of savedEnv) {
+                if (value === undefined) delete process.env[key];
+                else process.env[key] = value;
+            }
+        });
+
+        it('uses the token of the organization the repository is in', async () => {
+            await service.getRepository('ever-works-cloud', 'list', MANAGED_WORK);
+            await service.getRepository('ever-works', 'template', MANAGED_WORK);
+
+            expect(gitPlugin.getRepository).toHaveBeenNthCalledWith(
+                1,
+                'ever-works-cloud',
+                'list',
+                'ghs_ever-works-cloud',
+            );
+            expect(gitPlugin.getRepository).toHaveBeenNthCalledWith(
+                2,
+                'ever-works',
+                'template',
+                'ghs_ever-works',
+            );
+        });
+
+        it('uses the PAT when the App gives no token for that organization', async () => {
+            tokenFor.mockResolvedValue(null);
+
+            await service.getRepository('ever-works-cloud', 'list', MANAGED_WORK);
+
+            expect(gitPlugin.getRepository).toHaveBeenCalledWith(
+                'ever-works-cloud',
+                'list',
+                PLATFORM_PAT,
+            );
+        });
+
+        it('keeps the PAT for calls that act as a user', async () => {
+            await service.getUser(MANAGED_WORK);
+            await service.getOrganizations(MANAGED_WORK);
+            await service.createRepository({ name: 'list' }, MANAGED_WORK);
+
+            expect(gitPlugin.getUser).toHaveBeenCalledWith(PLATFORM_PAT);
+            expect(gitPlugin.getOrganizations).toHaveBeenCalledWith(PLATFORM_PAT);
+            expect(gitPlugin.createRepository).toHaveBeenCalledWith({ name: 'list' }, PLATFORM_PAT);
+        });
+
+        it('keeps the PAT for a call that spans two organizations', async () => {
+            const target = { name: 'list', organization: 'ever-works-cloud' };
+
+            await service.createRepositoryFromTemplate(
+                'ever-works',
+                'template',
+                target,
+                MANAGED_WORK,
+            );
+            await service.createRepositoryFromTemplate(
+                'Ever-Works-Cloud',
+                'template',
+                target,
+                MANAGED_WORK,
+            );
+
+            const tokens = (gitPlugin.createRepositoryFromTemplate as jest.Mock).mock.calls.map(
+                (call) => call[3],
+            );
+            expect(tokens).toEqual([PLATFORM_PAT, 'ghs_Ever-Works-Cloud']);
+        });
+
+        it('leaves a Work kept on a customer account on the customer connection', async () => {
+            workRepository.findById.mockResolvedValue({
+                id: 'work-1',
+                storageProvider: 'user-github',
+            } as never);
+            authAccountRepository.findConnectedProviderAccount.mockResolvedValue(
+                createMockProviderAccount({ accessToken: 'user-oauth-token' }),
+            );
+
+            await service.getRepository('acme', 'list', MANAGED_WORK);
+
+            expect(gitPlugin.getRepository).toHaveBeenCalledWith(
+                'acme',
+                'list',
+                'user-oauth-token',
+            );
+            expect(tokenFor).not.toHaveBeenCalled();
+        });
+
+        it('answers the catalogue readers before the customer-facing App is asked', async () => {
+            const findInstallation = jest.fn().mockResolvedValue(null);
+            Object.assign(gitHubAppInstallationRepository, {
+                findActiveByAccountLogin: findInstallation,
+            });
+
+            await expect(service.getInstallationTokenForOwner('ever-works')).resolves.toBe(
+                'ghs_ever-works',
+            );
+            expect(findInstallation).not.toHaveBeenCalled();
+
+            tokenFor.mockResolvedValue(null);
+            await expect(service.getInstallationTokenForOwner('ever-works')).resolves.toBeNull();
+            expect(findInstallation).toHaveBeenCalledWith('ever-works');
         });
     });
 

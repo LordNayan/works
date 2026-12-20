@@ -4,6 +4,7 @@ import {
     EverWorksGitRequestError,
     type EverWorksProviderWorkRef,
 } from '../types';
+import type { ServiceGitHubAppTokenService } from '../service-github-app-token.service';
 import { cpuMs } from '../../../test/cpu-time';
 
 const WORK: EverWorksProviderWorkRef = {
@@ -118,6 +119,81 @@ describe('EverWorksGitProvider', () => {
             process.env.EVER_WORKS_CUSTOMERS_GITHUB_PAT = 'ghp_test';
             const p = new EverWorksGitProvider();
             expect(p.isEnabled()).toBe(true);
+        });
+
+        it('returns true without a PAT when the service GitHub App is configured', () => {
+            process.env.STORAGE_EVER_WORKS_GIT_ENABLED = 'true';
+            process.env.EVER_WORKS_CUSTOMERS_GITHUB_PAT = '';
+            process.env.EVER_WORKS_SERVICE_GITHUB_APP_ID = '424242';
+            process.env.EVER_WORKS_SERVICE_GITHUB_APP_PRIVATE_KEY = 'key';
+            const p = new EverWorksGitProvider();
+            expect(p.isEnabled()).toBe(true);
+        });
+    });
+
+    describe('the service GitHub App', () => {
+        const authorizationOf = (fetchImpl: jest.Mock, call: number) =>
+            fetchImpl.mock.calls[call][1].headers.authorization;
+
+        const providerWithAppToken = (token: string | null) => {
+            const tokenFor = jest.fn().mockResolvedValue(token);
+            const app = { tokenFor } as unknown as ServiceGitHubAppTokenService;
+            return { provider: new EverWorksGitProvider(undefined, app), tokenFor };
+        };
+
+        beforeEach(() => {
+            process.env.STORAGE_EVER_WORKS_GIT_ENABLED = 'true';
+            process.env.EVER_WORKS_CUSTOMERS_GITHUB_PAT = 'ghp_test';
+            process.env.EVER_WORKS_CUSTOMERS_GITHUB_ORG = 'ever-works-cloud';
+        });
+
+        it('creates, reads and deletes with its token for the organization', async () => {
+            const { provider, tokenFor } = providerWithAppToken('ghs_app');
+            const fetchImpl = jest
+                .fn()
+                .mockResolvedValueOnce(
+                    mkResponse(201, mkRepoBody('evereq-my-tools', 'ever-works-cloud')),
+                )
+                .mockResolvedValueOnce(
+                    mkResponse(200, { id: 77, full_name: 'ever-works-cloud/demo-a' }),
+                )
+                .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+            await provider.createRepository({ work: WORK, fetchImpl });
+            await provider.getRepositoryId('ever-works-cloud', 'demo-a', { fetchImpl });
+            process.env.DEMO = 'true';
+            process.env.DEMO_GITHUB_ORG = 'ever-works-cloud';
+            await provider.deleteRepository('ever-works-cloud', 'demo-a', { fetchImpl });
+
+            expect(fetchImpl).toHaveBeenCalledTimes(3);
+            for (const call of [0, 1, 2]) {
+                expect(authorizationOf(fetchImpl, call)).toBe('Bearer ghs_app');
+            }
+            expect(tokenFor).toHaveBeenCalledWith('ever-works-cloud');
+        });
+
+        it('uses the PAT when the App gives no token', async () => {
+            const { provider } = providerWithAppToken(null);
+            const fetchImpl = jest
+                .fn()
+                .mockResolvedValueOnce(
+                    mkResponse(201, mkRepoBody('evereq-my-tools', 'ever-works-cloud')),
+                );
+
+            await provider.createRepository({ work: WORK, fetchImpl });
+
+            expect(authorizationOf(fetchImpl, 0)).toBe('Bearer ghp_test');
+        });
+
+        it('names the App when it gives no token and there is no personal token', async () => {
+            process.env.EVER_WORKS_CUSTOMERS_GITHUB_PAT = '';
+            process.env.EVER_WORKS_SERVICE_GITHUB_APP_ID = '424242';
+            process.env.EVER_WORKS_SERVICE_GITHUB_APP_PRIVATE_KEY = 'unused-here';
+            const { provider } = providerWithAppToken(null);
+
+            await expect(provider.createRepository({ work: WORK })).rejects.toThrow(
+                'the service GitHub App gives no token for "ever-works-cloud"',
+            );
         });
     });
 

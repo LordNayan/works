@@ -15,6 +15,7 @@ import {
     GitHubAppInstallationRepository,
 } from '@ever-works/agent/database';
 import { config } from '@ever-works/agent/config';
+import { ServiceGitHubAppTokenService } from '@ever-works/agent/ever-works-providers';
 import { DEMO_AI_QUOTA, DEMO_REPO_LEDGER } from '@ever-works/agent/demo';
 import { TriggerInternalModule } from './trigger-internal.module';
 import { TriggerInternalApiClient } from '../services/trigger-internal-api.client';
@@ -49,6 +50,9 @@ const FACADES = [
     imports: [TriggerInternalModule],
     providers: [
         ...FACADES,
+        // `GitFacadeService`'s platform credential. It mints in this process and shares the token
+        // with the API through `CACHE_MANAGER`, which a worker reaches by proxy.
+        ServiceGitHubAppTokenService,
         {
             provide: AuthAccountRepository,
             useFactory: (apiClient: TriggerInternalApiClient) =>

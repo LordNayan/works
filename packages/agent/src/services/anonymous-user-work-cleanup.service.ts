@@ -305,7 +305,7 @@ export class AnonymousUserWorkCleanupService {
         // `ever-works-git` Work (given its `workId`) BEFORE any lookup of the user's own
         // credential. Without that token they would fall through to the anonymous account,
         // which has no GitHub connection: say so here instead of failing on every Work.
-        if (!config.everWorks.git.getPat()) {
+        if (!config.everWorks.git.hasCredential()) {
             return keep('the platform token EVER_WORKS_CUSTOMERS_GITHUB_PAT is not set');
         }
 

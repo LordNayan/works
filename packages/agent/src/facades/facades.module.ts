@@ -37,6 +37,7 @@ import { AppDependencyFacadeService } from './app-dependency.facade';
 import { IdentityProviderFacadeService } from './identity-provider.facade';
 import { StatsSinkFacadeService } from './stats-sink.facade';
 import { ActionsRunnersFacadeService } from './actions-runners.facade';
+import { ServiceGitHubAppTokenService } from '../ever-works-providers/service-github-app-token.service';
 
 const FACADES = [
     AiFacadeService,
@@ -110,6 +111,9 @@ const FACADES = [
     // on the global PluginRegistryService / PluginSettingsService and the two
     // installation repositories DatabaseModule (imported above) provides.
     ActionsRunnersFacadeService,
+    // The platform's own GitHub credential, consumed by GitFacadeService and by
+    // EverWorksGitProvider (WorkModule, DemoModule).
+    ServiceGitHubAppTokenService,
 ];
 
 /**

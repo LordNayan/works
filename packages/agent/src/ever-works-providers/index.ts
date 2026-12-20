@@ -5,6 +5,7 @@
  */
 export * from './types';
 export { EverWorksGitProvider, type EverWorksGitHttpFetch } from './ever-works-git.provider';
+export { ServiceGitHubAppTokenService } from './service-github-app-token.service';
 export {
     EverWorksK8sDeployProvider,
     buildEverWorksTenantNamespace,

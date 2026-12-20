@@ -107,6 +107,7 @@ export const requestGitHubAppInstallationAccessTokenDetails = async (
     // Appended LAST and optional: every existing call site keeps its arity
     // and its (unscoped) behaviour.
     scope?: GitHubAppInstallationTokenScope,
+    signal?: AbortSignal,
 ): Promise<GitHubAppInstallationAccessToken> => {
     if (!/^[A-Za-z0-9_-]+$/.test(installationId)) {
         throw new Error(
@@ -162,6 +163,7 @@ export const requestGitHubAppInstallationAccessTokenDetails = async (
                 ? { ...createGitHubAppHeaders(jwt), 'Content-Type': 'application/json' }
                 : createGitHubAppHeaders(jwt),
             ...(hasBody ? { body: JSON.stringify(body) } : {}),
+            ...(signal ? { signal } : {}),
         },
     );
 
@@ -180,6 +182,58 @@ export const requestGitHubAppInstallationAccessTokenDetails = async (
         token: data.token,
         expiresAt: data.expires_at ?? null,
     };
+};
+
+/** GitHub's organization logins: letters, digits and hyphens, at most 39 characters. */
+const GITHUB_ORGANIZATION_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+
+/** Whether an App is installed on an organization, and the installation's id when it is. */
+export type GitHubAppOrganizationInstallation = {
+    status: 'installed' | 'not_installed' | 'suspended';
+    /** Set only when `status` is `installed`. */
+    installationId?: string;
+};
+
+/**
+ * Ask GitHub, as the App itself, for its installation on `organization`
+ * (`GET /orgs/{org}/installation`). Throws when GitHub gives no usable answer,
+ * so a caller never mistakes an outage for "not installed".
+ */
+export const findGitHubAppOrganizationInstallation = async (
+    organization: string,
+    credentials: GitHubAppCredentials,
+    signal?: AbortSignal,
+): Promise<GitHubAppOrganizationInstallation> => {
+    if (!GITHUB_ORGANIZATION_LOGIN.test(organization)) {
+        return { status: 'not_installed' };
+    }
+    const response = await fetch(
+        `https://api.github.com/orgs/${encodeURIComponent(organization)}/installation`,
+        {
+            headers: createGitHubAppHeaders(createGitHubAppJwt(credentials)),
+            ...(signal ? { signal } : {}),
+        },
+    );
+    if (response.status === 404) {
+        return { status: 'not_installed' };
+    }
+    if (!response.ok) {
+        throw new Error(
+            `Failed to look up the GitHub App installation: ${response.status} ${response.statusText}`,
+        );
+    }
+    const body = (await response.json()) as {
+        id?: number | string;
+        suspended_at?: string | null;
+    };
+    if (body.suspended_at) {
+        return { status: 'suspended' };
+    }
+    const installationId = String(body.id ?? '');
+    if (!/^[0-9]+$/.test(installationId)) {
+        throw new Error('GitHub App installation lookup answered without an installation id');
+    }
+    return { status: 'installed', installationId };
 };
 
 export const requestGitHubAppInstallationAccessToken = async (

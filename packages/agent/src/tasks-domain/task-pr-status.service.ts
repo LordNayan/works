@@ -1053,7 +1053,7 @@ export class TaskPrStatusService {
         return prReadCredentialKey(work, userId, {
             // The facade reads with the platform's token only while that storage is configured.
             platformTokenActive:
-                config.everWorks.git.isEnabled() && config.everWorks.git.getPat() !== '',
+                config.everWorks.git.isEnabled() && config.everWorks.git.hasCredential(),
         });
     }
 

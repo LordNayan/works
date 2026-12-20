@@ -5,7 +5,10 @@ import { DistributedTaskLockService } from '@ever-works/agent/cache';
 import { config } from '@ever-works/agent/config';
 import { DatabaseModule } from '@ever-works/agent/database';
 import { DEMO_AI_QUOTA, DEMO_REPO_LEDGER } from '@ever-works/agent/demo';
-import { EverWorksGitProvider } from '@ever-works/agent/ever-works-providers';
+import {
+    EverWorksGitProvider,
+    ServiceGitHubAppTokenService,
+} from '@ever-works/agent/ever-works-providers';
 import { GoalsModule as AgentGoalsModule } from '@ever-works/agent/goals';
 import { MissionsModule as AgentMissionsModule } from '@ever-works/agent/missions';
 import { KnowledgeBaseModule, WorkModule } from '@ever-works/agent/services';
@@ -87,6 +90,7 @@ export class DemoModule implements OnModuleInit {
                 DemoRepoLedgerService,
                 { provide: DEMO_REPO_LEDGER, useExisting: DemoRepoLedgerService },
                 EverWorksGitProvider,
+                ServiceGitHubAppTokenService,
                 DistributedTaskLockService,
                 DemoSandboxPurgeService,
                 DemoSandboxSweeperService,
