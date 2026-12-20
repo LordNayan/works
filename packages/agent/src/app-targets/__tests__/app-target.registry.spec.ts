@@ -9,6 +9,7 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
     MANAGED_TIER_APP_TARGET,
+    MANAGED_TIER_CAPABILITY,
     OWN_CLUSTER_APP_TARGET,
     type AppTargetDescriptor,
     type IAppTargetDriver,
@@ -232,31 +233,64 @@ describe('AppTargetRegistry on materialised plugins (APW-15 T4)', () => {
             'test-made-up-target',
         ]);
         expect(catalogue.descriptor('test-made-up-target')).toBe(MADE_UP);
-    });
-
-    it('tells why a target was left out', () => {
-        const skipped: string[] = [];
-        new AppTargetCatalogue(
-            [
-                {
-                    pluginId: 'claims-none',
-                    plugin: {} as IDeploymentPlugin,
-                    driver: { targets: [{ ...MADE_UP, choice: 'none' }] },
-                    declared: true,
-                },
-                {
-                    pluginId: 'platform-own-cluster',
-                    plugin: {} as IDeploymentPlugin,
-                    driver: { targets: [{ ...OWN_CLUSTER_APP_TARGET, operatedBy: 'platform' }] },
-                    declared: true,
-                },
-            ],
-            (reason) => skipped.push(reason),
-        );
-
-        expect(skipped).toEqual([
+        expect(catalogue.skipped).toEqual([
             "Plugin 'claims-none' may not serve 'none'.",
             "Plugin 'platform-own-cluster' describes 'your-cluster' otherwise than it is described already.",
+            "Plugin 'other-meaning' describes 'test-made-up-target' otherwise than it is described already.",
         ]);
+    });
+
+    it('lets no plugin describe a platform target of its own, or serve ours without the tier capability', async () => {
+        const ownPlatform: AppTargetDescriptor = {
+            ...MADE_UP,
+            choice: 'test-platform-target',
+            operatedBy: 'platform',
+            access: 'platform-tier',
+        };
+        const catalogue = await catalogueOf([
+            withDriver('own-platform', { targets: [ownPlatform] }),
+            withDriver('tier-without-capability', { targets: [MANAGED_TIER_APP_TARGET] }),
+        ]);
+
+        expect(catalogue.entries).toEqual([]);
+        expect(catalogue.skipped).toEqual([
+            "Plugin 'own-platform' may not describe a platform target of its own ('test-platform-target').",
+            "Plugin 'tier-without-capability' serves the platform target 'ever-works-apps' only with the 'apps-tier' capability.",
+        ]);
+        expect(catalogue.descriptor('test-platform-target')).toBeNull();
+        expect(catalogue.isPlatformTarget('test-platform-target')).toBe(false);
+        // A plugin-declared platform choice is never selected, by its name or by its plugin's id.
+        for (const id of ['test-platform-target', 'own-platform', 'tier-without-capability']) {
+            expect(catalogue.choiceForProvider(id)).toBeNull();
+        }
+        expect(catalogue.choiceForProvider('ever-works-apps')).toBe('ever-works-apps');
+    });
+
+    it('serves the managed tier through an appDriver when the plugin declares the tier capability', async () => {
+        const driver: IAppTargetDriver = { targets: [MANAGED_TIER_APP_TARGET] };
+        const onInstance: FakePlugin = {
+            id: 'tier-on-instance',
+            capabilities: ['deployment', MANAGED_TIER_CAPABILITY],
+            appDriver: driver,
+        };
+        const inManifest = withDriver('tier-in-manifest', driver);
+        const registry = new PluginRegistryService(new EventEmitter2());
+        registry.registerLazy(
+            manifestFor({ ...onInstance, capabilities: ['deployment'] }),
+            async () => onInstance as unknown as IDeploymentPlugin,
+        );
+        registry.registerLazy(
+            manifestFor({ ...inManifest, capabilities: ['deployment', MANAGED_TIER_CAPABILITY] }),
+            async () => inManifest as unknown as IDeploymentPlugin,
+        );
+        const catalogue = await new AppTargetRegistry(registry).catalogue();
+
+        expect(catalogue.servedBy('ever-works-apps').map((entry) => entry.pluginId)).toEqual([
+            'tier-on-instance',
+            'tier-in-manifest',
+        ]);
+        expect(catalogue.skipped).toEqual([]);
+        // As today, the choice selects the tier; the id of a plugin that serves it selects nothing.
+        expect(catalogue.choiceForProvider('tier-on-instance')).toBeNull();
     });
 });

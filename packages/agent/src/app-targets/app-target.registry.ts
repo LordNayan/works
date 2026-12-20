@@ -4,8 +4,10 @@
  * Every loaded deployment plugin is materialised and asked for its driver: the `appDriver` it
  * declares or, for a plugin of today that passes `isAppDeploymentPlugin` and declares none,
  * `legacyClusterDriver` over the target today's rule gives it. The answer is an
- * {@link AppTargetCatalogue}, a snapshot whose questions are synchronous, so a hot read can hold
- * one.
+ * {@link AppTargetCatalogue}, a snapshot whose questions are synchronous.
+ *
+ * `catalogue()` materialises every deployment plugin on each call and caches nothing, so T5 must
+ * decide how a catalogue is cached before any hot read (the state repository's) uses it.
  *
  * The catalogue answers the four questions of plan §1.1 from the descriptors: is the target ours
  * or the customer's, does it need cluster access, may it have this dependency provider, and which
@@ -23,6 +25,7 @@ import {
     isAppTargetDriver,
     legacyClusterDriver,
     legacyClusterTarget,
+    MANAGED_TIER_CAPABILITY,
     PLUGIN_CAPABILITIES,
     type AppTargetDescriptor,
     type IAppTargetDriver,
@@ -52,18 +55,28 @@ export interface AppTargetDriverOf {
     readonly plugin: IDeploymentPlugin;
     readonly driver: IAppTargetDriver;
     readonly declared: boolean;
+    /** What the plugin declares: its own capabilities and its manifest's. */
+    readonly capabilities: readonly string[];
 }
 
 /** The targets of one moment: the built-in descriptors and every target a loaded plugin serves. */
 export class AppTargetCatalogue {
     readonly entries: readonly AppTargetEntry[];
+    /** Why each target that was left out was left out. */
+    readonly skipped: readonly string[];
     private readonly byChoice = new Map<string, AppTargetDescriptor>();
 
     /**
      * A choice has one meaning. The built-in descriptors come first; a plugin may serve one of
      * them only with the same descriptor, may not claim another value of the contracts list (that
      * is, "no target"), and a later plugin may serve a choice of its own only as the first one
-     * described it. A target that breaks this is left out and `onSkip` hears why.
+     * described it.
+     *
+     * A platform target is ours: it exists only as a built-in descriptor, and only a plugin that
+     * declares the managed-tier capability serves it (the rule of `legacyClusterTarget`), whether
+     * through its `appDriver` or the legacy driver. A choice of a plugin's own is a customer's.
+     *
+     * A target that breaks a rule is left out; `skipped` keeps why, and `onSkip` hears it.
      */
     constructor(
         drivers: readonly AppTargetDriverOf[],
@@ -74,32 +87,52 @@ export class AppTargetCatalogue {
         }
         const listed: readonly string[] = APP_DEPLOY_TARGET_CHOICES;
         const entries: AppTargetEntry[] = [];
-        for (const { pluginId, plugin, driver, declared } of drivers) {
+        const skipped: string[] = [];
+        const skip = (reason: string): void => {
+            skipped.push(reason);
+            onSkip(reason);
+        };
+        for (const { pluginId, plugin, driver, declared, capabilities } of drivers) {
             for (const descriptor of driver.targets) {
-                const known = this.byChoice.get(descriptor.choice);
-                if (!known && listed.includes(descriptor.choice)) {
-                    onSkip(`Plugin '${pluginId}' may not serve '${descriptor.choice}'.`);
+                const { choice } = descriptor;
+                const known = this.byChoice.get(choice);
+                if (!known && listed.includes(choice)) {
+                    skip(`Plugin '${pluginId}' may not serve '${choice}'.`);
                     continue;
                 }
                 if (known && !sameDescriptor(known, descriptor)) {
-                    onSkip(
-                        `Plugin '${pluginId}' describes '${descriptor.choice}' otherwise than it is described already.`,
+                    skip(
+                        `Plugin '${pluginId}' describes '${choice}' otherwise than it is described already.`,
+                    );
+                    continue;
+                }
+                if (!known && descriptor.operatedBy === 'platform') {
+                    skip(
+                        `Plugin '${pluginId}' may not describe a platform target of its own ('${choice}').`,
+                    );
+                    continue;
+                }
+                if (
+                    descriptor.operatedBy === 'platform' &&
+                    !capabilities.includes(MANAGED_TIER_CAPABILITY)
+                ) {
+                    skip(
+                        `Plugin '${pluginId}' serves the platform target '${choice}' only with the '${MANAGED_TIER_CAPABILITY}' capability.`,
                     );
                     continue;
                 }
                 const twice = entries.some(
-                    (entry) =>
-                        entry.pluginId === pluginId &&
-                        entry.descriptor.choice === descriptor.choice,
+                    (entry) => entry.pluginId === pluginId && entry.descriptor.choice === choice,
                 );
                 if (twice) {
                     continue;
                 }
-                this.byChoice.set(descriptor.choice, known ?? descriptor);
+                this.byChoice.set(choice, known ?? descriptor);
                 entries.push({ pluginId, plugin, driver, descriptor, declared });
             }
         }
         this.entries = entries;
+        this.skipped = skipped;
     }
 
     /** Every choice a target is described for: the built-in ones, then the plugins' own. */
@@ -134,8 +167,9 @@ export class AppTargetCatalogue {
     /**
      * The target a Work's `deployProvider` selects (APW-06 FR-63), or `null` for none.
      *
-     * A value that is the choice of a platform target selects it; a plugin id selects the first
-     * customer target that plugin serves. The caller normalises aliases and case first.
+     * A value that is the choice of a platform target (always a built-in one) selects it; a plugin
+     * id selects the first customer target that plugin serves. The caller normalises aliases and
+     * case first.
      */
     choiceForProvider(providerId: string | null | undefined): string | null {
         const id = typeof providerId === 'string' ? providerId.trim() : '';
@@ -163,7 +197,8 @@ export class AppTargetRegistry {
     /**
      * The catalogue of this moment. Every plugin is materialised before it is asked: a cold lazy
      * proxy answers a function for every member it does not define. A plugin that is not loaded,
-     * cannot be materialised, or is left in `error` by its first load serves nothing.
+     * cannot be materialised, or is left in `error` by its first load serves nothing. Nothing is
+     * cached: each call materialises every deployment plugin again.
      */
     async catalogue(): Promise<AppTargetCatalogue> {
         const drivers: AppTargetDriverOf[] = [];
@@ -177,9 +212,18 @@ export class AppTargetRegistry {
                 pluginId,
                 (reason) => this.logger.warn(reason),
             );
-            const found = plugin ? this.driverOf(registered, plugin) : null;
-            if (plugin && found) {
-                drivers.push({ pluginId, plugin, ...found });
+            if (!plugin) {
+                continue;
+            }
+            const capabilities = [
+                ...(Array.isArray(plugin.capabilities) ? plugin.capabilities : []),
+                ...(Array.isArray(registered.manifest?.capabilities)
+                    ? registered.manifest.capabilities
+                    : []),
+            ];
+            const found = this.driverOf(registered, plugin, capabilities);
+            if (found) {
+                drivers.push({ pluginId, plugin, capabilities, ...found });
             }
         }
         return new AppTargetCatalogue(drivers, (reason) => this.logger.warn(reason));
@@ -188,6 +232,7 @@ export class AppTargetRegistry {
     private driverOf(
         registered: RegisteredPlugin,
         plugin: IDeploymentPlugin,
+        capabilities: readonly string[],
     ): { driver: IAppTargetDriver; declared: boolean } | null {
         if (plugin.appDriver !== undefined) {
             if (isAppTargetDriver(plugin.appDriver)) {
@@ -201,12 +246,6 @@ export class AppTargetRegistry {
         if (!isAppDeploymentPlugin(plugin)) {
             return null;
         }
-        const capabilities = [
-            ...(Array.isArray(plugin.capabilities) ? plugin.capabilities : []),
-            ...(Array.isArray(registered.manifest?.capabilities)
-                ? registered.manifest.capabilities
-                : []),
-        ];
         return { driver: legacyClusterDriver(legacyClusterTarget(capabilities)), declared: false };
     }
 }
