@@ -28,7 +28,7 @@
  * | `app-deploy-input.types` | APW-15     | the neutral part of a deploy input: the App, the release, components, jobs, schedules, tests, values, addresses |
  * | `app-launcher`         | APW-11       | launcher unions, item and response shapes, the pin/response/panel/catalog caps and two fail-closed predicates |
  *
- * (The table lists ten modules; `git ls-files` on this folder is the authority if the two ever disagree — two
+ * (The table lists twelve modules; `git ls-files` on this folder is the authority if the two ever disagree — two
  * modules were added without a row here once already, which is exactly how a table like this goes stale.)
  *
  * NOTHING here may be removed, narrowed or marked obsolete (CONTRACTS R-26,

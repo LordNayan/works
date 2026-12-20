@@ -16,6 +16,7 @@ import type {
 	AppCronInput,
 	AppDeployInput,
 	AppDeployTarget,
+	AppDeployTargetKind,
 	AppEnvInput,
 	AppHostsInput,
 	AppImageInput,
@@ -67,6 +68,8 @@ describe('the render input types that moved to @ever-works/contracts (APW-15 T3)
 		expectTypeOf<AppDeployInput['core']>().toEqualTypeOf<Contracts.AppDeployCore>();
 		expectTypeOf<AppDeployInput['target']>().toEqualTypeOf<KubernetesTargetPart | EdgeCloudTargetPart>();
 		expectTypeOf<AppDeployInput['target']['kind']>().toEqualTypeOf<'kubernetes' | 'edge-cloud'>();
+		// The exported name of the kinds is exactly the kinds a target part has (FR-1).
+		expectTypeOf<AppDeployInput['target']['kind']>().toEqualTypeOf<AppDeployTargetKind>();
 	});
 
 	it('names no object of a Kubernetes target in the neutral part (FR-2)', () => {

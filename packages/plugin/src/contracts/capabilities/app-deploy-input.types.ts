@@ -41,7 +41,10 @@ export interface KubernetesTargetPart {
  */
 export interface EdgeCloudTargetPart {
 	readonly kind: 'edge-cloud';
-	/** The chosen deploy target, a value of the one list of target choices. */
+	/**
+	 * The chosen deploy target. A string for now: `APP_DEPLOY_TARGETS` has no edge-cloud choice
+	 * yet, and it joins that one list with the epic that deploys there.
+	 */
 	readonly choice: string;
 }
 
