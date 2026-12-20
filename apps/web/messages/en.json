@@ -4752,7 +4752,8 @@
                 "scheduleExecuted": "<b>{actor}</b> ran a scheduled update{hasWork, select, yes { for “{work}”} other {}}",
                 "deploymentCompleted": "<b>{actor}</b> {status, select, pending {queued a deployment of} in_progress {started deploying} failed {could not deploy} cancelled {stopped deploying} other {deployed}} {hasWork, select, yes {“{work}”} other {a Work}}",
                 "generationCompleted": "<b>{actor}</b> {status, select, pending {queued generation for} in_progress {started generating} failed {could not generate} cancelled {stopped generating} other {finished generating}} {hasWork, select, yes {“{work}”} other {a Work}}",
-                "memoryFolderSynced": "<b>{actor}</b> synced {hasSubject, select, yes {the memory folder “{subject}”} other {a memory folder}}"
+                "memoryFolderSynced": "<b>{actor}</b> synced {hasSubject, select, yes {the memory folder “{subject}”} other {a memory folder}}",
+                "appSpecNewerAccepted": "<b>{actor}</b> accepted {hasVersion, select, yes {a version {version} App spec file} other {a newer App spec file}} as it is read{hasWork, select, yes { for “{work}”} other {}}"
             }
         },
         "works": {

@@ -59,6 +59,16 @@ export function hashAppSpec(spec: unknown): string | null {
     return createHash('sha256').update(canonicalAppSpecJson(spec), 'utf8').digest('hex');
 }
 
+/**
+ * APW-18 T6 (FR-6) — the sha256, lowercase hex, of an App spec file's text exactly as the provider gave it: its UTF-8
+ * bytes, with no newline, encoding or YAML normalisation. Unlike {@link hashAppSpec} it exists for a file that has no
+ * parsed spec (a file newer than this installation reads), and it changes with any byte, comments included, so a
+ * manager's acceptance names exactly the file that was read.
+ */
+export function hashAppSpecFile(text: string): string {
+    return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
 /** Do two hashes describe the same spec, treating "no spec" as one value? */
 export function appSpecHashesEqual(
     left: string | null | undefined,

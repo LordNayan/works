@@ -181,6 +181,16 @@ describe('FeedRow', () => {
             { status: 'failed', hasWork: 'no' },
             'Ivy could not generate a Work',
         ],
+        [
+            'appSpecNewerAccepted',
+            { hasVersion: 'yes', version: 3, hasWork: 'yes', work: 'Tools' },
+            'Ivy accepted a version 3 App spec file as it is read for “Tools”',
+        ],
+        [
+            'appSpecNewerAccepted',
+            { hasVersion: 'no', hasWork: 'no' },
+            'Ivy accepted a newer App spec file as it is read',
+        ],
     ];
 
     it.each(narrationFixtures)('formats %s with %j', (key, params, expected) => {
@@ -210,6 +220,8 @@ describe('FeedRow', () => {
                         hasPrNumber: 'yes',
                         iteration: '2',
                         hasIteration: 'yes',
+                        version: 3,
+                        hasVersion: 'yes',
                         to: 'done',
                         status: 'completed',
                     },

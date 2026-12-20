@@ -30,6 +30,7 @@ import {
 import {
     checkDocument,
     describeIssue as describeSharedIssue,
+    newestAppSpecVersion,
     readDocument,
     type AppFacts,
     type AppIssue,
@@ -117,6 +118,11 @@ export interface AppSpecV2ReadInput {
     readonly positionOf: AppSpecV2PositionOf;
     /** Errors of the file itself, listed first. */
     readonly fileProblems?: readonly AppSpecV2FileProblem[];
+    /**
+     * APW-18 T6 (FR-6): a manager accepted this exact file as it is read. For a file newer than the shared rules know,
+     * their one `newer_version_not_effective` is left out; every unknown block stays a warning.
+     */
+    readonly acceptNewer?: boolean;
 }
 
 /** `/spec/needs/0/name` → `needs › db › name`: the version 1 rule, with indexes replaced by names. */
@@ -164,6 +170,8 @@ export interface AppSpecV2ReadResult {
     readonly errorCount: number;
     readonly warningCount: number;
     readonly truncated: boolean;
+    /** `true` when {@link AppSpecV2ReadInput.acceptNewer} left a `newer_version_not_effective` out. */
+    readonly newerAccepted: boolean;
 }
 
 /** The typed document of a file the shared rules found no error in, or `null`. Never throws (FR-8). */
@@ -203,8 +211,14 @@ function notCheckedIssueOf(input: AppSpecV2ReadInput): AppSpecV2Issue {
 export function readAppSpecV2(input: AppSpecV2ReadInput): AppSpecV2ReadResult {
     let shared: readonly AppSpecV2Issue[];
     let checked = true;
+    let newerAccepted = false;
     try {
         shared = checkDocument(input.document, input.facts).map((issue) => issueOf(issue, input));
+        if (input.acceptNewer === true) {
+            const kept = shared.filter((issue) => issue.code !== 'newer_version_not_effective');
+            newerAccepted = kept.length < shared.length;
+            shared = kept;
+        }
     } catch {
         // FR-8: the file of a user must not take the reader down, and a file nobody checked is never valid. Never
         // expected: the shared rules, and the place and sentence this product adds to their issues, do not throw.
@@ -217,8 +231,13 @@ export function readAppSpecV2(input: AppSpecV2ReadInput): AppSpecV2ReadResult {
     ];
     const errorCount = all.filter((issue) => issue.severity === 'error').length;
     const warningCount = all.filter((issue) => issue.severity === 'warning').length;
-    // Only a file the shared rules checked, without an error, has a typed document.
-    const document = checked && errorCount === 0 ? typedDocumentOf(input.document) : null;
+    // Only a file the shared rules checked, without an error, has a typed document. A file that declares a version
+    // newer than the shared rules know never has one, accepted or not (FR-6): its unknown blocks were ignored, so a
+    // typed document of it could make an App less restricted than its author wrote. The standing rule of plan §1
+    // (decided by the lead on 2026-12-20) is held here, in code; only APW-15 (a) may change this line, on purpose and
+    // under that rule.
+    const newer = input.declaredVersion > newestAppSpecVersion;
+    const document = checked && errorCount === 0 && !newer ? typedDocumentOf(input.document) : null;
     return {
         reading: {
             appSpecVersion: input.declaredVersion,
@@ -228,6 +247,7 @@ export function readAppSpecV2(input: AppSpecV2ReadInput): AppSpecV2ReadResult {
         errorCount,
         warningCount,
         truncated: all.length > APP_SPEC_MAX_ISSUES,
+        newerAccepted,
     };
 }
 

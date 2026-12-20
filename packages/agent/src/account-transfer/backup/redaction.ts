@@ -615,6 +615,9 @@ export const BACKUP_BENIGN_COLUMNS: Readonly<Record<string, string>> = Object.fr
     // APW-18 T7 — the App spec state's version 2 digest.
     acceptedNewerHash:
         'A sha256 of a newer App spec file a manager accepted as it is read (APW-18 FR-6), compared with the next file to tell whether it is the one accepted. The file is in the member’s own repository, which the archive does not carry; the digest is for change detection, not a credential.',
+    // APW-18 T6 — the hash of the file bytes an evaluation read, which that acceptance names.
+    headFileHash:
+        'A sha256 of the App spec file bytes the last evaluation read at the repository head (APW-18 FR-6), compared with the hash a manager accepted. The file is in the member’s own repository, which the archive does not carry; the digest is for change detection, not a credential.',
     // APW-04 T7 / APW-05 T4 — the provisioning and build tables. The guard fired on
     // these the moment those entities landed (2026-09-18, caught by APW-09 T43's
     // full-suite run rather than by the slice that added them), which is precisely

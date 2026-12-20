@@ -230,6 +230,12 @@ export interface AppSpecValidationResult {
     readonly appSpecVersion?: number;
     /** APW-18 T4: the version 2 reading — every problem as the shared rules give it, and the typed document. */
     readonly appSpecV2?: AppSpecV2Reading;
+    /**
+     * APW-18 T6 (FR-6): present, and `true`, only when {@link AppSpecValidationOptions.acceptNewer} applied: the file
+     * declares a version newer than the version 2 reader knows, a manager accepted it, and its one
+     * `newer_version_not_effective` was left out.
+     */
+    readonly newerAccepted?: true;
 }
 
 /** What {@link validateAppSpecDocument} and {@link validateAppSpecObject} accept. */
@@ -252,6 +258,16 @@ export interface AppSpecValidationOptions {
      * switch `EVER_WORKS_APP_SPEC_V2_ENABLED`, read now (off by default).
      */
     readonly appSpecV2?: boolean | null;
+    /**
+     * APW-18 T6 (FR-6): a manager accepted this exact file as it is read (its hash is the state's
+     * `acceptedNewerHash`). Only the version 2 reader honours it, for a file newer than it knows: the one
+     * `newer_version_not_effective` is left out, the rest is checked, and every unknown block stays listed as
+     * `unknown_field_newer_version`. Under T7 option (b) the reading still never comes into force by itself.
+     *
+     * The version 1 pipeline ignores it: with the switch off a newer file is never accepted (an ignored `access`,
+     * network or policy block could make an App less restricted than its author wrote).
+     */
+    readonly acceptNewer?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1818,9 +1834,10 @@ function version2Result(
     leading: readonly StructuralFinding[],
     options: AppSpecValidationOptions,
 ): AppSpecValidationResult {
-    const { reading, errorCount, warningCount, truncated } = readAppSpecV2({
+    const { reading, errorCount, warningCount, truncated, newerAccepted } = readAppSpecV2({
         document,
         declaredVersion,
+        acceptNewer: options.acceptNewer === true,
         facts: appSpecV2FactsOf(options.context, normaliseMode(options.mode)),
         positionOf: (pointer) => positionFor(pointer, lookup),
         fileProblems: leading.map((item) => ({
@@ -1841,6 +1858,7 @@ function version2Result(
         suppressedRules: [],
         appSpecVersion: declaredVersion,
         appSpecV2: reading,
+        ...(newerAccepted ? { newerAccepted: true as const } : {}),
     };
 }
 

@@ -34,6 +34,11 @@
    blocks the change of the effective version (FR-6). For installations that are older, catalog entries carry a minimum platform version (APW-22). A repository that is
    connected directly has no catalog entry, so the same block goes into today's reader as the first product change (T36, FR-65): `structuralFindingFor` gives the error
    `newer_version_not_effective` instead of the warning when the declared version is above `APP_SPEC_SUPPORTED_VERSION`, and the evaluation keeps the last effective version.
+
+    **Standing rule (decided by the lead on 2026-12-20):** when version 2 (or a later one) comes into force, a newer file whose ignored blocks could restrict access never
+    comes into force by acceptance. Accepting a newer file (FR-6, `POST :id/app-spec/accept-newer`) only removes `newer_version_not_effective` from its reading; under T7
+    option (b) the file is still read, not in force, and with the switch off a newer file cannot be accepted at all (`503 spec_v2_off`). APW-15 (a) honours the same rule.
+
 3. The create path refuses a second App Work for the same repository with `app_work_exists` (`packages/agent/src/app-works/app-work-create.service.ts`). Several Apps per
    repository need the file path in that check.
 4. The path `.works/works.yml` is a constant in several places (`APP_WORK_SPEC_PATH`, `APP_SOURCE_SPEC_FILE`, `APP_PROVISIONING_SPEC_PATH`, `APP_BLUEPRINT_SPEC_PATH`). The
@@ -103,9 +108,14 @@ Migration `1792180000000-AddAppSpecV2State.ts` — columns on `work_app_spec_sta
 | `specPath`          | varchar 200, default `.works/works.yml` | The file of this App                                       |
 | `appSpecVersion`    | int null                                | Declared version of the head                               |
 | `acceptedNewerHash` | varchar 64 null                         | FR-6: hash of a newer file a manager accepted              |
+| `headFileHash`      | varchar 64 null                         | FR-6: sha256 of the head's file bytes as read (T6)         |
 | `comparison`        | simple-json null                        | Last result per target id: problems, report time           |
 | `fileState`         | varchar 16, default `present`           | `present` · `missing` · `asked`                            |
 | `draft`             | simple-json null                        | Origin per line, left-out list, until the first valid file |
+
+`headFileHash` has its own migration, `1798400001000-AddAppSpecHeadFileHash.ts` (T6): the sha256, as 64 lowercase hex digits, of the file bytes exactly as read, with
+no newline or encoding normalisation, written by every evaluation that read the file (`null` when the file is missing). The GET state shows it, with `newerAccepted`,
+only while the head is a newer file and the switch is on; accept-newer compares the hash it is sent with it, so a manager accepts exactly the file that was read.
 
 Migration `1792180100000-CreateWorkAppRights.ts`:
 
@@ -139,6 +149,11 @@ Controller `apps/api/src/works/work-app-spec.controller.ts` (extended) unless sa
 `GET api/schema/app-spec.schema.json` stays and becomes a short document that selects version 2 when `appSpecVersion` is 2 and version 1 otherwise; so every editor that
 points there keeps working. New codes: `rights_list_changed` 409, `rights_answer_human_only` 403, `spec_base_moved` 409, `app_file_limit` 429 (cap
 `EVER_WORKS_APPS_MAX_PER_REPOSITORY`, default 10), `spec_v2_off` 503.
+
+`POST :id/app-spec/accept-newer` (T6, decided by the lead on 2026-12-20), body `{ hash }` (the GET state's `headFileHash`), in this order: `404 not_found` (not visible to
+the caller), `422 notAnAppWork`, `403 managerOnly`, `403` when the caller is not a person in a signed-in session, `503 spec_v2_off`, `409 spec_base_moved` (the hash is
+not the newer file at the head), `429` from the throttle (10 per minute per member). Success is `202` with one evaluation requested; accepting the same hash again
+answers `202` with `alreadyAccepted` and does nothing more.
 
 ## 5. Jobs
 
@@ -185,8 +200,10 @@ guard of APW-04 accepts `.works/apps/<name>.yml` for the App it works on and ref
 `EVER_WORKS_APP_SPEC_V2_ENABLED` (default `false` until ACC-18-01 and ACC-18-02 are green on stage, then `true`); read strictly as R-30 says. Web flag `works-app-spec-v2`.
 Counters: `app_spec_version`, `app_spec_issue`, `app_spec_fit`, `app_rights_request`, `app_draft`; labels are codes and kinds only.
 
-Activity (type `app_spec`): `app.spec.drafted`, `app.spec.upgrade_proposed`, `app.spec.file_missing`, `app.spec.file_adopted`, `app.rights.requested`, `app.rights.allowed`,
-`app.rights.refused`, `app.rights.expired`, `app.setup.closed`, `app.setup.completed`; with feed rows and "never publish" entries as R-34 asks. Notification
+Activity (type `app_spec`): `app.spec.drafted`, `app.spec.upgrade_proposed`, `app.spec.file_missing`, `app.spec.file_adopted`, `app.spec.newer_accepted`,
+`app.rights.requested`, `app.rights.allowed`, `app.rights.refused`, `app.rights.expired`, `app.setup.closed`, `app.setup.completed`; with feed rows and "never publish"
+entries as R-34 asks. `app.spec.newer_accepted` (T6) records who accepted, the Work, the declared version and the first 12 hex digits of the file hash, never any file
+content; its feed row is narrated by action (`FEED_ACTION_NARRATORS`, key `appSpecNewerAccepted`, 21 locales). Notification
 `app_rights_requested` (manager, normal, key `work:<id>:rights`).
 
 | Failure                                       | Behaviour                                                                                          |

@@ -2897,7 +2897,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> n’a rien trouvé de nouveau à créer aujourd’hui sur les App Works ou Repository Works d’une Mission"
+                "missionNothingToFile": "<b>{actor}</b> n’a rien trouvé de nouveau à créer aujourd’hui sur les App Works ou Repository Works d’une Mission",
+                "appSpecNewerAccepted": "<b>{actor}</b> a accepté {hasVersion, select, yes {un fichier App spec en version {version}} other {un fichier App spec plus récent}} tel qu’il est lu{hasWork, select, yes { pour « {work} »} other {}}"
             }
         },
         "works": {

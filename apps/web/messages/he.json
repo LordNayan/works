@@ -2897,7 +2897,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> לא מצא היום שום דבר חדש לתייק ב-App Works או ב-Repository Works של משימה"
+                "missionNothingToFile": "<b>{actor}</b> לא מצא היום שום דבר חדש לתייק ב-App Works או ב-Repository Works של משימה",
+                "appSpecNewerAccepted": "<b>{actor}</b> אישר {hasVersion, select, yes {קובץ App spec בגרסה {version}} other {קובץ App spec חדש יותר}} כפי שהוא נקרא{hasWork, select, yes { עבור “{work}”} other {}}"
             }
         },
         "works": {

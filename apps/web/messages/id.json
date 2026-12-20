@@ -2823,7 +2823,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> tidak menemukan hal baru untuk dicatat di App Works atau Repository Works sebuah Misi hari ini"
+                "missionNothingToFile": "<b>{actor}</b> tidak menemukan hal baru untuk dicatat di App Works atau Repository Works sebuah Misi hari ini",
+                "appSpecNewerAccepted": "<b>{actor}</b> menerima {hasVersion, select, yes {file App spec versi {version}} other {file App spec yang lebih baru}} sebagaimana terbaca{hasWork, select, yes { untuk “{work}”} other {}}"
             }
         },
         "works": {

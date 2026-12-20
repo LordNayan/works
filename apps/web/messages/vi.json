@@ -2823,7 +2823,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> hôm nay không tìm thấy gì mới để ghi vào App Works hoặc Repository Works của một Nhiệm vụ"
+                "missionNothingToFile": "<b>{actor}</b> hôm nay không tìm thấy gì mới để ghi vào App Works hoặc Repository Works của một Nhiệm vụ",
+                "appSpecNewerAccepted": "<b>{actor}</b> đã chấp nhận {hasVersion, select, yes {một tệp App spec phiên bản {version}} other {một tệp App spec mới hơn}} đúng như được đọc{hasWork, select, yes { cho “{work}”} other {}}"
             }
         },
         "works": {

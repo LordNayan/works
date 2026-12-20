@@ -2823,7 +2823,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> 今天在某个任务的 App Works 或 Repository Works 上没有发现可录入的新内容"
+                "missionNothingToFile": "<b>{actor}</b> 今天在某个任务的 App Works 或 Repository Works 上没有发现可录入的新内容",
+                "appSpecNewerAccepted": "<b>{actor}</b> 已按读取的内容接受{hasVersion, select, yes {版本 {version} 的 App spec 文件} other {较新的 App spec 文件}}{hasWork, select, yes {（“{work}”）} other {}}"
             }
         },
         "works": {

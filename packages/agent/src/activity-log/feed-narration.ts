@@ -219,12 +219,27 @@ export const FEED_NARRATORS: Readonly<Record<string, NarratorEntry>> = {
     },
 };
 
+/**
+ * Narrations by the dotted `action` of a record, for a family whose rows share one action type and read differently
+ * to a person (APW-18 T6: the App spec family, type `app_spec`). Looked up before {@link FEED_NARRATORS}; an action
+ * that is not here narrates by its type as before.
+ */
+export const FEED_ACTION_NARRATORS: Readonly<Record<string, NarratorEntry>> = {
+    // APW-18 T6 (FR-6, plan §8): a person accepted a newer App spec file as it is read.
+    'app.spec.newer_accepted': {
+        key: 'appSpecNewerAccepted',
+        params: { version: detailsCount('appSpecVersion'), work: WORK_NAME },
+    },
+};
+
 /** The fallback message key for an action type with no bespoke narration. */
 export const FEED_NARRATION_FALLBACK_KEY = 'fallback';
 
 /** The minimal record shape narration reads. */
 export interface NarratableActivity {
     actionType: string;
+    /** The dotted action of the record (`app.spec.newer_accepted`), when it has one. */
+    action?: string | null;
     status: string;
     details?: Record<string, unknown> | null;
     metadata?: Record<string, unknown> | null;
@@ -297,7 +312,12 @@ function flagName(param: string): string {
  */
 export function narrate(activity: NarratableActivity, actorLabel: string | null): FeedNarrationDto {
     const actor = sanitizeNarrationParam(actorLabel ?? '');
-    const entry = FEED_NARRATORS[activity.actionType];
+    const byAction =
+        typeof activity.action === 'string' &&
+        Object.prototype.hasOwnProperty.call(FEED_ACTION_NARRATORS, activity.action)
+            ? FEED_ACTION_NARRATORS[activity.action]
+            : undefined;
+    const entry = byAction ?? FEED_NARRATORS[activity.actionType];
     if (!entry) {
         return {
             key: FEED_NARRATION_FALLBACK_KEY,

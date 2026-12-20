@@ -2897,7 +2897,8 @@
         },
         "feed": {
             "narration": {
-                "missionNothingToFile": "<b>{actor}</b> не намери днес нищо ново за завеждане в App или Repository Works на мисия"
+                "missionNothingToFile": "<b>{actor}</b> не намери днес нищо ново за завеждане в App или Repository Works на мисия",
+                "appSpecNewerAccepted": "<b>{actor}</b> прие {hasVersion, select, yes {файл App spec версия {version}} other {по-нов файл App spec}} така, както се чете{hasWork, select, yes { за „{work}“} other {}}"
             }
         },
         "works": {

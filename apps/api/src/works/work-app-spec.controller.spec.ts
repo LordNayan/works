@@ -89,6 +89,7 @@ import {
     AppSpecValidateThrottle,
     WorkAppSpecController,
 } from './work-app-spec.controller';
+import { toWorkAppSpecStateResponse } from './dto/app-spec.dto';
 
 /**
  * APW-03 T15 — `GET /api/works/:id/app-spec` and
@@ -1205,6 +1206,172 @@ describe('WorkAppSpecController — the two App-spec routes (APW-03 T15)', () =>
                     {},
                 ),
             ).rejects.toMatchObject({ status: 404 });
+        });
+    });
+
+    describe('POST app-spec/accept-newer (APW-18 T6, FR-6)', () => {
+        const FILE_HASH = 'c'.repeat(64);
+        const MANAGER_ID = '55555555-5555-4555-8555-555555555555';
+        const session = (userId: string) => ({ userId, authMethod: 'session' }) as never;
+        const response = () => ({ status: jest.fn() });
+        let previous: string | undefined;
+
+        beforeEach(async () => {
+            previous = process.env.EVER_WORKS_APP_SPEC_V2_ENABLED;
+            process.env.EVER_WORKS_APP_SPEC_V2_ENABLED = 'true';
+            // The head as an evaluation left it: a version 3 file the version 2 reader does not know.
+            await dataSource
+                .getRepository(WorkAppSpecState)
+                .update({ workId: WORK }, { appSpecVersion: 3, headFileHash: FILE_HASH });
+        });
+
+        afterEach(() => {
+            if (previous === undefined) delete process.env.EVER_WORKS_APP_SPEC_V2_ENABLED;
+            else process.env.EVER_WORKS_APP_SPEC_V2_ENABLED = previous;
+        });
+
+        function controller(): WorkAppSpecController {
+            return new WorkAppSpecController(
+                new WorkOwnershipService(
+                    new WorkRepository(dataSource.getRepository(Work)),
+                    new WorkMemberRepository(dataSource.getRepository(WorkMember)),
+                ),
+                h.appSpec,
+                h.git as unknown as GitFacadeService,
+            );
+        }
+
+        it('declares the route', () => {
+            const accept = WorkAppSpecController.prototype.acceptNewerAppSpec;
+            expect(Reflect.getMetadata(PATH_METADATA, accept)).toBe(':id/app-spec/accept-newer');
+            expect(Reflect.getMetadata(METHOD_METADATA, accept)).toBe(RequestMethod.POST);
+        });
+
+        it('stores the hash for a manager in a session, records one row and requests one evaluation', async () => {
+            await seedMember(WORK, MANAGER_ID, WorkMemberRole.MANAGER);
+            const answer = response();
+
+            const outcome = await controller().acceptNewerAppSpec(
+                session(MANAGER_ID),
+                WORK,
+                { hash: FILE_HASH },
+                answer,
+            );
+
+            expect(outcome).toEqual({
+                status: 'accepted',
+                appSpecVersion: 3,
+                alreadyAccepted: false,
+                evaluationPending: true,
+            });
+            expect(answer.status).toHaveBeenCalledWith(202);
+            expect((await storedState())?.acceptedNewerHash).toBe(FILE_HASH);
+            expect(h.activityLog).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    userId: MANAGER_ID,
+                    action: 'app.spec.newer_accepted',
+                    details: { appSpecVersion: 3, fileHash: FILE_HASH.slice(0, 12) },
+                }),
+            );
+        });
+
+        it('refuses an editor with 403 managerOnly and stores nothing', async () => {
+            await seedMember(WORK, EDITOR_ID, WorkMemberRole.EDITOR);
+
+            await expect(
+                controller().acceptNewerAppSpec(
+                    session(EDITOR_ID),
+                    WORK,
+                    { hash: FILE_HASH },
+                    response(),
+                ),
+            ).rejects.toMatchObject({ status: 403, response: { code: 'managerOnly' } });
+            expect((await storedState())?.acceptedNewerHash ?? null).toBeNull();
+        });
+
+        it('refuses an API key and an integration key: a person only', async () => {
+            await expect(
+                controller().acceptNewerAppSpec(
+                    { userId: OWNER_ID, authMethod: 'api-key' } as never,
+                    WORK,
+                    { hash: FILE_HASH },
+                    response(),
+                ),
+            ).rejects.toMatchObject({ status: 403 });
+            await expect(
+                controller().acceptNewerAppSpec(
+                    {
+                        userId: OWNER_ID,
+                        authMethod: 'integration',
+                        integration: { keyId: 'k', scopes: [] },
+                    } as never,
+                    WORK,
+                    { hash: FILE_HASH },
+                    response(),
+                ),
+            ).rejects.toMatchObject({ status: 422 });
+            expect((await storedState())?.acceptedNewerHash ?? null).toBeNull();
+        });
+
+        it('answers 409 spec_base_moved for a hash that is not the head file', async () => {
+            await expect(
+                controller().acceptNewerAppSpec(
+                    session(OWNER_ID),
+                    WORK,
+                    { hash: 'd'.repeat(64) },
+                    response(),
+                ),
+            ).rejects.toMatchObject({ status: 409, response: { code: 'spec_base_moved' } });
+        });
+
+        it('answers 503 spec_v2_off with the switch off', async () => {
+            process.env.EVER_WORKS_APP_SPEC_V2_ENABLED = 'false';
+
+            await expect(
+                controller().acceptNewerAppSpec(
+                    session(OWNER_ID),
+                    WORK,
+                    { hash: FILE_HASH },
+                    response(),
+                ),
+            ).rejects.toMatchObject({ status: 503, response: { code: 'spec_v2_off' } });
+            expect((await storedState())?.acceptedNewerHash ?? null).toBeNull();
+        });
+
+        it('answers 404 for another account’s Work and 422 for a Work that is not an App', async () => {
+            await expect(
+                controller().acceptNewerAppSpec(
+                    session(STRANGER_ID),
+                    WORK,
+                    { hash: FILE_HASH },
+                    response(),
+                ),
+            ).rejects.toMatchObject({ status: 404 });
+            await expect(
+                controller().acceptNewerAppSpec(
+                    session(OWNER_ID),
+                    WEBSITE_WORK,
+                    { hash: FILE_HASH },
+                    response(),
+                ),
+            ).rejects.toMatchObject({ status: 422 });
+        });
+
+        it('the GET answer offers the hash only while the head is a newer file', async () => {
+            const state = (await storedState()) as WorkAppSpecState;
+            expect(
+                toWorkAppSpecStateResponse(state, { evaluationPending: false, links: {} as never }),
+            ).toMatchObject({ headFileHash: FILE_HASH, newerAccepted: false });
+
+            await dataSource
+                .getRepository(WorkAppSpecState)
+                .update({ workId: WORK }, { appSpecVersion: 2 });
+            const read = toWorkAppSpecStateResponse((await storedState()) as WorkAppSpecState, {
+                evaluationPending: false,
+                links: {} as never,
+            });
+            expect(read).not.toHaveProperty('headFileHash');
+            expect(read).not.toHaveProperty('newerAccepted');
         });
     });
 });

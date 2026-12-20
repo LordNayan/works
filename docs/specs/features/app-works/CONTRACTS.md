@@ -482,7 +482,7 @@ these are the App Works routes whose action falls into one of R-32's five classe
 | `POST …/:prId/withdraw`                                       | APW-09 | public act on a third-party repository    |
 | `POST …/:prId/address-review` (202)                           | APW-09 | publishes outside the platform            |
 | `POST /api/works/:id/app-spec/files/adopt`                    | APW-18 | changes which file an App follows (FR-42) |
-| `POST /api/works/:id/app-spec/accept-newer`                   | APW-18 | makes a newer file effective (FR-6)       |
+| `POST /api/works/:id/app-spec/accept-newer`                   | APW-18 | accepts a newer file as it is read (FR-6) |
 | `POST /api/works/:id/app-rights/requests/:rid/answer`         | APW-18 | grants rights to an App (FR-34, FR-60)    |
 | `POST …/app-environments/:name/plans/:planId/approve`         | APW-15 | approves wider rights or a loss (FR-55)   |
 | `POST …/app-environments/:name/removal`, `…/confirm`          | APW-15 | deletes the App's data (FR-50, FR-51)     |
@@ -569,7 +569,7 @@ abbreviates it that way is referring to this one.
 | Added by APW-09: `app.upstream_pr.refused`, `app.upstream_pr.needs_signature`, `app.upstream_pr.changes_requested`, `app.upstream_pr.updated`, `app.upstream_pr.withdrawn`, `app.upstream_pr.suggested`                                             | APW-09 |
 | `app.launcher.exposed`, `app.launcher.hidden`                                                                                                                                                                                                       | APW-11 |
 | Added by APW-10: `app.tier.quarantined`, `app.tier.released`, `app.tier.deploy_refused`, `app.tier.egress_threshold`, `app.tier.usage_daily` (category only — never operator reasons)                                                               | APW-10 |
-| Added by APW-18 (type `app_spec`): `app.spec.drafted`, `app.spec.upgrade_proposed`, `app.spec.file_missing`, `app.spec.file_adopted` — names and codes only (FR-61)                                                                                 | APW-18 |
+| Added by APW-18 (type `app_spec`): `app.spec.drafted`, `app.spec.upgrade_proposed`, `app.spec.file_missing`, `app.spec.file_adopted`, `app.spec.newer_accepted` — names and codes only (FR-61)                                                      | APW-18 |
 | Added by APW-18 (type `app_spec`): `app.rights.requested`, `app.rights.allowed`, `app.rights.refused`, `app.rights.expired`, `app.setup.closed`, `app.setup.completed` (FR-61)                                                                      | APW-18 |
 | Added by APW-15 (type `app_deploy`, never published): `app.plan.created`, `.approved`, `.rejected`, `.expired`; `app.release.stage_failed`, `.live`, `.went_back`                                                                                   | APW-15 |
 | Added by APW-15 (type `app_deploy`): `app.resource.created`, `.taken_over`, `.reported`, `.deleted`; `app.difference.found`, `.overwritten`                                                                                                         | APW-15 |
@@ -888,7 +888,7 @@ for a different situation and never removed; a renamed code keeps its old value 
 | `origin_not_allowed`         | 403    | a delegated read from an origin not on the allow-list (FR-50)   | APW-11 | `originNotAllowed`         |
 | `rights_list_changed`        | 409    | the rights request changed while it was read (FR-34)            | APW-18 | `rightsListChanged`        |
 | `rights_answer_human_only`   | 403    | rights answer from an agent, API key or automation (FR-60)      | APW-18 | `rightsAnswerHumanOnly`    |
-| `spec_base_moved`            | 409    | the same App spec value changed after the edit opened (FR-47)   | APW-18 | `specBaseMoved`            |
+| `spec_base_moved`            | 409    | the App spec changed after it was read (FR-47, FR-6)            | APW-18 | `specBaseMoved`            |
 | `app_file_limit`             | 429    | more Apps in one repository than the §7A cap (FR-40)            | APW-18 | `appFileLimit`             |
 | `spec_v2_off`                | 503    | `EVER_WORKS_APP_SPEC_V2_ENABLED` is off                         | APW-18 | `specV2Off`                |
 

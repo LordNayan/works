@@ -94,6 +94,8 @@ const HUMAN_ONLY: Array<{ method: string; path: string }> = [
 	{ method: 'PUT', path: '/api/works/{id}/app-target' },
 	{ method: 'POST', path: '/api/works/{id}/app-target/check' },
 	{ method: 'POST', path: '/api/works/{id}/app-license/attest' },
+	// APW-18 T6 (FR-6, plan §4): a manager accepts a newer App spec file as it is read; a person only.
+	{ method: 'POST', path: '/api/works/{id}/app-spec/accept-newer' },
 	{ method: 'POST', path: '/api/works/{id}/upstream-pr' }
 ];
 

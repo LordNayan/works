@@ -28,6 +28,7 @@ export {
     sanitizeNarrationParam,
     humanizeActionType,
     FEED_NARRATORS,
+    FEED_ACTION_NARRATORS,
     FEED_NARRATION_FALLBACK_KEY,
 } from './feed-narration';
 export { resolveFeedActor, withDerivedActor, referencedAgentId } from './feed-actor';

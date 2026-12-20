@@ -323,6 +323,14 @@ export class WorkAppSpecState {
     @Column({ type: 'varchar', length: 64, nullable: true })
     acceptedNewerHash?: string | null;
 
+    /**
+     * APW-18 T6 (FR-6, migration `1798400001000`): the sha256, as 64 lowercase hex digits, of the head's file bytes
+     * exactly as read — no newline or encoding normalisation — written by every evaluation that read the file.
+     * `headSpecHash` hashes the parsed spec, which a newer file does not have, so this is what a manager accepts.
+     */
+    @Column({ type: 'varchar', length: 64, nullable: true })
+    headFileHash?: string | null;
+
     /** The last result per target id: problems and report time (T10 to T12). */
     @Column({ type: 'simple-json', nullable: true })
     comparison?: Readonly<Record<string, unknown>> | null;
