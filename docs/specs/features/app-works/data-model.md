@@ -28,7 +28,8 @@ citation below was resolved against the working tree at the time of writing and 
 as well as the line, so a moved line is re-findable: search the heading, then re-stamp the number.
 
 **Counts.** **19 new tables** and **9 extensions of existing tables**, across 23 reserved migrations in the
-`1792<epic><slot>00000` block. APW-01 and APW-13 add no schema.
+`1792<epic><slot>00000` block. APW-01 and APW-13 add no schema. APW-15, of the second programme, adds 4 new tables and
+2 extensions in 4 migrations of its own block `1792150000000` (§4).
 
 ---
 
@@ -61,6 +62,10 @@ as well as the line, so a moved line is re-findable: search the heading, then re
 | 17  | `apps_tier_usage_windows`    | APW-10 | `1792100200000`                  | `CreateAppsTierQuotaAndMetering.ts`     | record-only export `data/runs/apps-tier-usage-windows.jsonl` (`runs` domain, time trim) | [`APW-10/plan.md`](./APW-10-apps-hosting-tier/plan.md) §4                 |
 | 18  | `app_launcher_preferences`   | APW-11 | `1792110000000`                  | `CreateAppLauncherPreferences.ts`       | export `data/account/app-launcher-preferences.jsonl`                                    | [`APW-11/plan.md`](./APW-11-app-launcher/plan.md) §3.2 · §3.4             |
 | 19  | `external_identities`        | APW-12 | `1792120000000`                  | `CreateExternalIdentities.ts`           | **dropped** (a sign-in binding must never be restored)                                  | [`APW-12/plan.md`](./APW-12-ever-id/plan.md) §3.1 · §3.6                  |
+| 20  | `work_app_environments`      | APW-15 | `1792150100000`                  | `CreateAppEnvironments.ts`              | **NOT STATED** — plan §3: classified like every new table (T10)                         | [`APW-15/plan.md`](./APW-15-target-neutral-runtime/plan.md) §3            |
+| 21  | `work_app_plans`             | APW-15 | `1792150200000`                  | `CreateAppPlansAndReleases.ts`          | **NOT STATED** — plan §3: classified like every new table (T10)                         | [`APW-15/plan.md`](./APW-15-target-neutral-runtime/plan.md) §3            |
+| 22  | `work_app_releases`          | APW-15 | `1792150200000` (same migration) | `CreateAppPlansAndReleases.ts`          | **NOT STATED** — plan §3: classified like every new table (T10)                         | [`APW-15/plan.md`](./APW-15-target-neutral-runtime/plan.md) §3            |
+| 23  | `work_app_resources`         | APW-15 | `1792150300000`                  | `CreateAppResources.ts`                 | **NOT STATED** — plan §3: classified like every new table (T10)                         | [`APW-15/plan.md`](./APW-15-target-neutral-runtime/plan.md) §3            |
 
 ### 1.2 Extensions of existing tables
 
@@ -75,6 +80,8 @@ as well as the line, so a moved line is re-findable: search the heading, then re
 | `works`                                           | APW-10 | `1792100200000` | 1 column: `appsTierQuotaProfile` varchar(32) NULL (`NULL` = `starter`)                                                             | rides `works/works.jsonl`                     | [`APW-10/plan.md`](./APW-10-apps-hosting-tier/plan.md) §4     |
 | `works`                                           | APW-11 | `1792110000000` | 1 column: `appLauncherExposed` boolean NULL (`NULL` = kind default)                                                                | rides `works.jsonl`                           | [`APW-11/plan.md`](./APW-11-app-launcher/plan.md) §3.1 · §3.4 |
 | `session`                                         | APW-12 | `1792120100000` | 2 nullable columns: `externalIdentityId`, `externalSid` (+2 indexes)                                                               | already dropped with the session tables       | [`APW-12/plan.md`](./APW-12-ever-id/plan.md) §3.2 · §3.6      |
+| `work_app_runtime_states`                         | APW-15 | `1792150000000` | 1 column: `cloudAccountId` uuid NULL, set null when the account object goes                                                        | **NOT STATED** in plan §3                     | [APW-15 plan](./APW-15-target-neutral-runtime/plan.md) §3     |
+| `work_deployments`                                | APW-15 | `1792150200000` | 1 column: `releaseId` uuid NULL                                                                                                    | **NOT STATED** in plan §3                     | [APW-15 plan](./APW-15-target-neutral-runtime/plan.md) §3     |
 | `works.sourceRepository` (existing `simple-json`) | APW-01 | **none**        | additive keys only — `template` provenance block; no column, no migration                                                          | rides `works.jsonl`                           | [`APW-01/plan.md`](./APW-01-app-work-kind/plan.md) §3.1       |
 
 **APW-01 reserves slot `1792010000000` and does not use it.** [`APW-01/plan.md`](./APW-01-app-work-kind/plan.md)
@@ -581,6 +588,16 @@ newest migration on `develop` when the programme was authored was
 | 18    | `1792120000000-CreateExternalIdentities.ts`                                                        | APW-12 | 00              |
 | 19    | `1792120100000-AddExternalIdentityToSessions.ts`                                                   | APW-12 | 01              |
 | —     | _(none)_                                                                                           | APW-13 | —               |
+| 20    | `1792150000000-AddAppTargetCloudAccount.ts`                                                        | APW-15 | 00              |
+| 21    | `1792150100000-CreateAppEnvironments.ts`                                                           | APW-15 | 01              |
+| 22    | `1792150200000-CreateAppPlansAndReleases.ts` (**two** tables and `work_deployments.releaseId`)     | APW-15 | 02              |
+| 23    | `1792150300000-CreateAppResources.ts`                                                              | APW-15 | 03              |
+
+**Rows 20–23 (APW-15, second programme).** The block `1792150000000` is reserved by
+[`APW-15/plan.md`](./APW-15-target-neutral-runtime/plan.md) §3, all additive: one nullable column on
+`work_app_runtime_states` (`cloudAccountId`), the four tables of §1.1 rows 20–23 and `work_deployments.releaseId`.
+`work_app_runtime_states` stays the record for clusters; release rows older than the last 200 per environment lose
+their `stages` detail, never their line.
 
 **Row 17a (added 2026-09-25).** `1792110100000-AddTaskBranchGuardRefusal.ts` belongs to APW-08 but is stamped after
 APW-11's `1792110000000` by coordinator direction, because APW-08's slots `1792080000000`–`1792080300000` stay reserved
