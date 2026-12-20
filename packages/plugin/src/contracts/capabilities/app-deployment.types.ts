@@ -251,6 +251,12 @@ export interface AppRenderInput {
 	readonly ingress: AppIngressInput;
 	readonly network: AppNetworkInput;
 	readonly policy: AppPolicyInput;
+	/**
+	 * The `StorageClass` every PersistentVolumeClaim of this Deployment names (`plan.md` §4.6): the
+	 * target setting `storageClass`, a DNS-1123 subdomain. Absent when the target names none, and then
+	 * the cluster's default class applies. Never set on `ever-works-apps`, whose tier owns its storage.
+	 */
+	readonly storageClass?: string;
 	readonly preview?: AppPreviewInput;
 }
 

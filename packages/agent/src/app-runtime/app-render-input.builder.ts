@@ -175,6 +175,13 @@ export const APP_RENDER_WARNING_HOSTS_INCOMPLETE = 'hosts_incomplete';
 /** A dependency host could not be resolved, so `ew-allow-deps` does not name it (§4.10:577). */
 export const APP_RENDER_WARNING_EGRESS_UNRESOLVED = 'egress_unresolved';
 
+/**
+ * The stored target setting `storageClass` is not a Kubernetes object name, so it is not rendered and
+ * the cluster's default class applies. `PUT app-target` refuses such a value; only a row stored
+ * before that check can hold one.
+ */
+export const APP_RENDER_WARNING_STORAGE_CLASS_INVALID = 'storage_class_invalid';
+
 /** `deploymentShort` is 8 characters (§3:217; the golden harness's `deploymentId.replace(/-/g,'').slice(0,8)`). */
 export const APP_RENDER_DEPLOYMENT_SHORT_LENGTH = 8;
 
@@ -389,6 +396,8 @@ interface AppRenderTargetPolicy {
     policy: AppRenderInput['policy'];
     ingress: AppRenderInput['ingress'];
     isolation: boolean;
+    /** §4.6: the target setting's `StorageClass`, or `null` for the cluster's default class. */
+    storageClass: string | null;
 }
 
 /* -------------------------------------------------------------------------- *
@@ -739,6 +748,14 @@ export class AppRenderInputBuilder implements AppVerificationSpecSource {
             );
         }
 
+        if (ref.target !== 'ever-works-apps' && text(settings?.storageClass) && !targetPolicy.storageClass) {
+            warnings.push({
+                code: APP_RENDER_WARNING_STORAGE_CLASS_INVALID,
+                message:
+                    "The saved storage class is not a valid Kubernetes name, so every volume uses the cluster's default class. Save the setting again with a valid name.",
+            });
+        }
+
         // ---- 6 · env and dependency egress (§9.6, §5.6 step 2) --------------------------------
         // 🛑 A verification resolves **nothing** here: R-10 (`resolveEphemeral`'s contract,
         // `ports.ts:158-182`) says a verification reads no stored generated value and writes none,
@@ -843,6 +860,8 @@ export class AppRenderInputBuilder implements AppVerificationSpecSource {
                 needsHairpin: specBody?.domains?.needsHairpin === true,
             },
             policy: targetPolicy.policy,
+            // §4.6 — written only when the target names a class, so an input without one is unchanged.
+            ...(targetPolicy.storageClass ? { storageClass: targetPolicy.storageClass } : {}),
             ...(preview && isPositiveNumber(preview.prNumber)
                 ? { preview: { prNumber: Math.floor(preview.prNumber) } }
                 : {}),
@@ -1173,6 +1192,9 @@ export class AppRenderInputBuilder implements AppVerificationSpecSource {
                 issuer: text(settings?.issuer) || null,
             },
             isolation: settings?.networkIsolation !== false,
+            // §4.6 — the owner's class for every claim; an invalid stored value is dropped by
+            // `storageClassOf` with a warning, never rendered.
+            storageClass: storageClassOf(settings),
         };
 
         if (ref.target !== 'ever-works-apps') return yourCluster;
@@ -1257,6 +1279,8 @@ export class AppRenderInputBuilder implements AppVerificationSpecSource {
             },
             // §4.4:487 / D15 — the managed tier always isolates.
             isolation: true,
+            // The tier owns its storage: the owner's class is a Your-cluster setting only.
+            storageClass: null,
         };
     }
 }
@@ -1264,6 +1288,30 @@ export class AppRenderInputBuilder implements AppVerificationSpecSource {
 /* -------------------------------------------------------------------------- *
  * Pure helpers — the §3 resolution rules
  * -------------------------------------------------------------------------- */
+
+/** One label of a DNS-1123 subdomain, before its first and last character are checked. */
+const KUBERNETES_NAME_LABEL = /^[a-z0-9-]+$/;
+
+/**
+ * Whether `value` can name a Kubernetes object such as a `StorageClass`: a DNS-1123 subdomain, that
+ * is lowercase letters, digits, '-' and '.', each dot-separated part starting and ending with a letter
+ * or digit, at most 253 characters. Checked part by part, so the time stays linear in the length.
+ */
+export function isKubernetesObjectName(value: string): boolean {
+    if (value.length === 0 || value.length > 253) return false;
+    return value
+        .split('.')
+        .every(
+            (label) =>
+                KUBERNETES_NAME_LABEL.test(label) && !label.startsWith('-') && !label.endsWith('-'),
+        );
+}
+
+/** §4.6 — the target setting's `StorageClass`, or `null` when it names none or no valid object. */
+function storageClassOf(settings: AppRenderTargetSettings | null): string | null {
+    const value = text(settings?.storageClass);
+    return value && isKubernetesObjectName(value) ? value : null;
+}
 
 /** A named refusal plus the spec (when one was read) for the caller's `dependencyKinds`. */
 function refuse(

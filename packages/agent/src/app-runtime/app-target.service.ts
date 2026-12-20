@@ -58,6 +58,7 @@ import { CACHE_MANAGER, type Cache } from '../cache';
 import { APP_RUNTIME_ENV_SOURCE } from './ports';
 import { APP_OP_CACHE_TTL_MS, appLogsCacheKey, appOpCacheKey } from './app-lifecycle-ops.service';
 import { redactAppLogTail } from './app-log-redaction';
+import { isKubernetesObjectName } from './app-render-input.builder';
 
 /**
  * Works-security (2026-10-18) — the save-time kubeconfig shape check (`POST app-target/check`):
@@ -1629,6 +1630,14 @@ export function parseSettings(
     const namespace = out.namespaceOverride;
     if (typeof namespace === 'string' && !/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(namespace)) {
         return { error: 'namespaceOverride must be a DNS-1123 label.' };
+    }
+    // §4.6 — the class is rendered as `storageClassName` on every claim, so a value Kubernetes would
+    // reject is refused here, where the owner can still correct it, and never reaches a render.
+    const storageClass = out.storageClass;
+    if (typeof storageClass === 'string' && storageClass !== '' && !isKubernetesObjectName(storageClass)) {
+        return {
+            error: "storageClass must be the name of a StorageClass: lowercase letters, digits, '-' and '.', starting and ending with a letter or digit, at most 253 characters.",
+        };
     }
     return { settings: out as AppRuntimeTargetSettings };
 }

@@ -40,9 +40,9 @@
  *
  * ## Reported gaps (not invented)
  *
- * - **The storage class.** §4.6 says `storageClassName: <target setting or cluster default>`, and
- *   §3's `AppRenderInput` carries no such field (the cluster check reports the classes, §3.1). It is
- *   a parameter: `options.storageClassName`.
+ * - **The storage class.** §4.6 says `storageClassName: <target setting or cluster default>`. The
+ *   target setting arrives as `input.storageClass` (§3, APW-15); `options.storageClassName` stays the
+ *   plugin's own default, used when the input names none. Neither set: the cluster's default class.
  * - **The previously applied claim sizes.** §4.6 refuses a shrink "before apply", which needs the
  *   live claim's size; §3's input has no such field. It is a parameter:
  *   `options.existingVolumes` (claim name → quantity). A claim that is absent from it is not
@@ -183,7 +183,7 @@ export interface AppRenderOptions {
 	platform?: Record<string, string | null | undefined> | null;
 	/** The live claim sizes, for the `volume_shrink` refusal of §4.6: claim name → quantity. */
 	existingVolumes?: Record<string, string | null | undefined> | null;
-	/** §4.6: `<target setting or cluster default>`. Omitted when the cluster's default applies. */
+	/** §4.6: the plugin's default class, used when `input.storageClass` names none. */
 	storageClassName?: string | null;
 	/** The strategy `IngressStrategyRegistry` selected for the IngressClass's controller (§4.11). */
 	ingressStrategy?: IngressStrategy | null;
@@ -554,7 +554,8 @@ export function renderPvc(
 		return null;
 	}
 
-	const storageClassName = normaliseText(options?.storageClassName);
+	// The target's own class is more specific than the plugin's default.
+	const storageClassName = normaliseText(input?.storageClass) || normaliseText(options?.storageClassName);
 	const spec: Record<string, unknown> = {
 		accessModes: ['ReadWriteOnce'],
 		resources: { requests: { storage: volume.size } }

@@ -242,6 +242,8 @@ export interface AppRenderInput {
 		scaleFailedFirstDeployToZero: boolean;
 		requireIsolationEnforced: boolean;
 	};
+	/** §4.6: the target setting `storageClass` (a DNS-1123 subdomain), only when the target names one; Your cluster only. Added by APW-15. */
+	storageClass?: string;
 	preview?: { prNumber: number };
 }
 
@@ -521,7 +523,8 @@ an absent `cpuLimit` becomes `max(1, 4 × cpu)` so the quota admits the pod.
 ### 4.6 Volumes
 
 `PersistentVolumeClaim { accessModes: [ReadWriteOnce], resources.requests.storage: size, storageClassName:
-<target setting or cluster default> }`, annotation `ever-works.io/backup: "true|false"`. Mounted at `path`.
+<target setting or cluster default> }` (the target setting reaches the renderer as `AppRenderInput.storageClass`, §3; without
+it `storageClassName` is left out and the cluster's default class applies), annotation `ever-works.io/backup: "true|false"`. Mounted at `path`.
 SSA only ever raises `storage`; a lower value is refused before apply (`volume_shrink`). `replicas > 1` with
 volumes is refused (`volume_replicas`) — see spec §9.
 
