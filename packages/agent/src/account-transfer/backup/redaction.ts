@@ -154,6 +154,10 @@ export const BACKUP_DROPPED_ENTITIES: readonly string[] = Object.freeze([
     'EverConnectMembershipSync',
     // A keyed import belongs to the creation that ran it.
     'OrganizationCompanyImport',
+    // Hashes of the Actions secrets this installation wrote in a website
+    // repository, under its own key: meaningless anywhere else, and a restored
+    // one would describe writes the new installation never made.
+    'SiteBuildSecretRecord',
 ]);
 
 const DROPPED_ENTITY_SET = new Set(BACKUP_DROPPED_ENTITIES);

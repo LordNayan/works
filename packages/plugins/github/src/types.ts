@@ -48,6 +48,23 @@ export interface GitHubActionSecret {
 	readonly updated_at: string;
 }
 
+/** One Actions secret as GitHub lists it: never its value. */
+export interface GitHubActionSecretTime {
+	readonly name: string;
+	/** GitHub's `updated_at` (ISO, whole seconds). */
+	readonly updatedAt: string;
+}
+
+export interface GitHubActionSecretWrite {
+	/** The `Date` header of GitHub's answer, or `null` when it sent none. */
+	readonly respondedAt: string | null;
+}
+
+export interface GitHubActionVariable {
+	readonly name: string;
+	readonly value: string;
+}
+
 /** The newest commit status of one context on a commit (GitHub's combined status keeps one per context). */
 export interface GitHubCommitStatus {
 	readonly state: 'error' | 'failure' | 'pending' | 'success';

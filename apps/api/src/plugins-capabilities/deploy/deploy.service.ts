@@ -65,6 +65,8 @@ import type {
 } from '@ever-works/plugin';
 import { deployTargetOf, legacyDeployTargetOf } from './deploy-target';
 import { siteImageTag } from './site-image-label';
+import { SiteBuildPush, type SiteBuildGitHub } from './site-build-push';
+import { SiteBuildPushService } from './site-build-push.service';
 import { ReadPackagesTokenScopeService } from '../oauth/read-packages-token-scope.service';
 import type { BatchDeployItemDto, BatchDeployItemResultDto } from './dto/batch-deploy.dto';
 import {
@@ -133,11 +135,16 @@ const DEFAULT_WORKFLOW_FILES: readonly string[] = ['deploy_prod.yaml'];
  */
 export const SITE_BUILD_DATA_REPOSITORY_VARIABLE = 'DATA_REPOSITORY_URL';
 
-interface RepoContext {
+interface WebsiteRepoContext {
     owner: string;
     repo: string;
     token: string;
     publicKey: { key_id: string; key: string };
+}
+
+interface RepoContext extends WebsiteRepoContext {
+    /** Every write of an Actions secret or variable goes through it, so an unchanged one is left out. */
+    push: SiteBuildPush;
 }
 
 /**
@@ -235,6 +242,10 @@ export class DeployService {
         // DI for the same reason as the four above; absent means "not
         // checked" and the token is used as before.
         private readonly readPackagesTokenScope?: ReadPackagesTokenScopeService,
+        // Knows what earlier deploys wrote in a website repository, so this
+        // one writes only what changed. Optional in DI for the same reason as
+        // the five above; absent means every secret and variable is written.
+        private readonly siteBuildPush?: SiteBuildPushService,
     ) {}
 
     /**
@@ -437,12 +448,12 @@ export class DeployService {
         );
         const effectiveDeployToken = effectiveContext.token;
 
-        const ctx = await this.createRepoContext(websiteOwner, websiteRepo, gitToken);
+        const website = await this.createRepoContext(websiteOwner, websiteRepo, gitToken);
 
         await this.enableWorkflows({
-            owner: ctx.owner,
-            repo: ctx.repo,
-            token: ctx.token,
+            owner: website.owner,
+            repo: website.repo,
+            token: website.token,
             withDelay: false,
         });
 
@@ -480,50 +491,58 @@ export class DeployService {
 
         const template = await this.websiteTemplateResolver.resolveForWork(work);
 
-        const pluginSecrets = await this.setRequiredSecrets(
-            ctx,
-            effectiveDeployToken,
+        const platformRegistrySecrets = await this.writeBuildSettings(
+            website,
             work,
-            plugin,
-            deploySettings,
-            {
-                omitDeployToken: serverSide,
-                hostLookupFailed: hostLookup.failed,
+            async (ctx) => {
+                const pluginSecrets = await this.setRequiredSecrets(
+                    ctx,
+                    effectiveDeployToken,
+                    work,
+                    plugin,
+                    deploySettings,
+                    {
+                        omitDeployToken: serverSide,
+                        hostLookupFailed: hostLookup.failed,
+                    },
+                );
+                await this.setSiteBuildDataRepository(ctx, work, template);
+                const registrySecrets = await this.syncKubernetesRegistrySecrets(
+                    ctx,
+                    work,
+                    userId,
+                    plugin,
+                    pluginSecrets,
+                );
+                // GH_TOKEN pushed to the website repo is the SITE's data-repo
+                // credential (build-time clone + runtime env on the workflow path),
+                // so it gets the same least-privilege token as the server-side path,
+                // never the deploying user's broad OAuth token when a platform
+                // site token exists. `gitToken` itself is still used above/below for
+                // the platform's own repo operations.
+                //
+                // With the site git-token broker on, the site gets a broker URL + its
+                // own secret instead, and GH_TOKEN is only a one-hour token narrowed
+                // to its data repo (so the build right after this deploy can clone).
+                const brokeredSiteGit = await this.resolveBrokeredSiteGit(work);
+                await this.setOptionalSecrets(
+                    ctx,
+                    options.teamScope,
+                    brokeredSiteGit
+                        ? DeployService.brokeredGhToken(brokeredSiteGit)
+                        : this.resolveSiteGitToken(work, gitToken),
+                    { shortLivedToken: brokeredSiteGit !== null },
+                );
+                if (brokeredSiteGit) {
+                    await this.setBrokeredSiteGitSecrets(ctx, work, brokeredSiteGit);
+                }
+                await this.ensureCronSecret(ctx);
+                await this.ensureWebhookSecret(ctx, work);
+                await this.ensureRuntimeEnv(ctx, work, plugin);
+                await this.pushWorkRuntimeEnvSecrets(ctx, work);
+                return registrySecrets;
             },
         );
-        await this.setSiteBuildDataRepository(ctx, work, template);
-        const platformRegistrySecrets = await this.syncKubernetesRegistrySecrets(
-            ctx,
-            work,
-            userId,
-            plugin,
-            pluginSecrets,
-        );
-        // GH_TOKEN pushed to the website repo is the SITE's data-repo
-        // credential (build-time clone + runtime env on the workflow path),
-        // so it gets the same least-privilege token as the server-side path,
-        // never the deploying user's broad OAuth token when a platform
-        // site token exists. `gitToken` itself is still used above/below for
-        // the platform's own repo operations.
-        //
-        // With the site git-token broker on, the site gets a broker URL + its
-        // own secret instead, and GH_TOKEN is only a one-hour token narrowed
-        // to its data repo (so the build right after this deploy can clone).
-        const brokeredSiteGit = await this.resolveBrokeredSiteGit(work);
-        await this.setOptionalSecrets(
-            ctx,
-            options.teamScope,
-            brokeredSiteGit
-                ? DeployService.brokeredGhToken(brokeredSiteGit)
-                : this.resolveSiteGitToken(work, gitToken),
-        );
-        if (brokeredSiteGit) {
-            await this.setBrokeredSiteGitSecrets(ctx, work, brokeredSiteGit);
-        }
-        await this.ensureCronSecret(ctx);
-        await this.ensureWebhookSecret(ctx, work);
-        await this.ensureRuntimeEnv(ctx, work, plugin);
-        await this.pushWorkRuntimeEnvSecrets(ctx, work);
 
         const targetBranch = env.branch ?? template.branch;
 
@@ -837,26 +856,65 @@ export class DeployService {
         owner: string,
         repo: string,
         token: string,
-    ): Promise<RepoContext> {
+    ): Promise<WebsiteRepoContext> {
         const publicKey = await this.getRepositoryPublicKey(owner, repo, token);
         return { owner, repo, token, publicKey };
     }
 
-    private async setSecret(ctx: RepoContext, key: string, value: string) {
-        return this.setActionSecret(
-            { key, value, owner: ctx.owner, repo: ctx.repo },
-            ctx.publicKey,
-            ctx.token,
-        );
+    /** Run the deploy's writes of the website repository's Actions secrets and variables. */
+    private async writeBuildSettings<T>(
+        website: WebsiteRepoContext,
+        work: Work,
+        write: (ctx: RepoContext) => Promise<T>,
+    ): Promise<T> {
+        const github = this.siteBuildGitHub(website);
+        const writeWith = (push: SiteBuildPush) => write({ ...website, push });
+        if (!this.siteBuildPush) return writeWith(new SiteBuildPush(github));
+        const target = {
+            owner: website.owner,
+            repo: website.repo,
+            workId: work.id,
+            publicKeyId: website.publicKey.key_id,
+        };
+        return this.siteBuildPush.run(target, github, writeWith);
+    }
+
+    private siteBuildGitHub({
+        owner,
+        repo,
+        token,
+        publicKey,
+    }: WebsiteRepoContext): SiteBuildGitHub {
+        return {
+            listSecrets: async () =>
+                this.getGitHubPlugin().listActionSecrets({ owner, repo }, token),
+            listVariables: async () =>
+                this.getGitHubPlugin().listActionVariables({ owner, repo }, token),
+            setSecret: (key, value) =>
+                this.setActionSecret({ key, value, owner, repo }, publicKey, token),
+            deleteSecret: (key) => this.deleteActionSecret({ key, owner, repo }, token),
+            setVariable: (key, value, exists) =>
+                this.setActionVariable({ key, value, owner, repo, exists }, token),
+            deleteVariable: (key) => this.deleteActionVariable({ key, owner, repo }, token),
+        };
+    }
+
+    private async setSecret(
+        ctx: RepoContext,
+        key: string,
+        value: string,
+        options?: { always?: boolean },
+    ) {
+        return ctx.push.setSecret(key, value, options);
     }
 
     private async setVariable(ctx: RepoContext, key: string, value: string) {
-        return this.setActionVariable({ key, value, owner: ctx.owner, repo: ctx.repo }, ctx.token);
+        return ctx.push.setVariable(key, value);
     }
 
     /** `true` when the variable was deleted, `false` when the repository had none by that name. */
     private async deleteVariable(ctx: RepoContext, key: string): Promise<boolean> {
-        return this.deleteActionVariable({ key, owner: ctx.owner, repo: ctx.repo }, ctx.token);
+        return ctx.push.deleteVariable(key);
     }
 
     /**
@@ -1607,11 +1665,7 @@ export class DeployService {
         if (cleared.length === 0) {
             return;
         }
-        const results = await Promise.allSettled(
-            cleared.map((key) =>
-                this.deleteActionSecret({ key, owner: ctx.owner, repo: ctx.repo }, ctx.token),
-            ),
-        );
+        const results = await Promise.allSettled(cleared.map((key) => ctx.push.deleteSecret(key)));
         const deleted: string[] = [];
         results.forEach((result, index) => {
             if (result.status === 'fulfilled') {
@@ -1969,6 +2023,7 @@ export class DeployService {
 
     /** When a repository Actions secret was last set (GitHub's `updated_at`), or `null` when there is none. */
     private async getActionSecretUpdatedAt(ctx: RepoContext, key: string): Promise<string | null> {
+        if (ctx.push.lacksSecret(key)) return null;
         const plugin = this.getGitHubPlugin();
         if (typeof plugin.getActionSecretUpdatedAt !== 'function') {
             // An older GitHub plugin build: the check cannot run, so nothing recorded is deleted.
@@ -1991,11 +2046,7 @@ export class DeployService {
         names: readonly string[],
     ): Promise<string[]> {
         if (names.length === 0) return [];
-        const results = await Promise.allSettled(
-            names.map((key) =>
-                this.deleteActionSecret({ key, owner: ctx.owner, repo: ctx.repo }, ctx.token),
-            ),
-        );
+        const results = await Promise.allSettled(names.map((key) => ctx.push.deleteSecret(key)));
         const deleted: string[] = [];
         const gone: string[] = [];
         results.forEach((result, index) => {
@@ -2786,7 +2837,12 @@ export class DeployService {
         }
     }
 
-    private async setOptionalSecrets(ctx: RepoContext, teamScope?: string, gitToken?: string) {
+    private async setOptionalSecrets(
+        ctx: RepoContext,
+        teamScope?: string,
+        gitToken?: string,
+        options?: { shortLivedToken: boolean },
+    ) {
         const promises: Promise<void>[] = [];
 
         if (teamScope) {
@@ -2795,7 +2851,9 @@ export class DeployService {
         }
 
         if (gitToken) {
-            promises.push(this.setSecret(ctx, 'GH_TOKEN', gitToken));
+            promises.push(
+                this.setSecret(ctx, 'GH_TOKEN', gitToken, { always: options?.shortLivedToken }),
+            );
         }
 
         if (promises.length > 0) {
@@ -2806,7 +2864,7 @@ export class DeployService {
     private async ensureCronSecret(ctx: RepoContext) {
         // Always set a cron secret for new deployments
         const cronSecret = this.generateSecureToken();
-        await this.setSecret(ctx, 'CRON_SECRET', cronSecret);
+        await this.setSecret(ctx, 'CRON_SECRET', cronSecret, { always: true });
     }
 
     /**
@@ -3291,7 +3349,7 @@ export class DeployService {
         data: { key: string; value: string; owner: string; repo: string },
         publicKey: { key_id: string; key: string },
         token: string,
-    ): Promise<void> {
+    ): Promise<{ respondedAt?: string | null } | undefined> {
         const plugin = this.getGitHubPlugin();
         return plugin.setActionSecret(data, publicKey, token);
     }
@@ -3306,7 +3364,7 @@ export class DeployService {
     }
 
     private async setActionVariable(
-        data: { key: string; value: string; owner: string; repo: string },
+        data: { key: string; value: string; owner: string; repo: string; exists?: boolean },
         token: string,
     ): Promise<void> {
         const plugin = this.getGitHubPlugin();

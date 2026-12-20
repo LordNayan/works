@@ -103,13 +103,15 @@ Default OAuth scopes requested: `user:email`, `read:user`, `repo`, `delete_repo`
 
 ### GitHub Actions
 
-| Method                      | Signature                                           |
-| --------------------------- | --------------------------------------------------- |
-| `getRepositoryPublicKey`    | `(owner, repo, token) => Promise<GitHubPublicKey>`  |
-| `setActionSecret`           | `(data, publicKey, token) => Promise<void>`         |
-| `setActionVariable`         | `(data, token) => Promise<void>`                    |
-| `enableDeploymentWorkflows` | `(owner, repo, token, withDelay?) => Promise<void>` |
-| `dispatchWorkflow`          | `(data, token) => Promise<void>`                    |
+| Method                      | Signature                                                      |
+| --------------------------- | -------------------------------------------------------------- |
+| `getRepositoryPublicKey`    | `(owner, repo, token) => Promise<GitHubPublicKey>`             |
+| `listActionSecrets`         | `(repository, token) => Promise<GitHubActionSecretTime[]>`     |
+| `listActionVariables`       | `(repository, token) => Promise<GitHubActionVariable[]>`       |
+| `setActionSecret`           | `(data, publicKey, token) => Promise<GitHubActionSecretWrite>` |
+| `setActionVariable`         | `(data, token) => Promise<void>`                               |
+| `enableDeploymentWorkflows` | `(owner, repo, token, withDelay?) => Promise<void>`            |
+| `dispatchWorkflow`          | `(data, token) => Promise<void>`                               |
 
 ### Local Git Operations
 

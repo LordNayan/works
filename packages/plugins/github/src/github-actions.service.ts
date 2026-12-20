@@ -1,6 +1,14 @@
 import { Octokit, RequestError } from 'octokit';
 import _sodium from 'libsodium-wrappers';
-import type { GitHubWorkflow, GitHubPublicKey, GitHubActionSecret, GitHubCommitStatus } from './types.js';
+import type {
+	GitHubWorkflow,
+	GitHubPublicKey,
+	GitHubActionSecret,
+	GitHubActionSecretTime,
+	GitHubActionSecretWrite,
+	GitHubActionVariable,
+	GitHubCommitStatus
+} from './types.js';
 import { ACTIVE_WORKFLOW_NAMES, ACTIVE_WORKFLOW_FILES } from './types.js';
 
 /** A commit status read that does not answer by then fails (the caller tries again later). */
@@ -63,6 +71,33 @@ export class GitHubActionsService {
 	}
 
 	/**
+	 * Every Actions secret of the repository, with when it was last set: one REST read per 100 secrets. Names and
+	 * times only: GitHub never returns a value.
+	 */
+	async listActionSecrets(
+		owner: string,
+		repo: string,
+		token: string,
+		baseUrl?: string
+	): Promise<GitHubActionSecretTime[]> {
+		const octokit = this.createOctokit(token, baseUrl);
+		const secrets = await octokit.paginate(octokit.rest.actions.listRepoSecrets, { owner, repo, per_page: 100 });
+		return secrets.map((secret) => ({ name: secret.name, updatedAt: secret.updated_at }));
+	}
+
+	/** Every Actions variable of the repository with its value: one REST read per 30 variables (GitHub's maximum). */
+	async listActionVariables(
+		owner: string,
+		repo: string,
+		token: string,
+		baseUrl?: string
+	): Promise<GitHubActionVariable[]> {
+		const octokit = this.createOctokit(token, baseUrl);
+		const variables = await octokit.paginate(octokit.rest.actions.listRepoVariables, { owner, repo, per_page: 30 });
+		return variables.map((variable) => ({ name: variable.name, value: variable.value }));
+	}
+
+	/**
 	 * The newest status of `context` on the commit `ref` names (a branch, a tag or a sha), from GitHub's combined
 	 * status: one REST read. `null` when the commit has no status of that context, or the ref does not exist (404).
 	 */
@@ -101,12 +136,13 @@ export class GitHubActionsService {
 		}
 	}
 
+	/** Answers with GitHub's own clock, so a caller can later tell this write from one made after it. */
 	async setActionSecret(
 		data: { key: string; value: string; repo: string; owner: string },
 		publicKey: GitHubPublicKey,
 		token: string,
 		baseUrl?: string
-	): Promise<void> {
+	): Promise<GitHubActionSecretWrite> {
 		// Security: validate secret name against GitHub's naming rules before calling API
 		if (!/^[A-Z_][A-Z0-9_]{0,254}$/.test(data.key) || data.key.startsWith('GITHUB_')) {
 			throw new Error(
@@ -121,13 +157,14 @@ export class GitHubActionsService {
 		const binsec = _sodium.from_string(data.value);
 		const encryptedBytes = _sodium.crypto_box_seal(binsec, binkey);
 
-		await octokit.rest.actions.createOrUpdateRepoSecret({
+		const response = await octokit.rest.actions.createOrUpdateRepoSecret({
 			owner: data.owner,
 			repo: data.repo,
 			secret_name: data.key,
 			encrypted_value: _sodium.to_base64(encryptedBytes, _sodium.base64_variants.ORIGINAL),
 			key_id: publicKey.key_id
 		});
+		return { respondedAt: response.headers.date ?? null };
 	}
 
 	/**
@@ -162,8 +199,13 @@ export class GitHubActionsService {
 		}
 	}
 
+	/**
+	 * Create or update a repository Actions variable. GitHub has no call that does both: an update is tried first,
+	 * and a create when there is no such variable. `exists: false` (the caller just listed them) creates first, which
+	 * saves the failed update.
+	 */
 	async setActionVariable(
-		data: { key: string; value: string; repo: string; owner: string },
+		data: { key: string; value: string; repo: string; owner: string; exists?: boolean },
 		token: string,
 		baseUrl?: string
 	): Promise<void> {
@@ -175,22 +217,23 @@ export class GitHubActionsService {
 		}
 
 		const octokit = this.createOctokit(token, baseUrl);
+		const variable = { owner: data.owner, repo: data.repo, name: data.key, value: data.value };
+
+		if (data.exists === false) {
+			try {
+				// One try: the client would repeat a 409 (someone created it since) for 14 seconds.
+				await octokit.rest.actions.createRepoVariable({ ...variable, request: { retries: 0 } });
+				return;
+			} catch {
+				// The update below settles it.
+			}
+		}
 
 		try {
-			await octokit.rest.actions.updateRepoVariable({
-				owner: data.owner,
-				repo: data.repo,
-				name: data.key,
-				value: data.value
-			});
+			await octokit.rest.actions.updateRepoVariable(variable);
 		} catch (err) {
 			if (err instanceof RequestError && err.status === 404) {
-				await octokit.rest.actions.createRepoVariable({
-					owner: data.owner,
-					repo: data.repo,
-					name: data.key,
-					value: data.value
-				});
+				await octokit.rest.actions.createRepoVariable(variable);
 			} else {
 				throw err;
 			}

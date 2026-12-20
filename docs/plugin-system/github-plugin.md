@@ -169,11 +169,13 @@ The `GitHubActionsService` manages CI/CD workflows:
 
 ### Secrets and Variables
 
-| Method                                       | Description                                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------------------- |
-| `getRepositoryPublicKey(owner, repo, token)` | Get the repo's public key for encrypting secrets.                               |
-| `setActionSecret(data, publicKey, token)`    | Create or update a repository secret. Uses `libsodium-wrappers` for encryption. |
-| `setActionVariable(data, token)`             | Create or update a repository variable. Updates existing, creates if 404.       |
+| Method                                        | Description                                                                                                                                                     |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getRepositoryPublicKey(owner, repo, token)`  | Get the repo's public key for encrypting secrets.                                                                                                               |
+| `listActionSecrets({ owner, repo }, token)`   | List the repository's secrets: names and the time each was last set. GitHub never returns a value.                                                              |
+| `listActionVariables({ owner, repo }, token)` | List the repository's variables with their values.                                                                                                              |
+| `setActionSecret(data, publicKey, token)`     | Create or update a repository secret. Uses `libsodium-wrappers` for encryption. Returns `respondedAt`, GitHub's clock when it answered.                         |
+| `setActionVariable(data, token)`              | Create or update a repository variable. Updates existing, creates if 404. With `exists: false` it creates first, which saves the request that would answer 404. |
 
 ### Workflow Management
 

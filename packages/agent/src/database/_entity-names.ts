@@ -223,6 +223,7 @@ export const AGENT_ENTITY_NAMES: ReadonlyArray<string> = [
     // AW-18 Shared view — one Workspace's read-only published face.
     'SharedView',
     // Skills family (PR #1019) ──
+    'SiteBuildSecretRecord',
     'Skill',
     'SkillBinding',
     'SkillFile',

@@ -22,6 +22,7 @@ import { SiteGitTokenController } from './site-git-token.controller';
 import { SiteGitTokenService } from './site-git-token.service';
 import { SiteRebuildService } from './site-rebuild.service';
 import { SiteImageWaitService } from './site-image-wait.service';
+import { SiteBuildPushService } from './site-build-push.service';
 import { ReadPackagesTokenScopeModule } from '../oauth/read-packages-token-scope.module';
 
 @Module({
@@ -47,6 +48,9 @@ import { ReadPackagesTokenScopeModule } from '../oauth/read-packages-token-scope
         // Per-site, one-repo git tokens for deployed directory sites (the
         // broker behind `POST /api/sites/:workId/git-token`).
         SiteGitTokenService,
+        // Writes a deploy's Actions secrets and variables, leaving out the
+        // ones GitHub already holds.
+        SiteBuildPushService,
         DeploymentVerifierService,
         // Redeploys a live site that builds from its data repository when the
         // data changes (a generation, a merged data pull request).

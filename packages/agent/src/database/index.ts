@@ -13,6 +13,7 @@ export { serializeOnSingleConnection } from './repositories/single-connection-wr
 export * from './repositories/api-key.repository';
 export * from './repositories/work.repository';
 export * from './repositories/work-deployment.repository';
+export * from './repositories/site-build-secret-record.repository';
 export * from './repositories/work-custom-domain.repository';
 export * from './repositories/work-member.repository';
 export * from './repositories/user.repository';

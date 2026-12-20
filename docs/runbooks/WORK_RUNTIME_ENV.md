@@ -207,6 +207,29 @@ Nothing is applied live — **a redeploy is required** after any change.
    `secrets.STRIPE_SECRET_KEY` etc. the same way. Provider-agnostic and
    best-effort (a push failure logs and the deploy continues).
 
+### Which secrets and variables a deploy writes
+
+A deploy works out every Actions secret and variable of the website repository,
+then writes only the ones GitHub does not already hold with that value. This
+covers the keys above, the platform-managed ones and the deploy plugin's own.
+
+- **Variables** are compared with the repository's list.
+- **Secrets** cannot be read back, so the platform keeps a keyed hash of what it
+  last wrote in `site_build_secret_records` (one row per repository, no values).
+  A secret is left out only when the hash is the same **and** GitHub still lists
+  the secret **and** its `updated_at` is the moment of the platform's own write.
+- `CRON_SECRET` and the one-hour `GH_TOKEN` of the git-token broker are new on
+  every deploy, so they are always written.
+
+Everything is written again when the platform cannot be sure: the first deploy
+after this table was added, a secret edited or deleted on GitHub, a repository
+that was recreated, renamed or transferred, a changed `AUTH_SECRET` (the hashes
+are keyed with it), a failed write, two deploys of one site at the same time, or
+a list GitHub did not answer. To force it for one site, delete its row.
+
+The API logs one line per deploy: `Build secrets and variables of <owner>/<repo>:
+<n> written, <n> unchanged`.
+
 ## API
 
 Both endpoints require edit rights on the Work (`WorkOwnershipService.ensureCanEdit`).

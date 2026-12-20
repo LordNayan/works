@@ -26,6 +26,8 @@ Use it for directory websites built from the static **minimal** template (`ever-
     | `CLOUDFLARE_HOSTNAME`                   | `<subdomain>.<zone>`, e.g. `crm.ever.works`      |
     | `DATA_REPOSITORY`, `GH_TOKEN`, …        | the same build inputs every deploy provider gets |
 
+    A later deploy writes only the ones that changed. If you edit or delete one on GitHub, the next deploy writes it again.
+
 2. **Build** — Ever Works starts the repository's `deploy_cloudflare.yaml` GitHub Actions workflow. It builds the site as static files and runs `wrangler deploy`, which uploads the files to the Worker and attaches the hostname.
 3. **Status** — Ever Works polls Cloudflare: while the Worker does not exist yet the build is still running; once the Worker is deployed and its hostname is attached, the deployment is **Ready** and the Work's website is `https://<subdomain>.<zone>`. A first deploy is given the full 13-minute budget, because the Worker only appears at the very end of the build.
 4. **Redeploy** — each deploy uploads a new version of the same Worker.

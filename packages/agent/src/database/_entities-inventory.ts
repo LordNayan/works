@@ -30,6 +30,7 @@ import { WorkSiProposal } from '../entities/work-si-proposal.entity';
 import { WorkSiTraining } from '../entities/work-si-training.entity';
 import { WorkSiFeedback } from '../entities/work-si-feedback.entity';
 import { WorkDeployment } from '../entities/work-deployment.entity';
+import { SiteBuildSecretRecord } from '../entities/site-build-secret-record.entity';
 import { WorkMember } from '../entities/work-member.entity';
 import { WorkInvitation } from '../entities/work-invitation.entity';
 import { OrganizationInvitation } from '../entities/organization-invitation.entity';
@@ -265,6 +266,9 @@ export const ENTITIES = [
     WorkSiTraining,
     WorkSiFeedback,
     WorkDeployment,
+    // What the platform last wrote in a website repository's Actions secrets
+    // (keyed hashes), so a redeploy writes only the ones that changed.
+    SiteBuildSecretRecord,
     WorkMember,
     WorkInvitation,
     OrganizationInvitation,
