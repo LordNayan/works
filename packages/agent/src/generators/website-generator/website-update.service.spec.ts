@@ -68,7 +68,7 @@ describe('WebsiteUpdateService', () => {
             push: jest.fn().mockResolvedValue(undefined),
             hasValidCredentials: jest.fn(),
             hasForkRelationship: jest.fn(),
-            add: jest.fn().mockResolvedValue(undefined),
+            addAll: jest.fn().mockResolvedValue(undefined),
             commit: jest.fn().mockResolvedValue(undefined),
         };
 
@@ -171,12 +171,15 @@ describe('WebsiteUpdateService', () => {
                 commitSha: 'abc123',
                 branchSync: expect.objectContaining({ synced: 3 }),
             });
-            // Duplicate-method flow: removeLocalDir → cloneOrPull(template) →
-            // switchBranch → replaceRemote → push.
-            expect(gitFacade.removeLocalDir).toHaveBeenCalledWith(
-                'github',
-                'ever-works',
-                'directory-web-template',
+            // Duplicate-method flow: cloneOrPull(template, own checkout) →
+            // switchBranch → replaceRemote → push → removeLocalDir(own checkout).
+            const { checkoutKey } = gitFacade.cloneOrPull.mock.calls[0][0];
+            expect(checkoutKey).toMatch(/^work:work-1:website-update:[0-9a-f]{16}$/);
+            expect(gitFacade.removeLocalDir.mock.calls).toEqual([
+                ['github', 'ever-works', 'directory-web-template', checkoutKey],
+            ]);
+            expect(gitFacade.push.mock.invocationCallOrder[0]).toBeLessThan(
+                gitFacade.removeLocalDir.mock.invocationCallOrder[0],
             );
             expect(gitFacade.switchBranch).toHaveBeenCalledWith('github', '/tmp/dup', 'main');
             expect(gitFacade.replaceRemote).toHaveBeenCalledWith(
@@ -256,7 +259,7 @@ describe('WebsiteUpdateService', () => {
             });
             expect(warnSpy).toHaveBeenCalledWith('Duplicate update failed: duplicate path failed');
             // Template-method path adds + commits + pushes.
-            expect(gitFacade.add).toHaveBeenCalled();
+            expect(gitFacade.addAll).toHaveBeenCalled();
             expect(gitFacade.commit).toHaveBeenCalledWith(
                 'github',
                 expect.any(String),
@@ -282,6 +285,17 @@ describe('WebsiteUpdateService', () => {
                 'All update methods failed. Last error: tpl boom',
             );
             expect(errorSpy).toHaveBeenCalledWith('Template update failed: tpl boom');
+            // Every working copy the update asked for is removed again: the template
+            // (duplicate), the template and the website (template method).
+            const asked = gitFacade.cloneOrPull.mock.calls.map(([clone]: any[]) => [
+                'github',
+                clone.owner,
+                clone.repo,
+                clone.checkoutKey,
+            ]);
+            expect(asked).toHaveLength(3);
+            expect(new Set(asked.map((call: string[]) => call[3])).size).toBe(3);
+            expect(gitFacade.removeLocalDir.mock.calls).toEqual(asked);
             expect(branchSyncService.syncFromTemplate).not.toHaveBeenCalled();
         });
 
@@ -589,9 +603,15 @@ describe('WebsiteUpdateService', () => {
                 .mockResolvedValueOnce('/tmp/src')
                 .mockResolvedValueOnce('/tmp/dst');
 
-            // Top-level: a regular file, a .git dir to skip, and a subdir.
-            // Recursive call into the subdir: one nested file.
+            // The website clone first: its old files go, its .git stays.
+            // Then the template, top-level: a regular file, a .git dir to
+            // skip, and a subdir. Recursive call into the subdir: one nested file.
             fsMock.readdir
+                .mockResolvedValueOnce([
+                    { name: 'old.ts', isDirectory: () => false } as any,
+                    { name: '.git', isDirectory: () => true } as any,
+                    { name: 'src', isDirectory: () => true } as any,
+                ])
                 .mockResolvedValueOnce([
                     { name: 'README.md', isDirectory: () => false } as any,
                     { name: '.git', isDirectory: () => true } as any,
@@ -614,17 +634,17 @@ describe('WebsiteUpdateService', () => {
             expect(copied.some((line: string) => line.includes('index.ts'))).toBe(true);
             // .git is skipped — no copyFile, no rm, no mkdir for it.
             expect(copied.some((line: string) => line.includes('.git'))).toBe(false);
-            // Subdir: rm-then-mkdir before recursing.
-            expect(fsMock.rm).toHaveBeenCalledWith(expect.stringContaining('src'), {
-                recursive: true,
-                force: true,
-            });
+            const removed = fsMock.rm.mock.calls.map((c) => c[0].toString().replace(/\\/g, '/'));
+            expect(removed).toEqual(['/tmp/dst/old.ts', '/tmp/dst/src']);
+            expect(Math.max(...fsMock.rm.mock.invocationCallOrder)).toBeLessThan(
+                Math.min(...fsMock.copyFile.mock.invocationCallOrder),
+            );
             expect(fsMock.mkdir).toHaveBeenCalledWith(expect.stringContaining('src'), {
                 recursive: true,
             });
         });
 
-        it('swallows fs.rm rejection during subdir copy and continues', async () => {
+        it('fails without committing when an old website file cannot be removed', async () => {
             const work = makeWork();
             gitFacade.repositoryExists.mockResolvedValue(true);
             gitFacade.getLatestCommit.mockResolvedValue({ sha: 'a' });
@@ -633,20 +653,18 @@ describe('WebsiteUpdateService', () => {
                 .mockResolvedValueOnce('/tmp/src')
                 .mockResolvedValueOnce('/tmp/dst');
 
-            fsMock.readdir
-                .mockResolvedValueOnce([{ name: 'src', isDirectory: () => true } as any])
-                .mockResolvedValueOnce([]);
-            fsMock.rm.mockRejectedValueOnce(new Error('not present'));
-
-            branchSyncService.syncFromTemplate.mockResolvedValue(null);
-            gitFacade.listBranches.mockResolvedValue([]);
+            fsMock.readdir.mockResolvedValueOnce([{ name: 'src', isDirectory: () => true } as any]);
+            fsMock.rm.mockRejectedValueOnce(new Error('EBUSY: src'));
             jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
+            jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
 
-            // The whole flow still succeeds — rm-rejection is silently caught.
-            await expect(
-                service.updateRepository(work as any, { id: 'u' } as any),
-            ).resolves.toBeDefined();
-            expect(fsMock.mkdir).toHaveBeenCalled();
+            // `force` already makes a missing path a success, so a rejection is a
+            // real failure: going on would commit a mix of the old and new files.
+            await expect(service.updateRepository(work as any, { id: 'u' } as any)).rejects.toThrow(
+                'All update methods failed. Last error: EBUSY: src',
+            );
+            expect(gitFacade.commit).not.toHaveBeenCalled();
+            expect(gitFacade.push).not.toHaveBeenCalled();
         });
     });
 
