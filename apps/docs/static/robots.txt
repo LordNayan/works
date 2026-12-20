@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://docs.ever.works/sitemap.xml
+Sitemap: https://docs.ever.works/fr/sitemap.xml
