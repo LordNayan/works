@@ -1025,9 +1025,36 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
             expect(h.git.commitFiles).not.toHaveBeenCalled();
         });
 
-        it('reads a version 1 file that is not UTF-8 as today, each such byte a U+FFFD', async () => {
-            process.env[SWITCH] = 'true';
-            const { h } = withBytes(version1);
+        it.each([
+            ['a version 1 file, the switch on', version1, 'true'],
+            ['a version 1 file, the switch off', version1, undefined],
+            ['a version 2 file, the switch off', version2, undefined],
+        ])(
+            'refuses %s that is not UTF-8 too, untouched: its bytes are never written back as U+FFFD',
+            async (_name, bytes, switchValue) => {
+                if (switchValue === undefined) delete process.env[SWITCH];
+                else process.env[SWITCH] = switchValue;
+                const { h } = withBytes(bytes);
+
+                const outcome = await h.run();
+
+                expect(outcome).toEqual({
+                    result: 'failed',
+                    reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlUnparseable,
+                });
+                expect(h.git.getFileContent).not.toHaveBeenCalled();
+                expect(h.git.commitFiles).not.toHaveBeenCalled();
+                expect(h.git.createPullRequest).not.toHaveBeenCalled();
+            },
+        );
+
+        it('still initialises a version 1 file that is UTF-8 from its bytes', async () => {
+            const { h } = withBytes(
+                Buffer.from(
+                    'version: 1\nname: My Widgets\nspec:\n  custom: true\n# café\n',
+                    'utf8',
+                ),
+            );
 
             const outcome = await h.run();
 
@@ -1039,6 +1066,8 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
             ).files[0].content;
             expect(content).toContain('name: My Widgets');
             expect(content).toContain('custom: true');
+            expect(content).toContain('# café');
+            expect(content).not.toContain('\uFFFD');
             expect(h.git.getFileContent).not.toHaveBeenCalled();
         });
 

@@ -13,7 +13,6 @@ import {
 import { GitProviderRequestError, type GitFileBytes } from '@ever-works/plugin';
 import * as yaml from 'yaml';
 import { parseWorksYaml } from '../works-config/works-yaml';
-import { refusedAsNotUtf8, validateAppSpecBytes } from '../works-config/schema/app-spec.validate';
 import { appSpecTextOfBytes } from '../works-config/schema/v2/app-spec-v2.text-bytes';
 import {
     patchWorksYamlText,
@@ -749,10 +748,11 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
      * normal case for the first commit an App Work ever lands.
      *
      * APW-18: when the provider gives the file's **bytes**, they are read instead (S1 §1: a
-     * document is UTF-8). A file of version 2 that the validator refuses at a byte that is
-     * not UTF-8 is `works_yml_unparseable`, the file untouched: writing its text back would
-     * put U+FFFD where the person's bytes were. Any other file reads as before, its text
-     * the one the provider's own read gives. The read asks for {@link APP_SPEC_FILE_MAX_BYTES}
+     * document is UTF-8). A file with a byte that is not UTF-8 is `works_yml_unparseable` in
+     * every version, the file untouched: writing its text back would put U+FFFD where the
+     * person's bytes were, and this handler writes the file. (The validator still reads a
+     * version 1 file as today, each such byte a U+FFFD; it writes nothing.) A UTF-8 file
+     * reads as before, its text the one the provider's own read gives. The read asks for {@link APP_SPEC_FILE_MAX_BYTES}
      * at most: a larger file is not downloaded and is `works_yml_unparseable` too, untouched,
      * since no App spec of that size can be read (the evaluation refuses it as `file_too_large`).
      */
@@ -779,10 +779,7 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
                 };
             }
             const read = appSpecTextOfBytes(bytes);
-            if (
-                read.notUtf8 !== null &&
-                refusedAsNotUtf8(validateAppSpecBytes(bytes, { mode: 'data-repository' }))
-            ) {
+            if (read.notUtf8 !== null) {
                 this.logger.warn(
                     `App source initializer: ${path} on ${context.owner}/${context.repo} is not ` +
                         `UTF-8 at byte ${read.notUtf8.byte}; the file is left as it is.`,
