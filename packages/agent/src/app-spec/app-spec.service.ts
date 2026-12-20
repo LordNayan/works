@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
+    APP_SPEC_FILE_MAX_BYTES,
     APP_SPEC_LAZY_HEAD_CHECK_MS,
     APP_SOURCE_SPEC_FILE,
     APP_SOURCE_REPOSITORY_TYPE_BY_MODE,
@@ -39,11 +40,14 @@ import {
 import type { AppSpecEvaluatePayload } from '../tasks/app-spec-evaluate.types';
 import {
     APP_SPEC_SUPPORTED_VERSION,
+    validateAppSpecBytes,
     validateAppSpecDocument,
+    type AppSpecValidationOptions,
     type AppSpecValidationResult,
     type RuleContext,
 } from '../works-config/schema/app-spec.validate';
 import { readAppSpecV2Switch } from '../works-config/schema/v2/app-spec-v2.read';
+import { appSpecTextOfBytes } from '../works-config/schema/v2/app-spec-v2.text-bytes';
 import { hashAppSpec, hashAppSpecFile, appSpecHashesEqual } from './app-spec-hash';
 import { diffGuardedSpecBlocks } from './app-spec-guarded-blocks';
 import {
@@ -895,14 +899,15 @@ export class AppSpecService {
 
         // APW-18 T6 (FR-6): the hash of the bytes read, and whether a manager accepted exactly this file. Only the
         // version 2 reader honours the acceptance, for a file newer than it knows.
-        const headFileHash = hashAppSpecFile(file.text as string);
+        // A file too large to read (APW-18) has no text to hash; it is refused on its size before any version is read.
+        const headFileHash = file.text === null ? null : hashAppSpecFile(file.text);
         const acceptNewer =
             typeof state.acceptedNewerHash === 'string' && state.acceptedNewerHash === headFileHash;
 
         // ── the validator (FR-18; its own contract: never throws) ──────────────
         let validation: AppSpecValidationResult;
         try {
-            validation = validateAppSpecDocument(file.text as string, {
+            validation = validateSpecFile(file, {
                 mode: 'data-repository',
                 context: this.ruleContext(context, true),
                 acceptNewer,
@@ -1249,7 +1254,7 @@ export class AppSpecService {
 
         let validation: AppSpecValidationResult;
         try {
-            validation = validateAppSpecDocument(file.text as string, {
+            validation = validateSpecFile(file, {
                 mode: 'data-repository',
                 context: this.ruleContext(context, false),
             });
@@ -1318,7 +1323,7 @@ export class AppSpecService {
 
         let validation: AppSpecValidationResult;
         try {
-            validation = validateAppSpecDocument(text, {
+            validation = validateSpecFile(file, {
                 mode: 'data-repository',
                 context: this.ruleContext(context, false),
             });
@@ -1974,12 +1979,46 @@ export class AppSpecService {
      * The provider's own note (`task-workspace.service.ts:535-541`) records the same
      * ambiguity for the same read; it is reported rather than hidden, and the next
      * trigger with a working provider settles it.
+     *
+     * APW-18: when the provider can give the file's **bytes**, they are read instead and
+     * kept beside the text (S1 §1: a document is UTF-8), so the validator can refuse a
+     * file of version 2 at a byte that is not UTF-8; the text is the one the provider's
+     * own read would have given. A provider without the bytes read is read as before.
+     * The read asks for {@link APP_SPEC_FILE_MAX_BYTES} at most: a larger file is not
+     * downloaded, only its size kept, and the validator refuses it as `file_too_large`.
      */
     private async readSpecFile(
         context: AppSpecWorkContext,
         commitSha: string,
-    ): Promise<{ status: string; text: string | null; error: string | null }> {
+    ): Promise<AppSpecFileRead> {
         try {
+            const read =
+                typeof this.git.getFileBytes === 'function'
+                    ? await this.git.getFileBytes(
+                          context.owner,
+                          context.repo,
+                          APP_SOURCE_SPEC_FILE,
+                          context.gitOptions,
+                          commitSha,
+                          APP_SPEC_FILE_MAX_BYTES,
+                      )
+                    : undefined;
+            if (read !== undefined) {
+                if (!read || read.size === 0 || read.bytes?.length === 0) {
+                    return { status: 'missing', text: null, error: null };
+                }
+                if (read.bytes === null) {
+                    // Too large to read: only its size is known, and the validator refuses it on that.
+                    return { status: 'ok', text: null, bytes: null, size: read.size, error: null };
+                }
+                return {
+                    status: 'ok',
+                    text: appSpecTextOfBytes(read.bytes).text,
+                    bytes: read.bytes,
+                    size: read.bytes.length,
+                    error: null,
+                };
+            }
             const file = await this.git.getFileContent(
                 context.owner,
                 context.repo,
@@ -2038,7 +2077,7 @@ export class AppSpecService {
                 return { branch: null, error: APP_SPEC_EVALUATION_ERRORS.trackedBranchMissing };
             }
 
-            const validation = validateAppSpecDocument(file.text as string, {
+            const validation = validateSpecFile(file, {
                 mode: 'data-repository',
                 context: this.ruleContext(context, true),
             });
@@ -2118,6 +2157,28 @@ export class AppSpecService {
             ...overrides,
         };
     }
+}
+
+/**
+ * `.works/works.yml` as one read found it; `bytes` and `size` when the provider gave them (APW-18). `bytes` is
+ * `null` (and `text` too) for a file larger than {@link APP_SPEC_FILE_MAX_BYTES}, which was not downloaded.
+ */
+interface AppSpecFileRead {
+    readonly status: string;
+    readonly text: string | null;
+    readonly bytes?: Uint8Array | null;
+    readonly size?: number;
+    readonly error: string | null;
+}
+
+/** The validator on a file read: from its bytes when the read has them, so a byte that is not UTF-8 counts. */
+function validateSpecFile(
+    file: AppSpecFileRead,
+    options: AppSpecValidationOptions,
+): AppSpecValidationResult {
+    return file.bytes !== undefined
+        ? validateAppSpecBytes(file.bytes, options, file.size)
+        : validateAppSpecDocument(file.text as string, options);
 }
 
 /** What one effective-spec transition carries into the Activity row and the event. */

@@ -113,6 +113,12 @@ import {
     appSpecV2YamlValueOf,
     appSpecVersionBlockInDocument,
 } from './v2/app-spec-v2.yaml-step';
+import {
+    APP_SPEC_TEXT_NOT_UTF8,
+    appSpecTextOfBytes,
+    type AppSpecTextNotUtf8,
+    type AppSpecTextOfBytes,
+} from './v2/app-spec-v2.text-bytes';
 
 // ---------------------------------------------------------------------------
 // Versions, modes and the context
@@ -1899,6 +1905,9 @@ function version2Result(
  * `document` is the one today's reading composed; the step only adds its refusals. A refused file is refused whole:
  * the rules do not run (as for today's four fatal inputs), and the result still says which version the file declares,
  * with the one problem in its reading. A file the step accepts is read by the version 2 reader.
+ *
+ * `notUtf8` is the first byte of the file that is not UTF-8, when the reader had the bytes
+ * ({@link validateAppSpecBytes}): a document is UTF-8 (S1 §1), so that byte refuses the file before anything else.
  */
 function strictVersion2Result(
     text: string,
@@ -1908,8 +1917,17 @@ function strictVersion2Result(
     declaredVersion: number,
     rootKind: string | null,
     options: AppSpecValidationOptions,
+    notUtf8: AppSpecTextNotUtf8 | null,
 ): AppSpecValidationResult {
-    const refusal = appSpecV2YamlRefusalOf(text, document);
+    const refusal =
+        notUtf8 === null
+            ? appSpecV2YamlRefusalOf(text, document)
+            : {
+                  code: 'yaml_syntax' as const,
+                  pointer: DOCUMENT_POINTER,
+                  offset: notUtf8.offset,
+                  params: { reason: APP_SPEC_TEXT_NOT_UTF8 },
+              };
     if (refusal === null) {
         let value: unknown = null;
         try {
@@ -1984,6 +2002,50 @@ export function validateAppSpecDocument(
     text: unknown,
     options: AppSpecValidationOptions = {},
 ): AppSpecValidationResult {
+    return validateText(text, options, null);
+}
+
+/**
+ * Validate `.works/works.yml` from its **bytes**, for a reader that has them (APW-18; S1 §1: a document is UTF-8).
+ *
+ * A file that is UTF-8 is validated exactly as its text is by {@link validateAppSpecDocument}. For one that is not, the
+ * size is the bytes', and a file of version 2 or newer (the switch on) is refused whole with `yaml_syntax` at its first
+ * byte that is not UTF-8: `reason` `NOT_UTF8`, with that place's line and column. A version 1 file reads as today, each
+ * such byte a U+FFFD. Never throws.
+ *
+ * `bytes` is `null` for a file the reader did not download because its `size` is above
+ * {@link APP_SPEC_FILE_MAX_BYTES} (`getFileBytes` with that limit): it is refused with `file_too_large` and
+ * `params.bytes` = `size` by the same check that measures a file read whole, before anything else.
+ */
+export function validateAppSpecBytes(
+    bytes: Uint8Array | null,
+    options: AppSpecValidationOptions = {},
+    size?: number,
+): AppSpecValidationResult {
+    if (bytes === null) {
+        return validateText('', options, { text: '', bytes: size ?? 0, notUtf8: null });
+    }
+    if (!(bytes instanceof Uint8Array)) {
+        return validateText(bytes, options, null);
+    }
+    const read = appSpecTextOfBytes(bytes);
+    return validateText(read.text, options, read);
+}
+
+/** Whether a result refuses the file at a byte that is not UTF-8 (only {@link validateAppSpecBytes} gives one). */
+export function refusedAsNotUtf8(result: AppSpecValidationResult): boolean {
+    return appSpecProblemsOf(result).some(
+        (issue) =>
+            issue.code === 'yaml_syntax' && issue.params?.['reason'] === APP_SPEC_TEXT_NOT_UTF8,
+    );
+}
+
+/** Both entry points: `read` is the bytes' reading when the caller had them, `null` for a text. */
+function validateText(
+    text: unknown,
+    options: AppSpecValidationOptions,
+    read: AppSpecTextOfBytes | null,
+): AppSpecValidationResult {
     const rootKind = options.rootKind ?? null;
 
     // ── 256 KiB (§2.5:78, FR-7) ────────────────────────────────────────────
@@ -2000,7 +2062,7 @@ export function validateAppSpecDocument(
         );
     }
 
-    const bytes = Buffer.byteLength(text, 'utf8');
+    const bytes = read?.bytes ?? Buffer.byteLength(text, 'utf8');
     if (bytes > APP_SPEC_FILE_MAX_BYTES) {
         return runPipeline(
             {
@@ -2084,7 +2146,16 @@ export function validateAppSpecDocument(
         const version2 = version2Of(appSpecVersionBlockInDocument(document), options);
         return version2 === null
             ? null
-            : strictVersion2Result(text, document, counter, lookup, version2, rootKind, options);
+            : strictVersion2Result(
+                  text,
+                  document,
+                  counter,
+                  lookup,
+                  version2,
+                  rootKind,
+                  options,
+                  read?.notUtf8 ?? null,
+              );
     };
     try {
         assertNoRecursiveAlias(document, '.works/works.yml');
@@ -2150,6 +2221,7 @@ export function validateAppSpecDocument(
                 version2,
                 rootKind,
                 options,
+                read?.notUtf8 ?? null,
             );
         }
     }

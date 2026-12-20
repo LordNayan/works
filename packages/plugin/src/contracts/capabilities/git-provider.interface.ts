@@ -144,6 +144,13 @@ export interface GitFileChange {
 	readonly oldPath?: string;
 }
 
+/** APW-18 — a file as `getFileBytes` read it: its size in bytes, and its bytes unless it is larger than asked for. */
+export interface GitFileBytes {
+	readonly size: number;
+	/** `null` when the file is larger than the `maxBytes` of the read, which then did not download it. */
+	readonly bytes: Uint8Array | null;
+}
+
 export interface GitAddAllOptions {
 	/** Re-read tracked content after replacing a checkout, even when cached size and timestamps match. */
 	readonly rereadTrackedFiles?: boolean;
@@ -1277,6 +1284,24 @@ export interface IGitProviderPlugin extends IPlugin, IGitOperations {
 		ref?: string,
 		token?: string
 	): Promise<{ content: string; encoding: string } | null>;
+
+	/**
+	 * APW-18 — the bytes of a file at `ref`, not decoded. `getFileContent` decodes them as UTF-8, and a byte that is not
+	 * UTF-8 becomes U+FFFD there, which a reader cannot tell from a U+FFFD a person typed; the App spec readers need
+	 * the bytes to refuse a file that is not UTF-8. `null` for no such file; a broken read throws. OPTIONAL: without
+	 * it a reader takes the text of `getFileContent`.
+	 *
+	 * With `maxBytes`, a file larger than that is not read: the answer has its `size` and `bytes: null`, so a reader
+	 * can refuse a file too large without downloading it.
+	 */
+	getFileBytes?(
+		owner: string,
+		repo: string,
+		path: string,
+		ref?: string,
+		token?: string,
+		maxBytes?: number
+	): Promise<GitFileBytes | null>;
 
 	/**
 	 * EW-641 Phase 1B/d row 18b — list commits that touched the given

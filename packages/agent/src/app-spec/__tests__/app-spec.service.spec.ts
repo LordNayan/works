@@ -1,6 +1,10 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
-import { APP_SPEC_EVALUATE_COALESCE_MS, APP_SPEC_LAZY_HEAD_CHECK_MS } from '@ever-works/contracts';
+import {
+    APP_SPEC_EVALUATE_COALESCE_MS,
+    APP_SPEC_FILE_MAX_BYTES,
+    APP_SPEC_LAZY_HEAD_CHECK_MS,
+} from '@ever-works/contracts';
 import type { AppSpec } from '@ever-works/contracts';
 import { WorkAppSpecState } from '../../entities/work-app-spec-state.entity';
 import { CacheEntry } from '../../entities/cache.entity';
@@ -964,6 +968,259 @@ describe('AppSpecService (APW-03 T12)', () => {
             expect(await states.acceptNewerFile(WORK, row.headFileHash as string)).toBe(false);
             expect((await stored()).acceptedNewerHash ?? null).toBeNull();
             expect(await states.acceptNewerFile(WORK, 'f'.repeat(64))).toBe(true);
+        });
+    });
+
+    describe("the file's bytes, when the provider has them (APW-18, S1 §1)", () => {
+        const SWITCH = 'EVER_WORKS_APP_SPEC_V2_ENABLED';
+        const saved = process.env[SWITCH];
+        afterEach(() => {
+            if (saved === undefined) delete process.env[SWITCH];
+            else process.env[SWITCH] = saved;
+        });
+
+        /** A container App of version 2 that the shared rules accept. */
+        const version2Document =
+            'version: 2\nkind: app\nname: notes\nspec:\n    appSpecVersion: 2\n    runtime: { form: container }\n';
+        /** A comment line whose `é` is one Latin-1 byte, 0xE9: not UTF-8. */
+        const latin1Comment = Buffer.from([0x23, 0x20, 0x63, 0x61, 0x66, 0xe9, 0x0a]);
+
+        let rawFiles: Map<string, Uint8Array | null>;
+        let getFileBytes: jest.Mock;
+
+        /**
+         * The service over a provider that has the bytes read, answering as the GitHub plugin does: the size, and the
+         * bytes unless the file is larger than `maxBytes`. `answer` overrides what it returns.
+         */
+        function withBytes(
+            answer?: () => Promise<{ size: number; bytes: Uint8Array | null } | null | undefined>,
+        ): AppSpecService {
+            rawFiles = new Map();
+            getFileBytes = jest.fn(
+                answer ??
+                    (async (
+                        _owner: string,
+                        _repo: string,
+                        _path: string,
+                        _options: unknown,
+                        ref?: string,
+                        maxBytes?: number,
+                    ) => {
+                        const bytes = rawFiles.get(ref as string) ?? null;
+                        if (bytes === null) return null;
+                        const tooLarge = maxBytes !== undefined && bytes.length > maxBytes;
+                        return { size: bytes.length, bytes: tooLarge ? null : bytes };
+                    }),
+            );
+            return new AppSpecService(
+                states,
+                { getLatestCommit, getFileContent, getFileBytes } as unknown as GitFacadeService,
+                locks,
+                { findById: findWork } as unknown as WorkRepository,
+                { log: activityLog } as unknown as ActivityLogService,
+                emitter,
+                { dispatchAppSpecEvaluate } as never,
+            );
+        }
+
+        /** The branch head is `bytes`; the text read holds what the replacing decoder makes of them. */
+        function setBranchBytes(branch: string, sha: string, bytes: Uint8Array): void {
+            setBranch(branch, sha, Buffer.from(bytes).toString('utf8'));
+            rawFiles.set(sha, bytes);
+        }
+
+        it('reads the bytes instead of the text, and a UTF-8 file reads as its text does', async () => {
+            const reading = withBytes();
+            await seedState();
+            setBranchBytes('main', SHA_A, Buffer.from(validDocument(), 'utf8'));
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('valid');
+            expect(outcome.applied).toBe(true);
+            expect(getFileBytes).toHaveBeenCalledWith(
+                'ever-co',
+                'demo-app',
+                '.works/works.yml',
+                expect.anything(),
+                SHA_A,
+                APP_SPEC_FILE_MAX_BYTES,
+            );
+            expect(getFileContent).not.toHaveBeenCalled();
+        });
+
+        it('refuses a version 2 file at its first byte that is not UTF-8 (the switch on)', async () => {
+            process.env[SWITCH] = 'true';
+            const reading = withBytes();
+            await seedState();
+            setBranchBytes(
+                'main',
+                SHA_A,
+                Buffer.concat([Buffer.from(version2Document, 'utf8'), latin1Comment]),
+            );
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('invalid');
+            const issues = (await stored()).issues ?? [];
+            expect(issues).toHaveLength(1);
+            expect(issues[0]).toMatchObject({
+                code: 'yaml_syntax',
+                params: { reason: 'NOT_UTF8', line: 7, column: 6 },
+            });
+        });
+
+        it('reads the same version 2 text as before when it comes as a string (no bytes to tell)', async () => {
+            process.env[SWITCH] = 'true';
+            await seedState();
+            setBranch(
+                'main',
+                SHA_A,
+                Buffer.concat([Buffer.from(version2Document, 'utf8'), latin1Comment]).toString(
+                    'utf8',
+                ),
+            );
+
+            const outcome = await service.evaluate(WORK);
+
+            expect(outcome.errorCount).toBe(0);
+            expect(getFileContent).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads a version 1 file that is not UTF-8 as today, each such byte a U+FFFD', async () => {
+            process.env[SWITCH] = 'true';
+            const reading = withBytes();
+            await seedState();
+            setBranchBytes(
+                'main',
+                SHA_A,
+                Buffer.concat([Buffer.from(`${validDocument()}\n`, 'utf8'), latin1Comment]),
+            );
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('valid');
+            expect(outcome.applied).toBe(true);
+        });
+
+        it('records a missing file when the bytes read finds none', async () => {
+            const reading = withBytes();
+            await seedState();
+            rawFiles.set(SHA_A, null);
+
+            await reading.evaluate(WORK);
+
+            expect(await stored()).toMatchObject({
+                validationStatus: 'missing',
+                fileState: 'missing',
+            });
+            expect(getFileContent).not.toHaveBeenCalled();
+        });
+
+        it('refuses a file over the limit as too large, with its size, never as a missing file', async () => {
+            const reading = withBytes();
+            await seedState();
+            const large = Buffer.concat([
+                Buffer.from(`${validDocument()}\n# `, 'utf8'),
+                Buffer.alloc(1_500_000, 0x61),
+                Buffer.from('\n', 'utf8'),
+            ]);
+            setBranchBytes('main', SHA_A, large);
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('invalid');
+            const row = await stored();
+            expect(row.fileState).toBe('present');
+            expect(row.headFileHash).toBeNull();
+            expect(row.issues ?? []).toEqual([
+                expect.objectContaining({
+                    code: 'file_too_large',
+                    params: expect.objectContaining({
+                        bytes: large.length,
+                        maxBytes: APP_SPEC_FILE_MAX_BYTES,
+                    }),
+                }),
+            ]);
+        });
+
+        it('refuses a 90 MB file on the size the provider answered, without its bytes', async () => {
+            const reading = withBytes(async () => ({ size: 90_000_000, bytes: null }));
+            await seedState();
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('invalid');
+            expect(getFileBytes).toHaveBeenCalledWith(
+                'ever-co',
+                'demo-app',
+                '.works/works.yml',
+                expect.anything(),
+                SHA_A,
+                APP_SPEC_FILE_MAX_BYTES,
+            );
+            expect(getFileContent).not.toHaveBeenCalled();
+            const row = await stored();
+            expect(row.fileState).toBe('present');
+            expect(row.issues ?? []).toEqual([
+                expect.objectContaining({
+                    code: 'file_too_large',
+                    params: expect.objectContaining({
+                        bytes: 90_000_000,
+                        maxBytes: APP_SPEC_FILE_MAX_BYTES,
+                    }),
+                }),
+            ]);
+            await expect(reading.hasValidAppSpec(WORK, SHA_A)).resolves.toBe(false);
+        });
+
+        it('takes an empty file (0 bytes) as missing, as the text read does', async () => {
+            await seedState();
+            setBranch('main', SHA_A, '');
+            await service.evaluate(WORK);
+            const throughText = await stored();
+
+            await dataSource.getRepository(WorkAppSpecState).clear();
+            const reading = withBytes();
+            await seedState();
+            rawFiles.set(SHA_A, new Uint8Array(0));
+            await reading.evaluate(WORK);
+            const throughBytes = await stored();
+
+            expect(throughText).toMatchObject({
+                validationStatus: 'missing',
+                fileState: 'missing',
+            });
+            expect(throughBytes).toMatchObject({
+                validationStatus: throughText.validationStatus,
+                fileState: throughText.fileState,
+                appSpecVersion: throughText.appSpecVersion,
+                issues: throughText.issues,
+            });
+            expect(getFileBytes).toHaveBeenCalledTimes(1);
+        });
+
+        it('reads the text as before when the provider has no bytes read (the facade answers undefined)', async () => {
+            const reading = withBytes(async () => undefined);
+            await seedState();
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('valid');
+            expect(getFileBytes).toHaveBeenCalledTimes(1);
+            expect(getFileContent).toHaveBeenCalledTimes(1);
+        });
+
+        it('is unreadable, not missing, when the bytes read fails', async () => {
+            const reading = withBytes(async () => {
+                throw new Error('rate limited');
+            });
+            await seedState();
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('unreadable');
+            expect(getFileContent).not.toHaveBeenCalled();
         });
     });
 
