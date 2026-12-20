@@ -83,6 +83,7 @@ import { GitFacadeService } from '@ever-works/agent/facades';
 import { AuthSessionGuard } from '../auth';
 import { IS_PUBLIC_KEY } from '../auth/decorators/public.decorator';
 import {
+    APP_SPEC_ACCEPT_NEWER_PER_MINUTE,
     APP_SPEC_BRANCH_VALIDATIONS_PER_MINUTE,
     APP_SPEC_CONTENT_VALIDATIONS_PER_MINUTE,
     APP_SPEC_VALIDATE_WINDOW_MS,
@@ -1336,6 +1337,42 @@ describe('WorkAppSpecController — the two App-spec routes (APW-03 T15)', () =>
                 ),
             ).rejects.toMatchObject({ status: 503, response: { code: 'spec_v2_off' } });
             expect((await storedState())?.acceptedNewerHash ?? null).toBeNull();
+        });
+
+        it('refuses the 11th accept in a minute with 429, before the service reads anything', async () => {
+            // One controller, so one per-member allowance (the route's `@Throttle` guard does not run here).
+            const accepting = controller();
+            const service = jest.spyOn(h.appSpec, 'acceptNewerFile');
+            try {
+                const statuses: number[] = [];
+                for (let i = 0; i < APP_SPEC_ACCEPT_NEWER_PER_MINUTE; i += 1) {
+                    const answer = response();
+                    await accepting.acceptNewerAppSpec(
+                        session(OWNER_ID),
+                        WORK,
+                        { hash: FILE_HASH },
+                        answer,
+                    );
+                    statuses.push(answer.status.mock.calls[0]?.[0]);
+                }
+
+                await expect(
+                    accepting.acceptNewerAppSpec(
+                        session(OWNER_ID),
+                        WORK,
+                        { hash: FILE_HASH },
+                        response(),
+                    ),
+                ).rejects.toMatchObject({
+                    status: 429,
+                    message: 'ThrottlerException: Too Many Requests',
+                });
+                expect(statuses).toEqual(Array(APP_SPEC_ACCEPT_NEWER_PER_MINUTE).fill(202));
+                // The allowance is taken before the service: the refused call reaches no read.
+                expect(service).toHaveBeenCalledTimes(APP_SPEC_ACCEPT_NEWER_PER_MINUTE);
+            } finally {
+                service.mockRestore();
+            }
         });
 
         it('answers 404 for another account’s Work and 422 for a Work that is not an App', async () => {

@@ -631,7 +631,9 @@ export class WorkAppSpecController {
      * App spec file as it is read, after seeing what it ignores.
      *
      * The caller must see the Work (`404 not_found`), the Work must be an App (`422 notAnAppWork`), the caller must be
-     * one of its managers (`403 managerOnly`) and a person in a signed-in session (plan §5: human only). Then the
+     * one of its managers (`403 managerOnly`) and a person in a signed-in session (plan §5: human only; `403` for an
+     * API key, an automation or a fleet run, `422 domain_rule` for an integration key, the shared
+     * `requireHumanSession` rule). The per-member allowance is taken next, before the service reads anything. Then the
      * service checks the file: reading version 2 is switched on (`503 spec_v2_off`), and `hash` is the head's
      * `headFileHash` while the head is a newer file (`409 spec_base_moved`). 10 per minute per member. `202` with one
      * evaluation requested; under T7 option (b) the reading still does not come into force.
@@ -641,8 +643,9 @@ export class WorkAppSpecController {
     @ApiOperation({
         summary: 'Accept a newer App spec file as it is read (manager, a person only)',
         description:
-            'Errors: 404 not_found, 422 notAnAppWork, 403 managerOnly, 403 a person in a signed-in session only, ' +
-            '409 spec_base_moved, 503 spec_v2_off, 429.',
+            'Errors: 404 not_found, 422 notAnAppWork, 403 managerOnly; a person in a signed-in session only: 403 for ' +
+            'an API key, an automation or a fleet run, 422 domain_rule for an integration key; then 429 (10 per ' +
+            'minute per member), 503 spec_v2_off, 409 spec_base_moved.',
     })
     @ApiParam({ name: 'id', description: 'Work ID' })
     @ApiResponse({ status: 202, type: AppSpecAcceptNewerAcceptedDto })
