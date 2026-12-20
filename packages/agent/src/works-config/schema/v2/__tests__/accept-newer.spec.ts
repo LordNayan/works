@@ -50,6 +50,34 @@ describe('acceptNewer (APW-18 T6)', () => {
         );
     });
 
+    it('never gives an accepted newer file a typed document, even with no other error (the standing rule of plan §1)', () => {
+        // Only the newer-version error stands between this file and a clean reading: no unknown block, nothing else.
+        const clean = version3.replace(/  laterBlock:\n.*\n/, '');
+        const plain = validateAppSpecDocument(clean, { appSpecV2: true });
+        expect(codes(plain)).toEqual(['newer_version_not_effective']);
+        expect(plain.errorCount).toBe(1);
+
+        const accepted = validateAppSpecDocument(clean, { appSpecV2: true, acceptNewer: true });
+
+        expect(accepted.errorCount).toBe(0);
+        expect(accepted.warningCount).toBe(0);
+        expect(accepted.newerAccepted).toBe(true);
+        // What the GET answers for this file: read and valid, not in force, with no typed document to put in force.
+        expect(accepted.status).toBe('valid');
+        expect(accepted.spec).toBeNull();
+        expect(accepted.appSpecV2?.document).toBeNull();
+        expect(accepted.appSpecVersion).toBe(3);
+    });
+
+    it('still gives a version 2 file without errors its typed document', () => {
+        const version2 = version3
+            .replace('appSpecVersion: 3', 'appSpecVersion: 2')
+            .replace(/  laterBlock:\n.*\n/, '');
+        const result = validateAppSpecDocument(version2, { appSpecV2: true });
+        expect(result.errorCount).toBe(0);
+        expect(result.appSpecV2?.document).not.toBeNull();
+    });
+
     it('keeps any other error of an accepted file', () => {
         const broken = version3.replace('    form: container', '    form: 7');
         const accepted = validateAppSpecDocument(broken, { appSpecV2: true, acceptNewer: true });

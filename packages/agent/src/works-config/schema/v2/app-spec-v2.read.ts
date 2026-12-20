@@ -30,6 +30,7 @@ import {
 import {
     checkDocument,
     describeIssue as describeSharedIssue,
+    newestAppSpecVersion,
     readDocument,
     type AppFacts,
     type AppIssue,
@@ -230,8 +231,13 @@ export function readAppSpecV2(input: AppSpecV2ReadInput): AppSpecV2ReadResult {
     ];
     const errorCount = all.filter((issue) => issue.severity === 'error').length;
     const warningCount = all.filter((issue) => issue.severity === 'warning').length;
-    // Only a file the shared rules checked, without an error, has a typed document.
-    const document = checked && errorCount === 0 ? typedDocumentOf(input.document) : null;
+    // Only a file the shared rules checked, without an error, has a typed document. A file that declares a version
+    // newer than the shared rules know never has one, accepted or not (FR-6): its unknown blocks were ignored, so a
+    // typed document of it could make an App less restricted than its author wrote. The standing rule of plan §1
+    // (decided by the lead on 2026-12-20) is held here, in code; only APW-15 (a) may change this line, on purpose and
+    // under that rule.
+    const newer = input.declaredVersion > newestAppSpecVersion;
+    const document = checked && errorCount === 0 && !newer ? typedDocumentOf(input.document) : null;
     return {
         reading: {
             appSpecVersion: input.declaredVersion,
