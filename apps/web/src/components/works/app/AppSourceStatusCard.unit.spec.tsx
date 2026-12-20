@@ -17,8 +17,15 @@ vi.mock('@/lib/api/browser-api', () => ({ browserApiFetch: fetchMock }));
 vi.mock('@/app/actions/dashboard/works', () => ({ retryUpstreamReadinessAction: retryMock }));
 vi.mock('@/i18n/navigation', () => ({
     useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: refreshMock }),
-    Link: ({ children, href }: { children: ReactNode; href: string }) => (
-        <a href={href}>{children}</a>
+    // Passes the rest through, so `data-testid` reaches the anchor as it does with the real Link.
+    Link: ({
+        children,
+        href,
+        ...rest
+    }: { children: ReactNode; href: string } & Record<string, unknown>) => (
+        <a href={href} {...rest}>
+            {children}
+        </a>
     ),
 }));
 
