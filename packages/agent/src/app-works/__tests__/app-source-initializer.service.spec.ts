@@ -787,6 +787,28 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
             expect(h.git.commitFiles).not.toHaveBeenCalled();
         });
 
+        it('refuses a file whose spec is a YAML alias (aliased_value), untouched', async () => {
+            const h = harness({
+                current: [
+                    'version: 2',
+                    'kind: app',
+                    'x-spec: &spec',
+                    '  kind: app',
+                    '  custom: true',
+                    'spec: *spec',
+                    '',
+                ].join('\n'),
+            });
+
+            const outcome = await h.run();
+
+            expect(outcome).toEqual({
+                result: 'failed',
+                reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlUnparseable,
+            });
+            expect(h.git.commitFiles).not.toHaveBeenCalled();
+        });
+
         it('refuses a file that declares another kind, untouched', async () => {
             const h = harness({ current: ['version: 2', 'kind: blog', ''].join('\n') });
 

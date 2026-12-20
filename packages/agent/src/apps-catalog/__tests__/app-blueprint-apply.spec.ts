@@ -381,6 +381,34 @@ describe('AppBlueprintApplyService (APW-03 T28)', () => {
             expect(h.states.markBlueprintMatched).not.toHaveBeenCalled();
         });
 
+        it('refuses a Blueprint whose spec.blueprint is a YAML alias (aliased_value), writing nothing', async () => {
+            const aliased = [
+                'version: 2',
+                'kind: app',
+                'name: Cal',
+                'x-pin: &pin',
+                '  id: cal',
+                '  version: 0.1.0',
+                '  repo: ever-works/cal-template',
+                "  sha: '0000000000000000000000000000000000000000'",
+                'spec:',
+                '  blueprint: *pin',
+                '',
+            ].join('\n');
+            const h = build('fork', { text: aliased });
+            const composed = await h.apply.compose({
+                workId: WORK_ID,
+                blueprintId: 'cal',
+                relation: 'fork',
+            });
+
+            expect(composed).toEqual({
+                status: 'refused',
+                code: APP_BLUEPRINT_APPLY_CODES.blueprintUnparseable,
+            });
+            expect(h.states.markBlueprintMatched).not.toHaveBeenCalled();
+        });
+
         it("keeps the Blueprint's text: only spec.blueprint.sha changes, every comment survives", async () => {
             const h = build('fork', { text: COMMENTED_BLUEPRINT_YAML });
             const composed = (await h.apply.compose({
