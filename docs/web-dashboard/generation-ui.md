@@ -165,6 +165,17 @@ Renders the core generation inputs.
 | Work Name         | `Input` (disabled) | Read-only, pre-filled from work data                  |
 | Generation Prompt | `Textarea`         | Multi-line prompt for AI generation, with helper text |
 
+## OffTopicPromptDialog
+
+**File**: `src/components/works/detail/generator/OffTopicPromptDialog.tsx`
+
+When a person updates a generated Work with a changed prompt, the form first asks the API whether the prompt fits the Work. If it is clearly about another subject, nothing starts yet and this dialog offers two ways on:
+
+- **Update anyway** runs the update with that prompt.
+- **Create a new Work** opens the new-Work form with the prompt filled in.
+
+An unchanged prompt and the first generation are never checked, and a check that fails lets the update start. Scheduled updates, agents, the chat and API clients do not go through this form, so they are never asked.
+
 ## UpdateItemsFields
 
 **File**: `src/components/works/detail/generator/UpdateItemsFields.tsx`

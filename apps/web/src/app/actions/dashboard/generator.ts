@@ -175,6 +175,28 @@ export async function generateItems(workId: string, data: CreateItemsGeneratorDt
     }
 }
 
+/** Advice before an update: a check that cannot answer never holds the update back. */
+export async function checkPromptTopic(
+    workId: string,
+    prompt: string,
+): Promise<{ offTopic: boolean }> {
+    const user = await getAuthFromCookie();
+    if (!user) {
+        redirect(ROUTES.AUTH_LOGIN);
+    }
+
+    try {
+        const { offTopic } = await itemsGeneratorAPI.checkPromptTopic(
+            workId,
+            sanitizePrompt(prompt, 5000),
+        );
+        return { offTopic: offTopic === true };
+    } catch (error) {
+        console.error('Failed to check the topic of a prompt:', error);
+        return { offTopic: false };
+    }
+}
+
 export async function updateItems(workId: string, data: UpdateItemsGeneratorDto) {
     // Security: require an authenticated session before triggering an update job.
     const user = await getAuthFromCookie();

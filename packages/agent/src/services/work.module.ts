@@ -15,6 +15,7 @@ import { ComparisonGeneratorModule } from '../comparison-generator/comparison-ge
 import { TemplateCatalogModule } from '../template-catalog/template-catalog.module';
 import { AppWorksModule } from '../app-works/app-works.module';
 import { WorkDetailService } from './work-detail.service';
+import { WorkPromptTopicService } from './work-prompt-topic.service';
 import { WorkOwnershipService } from './work-ownership.service';
 import { WorkQueryService } from './work-query.service';
 import { WorkLifecycleService } from './work-lifecycle.service';
@@ -115,6 +116,7 @@ import { AgentRepository } from '@src/database/repositories/agent.repository';
         WorkGenerationService,
         WorkMemoryService,
         WorkDetailService,
+        WorkPromptTopicService,
         WorkScheduleService,
         WorkScheduleDispatcherService,
         AnonymousUserCleanupService,
@@ -190,6 +192,7 @@ import { AgentRepository } from '@src/database/repositories/agent.repository';
         WorkGenerationService,
         WorkMemoryService,
         WorkDetailService,
+        WorkPromptTopicService,
         WorkScheduleService,
         WorkScheduleDispatcherService,
         AnonymousUserCleanupService,

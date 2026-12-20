@@ -103,17 +103,18 @@ async function handleServerError(error: unknown): Promise<never>;
 
 Provides the client for all generation-related endpoints.
 
-| Method                | Endpoint                          | HTTP | Description                   |
-| --------------------- | --------------------------------- | ---- | ----------------------------- |
-| `generate`            | `/works/{id}/generate`            | POST | Starts item generation        |
-| `update`              | `/works/{id}/update`              | POST | Starts item update generation |
-| `submitItem`          | `/works/{id}/submit-item`         | POST | Submits a new item            |
-| `removeItem`          | `/works/{id}/remove-item`         | POST | Removes an item               |
-| `updateItem`          | `/works/{id}/update-item`         | POST | Updates item metadata         |
-| `extractItemDetails`  | `/extract-item-details`           | POST | AI-extracts details from URL  |
-| `regenerateMarkdown`  | `/works/{id}/regenerate-markdown` | POST | Regenerates all markdown      |
-| `getFormSchema`       | `/works/{id}/generator-form`      | GET  | Gets work form schema         |
-| `getFormSchemaGlobal` | `/generator-form`                 | GET  | Gets global form schema       |
+| Method                | Endpoint                          | HTTP | Description                         |
+| --------------------- | --------------------------------- | ---- | ----------------------------------- |
+| `generate`            | `/works/{id}/generate`            | POST | Starts item generation              |
+| `update`              | `/works/{id}/update`              | POST | Starts item update generation       |
+| `checkPromptTopic`    | `/works/{id}/check-prompt-topic`  | POST | Asks whether a prompt fits the Work |
+| `submitItem`          | `/works/{id}/submit-item`         | POST | Submits a new item                  |
+| `removeItem`          | `/works/{id}/remove-item`         | POST | Removes an item                     |
+| `updateItem`          | `/works/{id}/update-item`         | POST | Updates item metadata               |
+| `extractItemDetails`  | `/extract-item-details`           | POST | AI-extracts details from URL        |
+| `regenerateMarkdown`  | `/works/{id}/regenerate-markdown` | POST | Regenerates all markdown            |
+| `getFormSchema`       | `/works/{id}/generator-form`      | GET  | Gets work form schema               |
+| `getFormSchemaGlobal` | `/generator-form`                 | GET  | Gets global form schema             |
 
 **Type Re-exports**: The file re-exports key types from `@ever-works/plugin` and `@ever-works/contracts/api`:
 

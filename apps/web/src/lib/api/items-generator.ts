@@ -94,6 +94,15 @@ export const itemsGeneratorAPI = {
         });
     },
 
+    checkPromptTopic: async (workId: string, prompt: string) => {
+        return serverMutation<{ offTopic: boolean }>({
+            endpoint: `/works/${workId}/check-prompt-topic`,
+            data: { prompt },
+            method: 'POST',
+            wrapInData: false,
+        });
+    },
+
     // Update items generator
     update: async (workId: string, data: UpdateItemsGeneratorDto) => {
         return serverMutation<ItemsGeneratorResponse>({

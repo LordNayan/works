@@ -53,6 +53,7 @@ import { AppDependenciesModule } from '@ever-works/agent/app-dependencies';
 
 // Controllers
 import { WorksController } from './works.controller';
+import { WorkPromptTopicController } from './work-prompt-topic.controller';
 import { AppSourceController } from './app-source.controller';
 // APW-03 T15 — `GET /api/works/:id/app-spec` and
 // `POST /api/works/:id/app-spec/validate`, the two App-spec routes of plan
@@ -293,6 +294,7 @@ import { WorkScheduleDispatcherCronService } from './tasks/work-schedule-dispatc
         WorkCampaignsController,
         WorkProjectsController,
         ExistingWebsiteLinkController,
+        WorkPromptTopicController,
     ],
 })
 export class WorksModule {}

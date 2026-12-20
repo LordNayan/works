@@ -35,11 +35,12 @@ All endpoints require JWT authentication.
 
 ## AI Generation
 
-| Method | Endpoint                      | Description                                 |
-| ------ | ----------------------------- | ------------------------------------------- |
-| `POST` | `/api/works/generate-details` | Generate work details from a prompt         |
-| `POST` | `/api/works/:id/generate`     | Start AI-powered item generation            |
-| `POST` | `/api/works/:id/update`       | Update the generation config and regenerate |
+| Method | Endpoint                            | Description                                                  |
+| ------ | ----------------------------------- | ------------------------------------------------------------ |
+| `POST` | `/api/works/generate-details`       | Generate work details from a prompt                          |
+| `POST` | `/api/works/:id/generate`           | Start AI-powered item generation                             |
+| `POST` | `/api/works/:id/update`             | Update the generation config and regenerate                  |
+| `POST` | `/api/works/:id/check-prompt-topic` | Tell whether a prompt is about another subject than the work |
 
 ### Generate Details
 
@@ -60,6 +61,10 @@ Trigger the AI generation pipeline for a work:
 curl -X POST http://localhost:3100/api/works/:id/generate \
   -H "Authorization: Bearer <token>"
 ```
+
+### Check a Prompt's Topic
+
+`POST /api/works/:id/check-prompt-topic` with `{"prompt": "..."}` answers `{"offTopic": true}` only when the prompt is clearly about another subject than the work. It is advice: it starts nothing, and the generate and update endpoints never call it. Without an AI provider or credit, after 8 seconds without an answer, or when the answer is unclear, it says `false`. The dashboard asks it before an update with a changed prompt.
 
 ## Item Management
 

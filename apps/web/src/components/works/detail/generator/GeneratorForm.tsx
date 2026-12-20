@@ -22,7 +22,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { generateItems, updateItems } from '@/app/actions/dashboard/generator';
+import { checkPromptTopic, generateItems, updateItems } from '@/app/actions/dashboard/generator';
 import { useTranslations } from 'next-intl';
 import {
     GenerateStatusType,
@@ -39,6 +39,8 @@ import { GenerationProgress } from './GenerationProgress';
 import type { WebsiteTemplateOption } from '@/lib/api/work';
 import type { WorkPlugin } from '@/lib/api/plugins';
 import { resolveInitialPrompt } from './initial-prompt';
+import { OffTopicPromptDialog } from './OffTopicPromptDialog';
+import { newWorkHrefWithPrompt } from '@/lib/works/new-work-prompt.shared';
 import { useWorkDetail } from '../WorkDetailContext';
 
 interface GeneratorFormProps {
@@ -70,6 +72,7 @@ export function GeneratorForm({
     const [showAdvancedOptions, setShowAdvancedOptions] = useState(false);
     const [confirmRecreate, setConfirmRecreate] = useState(false);
     const [confirmTemplateSwitch, setConfirmTemplateSwitch] = useState(false);
+    const [confirmOffTopic, setConfirmOffTopic] = useState(false);
     const [formSchema, setFormSchema] = useState<GeneratorFormSchema | null>(null);
     const [isLoadingSchema, setIsLoadingSchema] = useState(false);
     const fetchVersionRef = useRef(0);
@@ -239,7 +242,7 @@ export function GeneratorForm({
         await submitGeneration();
     };
 
-    const submitGeneration = async () => {
+    const submitGeneration = async ({ topicConfirmed = false } = {}) => {
         const selectedProviders = buildSelectedProviders(formSchema);
         const promptChanged = coreData.prompt.trim() !== initialPrompt.trim();
         const requiresFullGeneration =
@@ -268,7 +271,14 @@ export function GeneratorForm({
             return;
         }
 
+        const needsTopicCheck = isGenerated && promptChanged && !topicConfirmed;
+
         startTransition(async () => {
+            if (needsTopicCheck && (await isPromptOffTopic(workId, coreData.prompt))) {
+                setConfirmOffTopic(true);
+                return;
+            }
+
             let result;
 
             if (!isGenerated && selectedWebsiteTemplateId !== (work.websiteTemplateId || '')) {
@@ -395,6 +405,16 @@ export function GeneratorForm({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            <OffTopicPromptDialog
+                open={confirmOffTopic}
+                workName={work.name}
+                onClose={() => setConfirmOffTopic(false)}
+                onUpdateAnyway={() => {
+                    setConfirmOffTopic(false);
+                    void submitGeneration({ topicConfirmed: true });
+                }}
+                onCreateNewWork={() => router.push(newWorkHrefWithPrompt(coreData.prompt))}
+            />
             <RequiredFields formData={coreData} onChange={handleCoreDataChange}>
                 <WebsiteTemplateSelector
                     key={
@@ -540,6 +560,15 @@ export function GeneratorForm({
             </Dialog>
         </form>
     );
+}
+
+async function isPromptOffTopic(workId: string, prompt: string): Promise<boolean> {
+    try {
+        const { offTopic } = await checkPromptTopic(workId, prompt);
+        return offTopic;
+    } catch {
+        return false;
+    }
 }
 
 function LoadingState() {

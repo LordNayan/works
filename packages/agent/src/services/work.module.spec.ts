@@ -50,6 +50,7 @@ jest.mock('@src/notifications', () => ({
 // Provider classes — replace with empty shells so the metadata still records
 // the right class identities without dragging in the full implementations.
 jest.mock('./work-detail.service', () => ({ WorkDetailService: class {} }));
+jest.mock('./work-prompt-topic.service', () => ({ WorkPromptTopicService: class {} }));
 jest.mock('../work-si/work-si.service', () => ({ WorkSiService: class {} }));
 jest.mock('../work-si/store', () => ({ ReleaseStore: class {} }));
 jest.mock('./work-ownership.service', () => ({ WorkOwnershipService: class {} }));
@@ -137,6 +138,7 @@ import {
     EverWorksDnsService,
 } from '@src/ever-works-providers';
 import { WorkDetailService } from './work-detail.service';
+import { WorkPromptTopicService } from './work-prompt-topic.service';
 import { WorkSiService } from '../work-si/work-si.service';
 import { ReleaseStore } from '../work-si/store';
 import { WorkOwnershipService } from './work-ownership.service';
@@ -246,6 +248,7 @@ describe('WorkModule', () => {
             // Scheduled-run learnings → shared Memory (develop eb3a317a).
             WorkMemoryService,
             WorkDetailService,
+            WorkPromptTopicService,
             WorkScheduleService,
             WorkScheduleDispatcherService,
             AnonymousUserCleanupService,
@@ -375,7 +378,7 @@ describe('WorkModule', () => {
             expect(exports).toContain(TemplateCatalogModule);
         });
 
-        it('keeps the exports list at the documented 37-entry shape (34 services + 3 re-exported modules)', () => {
+        it('keeps the exports list at the documented 38-entry shape (35 services + 3 re-exported modules)', () => {
             // Bumped to 28 with the PlatformSyncSecretService resurrection for
             // EW-120 dual-mode (pull/push/disabled) Activity Feed sync.
             // Bumped to 29 with AnonymousUserCleanupService for EW-617 G2
@@ -392,7 +395,7 @@ describe('WorkModule', () => {
             // CampaignsModule can pin `gtm-pipeline` on a campaign Work.
             // Bumped to 36 with WorkSourceRepositoryRefreshService (follow a moved repository).
             // WorkSiService is public. ReleaseStore belongs to this module only.
-            expect(meta('exports')).toHaveLength(37);
+            expect(meta('exports')).toHaveLength(38);
         });
 
         it('does NOT re-export DatabaseModule (callers must import it explicitly when they need entities/repositories)', () => {
