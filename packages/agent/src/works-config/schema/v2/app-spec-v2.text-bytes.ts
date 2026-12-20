@@ -36,39 +36,50 @@ const FATAL = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const REPLACING = new TextDecoder('utf-8', { ignoreBOM: true });
 
 /**
- * Where the first sequence that is not UTF-8 starts, or the length when there is none (Unicode 15, table 3-7: no
- * overlong form, no surrogate, nothing above U+10FFFF; a sequence cut off at the end is not UTF-8 either).
+ * The well-formed sequences of more than one byte (Unicode 15, table 3-7): for each range of lead bytes, how many bytes
+ * follow it and the range of the first of them (every other one is 0x80–0xBF). This is what leaves out overlong forms
+ * (0xE0, 0xF0), surrogates (0xED) and everything above U+10FFFF (0xF4); a lead byte that is not here starts nothing.
  */
+const SEQUENCES: readonly (readonly [
+    from: number,
+    to: number,
+    follow: number,
+    low: number,
+    high: number,
+])[] = [
+    [0xc2, 0xdf, 1, 0x80, 0xbf],
+    [0xe0, 0xe0, 2, 0xa0, 0xbf],
+    [0xe1, 0xec, 2, 0x80, 0xbf],
+    [0xed, 0xed, 2, 0x80, 0x9f],
+    [0xee, 0xef, 2, 0x80, 0xbf],
+    [0xf0, 0xf0, 3, 0x90, 0xbf],
+    [0xf1, 0xf3, 3, 0x80, 0xbf],
+    [0xf4, 0xf4, 3, 0x80, 0x8f],
+];
+
+/** The length of the well-formed sequence at `at`, or 0 when the bytes there are not UTF-8 (a cut-off one too). */
+function sequenceAt(bytes: Uint8Array, at: number): number {
+    const lead = bytes[at];
+    if (lead < 0x80) return 1;
+    const row = SEQUENCES.find(([from, to]) => lead >= from && lead <= to);
+    if (row === undefined) return 0;
+    const [, , follow, low, high] = row;
+    for (let index = 1; index <= follow; index += 1) {
+        const next = bytes[at + index];
+        const min = index === 1 ? low : 0x80;
+        const max = index === 1 ? high : 0xbf;
+        if (next === undefined || next < min || next > max) return 0;
+    }
+    return follow + 1;
+}
+
+/** Where the first sequence that is not UTF-8 starts (Rust's `valid_up_to`), or the length when there is none. */
 export function utf8ValidUpTo(bytes: Uint8Array): number {
     let at = 0;
     while (at < bytes.length) {
-        const lead = bytes[at];
-        if (lead < 0x80) {
-            at += 1;
-            continue;
-        }
-        let follow: number;
-        let low = 0x80;
-        let high = 0xbf;
-        if (lead >= 0xc2 && lead <= 0xdf) {
-            follow = 1;
-        } else if (lead >= 0xe0 && lead <= 0xef) {
-            follow = 2;
-            if (lead === 0xe0) low = 0xa0;
-            if (lead === 0xed) high = 0x9f;
-        } else if (lead >= 0xf0 && lead <= 0xf4) {
-            follow = 3;
-            if (lead === 0xf0) low = 0x90;
-            if (lead === 0xf4) high = 0x8f;
-        } else {
-            return at;
-        }
-        for (let index = 1; index <= follow; index += 1) {
-            const next = bytes[at + index];
-            const [min, max] = index === 1 ? [low, high] : [0x80, 0xbf];
-            if (next === undefined || next < min || next > max) return at;
-        }
-        at += follow + 1;
+        const length = sequenceAt(bytes, at);
+        if (length === 0) return at;
+        at += length;
     }
     return bytes.length;
 }
