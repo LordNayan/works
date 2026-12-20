@@ -70,6 +70,7 @@ import { useWorkDetail } from '../works/detail/WorkDetailContext';
 import { ChatPanelExpandButton } from '@/components/ai/ChatPanel';
 import { CommandPaletteTrigger } from '@/components/command-palette/CommandPaletteTrigger';
 import { SidebarCreateMenu } from './SidebarCreateMenu';
+import { sidebarPositionClasses, type SidebarOpenState } from './sidebar-open';
 import { SidebarActivityIndicator } from './SidebarActivityIndicator';
 import { SidebarInboxBadge } from './SidebarInboxBadge';
 import { RunnerStatusPill } from './RunnerStatusPill';
@@ -79,7 +80,7 @@ import type { HelpDrawerTab } from './HelpDrawer';
 
 interface DashboardSidebarProps {
     user: AuthUser;
-    isOpen: boolean;
+    isOpen: SidebarOpenState;
     onToggle: () => void;
     isCollapsed?: boolean;
     onCollapsedChange?: (v: boolean) => void;
@@ -298,7 +299,7 @@ export function DashboardSidebar({
                 'border-r border-border dark:border-border-dark',
                 'shrink-0',
                 isCollapsed ? 'w-16' : 'w-60',
-                isOpen ? 'left-0' : '-left-80 lg:-ml-80',
+                sidebarPositionClasses(isOpen),
                 'xl:left-0! xl:ml-0!',
             )}
         >

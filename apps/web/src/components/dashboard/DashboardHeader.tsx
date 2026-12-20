@@ -12,6 +12,7 @@ import { AppLauncherButton } from '@/components/app-launcher/AppLauncherButton';
 import { useShowsHeaderAppLauncher } from '@/components/app-launcher/SidebarAppLauncher';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Menu, HelpCircle, Sparkles, X } from 'lucide-react';
+import { menuButtonHiddenFrom, searchIconHiddenFrom, type SidebarOpenState } from './sidebar-open';
 
 interface DashboardHeaderOnboardingBadge {
     currentStep: number;
@@ -32,7 +33,7 @@ interface DashboardHeaderWhatsNew {
 interface DashboardHeaderProps {
     user: AuthUser;
     onMenuClick: () => void;
-    isSidebarOpen?: boolean;
+    isSidebarOpen?: SidebarOpenState;
     onHelpClick?: () => void;
     onboardingBadge?: DashboardHeaderOnboardingBadge;
     whatsNew?: DashboardHeaderWhatsNew;
@@ -83,7 +84,8 @@ export function DashboardHeader({
                                 <button
                                     onClick={onMenuClick}
                                     className={cn(
-                                        'p-2 rounded-md xl:hidden',
+                                        'p-2 rounded-md',
+                                        menuButtonHiddenFrom(isSidebarOpen),
                                         'text-text-secondary dark:text-text-secondary-dark',
                                         'hover:text-text dark:hover:text-text-dark',
                                         'hover:bg-surface dark:hover:bg-surface-secondary-dark',
@@ -132,7 +134,7 @@ export function DashboardHeader({
                     */}
                     <CommandPaletteTrigger
                         variant="icon"
-                        className={cn('mx-1', isSidebarOpen ? 'lg:hidden' : 'xl:hidden')}
+                        className={cn('mx-1', searchIconHiddenFrom(isSidebarOpen))}
                     />
 
                     <div className="flex shrink-0 items-center gap-4">
