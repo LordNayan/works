@@ -10,6 +10,9 @@
 // Core contracts
 export * from './contracts/index.js';
 
+// App Works (APW-15 T3): the adapter between a deploy input and today's render input
+export * from './app-target/index.js';
+
 // Pipeline types and utilities
 export * from './pipeline/index.js';
 

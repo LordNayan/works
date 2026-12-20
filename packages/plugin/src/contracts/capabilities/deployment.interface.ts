@@ -17,6 +17,7 @@ import type {
 	AppStatusSpec,
 	AppTargetRef
 } from './app-deployment.types.js';
+import type { IAppTargetDriver } from './app-target.interface.js';
 
 /**
  * Deployment status
@@ -527,6 +528,17 @@ export interface IDeploymentPlugin extends IPlugin {
 	 * the seam already documents.
 	 */
 	readNamespaceExpiry?(ref: AppTargetRef, credential: string): Promise<string | null>;
+
+	/**
+	 * The App targets this plugin serves and the driver that serves them
+	 * (APW-15 T4, plan §4.1).
+	 *
+	 * **Optional.** A plugin without it that passes `isAppDeploymentPlugin` is
+	 * wrapped by `legacyClusterDriver`, so every plugin of today keeps serving
+	 * the target it serves now. A plugin with a target of its own declares it
+	 * here and needs no change anywhere else.
+	 */
+	readonly appDriver?: IAppTargetDriver;
 }
 
 /**

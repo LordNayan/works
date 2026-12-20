@@ -22,7 +22,9 @@ module.exports = {
                     // The same holds for the pinned copy of the shared app rules in the contracts source
                     // (APW-18): it is type-checked by the contracts package with its own `paths` and JSON
                     // settings, and must stay byte for byte as pinned, so it is not re-checked here.
-                    exclude: ['**/agent-plugins/src/**', '**/contracts/src/vendor/**'],
+                    // The plugin's git layer is here for the same reason: a spec that runs the real
+                    // `GitOperations` (website-update.concurrent.spec.ts) loads its source.
+                    exclude: ['**/agent-plugins/src/**', '**/contracts/src/vendor/**', '**/plugin/src/git/**'],
                 },
             },
         ],
