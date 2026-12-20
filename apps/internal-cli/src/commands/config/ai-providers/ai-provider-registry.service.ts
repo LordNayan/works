@@ -120,8 +120,6 @@ export class AiProviderRegistryService {
                 // Legacy, still served.
                 'claude-opus-4-5-20251101',
                 'claude-haiku-4-5-20251001',
-                // Deprecated; retires 2026-11-30 (successor claude-sonnet-5-5).
-                'claude-sonnet-4-5-20250929',
             ],
             websiteUrl: 'https://anthropic.com',
             docsUrl: 'https://docs.anthropic.com',

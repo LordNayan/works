@@ -165,6 +165,8 @@ describe('AiProviderRegistryService', () => {
                 'claude-3-5-sonnet-latest',
                 'claude-3-5-haiku-latest',
                 'claude-3-haiku-20240307',
+                // Retired 2026-11-30; successor claude-sonnet-5-5.
+                'claude-sonnet-4-5-20250929',
                 'claude-sonnet-4.5',
                 'claude-haiku-4.5',
                 // Groq: retired (console.groq.com/docs/deprecations).
