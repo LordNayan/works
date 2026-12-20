@@ -174,6 +174,8 @@ Every number is a decision; the operator can change each cap.
   server, from `commandPhase`. Order and content of applied migrations must equal the beginning of the package's list, or the release stops.
 - **FR-33** Marks ([`contracts/S6-app-package.md`](../contracts/S6-app-package.md) §2) are filled in right before upload; the hash of what was sent goes to the ledger.
 - **FR-34** The new version is uploaded without serving anybody, tested through the gateway as the test person, and then made live in one step.
+  Exception (plan §4.4): if stateful classes change, or Spike 1 shows that an override does not pass a private link, the version goes live
+  first, is tested, and the old one returns by itself on failure; the plan says "tested after the switch".
 - **FR-35** After that we read back from the cloud which version serves, which links, values' names and schedules it has, and compare. A name that was kept by reference and does not exist is not refused by the cloud, so the names are compared before and after. A difference is a failed
   release. Going back is always a new version made from the kept package with its links written out, never a switch of traffic to an old version that stays: the cloud refuses a change of links or settings while the newest version is not fully live. For
   the same reason a test version of the gateway is uploaded, tested and released under the account's lock, and a change of an App's settings waits while a tested version of it is not yet released.
