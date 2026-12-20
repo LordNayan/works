@@ -17,6 +17,7 @@ import {
     WorksYamlNotWritableError,
     type WorksYamlNotWritable,
 } from '../works-config/works-yaml-patch';
+import { notWritableDetails, notWritableSummary } from '../works-config/works-yaml-change-summary';
 import { APP_LICENSE_SERVICE } from '../app-runtime/app-license-gate';
 import { AppSpecService } from '../app-spec/app-spec.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
@@ -414,7 +415,14 @@ interface MinimalPathResult {
  * `strictNullChecks: false`, under which a boolean discriminant does not narrow a union
  * (the rule `app-deploy-preconditions.service.ts:158-162` records).
  */
-type ReadResult<T> = { status: 'ok'; value: T } | { status: 'failed'; reason: string };
+type ReadResult<T> =
+    | { status: 'ok'; value: T }
+    | {
+          status: 'failed';
+          reason: string;
+          /** With `blueprint_worksYmlNotWritable`: the change the Blueprint text could not take. */
+          notWritable?: WorksYamlNotWritable;
+      };
 
 @Injectable()
 export class AppSourceInitializerService implements AppForkReadyHandler {
@@ -527,7 +535,7 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             }
             const composed = await this.composeBlueprint(context, inline, current.value);
             if (composed.status !== 'ok') {
-                return this.fail(context, composed.reason);
+                return this.fail(context, composed.reason, composed.notWritable);
             }
             base = composed.value.text;
             forcePullRequest = composed.value.review;
@@ -831,7 +839,13 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
                     context.work.userId,
                 ),
             );
-            return { status: 'failed', reason: `${BLUEPRINT_FAILURE_PREFIX}${code}` };
+            return {
+                status: 'failed',
+                reason: `${BLUEPRINT_FAILURE_PREFIX}${code}`,
+                ...(composed?.notWritable === undefined
+                    ? {}
+                    : { notWritable: composed.notWritable }),
+            };
         } catch (error) {
             this.logger.warn(
                 `App source initializer: composing Blueprint "${blueprintId}" for work ` +
@@ -853,7 +867,13 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
         if (!inline) return;
         const landing: InlineBlueprintLanding =
             minimal.outcome === 'failed'
-                ? { kind: 'failed', reason: minimal.reason ?? 'unexpected' }
+                ? {
+                      kind: 'failed',
+                      reason: minimal.reason ?? 'unexpected',
+                      ...(minimal.notWritable === undefined
+                          ? {}
+                          : { notWritable: minimal.notWritable }),
+                  }
                 : minimal.outcome === 'waiting_for_setup_pr'
                   ? {
                         kind: 'pull_request',
@@ -1554,15 +1574,19 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
                 actionType: APP_SOURCE_ACTIVITY_ACTION_TYPE as unknown as ActivityActionType,
                 action,
                 status: failed ? ActivityStatus.FAILED : ActivityStatus.COMPLETED,
+                // APW-18: a change the file could not take is named in the summary (the line
+                // the Work's Activity shows), so the person can make it by hand.
                 summary: failed
-                    ? 'The App source could not be recorded in the Work Repository'
+                    ? result.notWritable === undefined
+                        ? APP_SOURCE_FAILED_SUMMARY
+                        : notWritableSummary(APP_SOURCE_FAILED_SUMMARY, result.notWritable)
                     : 'The App source was recorded in the Work Repository',
                 details: failed
                     ? {
                           reason: result.reason ?? APP_SOURCE_INITIALIZER_FAILURES.unexpected,
                           ...(result.notWritable === undefined
                               ? {}
-                              : { notWritable: result.notWritable }),
+                              : { notWritable: notWritableDetails(result.notWritable) }),
                       }
                     : {
                           blueprint,
@@ -1721,6 +1745,9 @@ function inlineApplyOf(
 function commitWebUrl(context: { owner: string; repo: string }, sha: string): string {
     return `https://github.com/${context.owner}/${context.repo}/commit/${sha}`;
 }
+
+/** The summary of a failed `app.source.*` Activity entry. */
+const APP_SOURCE_FAILED_SUMMARY = 'The App source could not be recorded in the Work Repository';
 
 /** The `failed/blueprint_<code>` prefix plan §6 step 2 fixes. */
 const BLUEPRINT_FAILURE_PREFIX = 'blueprint_';

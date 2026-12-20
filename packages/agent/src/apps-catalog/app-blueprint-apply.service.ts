@@ -67,6 +67,7 @@ import {
     type WorksYamlChange,
     type WorksYamlNotWritable,
 } from '../works-config/works-yaml-patch';
+import { notWritableDetails, notWritableSummary } from '../works-config/works-yaml-change-summary';
 import { mergeAppSpecDocuments, renderMergedAppSpecText } from './app-spec-merge';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { ActivityStatus, type ActivityActionType } from '../entities/activity-log.types';
@@ -99,6 +100,9 @@ export const APP_BLUEPRINT_ACTIVITY_EVENTS = {
     applied: 'app.blueprint.applied',
     applyFailed: 'app.blueprint.apply_failed',
 } as const;
+
+/** The summary of a failed `app.blueprint.apply_failed` Activity entry. */
+const BLUEPRINT_FAILED_SUMMARY = 'The Blueprint could not be applied to the Work Repository';
 
 /** The §4.2 refusal codes this service answers with. */
 export const APP_BLUEPRINT_APPLY_CODES = {
@@ -640,11 +644,16 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
                     ? APP_BLUEPRINT_ACTIVITY_EVENTS.applyFailed
                     : APP_BLUEPRINT_ACTIVITY_EVENTS.applied,
                 status: failed ? ActivityStatus.FAILED : ActivityStatus.COMPLETED,
-                summary: failed
-                    ? 'The Blueprint could not be applied to the Work Repository'
-                    : landing.kind === 'pull_request'
-                      ? 'The Blueprint was proposed in a setup pull request'
-                      : 'The Blueprint was applied to the Work Repository',
+                // APW-18: a change the file could not take is named in the summary (the line
+                // the Work's Activity shows), so the person can make it by hand.
+                summary:
+                    landing.kind === 'failed'
+                        ? landing.notWritable === undefined
+                            ? BLUEPRINT_FAILED_SUMMARY
+                            : notWritableSummary(BLUEPRINT_FAILED_SUMMARY, landing.notWritable)
+                        : landing.kind === 'pull_request'
+                          ? 'The Blueprint was proposed in a setup pull request'
+                          : 'The Blueprint was applied to the Work Repository',
                 details: {
                     blueprintId: state?.blueprintId ?? null,
                     blueprintVersion: state?.blueprintVersion ?? null,
@@ -653,7 +662,7 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
                               reason: landing.reason,
                               ...(landing.notWritable === undefined
                                   ? {}
-                                  : { notWritable: landing.notWritable }),
+                                  : { notWritable: notWritableDetails(landing.notWritable) }),
                           }
                         : { ref }),
                 },

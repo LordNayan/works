@@ -811,7 +811,17 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
             });
             expect(h.git.commitFiles).not.toHaveBeenCalled();
             // The Activity row carries the reason, the path and the value to write, so the member
-            // can set it themselves.
+            // can set it themselves; its summary — the line the Work's Activity shows — names them.
+            const row = h.activity.log.mock.calls[0][0] as {
+                summary: string;
+                details: { notWritable: { value: Record<string, unknown> } };
+            };
+            expect(row.summary).toBe(
+                'The App source could not be recorded in the Work Repository: .works/works.yml was left ' +
+                    `as it is; set spec.source to ${JSON.stringify(row.details.notWritable.value)} in it ` +
+                    'by hand (it is reached through a YAML alias).',
+            );
+            expect(row.summary.length).toBeLessThanOrEqual(500);
             expect(h.activity.log).toHaveBeenCalledWith(
                 expect.objectContaining({
                     details: {
