@@ -26,21 +26,30 @@ function makeFacade(plugin: Record<string, unknown>) {
 }
 
 describe('GitFacadeService — getFileBytes (APW-18)', () => {
-    it("passes the provider's bytes through unchanged, with the resolved token and the ref", async () => {
-        const bytes = Uint8Array.from([0x61, 0xe9, 0x0a]);
-        const getFileBytes = jest.fn().mockResolvedValue(bytes);
+    it("passes the provider's answer through unchanged, with the resolved token, the ref and maxBytes", async () => {
+        const answer = { size: 3, bytes: Uint8Array.from([0x61, 0xe9, 0x0a]) };
+        const getFileBytes = jest.fn().mockResolvedValue(answer);
         const facade = makeFacade({ getFileBytes });
 
         await expect(
-            facade.getFileBytes('member', 'widgets', '.works/works.yml', OPTIONS, 'sha-1'),
-        ).resolves.toBe(bytes);
+            facade.getFileBytes('member', 'widgets', '.works/works.yml', OPTIONS, 'sha-1', 262_144),
+        ).resolves.toBe(answer);
         expect(getFileBytes).toHaveBeenCalledWith(
             'member',
             'widgets',
             '.works/works.yml',
             'sha-1',
             'tok',
+            262_144,
         );
+    });
+
+    it('passes a size-only answer (a file larger than maxBytes) through unchanged', async () => {
+        const answer = { size: 90_000_000, bytes: null };
+        const facade = makeFacade({ getFileBytes: jest.fn().mockResolvedValue(answer) });
+        await expect(
+            facade.getFileBytes('member', 'widgets', '.works/works.yml', OPTIONS, 'sha-1', 262_144),
+        ).resolves.toEqual(answer);
     });
 
     it('passes a provider null (no such file) through unchanged', async () => {

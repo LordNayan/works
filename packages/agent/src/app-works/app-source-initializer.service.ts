@@ -1,5 +1,6 @@
 import { HttpException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
+    APP_SPEC_FILE_MAX_BYTES,
     APP_SOURCE_REPOSITORY_TYPE_BY_MODE,
     APP_SOURCE_SPEC_FILE,
     APP_SOURCE_SPEC_KIND,
@@ -9,7 +10,7 @@ import {
     type AppSourceBlock,
     type AppSourceRecord,
 } from '@ever-works/contracts';
-import { GitProviderRequestError } from '@ever-works/plugin';
+import { GitProviderRequestError, type GitFileBytes } from '@ever-works/plugin';
 import * as yaml from 'yaml';
 import { parseWorksYaml } from '../works-config/works-yaml';
 import { refusedAsNotUtf8, validateAppSpecBytes } from '../works-config/schema/app-spec.validate';
@@ -751,17 +752,31 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
      * document is UTF-8). A file of version 2 that the validator refuses at a byte that is
      * not UTF-8 is `works_yml_unparseable`, the file untouched: writing its text back would
      * put U+FFFD where the person's bytes were. Any other file reads as before, its text
-     * the one the provider's own read gives.
+     * the one the provider's own read gives. The read asks for {@link APP_SPEC_FILE_MAX_BYTES}
+     * at most: a larger file is not downloaded and is `works_yml_unparseable` too, untouched,
+     * since no App spec of that size can be read (the evaluation refuses it as `file_too_large`).
      */
     private async readFile(
         context: InitializerContext,
         path: string,
         sha: string,
     ): Promise<ReadResult<string>> {
-        const bytes = await this.readBytes(context, path, sha);
-        if (bytes !== undefined) {
-            if (bytes === null) {
+        const file = await this.readBytes(context, path, sha);
+        if (file !== undefined) {
+            if (file === null) {
                 return { status: 'ok', value: '' };
+            }
+            const bytes = file.bytes;
+            if (bytes === null) {
+                this.logger.warn(
+                    `App source initializer: ${path} on ${context.owner}/${context.repo} is ` +
+                        `${file.size} bytes, over the ${APP_SPEC_FILE_MAX_BYTES} an App spec may have; ` +
+                        `it is not read and left as it is.`,
+                );
+                return {
+                    status: 'failed',
+                    reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlUnparseable,
+                };
             }
             const read = appSpecTextOfBytes(bytes);
             if (
@@ -779,27 +794,27 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             }
             return { status: 'ok', value: read.text };
         }
-        const file = await this.safe(() =>
+        const text = await this.safe(() =>
             this.git!.getFileContent(context.owner, context.repo, path, context.gitOptions, sha),
         );
-        if (file === null) {
+        if (text === null) {
             return { status: 'ok', value: '' };
         }
         return {
             status: 'ok',
-            value: typeof file.content === 'string' ? file.content : '',
+            value: typeof text.content === 'string' ? text.content : '',
         };
     }
 
     /**
-     * The file's bytes (APW-18): `undefined` when the provider has no bytes read, `null` for
-     * no file — and, as {@link safe} answers for the text, for a read that failed.
+     * The file's bytes and size (APW-18): `undefined` when the provider has no bytes read,
+     * `null` for no file — and, as {@link safe} answers for the text, for a read that failed.
      */
     private async readBytes(
         context: InitializerContext,
         path: string,
         sha: string,
-    ): Promise<Uint8Array | null | undefined> {
+    ): Promise<GitFileBytes | null | undefined> {
         if (typeof this.git!.getFileBytes !== 'function') {
             return undefined;
         }
@@ -810,6 +825,7 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
                 path,
                 context.gitOptions,
                 sha,
+                APP_SPEC_FILE_MAX_BYTES,
             );
         } catch (error) {
             this.logger.warn(

@@ -33,6 +33,7 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { GitOperationNotSupportedError } from '../../facades/git.facade';
 import { GitProviderRequestError } from '@ever-works/plugin';
+import { APP_SPEC_FILE_MAX_BYTES } from '@ever-works/contracts';
 import { DistributedTaskLockService } from '../../cache/distributed-task-lock.service';
 import { WorkUpstreamState } from '../../entities/work-upstream-state.entity';
 import { WorkRepository } from '../../database/repositories/work.repository';
@@ -940,7 +941,10 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
             latin1Comment,
         ]);
 
-        /** The harness over a provider that has the bytes read: the head's file is `bytes`. */
+        /**
+         * The harness over a provider that has the bytes read: the head's file is `bytes`, answered as the GitHub
+         * plugin does (the size, and the bytes unless the file is larger than `maxBytes`).
+         */
         function withBytes(bytes: Buffer | undefined) {
             const h = harness({
                 current: bytes === undefined ? undefined : bytes.toString('utf8'),
@@ -952,7 +956,12 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
                     _path: string,
                     _options: unknown,
                     ref?: string,
-                ) => (ref === HEAD_SHA && bytes !== undefined ? new Uint8Array(bytes) : null),
+                    maxBytes?: number,
+                ) => {
+                    if (ref !== HEAD_SHA || bytes === undefined) return null;
+                    const tooLarge = maxBytes !== undefined && bytes.length > maxBytes;
+                    return { size: bytes.length, bytes: tooLarge ? null : new Uint8Array(bytes) };
+                },
             );
             Object.assign(h.git, { getFileBytes });
             return { h, getFileBytes };
@@ -974,7 +983,44 @@ describe('AppSourceInitializerService (APW-01 T15)', () => {
                 APP_SOURCE_INITIALIZER_FILE,
                 expect.anything(),
                 HEAD_SHA,
+                APP_SPEC_FILE_MAX_BYTES,
             );
+            expect(h.git.getFileContent).not.toHaveBeenCalled();
+            expect(h.git.commitFiles).not.toHaveBeenCalled();
+        });
+
+        it('refuses a file larger than an App spec may be as unparseable, untouched and not downloaded', async () => {
+            const large = Buffer.concat([
+                Buffer.from(composedFor('fork'), 'utf8'),
+                Buffer.from(`# ${'a'.repeat(APP_SPEC_FILE_MAX_BYTES)}\n`, 'utf8'),
+            ]);
+            const { h, getFileBytes } = withBytes(large);
+
+            const outcome = await h.run();
+
+            expect(outcome).toEqual({
+                result: 'failed',
+                reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlUnparseable,
+            });
+            await expect(getFileBytes.mock.results[0]?.value).resolves.toEqual({
+                size: large.length,
+                bytes: null,
+            });
+            expect(h.git.getFileContent).not.toHaveBeenCalled();
+            expect(h.git.commitFiles).not.toHaveBeenCalled();
+        });
+
+        it('refuses a 90 MB file on the size the provider answered', async () => {
+            const h = harness({ current: composedFor('fork') });
+            const getFileBytes = jest.fn(async () => ({ size: 90_000_000, bytes: null }));
+            Object.assign(h.git, { getFileBytes });
+
+            const outcome = await h.run();
+
+            expect(outcome).toEqual({
+                result: 'failed',
+                reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlUnparseable,
+            });
             expect(h.git.getFileContent).not.toHaveBeenCalled();
             expect(h.git.commitFiles).not.toHaveBeenCalled();
         });

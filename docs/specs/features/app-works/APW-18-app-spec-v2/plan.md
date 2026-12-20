@@ -131,7 +131,8 @@ document and every other syntax error, each `yaml_syntax` at the root — and th
 Before all of these, a reader that has the file's bytes (`getFileBytes`, the GitHub provider today: `AppSpecService` and the source initializer) refuses a
 file whose bytes are not UTF-8 as `yaml_syntax` at the root, `reason` `NOT_UTF8`, at the first such byte (`schema/v2/app-spec-v2.text-bytes.ts`,
 `validateAppSpecBytes`); the source initializer leaves such a file untouched as `works_yml_unparseable`. A version 1 file reads each such byte as U+FFFD,
-as today.
+as today. That read asks for `APP_SPEC_FILE_MAX_BYTES` at most: a larger file is not downloaded, and is `file_too_large` on the size the provider
+answers (the source initializer leaves it untouched as `works_yml_unparseable` too).
 
 A refused file has one error and the rules do not run; its result still carries `appSpecVersion` and a version 2 reading that holds the one problem. No issue code is
 new. The loader (`works-yaml.ts`) allows 128 levels in every version (`MAX_WORKS_YAML_DEPTH`, 64 before), so a file the step reads is never refused by the loader for

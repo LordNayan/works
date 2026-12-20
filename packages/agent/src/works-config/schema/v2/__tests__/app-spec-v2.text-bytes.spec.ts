@@ -170,6 +170,45 @@ describe('validateAppSpecBytes', () => {
         expect(problem).toMatchObject({ code: 'file_too_large', params: { bytes: bytes.length } });
     });
 
+    it.each([
+        ['the switch on', on],
+        ['the switch off', {}],
+    ])(
+        'refuses a file not downloaded (no bytes) on its size alone, %s, as a file read whole is refused',
+        (_name, options) => {
+            const result = validateAppSpecBytes(null, options, 90_000_000);
+            const read = bytesOf(
+                VERSION_2,
+                '# ',
+                new Array(APP_SPEC_FILE_MAX_BYTES).fill(0x61),
+                '\n',
+            );
+
+            expect(result.errorCount).toBe(1);
+            expect(appSpecProblemsOf(result)).toEqual([
+                expect.objectContaining({
+                    code: 'file_too_large',
+                    pointer: '',
+                    params: { bytes: 90_000_000, maxBytes: APP_SPEC_FILE_MAX_BYTES },
+                }),
+            ]);
+            // The same refusal, from the same check, as for the bytes of a file too large: only the size (and the
+            // sentence that names it) differs.
+            const [whole] = appSpecProblemsOf(validateAppSpecBytes(read, options));
+            const [unread] = appSpecProblemsOf(result);
+            const sameBut = (issue: typeof whole) => ({
+                ...issue,
+                message: undefined,
+                params: undefined,
+            });
+            expect(sameBut(unread)).toEqual(sameBut(whole));
+            expect(whole?.params).toEqual({
+                bytes: read.length,
+                maxBytes: APP_SPEC_FILE_MAX_BYTES,
+            });
+        },
+    );
+
     it('never throws for something that is not bytes', () => {
         const result = validateAppSpecBytes(42 as unknown as Uint8Array, on);
         expect(appSpecProblemsOf(result)[0]?.code).toBe('yaml_syntax');

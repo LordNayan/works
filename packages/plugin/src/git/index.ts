@@ -18,6 +18,7 @@ export type {
 	GitCommit,
 	GitFileStatus,
 	GitFileChange,
+	GitFileBytes,
 	GitCloneOptions,
 	GitCloneBranchOptions,
 	GitPushOptions,

@@ -2012,11 +2012,19 @@ export function validateAppSpecDocument(
  * size is the bytes', and a file of version 2 or newer (the switch on) is refused whole with `yaml_syntax` at its first
  * byte that is not UTF-8: `reason` `NOT_UTF8`, with that place's line and column. A version 1 file reads as today, each
  * such byte a U+FFFD. Never throws.
+ *
+ * `bytes` is `null` for a file the reader did not download because its `size` is above
+ * {@link APP_SPEC_FILE_MAX_BYTES} (`getFileBytes` with that limit): it is refused with `file_too_large` and
+ * `params.bytes` = `size` by the same check that measures a file read whole, before anything else.
  */
 export function validateAppSpecBytes(
-    bytes: Uint8Array,
+    bytes: Uint8Array | null,
     options: AppSpecValidationOptions = {},
+    size?: number,
 ): AppSpecValidationResult {
+    if (bytes === null) {
+        return validateText('', options, { text: '', bytes: size ?? 0, notUtf8: null });
+    }
     if (!(bytes instanceof Uint8Array)) {
         return validateText(bytes, options, null);
     }

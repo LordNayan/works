@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
+    APP_SPEC_FILE_MAX_BYTES,
     APP_SPEC_LAZY_HEAD_CHECK_MS,
     APP_SOURCE_SPEC_FILE,
     APP_SOURCE_REPOSITORY_TYPE_BY_MODE,
@@ -898,7 +899,8 @@ export class AppSpecService {
 
         // APW-18 T6 (FR-6): the hash of the bytes read, and whether a manager accepted exactly this file. Only the
         // version 2 reader honours the acceptance, for a file newer than it knows.
-        const headFileHash = hashAppSpecFile(file.text as string);
+        // A file too large to read (APW-18) has no text to hash; it is refused on its size before any version is read.
+        const headFileHash = file.text === null ? null : hashAppSpecFile(file.text);
         const acceptNewer =
             typeof state.acceptedNewerHash === 'string' && state.acceptedNewerHash === headFileHash;
 
@@ -1982,13 +1984,15 @@ export class AppSpecService {
      * kept beside the text (S1 §1: a document is UTF-8), so the validator can refuse a
      * file of version 2 at a byte that is not UTF-8; the text is the one the provider's
      * own read would have given. A provider without the bytes read is read as before.
+     * The read asks for {@link APP_SPEC_FILE_MAX_BYTES} at most: a larger file is not
+     * downloaded, only its size kept, and the validator refuses it as `file_too_large`.
      */
     private async readSpecFile(
         context: AppSpecWorkContext,
         commitSha: string,
     ): Promise<AppSpecFileRead> {
         try {
-            const bytes =
+            const read =
                 typeof this.git.getFileBytes === 'function'
                     ? await this.git.getFileBytes(
                           context.owner,
@@ -1996,13 +2000,24 @@ export class AppSpecService {
                           APP_SOURCE_SPEC_FILE,
                           context.gitOptions,
                           commitSha,
+                          APP_SPEC_FILE_MAX_BYTES,
                       )
                     : undefined;
-            if (bytes !== undefined) {
-                if (!bytes || bytes.length === 0) {
+            if (read !== undefined) {
+                if (!read || read.size === 0 || read.bytes?.length === 0) {
                     return { status: 'missing', text: null, error: null };
                 }
-                return { status: 'ok', text: appSpecTextOfBytes(bytes).text, bytes, error: null };
+                if (read.bytes === null) {
+                    // Too large to read: only its size is known, and the validator refuses it on that.
+                    return { status: 'ok', text: null, bytes: null, size: read.size, error: null };
+                }
+                return {
+                    status: 'ok',
+                    text: appSpecTextOfBytes(read.bytes).text,
+                    bytes: read.bytes,
+                    size: read.bytes.length,
+                    error: null,
+                };
             }
             const file = await this.git.getFileContent(
                 context.owner,
@@ -2144,12 +2159,15 @@ export class AppSpecService {
     }
 }
 
-/** What one effective-spec transition carries into the Activity row and the event. */
-/** `.works/works.yml` as one read found it; `bytes` when the provider gave them (APW-18). */
+/**
+ * `.works/works.yml` as one read found it; `bytes` and `size` when the provider gave them (APW-18). `bytes` is
+ * `null` (and `text` too) for a file larger than {@link APP_SPEC_FILE_MAX_BYTES}, which was not downloaded.
+ */
 interface AppSpecFileRead {
     readonly status: string;
     readonly text: string | null;
-    readonly bytes?: Uint8Array;
+    readonly bytes?: Uint8Array | null;
+    readonly size?: number;
     readonly error: string | null;
 }
 
@@ -2159,10 +2177,11 @@ function validateSpecFile(
     options: AppSpecValidationOptions,
 ): AppSpecValidationResult {
     return file.bytes !== undefined
-        ? validateAppSpecBytes(file.bytes, options)
+        ? validateAppSpecBytes(file.bytes, options, file.size)
         : validateAppSpecDocument(file.text as string, options);
 }
 
+/** What one effective-spec transition carries into the Activity row and the event. */
 interface AppSpecTransition {
     readonly commitSha: string;
     readonly previousCommitSha: string | null;

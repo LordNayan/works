@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import { Octokit, RequestError } from 'octokit';
 import type {
+	GitFileBytes,
 	GitProviderRequestOptions,
 	GitRepository,
 	GitUser,
@@ -3118,9 +3119,10 @@ export class GitHubApiService {
 	 * decoded), so a byte that is not UTF-8 reaches the caller unchanged. `null` for no such file or a path that is not
 	 * a file.
 	 *
-	 * Over 1 MB the contents API sends no content (`encoding: 'none'`, `content: ''`) but still the file's `size` and
-	 * blob `sha`; the blob API then gives the bytes (it serves files up to 100 MB), so a file too large reaches the
-	 * reader as what it is, never as an empty file.
+	 * The contents answer carries the file's `size` either way, so a file larger than `maxBytes` is answered with its
+	 * size and `bytes: null`, and nothing more is downloaded. Over 1 MB the contents API sends no content
+	 * (`encoding: 'none'`, `content: ''`); a file that size within `maxBytes` (or with none given) is then read through
+	 * the blob API by its `sha` (up to 100 MB), so it never reads as an empty file.
 	 */
 	async getFileBytes(
 		owner: string,
@@ -3128,8 +3130,9 @@ export class GitHubApiService {
 		path: string,
 		token: string,
 		ref?: string,
-		baseUrl?: string
-	): Promise<Uint8Array | null> {
+		baseUrl?: string,
+		maxBytes?: number
+	): Promise<GitFileBytes | null> {
 		const octokit = this.createOctokit(token, baseUrl);
 
 		try {
@@ -3141,11 +3144,19 @@ export class GitHubApiService {
 			});
 
 			if ('content' in data && data.type === 'file') {
-				if ((data.encoding === 'none' || data.content === '') && data.size > 0) {
-					const { data: blob } = await octokit.rest.git.getBlob({ owner, repo, file_sha: data.sha });
-					return new Uint8Array(Buffer.from(blob.content, blob.encoding === 'base64' ? 'base64' : 'utf8'));
+				const size = data.size;
+				if (maxBytes !== undefined && size > maxBytes) {
+					return { size, bytes: null };
 				}
-				return new Uint8Array(Buffer.from(data.content, 'base64'));
+				if ((data.encoding === 'none' || data.content === '') && size > 0) {
+					const { data: blob } = await octokit.rest.git.getBlob({ owner, repo, file_sha: data.sha });
+					const bytes = new Uint8Array(
+						Buffer.from(blob.content, blob.encoding === 'base64' ? 'base64' : 'utf8')
+					);
+					return { size: bytes.length, bytes };
+				}
+				const bytes = new Uint8Array(Buffer.from(data.content, 'base64'));
+				return { size: bytes.length, bytes };
 			}
 
 			return null;

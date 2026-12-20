@@ -1,6 +1,10 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
-import { APP_SPEC_EVALUATE_COALESCE_MS, APP_SPEC_LAZY_HEAD_CHECK_MS } from '@ever-works/contracts';
+import {
+    APP_SPEC_EVALUATE_COALESCE_MS,
+    APP_SPEC_FILE_MAX_BYTES,
+    APP_SPEC_LAZY_HEAD_CHECK_MS,
+} from '@ever-works/contracts';
 import type { AppSpec } from '@ever-works/contracts';
 import { WorkAppSpecState } from '../../entities/work-app-spec-state.entity';
 import { CacheEntry } from '../../entities/cache.entity';
@@ -984,8 +988,13 @@ describe('AppSpecService (APW-03 T12)', () => {
         let rawFiles: Map<string, Uint8Array | null>;
         let getFileBytes: jest.Mock;
 
-        /** The service over a provider that has the bytes read; `answer` overrides what it returns. */
-        function withBytes(answer?: () => Promise<Uint8Array | null | undefined>): AppSpecService {
+        /**
+         * The service over a provider that has the bytes read, answering as the GitHub plugin does: the size, and the
+         * bytes unless the file is larger than `maxBytes`. `answer` overrides what it returns.
+         */
+        function withBytes(
+            answer?: () => Promise<{ size: number; bytes: Uint8Array | null } | null | undefined>,
+        ): AppSpecService {
             rawFiles = new Map();
             getFileBytes = jest.fn(
                 answer ??
@@ -995,7 +1004,13 @@ describe('AppSpecService (APW-03 T12)', () => {
                         _path: string,
                         _options: unknown,
                         ref?: string,
-                    ) => rawFiles.get(ref as string) ?? null),
+                        maxBytes?: number,
+                    ) => {
+                        const bytes = rawFiles.get(ref as string) ?? null;
+                        if (bytes === null) return null;
+                        const tooLarge = maxBytes !== undefined && bytes.length > maxBytes;
+                        return { size: bytes.length, bytes: tooLarge ? null : bytes };
+                    }),
             );
             return new AppSpecService(
                 states,
@@ -1029,6 +1044,7 @@ describe('AppSpecService (APW-03 T12)', () => {
                 '.works/works.yml',
                 expect.anything(),
                 SHA_A,
+                APP_SPEC_FILE_MAX_BYTES,
             );
             expect(getFileContent).not.toHaveBeenCalled();
         });
@@ -1101,7 +1117,7 @@ describe('AppSpecService (APW-03 T12)', () => {
             expect(getFileContent).not.toHaveBeenCalled();
         });
 
-        it('refuses a file over 1 MB as too large, with its size, never as a missing file', async () => {
+        it('refuses a file over the limit as too large, with its size, never as a missing file', async () => {
             const reading = withBytes();
             await seedState();
             const large = Buffer.concat([
@@ -1116,12 +1132,46 @@ describe('AppSpecService (APW-03 T12)', () => {
             expect(outcome.validationStatus).toBe('invalid');
             const row = await stored();
             expect(row.fileState).toBe('present');
+            expect(row.headFileHash).toBeNull();
             expect(row.issues ?? []).toEqual([
                 expect.objectContaining({
                     code: 'file_too_large',
-                    params: expect.objectContaining({ bytes: large.length }),
+                    params: expect.objectContaining({
+                        bytes: large.length,
+                        maxBytes: APP_SPEC_FILE_MAX_BYTES,
+                    }),
                 }),
             ]);
+        });
+
+        it('refuses a 90 MB file on the size the provider answered, without its bytes', async () => {
+            const reading = withBytes(async () => ({ size: 90_000_000, bytes: null }));
+            await seedState();
+
+            const outcome = await reading.evaluate(WORK);
+
+            expect(outcome.validationStatus).toBe('invalid');
+            expect(getFileBytes).toHaveBeenCalledWith(
+                'ever-co',
+                'demo-app',
+                '.works/works.yml',
+                expect.anything(),
+                SHA_A,
+                APP_SPEC_FILE_MAX_BYTES,
+            );
+            expect(getFileContent).not.toHaveBeenCalled();
+            const row = await stored();
+            expect(row.fileState).toBe('present');
+            expect(row.issues ?? []).toEqual([
+                expect.objectContaining({
+                    code: 'file_too_large',
+                    params: expect.objectContaining({
+                        bytes: 90_000_000,
+                        maxBytes: APP_SPEC_FILE_MAX_BYTES,
+                    }),
+                }),
+            ]);
+            await expect(reading.hasValidAppSpec(WORK, SHA_A)).resolves.toBe(false);
         });
 
         it('takes an empty file (0 bytes) as missing, as the text read does', async () => {

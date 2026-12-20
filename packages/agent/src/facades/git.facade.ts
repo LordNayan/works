@@ -66,6 +66,8 @@ import type {
     GitActionsPermissionsInput,
     GitActionsPermissionsResult,
     GitWebhookInput,
+    // APW-18 — a file's bytes and size, for the App spec readers.
+    GitFileBytes,
 } from '@ever-works/plugin';
 import { PLUGIN_CAPABILITIES } from '@ever-works/plugin';
 import { readPluginString } from '../plugins/services/lazy-plugin-proxy';
@@ -1204,7 +1206,8 @@ export class GitFacadeService implements IGitFacade {
     /**
      * APW-18 — the bytes of a file, not decoded, for a reader that must tell a file that is not UTF-8 (the App spec
      * readers). `undefined` when the provider has no bytes read: the caller then reads the text with
-     * {@link getFileContent}, as before. `null` for no such file; a broken read throws.
+     * {@link getFileContent}, as before. `null` for no such file; a broken read throws. With `maxBytes`, a larger file
+     * is answered with its `size` and `bytes: null`, without being downloaded.
      */
     async getFileBytes(
         owner: string,
@@ -1212,11 +1215,12 @@ export class GitFacadeService implements IGitFacade {
         path: string,
         options: GitFacadeOptions,
         ref?: string,
-    ): Promise<Uint8Array | null | undefined> {
+        maxBytes?: number,
+    ): Promise<GitFileBytes | null | undefined> {
         const { plugin, token } = await this.resolvePluginAndToken(options);
         const impl = plugin.getFileBytes;
         if (typeof impl !== 'function') return undefined;
-        return impl.call(plugin, owner, repo, path, ref, token);
+        return impl.call(plugin, owner, repo, path, ref, token, maxBytes);
     }
 
     /**

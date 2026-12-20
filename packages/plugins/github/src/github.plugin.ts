@@ -39,6 +39,7 @@ import type {
 	GitAddAllOptions,
 	GitCommitter,
 	GitFileChange,
+	GitFileBytes,
 	GitLocalCommit,
 	OAuthConfig,
 	OAuthToken,
@@ -801,10 +802,11 @@ export class GitHubPlugin implements IPlugin, IGitProviderPlugin, IOAuthPlugin, 
 		repo: string,
 		path: string,
 		ref?: string,
-		token?: string
-	): Promise<Uint8Array | null> {
+		token?: string,
+		maxBytes?: number
+	): Promise<GitFileBytes | null> {
 		const settings = await this.getSettings();
-		return this.apiService.getFileBytes(owner, repo, path, token || '', ref, settings.apiBaseUrl);
+		return this.apiService.getFileBytes(owner, repo, path, token || '', ref, settings.apiBaseUrl, maxBytes);
 	}
 
 	async listFileCommits(
