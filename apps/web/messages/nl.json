@@ -7500,10 +7500,12 @@
                 "openOnGitHub": "Openen op GitHub",
                 "reconnectGitHub": "GitHub opnieuw koppelen",
                 "openPullRequest": "Pull request openen",
+                "openActivity": "Activiteit openen",
                 "retryLimit": "Je hebt alle 3 pogingen voor dit uur gebruikt. Probeer het later opnieuw.",
                 "retryFailed": "Kon geen nieuwe poging starten. Probeer het opnieuw.",
                 "failedReasons": {
                     "works_yml_unparseable": ".works/works.yml op de standaardbranch is geen geldige YAML. Corrigeer of verwijder het bestand en probeer het opnieuw.",
+                    "works_yml_not_writable": "Ever Works kon .works/works.yml niet bijwerken zonder het hele bestand opnieuw te schrijven en heeft het daarom ongewijzigd gelaten. De Activiteit van deze Work noemt de wijziging die u zelf moet aanbrengen: breng die aan in het bestand en probeer het opnieuw.",
                     "works_yml_other_kind": ".works/works.yml declareert al een ander soort Work. Stel kind: app in of verwijder het bestand en probeer het opnieuw.",
                     "push_rejected": "GitHub bleef de commit weigeren die .works/works.yml toevoegt.",
                     "provider_unsupported": "De Git-provider van deze repository kan niet automatisch worden ingesteld.",

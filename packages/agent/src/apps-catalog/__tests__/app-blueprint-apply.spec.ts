@@ -381,6 +381,89 @@ describe('AppBlueprintApplyService (APW-03 T28)', () => {
             expect(h.states.markBlueprintMatched).not.toHaveBeenCalled();
         });
 
+        it('refuses a Blueprint whose spec.blueprint is a YAML alias as not writable, writing nothing', async () => {
+            const aliased = [
+                'version: 2',
+                'kind: app',
+                'name: Cal',
+                'x-pin: &pin',
+                '  id: cal',
+                '  version: 0.1.0',
+                '  repo: ever-works/cal-template',
+                "  sha: '0000000000000000000000000000000000000000'",
+                'spec:',
+                '  blueprint: *pin',
+                '',
+            ].join('\n');
+            const h = build('fork', { text: aliased });
+            const composed = await h.apply.compose({
+                workId: WORK_ID,
+                blueprintId: 'cal',
+                relation: 'fork',
+            });
+
+            expect(APP_BLUEPRINT_APPLY_CODES.worksYmlNotWritable).toBe('worksYmlNotWritable');
+            expect(composed).toEqual({
+                status: 'refused',
+                code: APP_BLUEPRINT_APPLY_CODES.worksYmlNotWritable,
+                notWritable: {
+                    reason: 'aliased_value',
+                    path: ['spec', 'blueprint', 'sha'],
+                    value: expect.any(String),
+                },
+            });
+            expect(h.states.markBlueprintMatched).not.toHaveBeenCalled();
+        });
+
+        it('names the refused change in the failed Activity entries when the ready handler meets it', async () => {
+            const aliased = [
+                'version: 2',
+                'kind: app',
+                'name: Cal',
+                'x-pin: &pin',
+                '  id: cal',
+                '  version: 0.1.0',
+                '  repo: ever-works/cal-template',
+                "  sha: '0000000000000000000000000000000000000000'",
+                'spec:',
+                '  blueprint: *pin',
+                '',
+            ].join('\n');
+            const h = build('fork', { text: aliased });
+
+            const outcome = await h.initializer.onDataRepositoryReady({ workId: WORK_ID });
+
+            expect(outcome).toEqual({ result: 'failed', reason: 'blueprint_worksYmlNotWritable' });
+            const rows = h.activity.log.mock.calls.map(
+                (call) =>
+                    call[0] as {
+                        action: string;
+                        summary: string;
+                        details: { notWritable?: Record<string, unknown> };
+                    },
+            );
+            const expected = {
+                reason: 'aliased_value',
+                path: ['spec', 'blueprint', 'sha'],
+                value: PINNED_SHA,
+            };
+            const change =
+                '.works/works.yml was left as it is; set spec.blueprint.sha to ' +
+                `${PINNED_SHA} in it by hand (it is reached through a YAML alias).`;
+            const applyFailed = rows.find(
+                (row) => row.action === APP_BLUEPRINT_ACTIVITY_EVENTS.applyFailed,
+            );
+            expect(applyFailed?.summary).toBe(
+                `The Blueprint could not be applied to the Work Repository: ${change}`,
+            );
+            expect(applyFailed?.details.notWritable).toEqual(expected);
+            const sourceFailed = rows.find((row) => row.action === 'app.source.failed');
+            expect(sourceFailed?.summary).toBe(
+                `The App source could not be recorded in the Work Repository: ${change}`,
+            );
+            expect(sourceFailed?.details.notWritable).toEqual(expected);
+        });
+
         it("keeps the Blueprint's text: only spec.blueprint.sha changes, every comment survives", async () => {
             const h = build('fork', { text: COMMENTED_BLUEPRINT_YAML });
             const composed = (await h.apply.compose({

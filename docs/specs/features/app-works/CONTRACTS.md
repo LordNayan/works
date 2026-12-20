@@ -570,7 +570,7 @@ abbreviates it that way is referring to this one.
 | `app.launcher.exposed`, `app.launcher.hidden`                                                                                                                                                                                                       | APW-11 |
 | Added by APW-10: `app.tier.quarantined`, `app.tier.released`, `app.tier.deploy_refused`, `app.tier.egress_threshold`, `app.tier.usage_daily` (category only — never operator reasons)                                                               | APW-10 |
 | Added by APW-18 (type `app_spec`): `app.spec.drafted`, `app.spec.upgrade_proposed`, `app.spec.file_missing`, `app.spec.file_adopted`, `app.spec.newer_accepted` — names and codes only (FR-61)                                                      | APW-18 |
-| Added by APW-18 (type `app_spec`): `app.rights.requested`, `app.rights.allowed`, `app.rights.refused`, `app.rights.expired`, `app.setup.closed`, `app.setup.completed` (FR-61)                                                                      | APW-18 |
+| Added by APW-18 (type `app_spec`): `app.rights.requested`, `app.rights.replaced`, `app.rights.allowed`, `app.rights.refused`, `app.rights.expired`, `app.setup.closed`, `app.setup.completed` (FR-61)                                               | APW-18 |
 | Added by APW-15 (type `app_deploy`, never published): `app.plan.created`, `.approved`, `.rejected`, `.expired`; `app.release.stage_failed`, `.live`, `.went_back`                                                                                   | APW-15 |
 | Added by APW-15 (type `app_deploy`): `app.resource.created`, `.taken_over`, `.reported`, `.deleted`; `app.difference.found`, `.overwritten`                                                                                                         | APW-15 |
 | Added by APW-15 (type `app_deploy`): `app.environment.created`, `.protected`, `.removed`; `app.host.changed`; `app.lease.taken_over`; `app.public_address.closed` — each names person, place, App and environment, values by name only              | APW-15 |
@@ -891,11 +891,19 @@ for a different situation and never removed; a renamed code keeps its old value 
 | `spec_base_moved`            | 409    | the App spec changed after it was read (FR-47, FR-6)            | APW-18 | `specBaseMoved`            |
 | `app_file_limit`             | 429    | more Apps in one repository than the §7A cap (FR-40)            | APW-18 | `appFileLimit`             |
 | `spec_v2_off`                | 503    | `EVER_WORKS_APP_SPEC_V2_ENABLED` is off                         | APW-18 | `specV2Off`                |
+| `works_yml_not_writable`     | —      | `.works/works.yml` parses but cannot be written in place        | APW-18 | `works_yml_not_writable`   |
 
 The existing snake_case literals already on `develop` (for example `gh_repo_access_denied`,
 `backup_not_found`) keep their values; the epic plans' camelCase codes (`provisioningUnavailable`,
 `notAppWork`, `everIdDisabled`, …) are aligned to the snake_case column above in each owner's own file, with the
 camelCase form kept only as the web i18n leaf.
+
+**`works_yml_not_writable` (added by APW-18)** is a failure reason, not an HTTP answer: the App source ready handler fails with it
+(`app.source.failed`) when a change it writes cannot be made by changing the text of its node only, and the Blueprint apply refuses with its camelCase spelling
+`worksYmlNotWritable` (recorded as `blueprint_worksYmlNotWritable`, which the web shows with the same sentence). Both carry `notWritable`: `reason` (`aliased_value`, the
+path passes a YAML alias; `not_spliceable`, only writing the file anew could make it), `path` and the `value` that was to be written, so the person can set it
+themselves ([APW-18 plan §2.5](./APW-18-app-spec-v2/plan.md#25-the-yaml-step-and-the-round-trip-decided-by-the-lead-on-2026-12-20-from-spike-4)). A file that does
+not parse stays `works_yml_unparseable`.
 
 **App spec problem codes (added by APW-18).** Problems of an App spec are not HTTP errors: they are appended to
 `APP_SPEC_ISSUE_CODES` (`packages/contracts/src/apps/app-spec-issues.ts`), append-only like the codes above, and

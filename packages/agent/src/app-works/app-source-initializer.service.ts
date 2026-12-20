@@ -12,7 +12,12 @@ import {
 import { GitProviderRequestError } from '@ever-works/plugin';
 import * as yaml from 'yaml';
 import { parseWorksYaml } from '../works-config/works-yaml';
-import { patchWorksYamlText } from '../works-config/works-yaml-patch';
+import {
+    patchWorksYamlText,
+    WorksYamlNotWritableError,
+    type WorksYamlNotWritable,
+} from '../works-config/works-yaml-patch';
+import { notWritableDetails, notWritableSummary } from '../works-config/works-yaml-change-summary';
 import { APP_LICENSE_SERVICE } from '../app-runtime/app-license-gate';
 import { AppSpecService } from '../app-spec/app-spec.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
@@ -169,6 +174,14 @@ export const APP_SOURCE_INITIALIZER_FAILURES = {
     headUnreadable: 'head_unreadable',
     /** `.works/works.yml` is not a YAML object, or the loader refused it. */
     worksYmlUnparseable: 'works_yml_unparseable',
+    /**
+     * `.works/works.yml` parses, but the source block cannot be written by changing its text
+     * only (APW-18): a field is reached through a YAML alias (`aliased_value`) or only writing
+     * the file anew could make the change (`not_spliceable`). The file is left as it is; the
+     * Activity row carries the reason, the path and the value to write, so the member can set
+     * it themselves.
+     */
+    worksYmlNotWritable: 'works_yml_not_writable',
     /** `.works/works.yml` declares another kind — refused, file untouched. */
     worksYmlOtherKind: 'works_yml_other_kind',
     /** The provider cannot commit a file without a clone (APW-03 T22 absent). */
@@ -219,6 +232,8 @@ export interface AppBlueprintApplyOutcome {
     readonly code?: string;
     /** An alternative spelling of {@link code}, for a service that answers `reason`. */
     readonly reason?: string;
+    /** With `worksYmlNotWritable`: the change that could not be written (APW-18). */
+    readonly notWritable?: WorksYamlNotWritable;
 }
 
 /** APW-03 T28's `AppBlueprintApplyService`, as the ready handler consumes it. */
@@ -385,6 +400,8 @@ interface InitializerContext {
 interface MinimalPathResult {
     outcome: 'initialized' | 'unchanged' | 'waiting_for_setup_pr' | 'failed';
     reason?: string;
+    /** With `works_yml_not_writable`: the change that could not be written (APW-18). */
+    notWritable?: WorksYamlNotWritable;
     /** The commit the source is on: the one `commitFiles` returned, or the head read. */
     sha: string | null;
     setupPullRequestUrl?: string;
@@ -398,7 +415,14 @@ interface MinimalPathResult {
  * `strictNullChecks: false`, under which a boolean discriminant does not narrow a union
  * (the rule `app-deploy-preconditions.service.ts:158-162` records).
  */
-type ReadResult<T> = { status: 'ok'; value: T } | { status: 'failed'; reason: string };
+type ReadResult<T> =
+    | { status: 'ok'; value: T }
+    | {
+          status: 'failed';
+          reason: string;
+          /** With `blueprint_worksYmlNotWritable`: the change the Blueprint text could not take. */
+          notWritable?: WorksYamlNotWritable;
+      };
 
 @Injectable()
 export class AppSourceInitializerService implements AppForkReadyHandler {
@@ -511,7 +535,7 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             }
             const composed = await this.composeBlueprint(context, inline, current.value);
             if (composed.status !== 'ok') {
-                return this.fail(context, composed.reason);
+                return this.fail(context, composed.reason, composed.notWritable);
             }
             base = composed.value.text;
             forcePullRequest = composed.value.review;
@@ -805,11 +829,23 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             await this.safe(() =>
                 inline.recordOutcome(
                     context.work.id,
-                    { kind: 'failed', reason: code },
+                    {
+                        kind: 'failed',
+                        reason: code,
+                        ...(composed?.notWritable === undefined
+                            ? {}
+                            : { notWritable: composed.notWritable }),
+                    },
                     context.work.userId,
                 ),
             );
-            return { status: 'failed', reason: `${BLUEPRINT_FAILURE_PREFIX}${code}` };
+            return {
+                status: 'failed',
+                reason: `${BLUEPRINT_FAILURE_PREFIX}${code}`,
+                ...(composed?.notWritable === undefined
+                    ? {}
+                    : { notWritable: composed.notWritable }),
+            };
         } catch (error) {
             this.logger.warn(
                 `App source initializer: composing Blueprint "${blueprintId}" for work ` +
@@ -831,7 +867,13 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
         if (!inline) return;
         const landing: InlineBlueprintLanding =
             minimal.outcome === 'failed'
-                ? { kind: 'failed', reason: minimal.reason ?? 'unexpected' }
+                ? {
+                      kind: 'failed',
+                      reason: minimal.reason ?? 'unexpected',
+                      ...(minimal.notWritable === undefined
+                          ? {}
+                          : { notWritable: minimal.notWritable }),
+                  }
                 : minimal.outcome === 'waiting_for_setup_pr'
                   ? {
                         kind: 'pull_request',
@@ -915,6 +957,7 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
 
         let refusal: string | null = null;
         let threwWithoutCode = false;
+        let notWritable: WorksYamlNotWritable | undefined;
         try {
             const answer = await this.blueprintApply.request(context.work.id, blueprintId, {
                 userId: context.work.userId,
@@ -924,6 +967,7 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
                 confirmForkMatch: false,
             });
             refusal = refusalCodeOf(answer);
+            notWritable = (answer as AppBlueprintApplyOutcome | undefined)?.notWritable;
         } catch (error) {
             refusal = refusalCodeOfError(error);
             threwWithoutCode = refusal === null;
@@ -936,7 +980,7 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
         }
 
         if (refusal !== null && refusal !== APPLY_IN_PROGRESS_CODE) {
-            return this.fail(context, `${BLUEPRINT_FAILURE_PREFIX}${refusal}`);
+            return this.fail(context, `${BLUEPRINT_FAILURE_PREFIX}${refusal}`, notWritable);
         }
         if (threwWithoutCode) {
             // A fault with no §4.2 code is NOT an acceptance: reporting
@@ -974,6 +1018,14 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
         const composed = await this.composeDocument(context, current);
         if (typeof composed === 'string') {
             return { outcome: 'failed', reason: composed, sha: null };
+        }
+        if ('notWritable' in composed) {
+            return {
+                outcome: 'failed',
+                reason: APP_SOURCE_INITIALIZER_FAILURES.worksYmlNotWritable,
+                notWritable: composed.notWritable,
+                sha: null,
+            };
         }
 
         if (composed.unchanged && options.baseIsCurrent) {
@@ -1018,7 +1070,9 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
     private async composeDocument(
         context: InitializerContext,
         current: string,
-    ): Promise<{ text: string; unchanged: boolean } | string> {
+    ): Promise<
+        { text: string; unchanged: boolean } | { notWritable: WorksYamlNotWritable } | string
+    > {
         const source: AppSourceBlock = {
             relation: context.relation,
             // `upstream` is forbidden for a link (schema R13) and is the single
@@ -1059,7 +1113,21 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
             return { text: current, unchanged: true };
         }
 
-        return { text: writeSourceBlock(current, parsed, source), unchanged: false };
+        try {
+            return { text: writeSourceBlock(current, parsed, source), unchanged: false };
+        } catch (error) {
+            // APW-18: the source block cannot be written by changing its text only — a field
+            // is reached through a YAML alias, or only writing the file anew could make the
+            // change. The file is left untouched (S1 §8) and the change is named.
+            if (!(error instanceof WorksYamlNotWritableError)) throw error;
+            this.logger.warn(
+                `App source: work ${context.work.id}'s .works/works.yml is left as it is ` +
+                    `(${error.reason}: ${error.path.join('.')}).`,
+            );
+            return {
+                notWritable: { reason: error.reason, path: error.path, value: error.value },
+            };
+        }
     }
 
     /**
@@ -1506,11 +1574,20 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
                 actionType: APP_SOURCE_ACTIVITY_ACTION_TYPE as unknown as ActivityActionType,
                 action,
                 status: failed ? ActivityStatus.FAILED : ActivityStatus.COMPLETED,
+                // APW-18: a change the file could not take is named in the summary (the line
+                // the Work's Activity shows), so the person can make it by hand.
                 summary: failed
-                    ? 'The App source could not be recorded in the Work Repository'
+                    ? result.notWritable === undefined
+                        ? APP_SOURCE_FAILED_SUMMARY
+                        : notWritableSummary(APP_SOURCE_FAILED_SUMMARY, result.notWritable)
                     : 'The App source was recorded in the Work Repository',
                 details: failed
-                    ? { reason: result.reason ?? APP_SOURCE_INITIALIZER_FAILURES.unexpected }
+                    ? {
+                          reason: result.reason ?? APP_SOURCE_INITIALIZER_FAILURES.unexpected,
+                          ...(result.notWritable === undefined
+                              ? {}
+                              : { notWritable: notWritableDetails(result.notWritable) }),
+                      }
                     : {
                           blueprint,
                           setupPullRequest: result.outcome === 'waiting_for_setup_pr',
@@ -1567,10 +1644,19 @@ export class AppSourceInitializerService implements AppForkReadyHandler {
      * ---------------------------------------------------------------------- */
 
     /** The one Activity row a short-circuit failure answers with. */
-    private async fail(context: InitializerContext, reason: string): Promise<AppForkReadyOutcome> {
+    private async fail(
+        context: InitializerContext,
+        reason: string,
+        notWritable?: WorksYamlNotWritable,
+    ): Promise<AppForkReadyOutcome> {
         await this.recordActivity(
             context,
-            { outcome: 'failed', reason, sha: null },
+            {
+                outcome: 'failed',
+                reason,
+                sha: null,
+                ...(notWritable === undefined ? {} : { notWritable }),
+            },
             Boolean(context.blueprintId),
         );
         return { result: 'failed', reason };
@@ -1617,7 +1703,7 @@ const APPLY_IN_PROGRESS_CODE = 'applyInProgress';
 type InlineBlueprintLanding =
     | { kind: 'commit'; sha: string; url?: string }
     | { kind: 'pull_request'; number: number; url: string }
-    | { kind: 'failed'; reason: string };
+    | { kind: 'failed'; reason: string; notWritable?: WorksYamlNotWritable };
 
 /** APW-03 T28's inline half (`AppBlueprintApplyService.compose` / `recordOutcome`). */
 interface InlineBlueprintApply {
@@ -1635,6 +1721,8 @@ interface InlineBlueprintApply {
         text?: string;
         dropped?: readonly string[];
         code?: string;
+        /** With `worksYmlNotWritable`: the change that could not be written (APW-18). */
+        notWritable?: WorksYamlNotWritable;
         /** The text merges into an existing App spec: land it as a pull request (FR-46). */
         review?: boolean;
     }>;
@@ -1657,6 +1745,9 @@ function inlineApplyOf(
 function commitWebUrl(context: { owner: string; repo: string }, sha: string): string {
     return `https://github.com/${context.owner}/${context.repo}/commit/${sha}`;
 }
+
+/** The summary of a failed `app.source.*` Activity entry. */
+const APP_SOURCE_FAILED_SUMMARY = 'The App source could not be recorded in the Work Repository';
 
 /** The `failed/blueprint_<code>` prefix plan §6 step 2 fixes. */
 const BLUEPRINT_FAILURE_PREFIX = 'blueprint_';

@@ -34,7 +34,7 @@
 - [ ] **T5. Rules and problem texts.** `app-spec-v2.rules.ts`, `app-spec-v2.refs.ts`, new codes appended, `describeIssue` sentences, both
       spellings of references. **Test**: one document per code; no secret in any output. (ACC-18-04)
 - [ ] **T6. Newer files.** FR-6: unknown block blocks the effective version; route `accept-newer`; `acceptedNewerHash`; `headFileHash` (own migration, plan §3); Activity `app.spec.newer_accepted`. (ACC-18-07)
-- [ ] **T7. State and migration.** `1792180000000-AddAppSpecV2State.ts` with entity fields, backup classification, evaluation of
+- [ ] **T7. State and migration.** `1798400000000-AddAppSpecV2State.ts` with entity fields, backup classification, evaluation of
       version 2 by the existing job; last good version rule. (ACC-18-03)
 - [ ] **T8 (parallel). Robustness and limits.** Generated broken documents, time and memory limits as a nightly measurement.
       (ACC-18-25)

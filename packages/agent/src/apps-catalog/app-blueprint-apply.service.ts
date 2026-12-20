@@ -61,7 +61,13 @@ import type {
 } from '@ever-works/contracts';
 import { APP_SOURCE_SPEC_KIND } from '@ever-works/contracts';
 import { parseWorksYaml } from '../works-config/works-yaml';
-import { patchWorksYamlText, type WorksYamlChange } from '../works-config/works-yaml-patch';
+import {
+    patchWorksYamlText,
+    WorksYamlNotWritableError,
+    type WorksYamlChange,
+    type WorksYamlNotWritable,
+} from '../works-config/works-yaml-patch';
+import { notWritableDetails, notWritableSummary } from '../works-config/works-yaml-change-summary';
 import { mergeAppSpecDocuments, renderMergedAppSpecText } from './app-spec-merge';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import { ActivityStatus, type ActivityActionType } from '../entities/activity-log.types';
@@ -95,6 +101,9 @@ export const APP_BLUEPRINT_ACTIVITY_EVENTS = {
     applyFailed: 'app.blueprint.apply_failed',
 } as const;
 
+/** The summary of a failed `app.blueprint.apply_failed` Activity entry. */
+const BLUEPRINT_FAILED_SUMMARY = 'The Blueprint could not be applied to the Work Repository';
+
 /** The §4.2 refusal codes this service answers with. */
 export const APP_BLUEPRINT_APPLY_CODES = {
     applyInProgress: 'applyInProgress',
@@ -108,6 +117,14 @@ export const APP_BLUEPRINT_APPLY_CODES = {
     worksYmlUnparseable: 'worksYmlUnparseable',
     /** The Work Repository's `.works/works.yml` declares another kind: it is left as it is. */
     worksYmlOtherKind: 'worksYmlOtherKind',
+    /**
+     * The Blueprint's `.works/works.yml` parses, but a field the apply writes cannot be
+     * written by changing its text only (APW-18): it is reached through a YAML alias
+     * (`aliased_value`) or only writing the file anew could make the change
+     * (`not_spliceable`). Nothing is written; the refusal carries the change. The ready
+     * handler's `works_yml_not_writable`, in this service's spelling.
+     */
+    worksYmlNotWritable: 'worksYmlNotWritable',
 } as const;
 
 /**
@@ -198,13 +215,15 @@ export interface AppBlueprintComposeResult {
 export interface AppBlueprintComposeRefusal {
     readonly status: 'refused';
     readonly code: string;
+    /** With `worksYmlNotWritable`: the change that could not be written (APW-18). */
+    readonly notWritable?: WorksYamlNotWritable;
 }
 
 /** What the landing path did with the composed document. */
 export type AppBlueprintApplyLanding =
     | { kind: 'commit'; sha: string; url?: string }
     | { kind: 'pull_request'; number: number; url: string }
-    | { kind: 'failed'; reason: string };
+    | { kind: 'failed'; reason: string; notWritable?: WorksYamlNotWritable };
 
 /** The extended capability the ready handler prefers (see the class docstring). */
 export interface AppBlueprintInlineApplyCapability extends AppBlueprintApplyCapability {
@@ -329,6 +348,9 @@ export function adaptBlueprintForRelation(
  * relation adaptations and `spec.blueprint.sha = sha`, spliced into the text so every
  * other byte (comments, order, layout) stays the Blueprint's. Returns the text, the
  * document it parses to, and the keys GAP-02 dropped or forced.
+ *
+ * @throws {WorksYamlNotWritableError} when a field it writes cannot be written by changing
+ *   the Blueprint's text only (`aliased_value`, `not_spliceable`; APW-18).
  */
 export function composeBlueprintText(
     text: string,
@@ -413,7 +435,10 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
             blueprintVersion:
                 record.blueprintId === blueprintId ? (record.blueprintVersion ?? null) : null,
         });
-        return composed.status === 'composed' ? { status: 'composed' } : { code: composed.code };
+        if (composed.status === 'composed') return { status: 'composed' };
+        return composed.notWritable === undefined
+            ? { code: composed.code }
+            : { code: composed.code, notWritable: composed.notWritable };
     }
 
     async compose(input: {
@@ -481,7 +506,23 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
             return { status: 'refused', code: APP_BLUEPRINT_APPLY_CODES.blueprintUnparseable };
         }
 
-        const composed = composeBlueprintText(read.text, parsed, input.relation, read.sha);
+        let composed: ReturnType<typeof composeBlueprintText>;
+        try {
+            composed = composeBlueprintText(read.text, parsed, input.relation, read.sha);
+        } catch (error) {
+            // APW-18: a field the apply writes cannot be written by changing the Blueprint's
+            // text only (S1 §8): nothing is written, and the refusal names the change.
+            if (!(error instanceof WorksYamlNotWritableError)) throw error;
+            this.logger.warn(
+                `Blueprint apply: "${input.blueprintId}" for work ${input.workId} is not written ` +
+                    `(${error.reason}: ${error.path.join('.')}).`,
+            );
+            return {
+                status: 'refused',
+                code: APP_BLUEPRINT_APPLY_CODES.worksYmlNotWritable,
+                notWritable: { reason: error.reason, path: error.path, value: error.value },
+            };
+        }
 
         // FR-46 / APW-01 FR-29 — an App spec already in the Work Repository is kept: the
         // Blueprint is merged into it (two-way, the member's values win every conflict and
@@ -603,15 +644,27 @@ export class AppBlueprintApplyService implements AppBlueprintInlineApplyCapabili
                     ? APP_BLUEPRINT_ACTIVITY_EVENTS.applyFailed
                     : APP_BLUEPRINT_ACTIVITY_EVENTS.applied,
                 status: failed ? ActivityStatus.FAILED : ActivityStatus.COMPLETED,
-                summary: failed
-                    ? 'The Blueprint could not be applied to the Work Repository'
-                    : landing.kind === 'pull_request'
-                      ? 'The Blueprint was proposed in a setup pull request'
-                      : 'The Blueprint was applied to the Work Repository',
+                // APW-18: a change the file could not take is named in the summary (the line
+                // the Work's Activity shows), so the person can make it by hand.
+                summary:
+                    landing.kind === 'failed'
+                        ? landing.notWritable === undefined
+                            ? BLUEPRINT_FAILED_SUMMARY
+                            : notWritableSummary(BLUEPRINT_FAILED_SUMMARY, landing.notWritable)
+                        : landing.kind === 'pull_request'
+                          ? 'The Blueprint was proposed in a setup pull request'
+                          : 'The Blueprint was applied to the Work Repository',
                 details: {
                     blueprintId: state?.blueprintId ?? null,
                     blueprintVersion: state?.blueprintVersion ?? null,
-                    ...(failed ? { reason: landing.reason } : { ref }),
+                    ...(landing.kind === 'failed'
+                        ? {
+                              reason: landing.reason,
+                              ...(landing.notWritable === undefined
+                                  ? {}
+                                  : { notWritable: notWritableDetails(landing.notWritable) }),
+                          }
+                        : { ref }),
                 },
             } as never);
         } catch (error) {

@@ -7500,10 +7500,12 @@
                 "openOnGitHub": "เปิดบน GitHub",
                 "reconnectGitHub": "เชื่อมต่อ GitHub อีกครั้ง",
                 "openPullRequest": "เปิดพูลรีเควสต์",
+                "openActivity": "เปิดกิจกรรม",
                 "retryLimit": "คุณใช้การลองใหม่ครบทั้ง 3 ครั้งในชั่วโมงนี้แล้ว ลองอีกครั้งภายหลัง",
                 "retryFailed": "เริ่มความพยายามครั้งใหม่ไม่สำเร็จ ลองอีกครั้ง",
                 "failedReasons": {
                     "works_yml_unparseable": ".works/works.yml ในแบรนช์เริ่มต้นไม่ใช่ YAML ที่ถูกต้อง แก้ไขหรือลบไฟล์ แล้วลองอีกครั้ง",
+                    "works_yml_not_writable": "Ever Works ไม่สามารถอัปเดต .works/works.yml ได้โดยไม่เขียนไฟล์ใหม่ทั้งหมด จึงปล่อยไฟล์ไว้ตามเดิม กิจกรรมของ Work นี้ระบุการเปลี่ยนแปลงที่ต้องทำด้วยตนเอง ทำการเปลี่ยนแปลงนั้นในไฟล์ แล้วลองอีกครั้ง",
                     "works_yml_other_kind": ".works/works.yml ระบุ Work ชนิดอื่นไว้แล้ว ตั้งค่า kind: app หรือลบไฟล์ แล้วลองอีกครั้ง",
                     "push_rejected": "GitHub ปฏิเสธคอมมิตที่เพิ่ม .works/works.yml ซ้ำ ๆ",
                     "provider_unsupported": "ไม่สามารถตั้งค่าผู้ให้บริการ Git ของรีโพสิทอรีนี้โดยอัตโนมัติ",

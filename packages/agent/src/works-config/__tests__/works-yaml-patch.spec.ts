@@ -1,5 +1,5 @@
 import { parse } from 'yaml';
-import { patchWorksYamlText } from '../works-yaml-patch';
+import { patchWorksYamlText, WorksYamlNotWritableError } from '../works-yaml-patch';
 
 /**
  * `patchWorksYamlText` — the App Blueprint apply's writer: the platform-owned fields
@@ -180,7 +180,7 @@ describe('patchWorksYamlText', () => {
         ]);
     });
 
-    it('never splices a document with a prototype-polluting key: the key is dropped, comments stay', () => {
+    it('never splices a document with a prototype-polluting key: in version 1 the key is dropped, comments stay', () => {
         const text = `${BLUEPRINT}  __proto__:\n    polluted: true\n`;
         const expected = expectedOf(BLUEPRINT, (doc) => {
             doc.spec.blueprint.sha = SHA;
@@ -189,23 +189,34 @@ describe('patchWorksYamlText', () => {
             text,
             [{ path: ['spec', 'blueprint', 'sha'], value: SHA }],
             expected,
+            { appSpecV2: false },
         );
         expect(out).not.toContain('__proto__');
         expect(out).toContain('# verified: the repository name and default branch.');
         expect(parse(out)).toEqual(expected);
     });
 
-    it('always writes the expected data, even from a text it cannot edit', () => {
+    it('never writes a text it cannot edit anew: the change is refused as not_spliceable (S1 §8)', () => {
         const expected = {
             version: 2,
             kind: 'app',
             spec: { source: { relation: 'link', branch: 'main' } },
         };
-        const out = patchWorksYamlText(
-            'just: [unclosed',
-            [{ path: ['spec', 'source'], value: { relation: 'link', branch: 'main' } }],
-            expected,
-        );
-        expect(parse(out)).toEqual(expected);
+        const write = () =>
+            patchWorksYamlText(
+                'just: [unclosed',
+                [{ path: ['spec', 'source'], value: { relation: 'link', branch: 'main' } }],
+                expected,
+                { appSpecV2: false },
+            );
+        let error: unknown;
+        try {
+            write();
+        } catch (thrown) {
+            error = thrown;
+        }
+        expect(error).toBeInstanceOf(WorksYamlNotWritableError);
+        expect((error as WorksYamlNotWritableError).reason).toBe('not_spliceable');
+        expect((error as WorksYamlNotWritableError).path).toEqual(['spec', 'source']);
     });
 });

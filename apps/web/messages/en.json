@@ -10028,10 +10028,12 @@
                 "openOnGitHub": "Open on GitHub",
                 "reconnectGitHub": "Reconnect GitHub",
                 "openPullRequest": "Open pull request",
+                "openActivity": "Open Activity",
                 "retryLimit": "You've used all 3 retries for this hour. Try again later.",
                 "retryFailed": "Couldn't start another attempt. Try again.",
                 "failedReasons": {
                     "works_yml_unparseable": ".works/works.yml on the default branch isn't valid YAML. Fix or remove the file, then try again.",
+                    "works_yml_not_writable": "Ever Works couldn't update .works/works.yml without rewriting the whole file, so it left the file as it is. This Work's Activity names the change to make by hand: make it in the file, then try again.",
                     "works_yml_other_kind": ".works/works.yml already declares a different kind of Work. Set kind: app or remove the file, then try again.",
                     "push_rejected": "GitHub kept rejecting the commit that adds .works/works.yml.",
                     "provider_unsupported": "This repository's Git provider can't be set up automatically.",

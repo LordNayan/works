@@ -17,8 +17,15 @@ vi.mock('@/lib/api/browser-api', () => ({ browserApiFetch: fetchMock }));
 vi.mock('@/app/actions/dashboard/works', () => ({ retryUpstreamReadinessAction: retryMock }));
 vi.mock('@/i18n/navigation', () => ({
     useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: refreshMock }),
-    Link: ({ children, href }: { children: ReactNode; href: string }) => (
-        <a href={href}>{children}</a>
+    // Passes the rest through, so `data-testid` reaches the anchor as it does with the real Link.
+    Link: ({
+        children,
+        href,
+        ...rest
+    }: { children: ReactNode; href: string } & Record<string, unknown>) => (
+        <a href={href} {...rest}>
+            {children}
+        </a>
     ),
 }));
 
@@ -108,6 +115,22 @@ describe('appSourceFailureCopy', () => {
                 handlerReason: { code: 'handler_failed:works_yml_unparseable' },
             } as never),
         ).toEqual({ kind: 'other', leaf: 'works_yml_unparseable' });
+        // APW-18: a file that parses but cannot be written in place has its own line, from
+        // the ready handler and from the Blueprint apply alike.
+        expect(
+            appSourceFailureCopy({
+                state: 'failed',
+                reason: 'handler_failed',
+                handlerReason: { code: 'works_yml_not_writable' },
+            } as never),
+        ).toEqual({ kind: 'other', leaf: 'works_yml_not_writable' });
+        expect(
+            appSourceFailureCopy({
+                state: 'failed',
+                reason: 'handler_failed',
+                handlerReason: { code: 'blueprint_worksYmlNotWritable' },
+            } as never),
+        ).toEqual({ kind: 'other', leaf: 'works_yml_not_writable' });
         expect(
             appSourceFailureCopy({ state: 'failed', reason: 'dispatch_unavailable' } as never),
         ).toEqual({
@@ -192,6 +215,36 @@ describe('AppSourceStatusCard', () => {
             await vi.advanceTimersByTimeAsync(APP_SOURCE_PREPARING_POLL_MS * 5);
         });
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('a file it cannot write in place links to the Activity that names the change, beside Try again', () => {
+        renderCard(
+            state({
+                state: 'failed',
+                reason: 'handler_failed',
+                handlerReason: { code: 'works_yml_not_writable' },
+            }),
+        );
+        expect(
+            screen.getByText(
+                "Preparing this App Work failed: Ever Works couldn't update .works/works.yml without rewriting the whole file, so it left the file as it is. This Work's Activity names the change to make by hand: make it in the file, then try again.",
+            ),
+        ).toBeTruthy();
+        const link = screen.getByTestId('app-source-open-activity');
+        expect(link.getAttribute('href')).toBe('/works/w1/activity');
+        expect(link.textContent).toBe('Open Activity');
+        expect(screen.getByTestId('app-source-retry')).toBeTruthy();
+    });
+
+    it('another failure offers no Activity link', () => {
+        renderCard(
+            state({
+                state: 'failed',
+                reason: 'handler_failed',
+                handlerReason: { code: 'works_yml_unparseable' },
+            }),
+        );
+        expect(screen.queryByTestId('app-source-open-activity')).toBeNull();
     });
 
     it('closed setup PR offers Try again; no retries left disables it with the limit copy', () => {

@@ -7500,10 +7500,12 @@
                 "openOnGitHub": "Otwórz na GitHubie",
                 "reconnectGitHub": "Połącz ponownie GitHub",
                 "openPullRequest": "Otwórz pull request",
+                "openActivity": "Otwórz Aktywność",
                 "retryLimit": "Wykorzystano wszystkie 3 ponowne próby w tej godzinie. Spróbuj ponownie później.",
                 "retryFailed": "Nie udało się rozpocząć kolejnej próby. Spróbuj ponownie.",
                 "failedReasons": {
                     "works_yml_unparseable": "Plik .works/works.yml w gałęzi domyślnej nie jest poprawnym YAML-em. Popraw lub usuń plik, a następnie spróbuj ponownie.",
+                    "works_yml_not_writable": "Ever Works nie mógł zaktualizować pliku .works/works.yml bez przepisania go w całości, więc pozostawił go bez zmian. Aktywność tego Worka podaje zmianę, którą trzeba wprowadzić ręcznie: wprowadź ją w pliku, a następnie spróbuj ponownie.",
                     "works_yml_other_kind": "Plik .works/works.yml deklaruje już inny rodzaj Work. Ustaw kind: app lub usuń plik, a następnie spróbuj ponownie.",
                     "push_rejected": "GitHub wciąż odrzucał commit dodający .works/works.yml.",
                     "provider_unsupported": "Dostawcy Git tego repozytorium nie można skonfigurować automatycznie.",
