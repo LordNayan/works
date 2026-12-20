@@ -857,9 +857,11 @@ export class GitOperations implements IGitOperations {
 
 		// Security: slugify the attacker-controlled repo/branch before using them in a
 		// filesystem path. Without this, a branch name containing `../` sequences would
-		// escape baseDir via path.join normalization (path traversal). The numeric
-		// Date.now() suffix preserves directory uniqueness for legitimate inputs.
-		const uniqueName = `${slugifyText(`${repo}-${branch}`)}-${Date.now()}`;
+		// escape baseDir via path.join normalization (path traversal). The suffix makes the
+		// directory this call's own: the time alone is the same for two calls in one millisecond,
+		// which then shared a directory, and the caller points its `origin` elsewhere to push.
+		const unique = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+		const uniqueName = `${slugifyText(`${repo}-${branch}`)}-${unique}`;
 		const dir = path.join(this.baseDir, uniqueName);
 
 		await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
