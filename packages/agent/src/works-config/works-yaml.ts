@@ -25,8 +25,12 @@ import { isAlias, isPair, isScalar, parseDocument, visit, type Document } from '
  * aliases and ordinary merge keys stay allowed.
  */
 
-/** Deepest nesting a `works.yml` or `site.yml` may have; a real one is a few levels deep. */
-export const MAX_WORKS_YAML_DEPTH = 64;
+/**
+ * Deepest nesting a `works.yml` or `site.yml` may have, the root being level 1 (a real one is a few levels deep): the
+ * 128 levels of the shared rules' YAML step (APW-18, decided by the lead on 2026-12-20), so the loader never refuses a
+ * file that step reads.
+ */
+export const MAX_WORKS_YAML_DEPTH = 128;
 
 const DANGEROUS_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 

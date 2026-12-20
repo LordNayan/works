@@ -6,7 +6,7 @@
  */
 import { parseDocument } from 'yaml';
 
-import { validateAppSpecDocument } from '../../app-spec.validate';
+import { validateAppSpecDocument, validateAppSpecObject } from '../../app-spec.validate';
 import {
     APP_SPEC_V2_YAML_MAX_ALIAS_NODES,
     APP_SPEC_V2_YAML_MAX_DEPTH,
@@ -109,14 +109,18 @@ describe('the version 2 YAML step (S1 §1)', () => {
             ['a list', 'x-t: !!seq [1]\n'],
             ['a local tag', 'x-t: !thing 1\n'],
             ['a merge key', 'x-a: &a { b: 1 }\nx-t:\n  !!merge <<: *a\n'],
-        ])('refuses a tag on %s in version 2, reads it in version 1', (_name, after) => {
-            expect(refusalOf(v2(after))).toMatchObject({
-                code: 'yaml_syntax',
-                pointer: '',
-                params: { reason: 'TAG' },
-            });
-            expect(codesOf(expectToday(v1(after)))).not.toContain('yaml_syntax');
-        });
+        ])(
+            'refuses a tag on %s in version 2 at its place, reads it in version 1',
+            (_name, after) => {
+                // A tag on a value is at the value; a tag on a key at the block that holds the key.
+                expect(refusalOf(v2(after))).toMatchObject({
+                    code: 'yaml_syntax',
+                    pointer: '/x-t',
+                    params: { reason: 'TAG' },
+                });
+                expect(codesOf(expectToday(v1(after)))).not.toContain('yaml_syntax');
+            },
+        );
     });
 
     it('refuses more than one document in both versions (today refuses it too)', () => {
@@ -148,9 +152,10 @@ describe('the version 2 YAML step (S1 §1)', () => {
             ['a low surrogate', 'x-t: "\\udc00 x"\n'],
             ['a long escape of a surrogate', 'x-t: "\\U0000D800"\n'],
             ['in a key', 'x-t:\n  "\\ud800": 1\n'],
-        ])('refuses %s in version 2, reads it in version 1', (_name, after) => {
+        ])('refuses %s in version 2 at its place, reads it in version 1', (_name, after) => {
             expect(refusalOf(v2(after))).toMatchObject({
                 code: 'yaml_syntax',
+                pointer: '/x-t',
                 params: { reason: 'LONE_SURROGATE' },
             });
             expect(codesOf(expectToday(v1(after)))).not.toContain('yaml_syntax');
@@ -232,22 +237,29 @@ describe('the version 2 YAML step (S1 §1)', () => {
     });
 
     describe('a key that is there twice', () => {
-        it('is fatal in version 2, at the block that holds it', () => {
+        it('is fatal in version 2, and named itself: the path of the second key', () => {
             expect(refusalOf(v2('x-t:\n  a: 1\n  a: 2\n'))).toEqual({
                 code: 'duplicate_key',
-                pointer: '/x-t',
+                pointer: '/x-t/a',
                 params: { key: 'a', skippedRules: 'all' },
             });
             expect(refusalOf(v2('x-t: 1\nx-t: 2\n'))).toMatchObject({
                 code: 'duplicate_key',
-                pointer: '',
+                pointer: '/x-t',
             });
             expect(
                 refusalOf(v2().replace('  runtime:', '  runtime: {}\n  runtime:')),
             ).toMatchObject({
                 code: 'duplicate_key',
-                pointer: '/spec',
+                pointer: '/spec/runtime',
                 params: { key: 'runtime' },
+            });
+        });
+
+        it('takes a key that is not text before a later duplicate of it (1 and "1")', () => {
+            expect(refusalOf(v2('x-t:\n  1: a\n  "1": b\n'))).toMatchObject({
+                code: 'invalid_type',
+                pointer: '/x-t',
             });
         });
 
@@ -307,16 +319,36 @@ describe('the version 2 YAML step (S1 §1)', () => {
             );
         });
 
-        it('counts the keys of a block as nodes', () => {
-            // A block of 62 pairs is 1 + 124 nodes; 80 aliases of it make exactly 10,000.
+        it('does not count the keys of a block: a node is a block, a list or a value', () => {
+            // A block of 99 pairs is 1 + 99 nodes; 100 aliases of it make exactly 10,000.
             const block = (pairs: number) =>
                 `{ ${Array.from({ length: pairs }, (_, index) => `k${index}: 1`).join(', ')} }`;
-            expectRead(v2(`x-a: &a ${block(62)}\nx-l: [${aliases(80)}]\n`));
-            // With 63 pairs (127 nodes) the 79th alias passes 10,000.
-            expect(refusalOf(v2(`x-a: &a ${block(63)}\nx-l: [${aliases(80)}]\n`))).toMatchObject({
+            expectRead(v2(`x-a: &a ${block(99)}\nx-l: [${aliases(100)}]\n`));
+            // With 100 pairs (101 nodes) the 100th alias passes 10,000.
+            expect(refusalOf(v2(`x-a: &a ${block(100)}\nx-l: [${aliases(100)}]\n`))).toMatchObject({
                 code: 'yaml_alias_limit',
-                pointer: '/x-l/78',
+                pointer: '/x-l/99',
             });
+        });
+
+        it('refuses an alias that names no anchor, or stands inside its own, at its place', () => {
+            expect(refusalOf(v2('x-t: *nothing\n'))).toMatchObject({
+                code: 'yaml_syntax',
+                pointer: '/x-t',
+                params: { reason: 'UNKNOWN_ALIAS' },
+            });
+            expect(refusalOf(v2('x-t: &s\n  a: 1\n  self: *s\n'))).toMatchObject({
+                code: 'yaml_syntax',
+                pointer: '/x-t/self',
+                params: { reason: 'RECURSIVE_ALIAS' },
+            });
+            // Version 1 as today: refused for the whole file.
+            for (const after of ['x-t: *nothing\n', 'x-t: &s\n  a: 1\n  self: *s\n']) {
+                const result = expectToday(v1(after));
+                expect(result.issues.map((issue) => [issue.code, issue.pointer])).toEqual([
+                    ['yaml_syntax', ''],
+                ]);
+            }
         });
 
         it('counts an alias inside the value an alias stands for, expanded', () => {
@@ -388,13 +420,26 @@ describe('the version 2 YAML step (S1 §1)', () => {
             });
             expect(refusalOf(v2('x-a: 1\nx-a:\n  b: .inf\n'))).toMatchObject({
                 code: 'duplicate_key',
-                pointer: '',
+                pointer: '/x-a',
             });
         });
 
-        it('takes a key that is not text before a later carriage return alone', () => {
-            expect(refusalOf2(v2('x-a:\n  1: a\nx-b: "a\rb"\n'))).toBe('invalid_type');
-            expect(refusalOf2(v2('x-b: "a\rb"\nx-a:\n  1: a\n'))).toBe('yaml_syntax');
+        it('takes the whole text first: a carriage return alone before an earlier key that is not text', () => {
+            for (const after of ['x-a:\n  1: a\nx-b: "a\rb"\n', 'x-b: "a\rb"\nx-a:\n  1: a\n']) {
+                expect(refusalOf(v2(after))).toMatchObject({
+                    code: 'yaml_syntax',
+                    pointer: '',
+                    params: { reason: 'LONE_CARRIAGE_RETURN' },
+                });
+            }
+        });
+
+        it('takes a carriage return alone before a directive, and both before the places', () => {
+            expect(refusalOf(v2('x-t: !!str 1\nx-b: "a\rb"\n', '%YAML 1.1\n---\n'))).toMatchObject({
+                code: 'yaml_syntax',
+                pointer: '',
+                params: { reason: 'LONE_CARRIAGE_RETURN' },
+            });
         });
 
         it('takes a directive first, as it stands first', () => {
@@ -420,6 +465,87 @@ describe('the version 2 YAML step (S1 §1)', () => {
         expect(codesOf(result)).toContain('newer_version_not_effective');
         expect(codesOf(result)).toContain('duplicate_key');
         expect(codesOf(result)).not.toContain('yaml_syntax');
+    });
+});
+
+describe('a statement that is not a version (S1 §1, decided by the lead on 2026-12-20)', () => {
+    /** The version 1 base file, its `appSpecVersion` stated as `statement`. */
+    const stating = (statement: string, after = '') =>
+        v1(after).replace('  appSpecVersion: 1\n', `  appSpecVersion: ${statement}\n`);
+
+    it.each(['"2"', '"1"', 'true', 'null', '0', '-1', '0.5', '"one"', '[2]', '{ a: 1 }'])(
+        'judges appSpecVersion: %s by version 2, the switch on; it was invalid and still is',
+        (statement) => {
+            const before = today(stating(statement));
+            expect(before.status).toBe('invalid');
+            expect(before.appSpecV2).toBeUndefined();
+            const after = read(stating(statement));
+            expect(after.status).toBe('invalid');
+            expect(after.appSpecV2).toBeDefined();
+            expect(after.appSpecVersion).toBe(2);
+            expect(after.rulesRan).toBe(true);
+        },
+    );
+
+    it('reads such a file through the strict step', () => {
+        expect(refusalOf(stating('"2"', 'x-t: !!str 3\n'))).toMatchObject({
+            code: 'yaml_syntax',
+            pointer: '/x-t',
+        });
+    });
+
+    it('refuses nothing that is valid today: no appSpecVersion, or 1, is version 1', () => {
+        const valid = (text: string) =>
+            text.replace('  components:', '  build:\n    strategy: auto\n  components:');
+        for (const text of [v1(), v1().replace('  appSpecVersion: 1\n', ''), stating('1.0')].map(
+            valid,
+        )) {
+            const result = expectToday(text);
+            expect(result.issues.map((issue) => [issue.code, issue.pointer])).toEqual([]);
+        }
+    });
+
+    it('changes nothing with the switch off', () => {
+        const text = stating('"2"', 'x-t: !!str 3\n');
+        expect(validateAppSpecDocument(text, { appSpecV2: false, mode: 'blueprint' })).toEqual(
+            today(text),
+        );
+        expect(today(text).appSpecV2).toBeUndefined();
+    });
+});
+
+describe('an object handed over (validateAppSpecObject)', () => {
+    /** `levels` blocks nested at `spec.x-deep`. */
+    const deepSpec = (version: number, levels: number) => ({
+        appSpecVersion: version,
+        ...(version === 1
+            ? { components: [{ name: 'web', role: 'web', port: 3000 }] }
+            : { runtime: { form: 'container' } }),
+        'x-deep': Array.from({ length: levels }).reduce<unknown>((inner) => ({ a: inner }), 1),
+    });
+
+    it('leaves depth to the shared rules in version 2: one issue at the first place too deep', () => {
+        const result = validateAppSpecObject(deepSpec(2, 14), {
+            appSpecV2: true,
+            mode: 'blueprint',
+        });
+        expect(result.rulesRan).toBe(true);
+        expect(result.appSpecV2).toBeDefined();
+        const deep = result.issues.filter((issue) => issue.code === 'out_of_range');
+        expect(deep).toHaveLength(1);
+        expect(deep[0].params?.['skippedRules']).toBeUndefined();
+    });
+
+    it('keeps the depth check of version 1, refused whole as today', () => {
+        const options = { mode: 'blueprint' as const };
+        const result = validateAppSpecObject(deepSpec(1, 14), { ...options, appSpecV2: true });
+        expect(result).toEqual(
+            validateAppSpecObject(deepSpec(1, 14), { ...options, appSpecV2: false }),
+        );
+        expect(result.rulesRan).toBe(false);
+        expect(result.issues.map((issue) => [issue.code, issue.params?.['limit']])).toEqual([
+            ['out_of_range', 12],
+        ]);
     });
 });
 

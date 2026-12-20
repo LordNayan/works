@@ -1,26 +1,31 @@
 /**
- * The YAML step of a file of App spec **version 2 and newer**: S1 §1, decided by the lead on 2026-12-20 from
+ * The YAML step of a file of App spec **version 2 and newer**: S1 §1 and the shared rules' "The text"
+ * (`vendor/primitives/spec/app-spec/README.md`, rows in `vectors/yaml.json`), decided by the lead on 2026-12-20 from
  * spike 4.
  *
  * A version 1 file keeps today's reading in every point (`duplicate_key` not fatal, `%YAML 1.1` honoured, depth
  * counted from the root with its limit of 12, tags read). The validator sends a file here only when today's reading
- * finds it is of version 2 or newer and the switch `EVER_WORKS_APP_SPEC_V2_ENABLED` is on; it hands over the document
- * that today's reading composed (YAML 1.2, core schema), so this step only adds the refusals.
+ * finds it is of version 2 or newer, or states a version that is not one, and the switch
+ * `EVER_WORKS_APP_SPEC_V2_ENABLED` is on; it hands over the document that today's reading composed (YAML 1.2, core
+ * schema, no syntax error), so this step only adds the refusals.
  *
- * The text is read as YAML 1.2 with the core schema only (`-0` is 0, `<<` is a plain key), and the whole file is
- * refused for:
+ * The text is read as YAML 1.2 with the core schema only (`-0` is 0, `<<` is a plain key). A text that breaks a rule is
+ * refused whole, with one code and one path. First the whole text is looked at, at the path `''`: its line ends (a
+ * carriage return alone), then its directives (any other than `%YAML 1.2`); its size and syntax are today's reading's.
+ * Then come the places, in the order of the text, and the first counts:
  *
- * - `yaml_syntax`: a directive other than `%YAML 1.2`, any tag, more than one document, a carriage return alone as a
- *   line end, an escape that is not a whole character (a lone surrogate; a pair of surrogates is one character);
- * - `invalid_type`: a key that is not text, at the path of the block that holds it;
- * - `out_of_range`: a number that is not finite, or a whole number beyond ±9,007,199,254,740,991 in any form (`1e20`
- *   too), at its path; and a document of more than 128 levels from its root, at the first such place;
- * - `duplicate_key`: a key that is there twice, at the path of the block that holds it;
- * - `yaml_alias_limit`: more than 100 alias nodes in the text, or more than 10,000 nodes made by them (each alias
- *   counts every node of the value it stands for, keys included), at the alias that passes the limit.
+ * - `yaml_syntax`: a tag (also `!!str` and `!`), an escape that gives one half of a surrogate pair, an alias inside its
+ *   own anchor or one that names no anchor;
+ * - `invalid_type`: a key that is not text;
+ * - `out_of_range`: a number that is not finite, or beyond ±9,007,199,254,740,991 in any form (`1e20` too); a place on
+ *   a level above 128, the root being level 1;
+ * - `duplicate_key`: a key that its block has twice, at the second one;
+ * - `yaml_alias_limit`: more than 100 aliases, or more than 10,000 nodes made by them (each alias counts every node of
+ *   the value it stands for, the aliases in it included; a node is a block, a list or a value, keys do not count), at
+ *   the alias that passes the limit.
  *
- * Of several refusals, the first in the order of the text counts. Depth 12 from `spec` is the shared rules' job, not
- * this step's. Pure and without I/O; never throws.
+ * The path is the place; for a key that is not text, or that has a tag or a broken escape, it is the block that holds
+ * the key. Depth 12 from `spec` is the shared rules' job, not this step's. Pure and without I/O; never throws.
  */
 import { APP_SPEC_YAML_MAX_ALIASES } from '@ever-works/contracts';
 import { isAlias, isMap, isScalar, isSeq, Parser, type Document, type Pair } from 'yaml';
@@ -40,9 +45,9 @@ export type AppSpecV2YamlCode =
 /** One refusal of the whole file. */
 export interface AppSpecV2YamlRefusal {
     readonly code: AppSpecV2YamlCode;
-    /** The place, spelled as the validator's pointers are; `''` (the file) for `yaml_syntax`. */
+    /** The place, spelled as the validator's pointers are; `''` for the whole text. */
     readonly pointer: string;
-    /** Where it is in the text: of several refusals the first in the order of the text counts. */
+    /** Where it is in the text: of several places the first in the order of the text counts. */
     readonly offset: number;
     readonly params?: AppSpecIssueParams;
 }
@@ -77,8 +82,8 @@ function keyTextOf(document: Document, key: unknown): string | null {
     return isScalar(node) && typeof node.value === 'string' ? node.value : null;
 }
 
-function syntax(offset: number, reason: string): AppSpecV2YamlRefusal {
-    return { code: 'yaml_syntax', pointer: '', offset, params: { reason } };
+function syntax(offset: number, reason: string, pointer = ''): AppSpecV2YamlRefusal {
+    return { code: 'yaml_syntax', pointer, offset, params: { reason } };
 }
 
 /** A directive other than `%YAML 1.2` (`%YAML 1.1`, `%TAG`, any reserved one). */
@@ -100,12 +105,6 @@ function carriageReturnRefusal(text: string): AppSpecV2YamlRefusal | null {
     return at === -1 ? null : syntax(at, 'LONE_CARRIAGE_RETURN');
 }
 
-/** One alias node of the text, where it stands. */
-interface AliasPlace {
-    readonly node: unknown;
-    readonly pointer: string;
-}
-
 /** A step of the walk: a node with its pointer, or the key of a pair of a block. */
 type Step =
     | { readonly kind: 'node'; readonly node: unknown; readonly pointer: string }
@@ -120,7 +119,7 @@ function scalarRefusal(node: unknown, pointer: string): AppSpecV2YamlRefusal | n
     if (!isScalar(node)) return null;
     const value = node.value;
     if (typeof value === 'string' && LONE_SURROGATE.test(value)) {
-        return syntax(rangeStart(node), 'LONE_SURROGATE');
+        return syntax(rangeStart(node), 'LONE_SURROGATE', pointer);
     }
     if (
         typeof value === 'number' &&
@@ -143,7 +142,7 @@ function keyRefusal(
 ): { refusal: AppSpecV2YamlRefusal } | { text: string } {
     const key = step.pair.key;
     const at = key === null || key === undefined ? rangeStart(step.pair.value) : rangeStart(key);
-    if (!isAlias(key) && hasTag(key)) return { refusal: syntax(at, 'TAG') };
+    if (!isAlias(key) && hasTag(key)) return { refusal: syntax(at, 'TAG', step.pointer) };
     const text = keyTextOf(document, key);
     if (text === null) {
         return {
@@ -155,12 +154,13 @@ function keyRefusal(
             },
         };
     }
-    if (LONE_SURROGATE.test(text)) return { refusal: syntax(at, 'LONE_SURROGATE') };
+    if (LONE_SURROGATE.test(text)) return { refusal: syntax(at, 'LONE_SURROGATE', step.pointer) };
     if (step.seen.has(text)) {
+        // A duplicate key is named itself: the path of the second one (shared rules, "The text").
         return {
             refusal: {
                 code: 'duplicate_key',
-                pointer: step.pointer,
+                pointer: `${step.pointer}/${text}`,
                 offset: at,
                 params: { key: text },
             },
@@ -170,24 +170,73 @@ function keyRefusal(
     return { text };
 }
 
+/** The aliases met so far in the order of the text, and the nodes they made. */
+interface AliasTally {
+    count: number;
+    made: number;
+    readonly memo: Map<unknown, number>;
+}
+
+/** Whether an alias stands inside the node of its own anchor (it would make a value that holds itself). */
+function isInsideItsAnchor(alias: unknown, target: unknown): boolean {
+    const range = (target as { range?: readonly number[] } | null)?.range;
+    const at = rangeStart(alias);
+    return Array.isArray(range) && range[0] <= at && at < range[2];
+}
+
 /**
- * Tags, lone surrogates, keys, duplicate keys and numbers, walked in the order of the text (a key before its value,
- * a value before the next key), without expanding an alias: the first refusal met is the first of the text. Also
- * answers every alias node, in the same order.
+ * An alias at its place: one that names no anchor or stands inside its own (`yaml_syntax`), the 101st alias, or the
+ * alias whose nodes pass 10,000 made (`yaml_alias_limit`).
  */
-function walkText(document: Document): {
-    readonly refusal: AppSpecV2YamlRefusal | null;
-    readonly aliases: readonly AliasPlace[];
-} {
-    const aliases: AliasPlace[] = [];
+function aliasRefusal(
+    document: Document,
+    alias: unknown,
+    pointer: string,
+    tally: AliasTally,
+): AppSpecV2YamlRefusal | null {
+    const target = targetOf(document, alias);
+    const at = rangeStart(alias);
+    if (target === undefined || target === null) return syntax(at, 'UNKNOWN_ALIAS', pointer);
+    if (isInsideItsAnchor(alias, target)) return syntax(at, 'RECURSIVE_ALIAS', pointer);
+    tally.count += 1;
+    if (tally.count > APP_SPEC_YAML_MAX_ALIASES) {
+        return {
+            code: 'yaml_alias_limit',
+            pointer,
+            offset: at,
+            params: { max: APP_SPEC_YAML_MAX_ALIASES },
+        };
+    }
+    tally.made += nodeCount(document, alias, tally.memo);
+    if (tally.made > APP_SPEC_V2_YAML_MAX_ALIAS_NODES) {
+        return {
+            code: 'yaml_alias_limit',
+            pointer,
+            offset: at,
+            params: { max: APP_SPEC_YAML_MAX_ALIASES, limit: APP_SPEC_V2_YAML_MAX_ALIAS_NODES },
+        };
+    }
+    return null;
+}
+
+/**
+ * Every place but depth, walked in the order of the text (a key before its value, a value before the next key)
+ * without expanding an alias: tags, broken escapes, keys, duplicate keys, numbers and aliases. The first refusal met is
+ * the first of the text.
+ */
+function walkText(document: Document): AppSpecV2YamlRefusal | null {
+    const tally: AliasTally = { count: 0, made: 0, memo: new Map() };
     const stack: Step[] = [{ kind: 'node', node: document.contents, pointer: '' }];
     while (stack.length > 0) {
         const step = stack.pop() as Step;
         if (step.kind === 'key') {
-            if (isAlias(step.pair.key))
-                aliases.push({ node: step.pair.key, pointer: step.pointer });
+            // An alias as a key is at the place of its block, as every key that is not plain text.
+            if (isAlias(step.pair.key)) {
+                const refusal = aliasRefusal(document, step.pair.key, step.pointer, tally);
+                if (refusal !== null) return refusal;
+            }
             const key = keyRefusal(document, step);
-            if ('refusal' in key) return { refusal: key.refusal, aliases };
+            if ('refusal' in key) return key.refusal;
             stack.push({
                 kind: 'node',
                 node: step.pair.value,
@@ -198,13 +247,14 @@ function walkText(document: Document): {
         const { node, pointer } = step;
         if (node === null || node === undefined) continue;
         if (isAlias(node)) {
-            aliases.push({ node, pointer });
+            const refusal = aliasRefusal(document, node, pointer, tally);
+            if (refusal !== null) return refusal;
             continue;
         }
-        if (hasTag(node)) return { refusal: syntax(rangeStart(node), 'TAG'), aliases };
+        if (hasTag(node)) return syntax(rangeStart(node), 'TAG', pointer);
         if (isScalar(node)) {
             const refusal = scalarRefusal(node, pointer);
-            if (refusal !== null) return { refusal, aliases };
+            if (refusal !== null) return refusal;
             continue;
         }
         if (isSeq(node)) {
@@ -231,18 +281,18 @@ function walkText(document: Document): {
             }
         }
     }
-    return { refusal: null, aliases };
+    return null;
 }
 
 /** The children of a node in the value it makes: an alias stands for its anchor's node. */
-function childrenOf(document: Document, node: unknown, withKeys: boolean): unknown[] {
+function childrenOf(document: Document, node: unknown): unknown[] {
     if (isAlias(node)) {
         const target = node.resolve(document);
         return target === undefined ? [] : [target];
     }
     if (isSeq(node)) return [...node.items];
     if (isMap(node)) {
-        return node.items.flatMap((pair) => (withKeys ? [pair.key, pair.value] : [pair.value]));
+        return node.items.map((pair) => pair.value);
     }
     return [];
 }
@@ -255,7 +305,6 @@ function childrenOf(document: Document, node: unknown, withKeys: boolean): unkno
 function measure(
     document: Document,
     root: unknown,
-    withKeys: boolean,
     combine: (node: unknown, children: readonly number[]) => number,
     memo: Map<unknown, number>,
 ): number {
@@ -268,7 +317,7 @@ function measure(
             stack.pop();
             continue;
         }
-        const children = childrenOf(document, top.node, withKeys).filter(
+        const children = childrenOf(document, top.node).filter(
             (child) => child !== null && child !== undefined,
         );
         if (!top.entered) {
@@ -298,12 +347,11 @@ function measure(
     return memo.get(root) ?? 0;
 }
 
-/** Every node of the value a node makes (keys included); an alias is the value it stands for. */
+/** Every node of the value a node makes: a block, a list or a value; keys do not count; an alias is its value. */
 function nodeCount(document: Document, node: unknown, memo: Map<unknown, number>): number {
     return measure(
         document,
         node,
-        true,
         (current, children) =>
             (isAlias(current) ? 0 : 1) + children.reduce((sum, child) => sum + child, 0),
         memo,
@@ -315,42 +363,12 @@ function levelCount(document: Document, node: unknown, memo: Map<unknown, number
     return measure(
         document,
         node,
-        false,
         // `reduce`, not `Math.max(...children)`: a list of a file may hold more items than a call takes arguments.
         (current, children) =>
             (isSeq(current) || isMap(current) ? 1 : 0) +
             children.reduce((deepest, child) => Math.max(deepest, child), 0),
         memo,
     );
-}
-
-/** More than 100 alias nodes, or more than 10,000 nodes made by them: at the alias that passes the limit. */
-function aliasRefusal(
-    document: Document,
-    aliases: readonly AliasPlace[],
-): AppSpecV2YamlRefusal | null {
-    const memo = new Map<unknown, number>();
-    let made = 0;
-    for (const [index, alias] of aliases.entries()) {
-        if (index + 1 > APP_SPEC_YAML_MAX_ALIASES) {
-            return {
-                code: 'yaml_alias_limit',
-                pointer: alias.pointer,
-                offset: rangeStart(alias.node),
-                params: { max: APP_SPEC_YAML_MAX_ALIASES },
-            };
-        }
-        made += nodeCount(document, alias.node, memo);
-        if (made > APP_SPEC_V2_YAML_MAX_ALIAS_NODES) {
-            return {
-                code: 'yaml_alias_limit',
-                pointer: alias.pointer,
-                offset: rangeStart(alias.node),
-                params: { max: APP_SPEC_YAML_MAX_ALIASES, limit: APP_SPEC_V2_YAML_MAX_ALIAS_NODES },
-            };
-        }
-    }
-    return null;
 }
 
 /**
@@ -402,23 +420,22 @@ function depthRefusal(document: Document): AppSpecV2YamlRefusal | null {
 
 /**
  * The refusal of a version 2 file by the YAML step, or `null` when the file passes it. `document` is the document
- * today's reading composed from `text` (YAML 1.2, core schema, no syntax error); the first refusal in the order of the
- * text counts.
+ * today's reading composed from `text` (YAML 1.2, core schema, no syntax error, size checked). The whole text comes
+ * first (line ends, then directives); then the places, of which the first in the order of the text counts.
  */
 export function appSpecV2YamlRefusalOf(
     text: string,
     document: Document,
 ): AppSpecV2YamlRefusal | null {
     try {
-        const walked = walkText(document);
-        const found = [
-            directiveRefusal(text),
-            carriageReturnRefusal(text),
-            walked.refusal,
-            aliasRefusal(document, walked.aliases),
-            depthRefusal(document),
-        ].filter((refusal): refusal is AppSpecV2YamlRefusal => refusal !== null);
-        return found.reduce<AppSpecV2YamlRefusal | null>(
+        const whole = carriageReturnRefusal(text) ?? directiveRefusal(text);
+        if (whole !== null) return { ...whole, pointer: '' };
+        // A place inside the value of an alias is found at that alias: on the same offset an alias's own refusal
+        // comes first.
+        const places = [walkText(document), depthRefusal(document)].filter(
+            (refusal): refusal is AppSpecV2YamlRefusal => refusal !== null,
+        );
+        return places.reduce<AppSpecV2YamlRefusal | null>(
             (first, refusal) => (first === null || refusal.offset < first.offset ? refusal : first),
             null,
         );
@@ -451,20 +468,30 @@ export function appSpecV2YamlValueOf(document: Document): unknown {
 }
 
 /**
- * `spec.appSpecVersion` as today's reading gives it, read from the composed document without expanding anything: for
- * a file that today's reading cannot turn into a value because of its alias limit (99 alias nodes), which is lower
- * than the one of version 2 (100 alias nodes and 10,000 nodes made). The last of two equal keys counts, as in a value.
+ * The `spec` block of a file as far as its version goes, read from the composed document without turning it into a
+ * value: for a file that today's reading cannot turn into one (its alias limit of 99 alias nodes, lower than the one of
+ * version 2; an alias that names no anchor or stands inside its own). `null` when `spec` is not a block; the block
+ * without `appSpecVersion` when it has none; else `appSpecVersion` with its value, a block or a list standing as an
+ * empty one. The last of two equal keys counts, as in a value.
  */
-export function appSpecVersionInDocument(document: Document): unknown {
-    const lastValue = (node: unknown, key: string): unknown => {
+export function appSpecVersionBlockInDocument(document: Document): Record<string, unknown> | null {
+    const lastValue = (node: unknown, key: string): { readonly node: unknown } | null => {
         const block = targetOf(document, node);
-        if (!isMap(block)) return undefined;
-        let found: unknown;
+        if (!isMap(block)) return null;
+        let found: { readonly node: unknown } | null = null;
         for (const pair of block.items) {
-            if (isScalar(pair.key) && pair.key.value === key) found = pair.value;
+            if (isScalar(pair.key) && pair.key.value === key)
+                found = { node: targetOf(document, pair.value) };
         }
-        return targetOf(document, found);
+        return found;
     };
-    const version = lastValue(lastValue(document.contents, 'spec'), 'appSpecVersion');
-    return isScalar(version) ? version.value : undefined;
+    const spec = lastValue(document.contents, 'spec');
+    if (spec === null || !isMap(spec.node)) return null;
+    const version = lastValue(spec.node, 'appSpecVersion');
+    if (version === null) return {};
+    const value = version.node;
+    if (isScalar(value)) return { appSpecVersion: value.value };
+    if (isMap(value)) return { appSpecVersion: {} };
+    if (isSeq(value)) return { appSpecVersion: [] };
+    return { appSpecVersion: null };
 }

@@ -82,6 +82,7 @@ import {
     type AppSpecValidationMode,
     type AppSpecValidationStatus,
 } from '@ever-works/contracts';
+import { appSpecVersionOf, newestAppSpecVersion } from '@ever-works/contracts/app-spec';
 import { z } from 'zod/v4';
 import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument } from 'yaml';
 import { assertNoRecursiveAlias } from '../works-yaml';
@@ -110,7 +111,7 @@ import {
 import {
     appSpecV2YamlRefusalOf,
     appSpecV2YamlValueOf,
-    appSpecVersionInDocument,
+    appSpecVersionBlockInDocument,
 } from './v2/app-spec-v2.yaml-step';
 
 // ---------------------------------------------------------------------------
@@ -1817,15 +1818,22 @@ function positionFor(
 // ---------------------------------------------------------------------------
 
 /**
- * The version a block declares when the version 2 reader takes it: a number above
- * {@link APP_SPEC_SUPPORTED_VERSION} — exactly the files that are `newer_version_not_effective` with the switch off —
- * and the switch on. `null` sends the file to the version 1 pipeline, unchanged.
+ * The version a block is read by when the version 2 reader takes it, the switch on: the number it declares when that is
+ * above {@link APP_SPEC_SUPPORTED_VERSION} (exactly the files that are `newer_version_not_effective` with the switch
+ * off), or the newest version when it states one that is not a version (a text, a boolean, a fraction, `null`, a block),
+ * as the shared rules read it (S1 §1; decided by the lead on 2026-12-20). `null` sends the file to the version 1
+ * pipeline, unchanged: also a block without `appSpecVersion`, which is version 1.
  */
 function version2Of(specBlock: unknown, options: AppSpecValidationOptions): number | null {
-    const declared = versionOf(specBlock);
-    if (declared === null || declared <= APP_SPEC_SUPPORTED_VERSION) return null;
+    if (!isPlainObject(specBlock)) return null;
     const on = options.appSpecV2 ?? readAppSpecV2Switch();
-    return on ? declared : null;
+    if (!on) return null;
+    const declared = versionOf(specBlock);
+    if (declared !== null && declared > APP_SPEC_SUPPORTED_VERSION) return declared;
+    const statesNoVersion =
+        Object.prototype.hasOwnProperty.call(specBlock, 'appSpecVersion') &&
+        appSpecVersionOf({ spec: specBlock }) === undefined;
+    return statesNoVersion ? newestAppSpecVersion : null;
 }
 
 /**
@@ -1885,7 +1893,12 @@ function strictVersion2Result(
 ): AppSpecValidationResult {
     const refusal = appSpecV2YamlRefusalOf(text, document);
     if (refusal === null) {
-        const value = appSpecV2YamlValueOf(document);
+        let value: unknown = null;
+        try {
+            value = appSpecV2YamlValueOf(document);
+        } catch {
+            // FR-8: never expected (the step bounded the aliases); a file whose value cannot be made is refused whole.
+        }
         if (isPlainObject(value)) {
             return version2Result(value, declaredVersion, lookup, [], options);
         }
@@ -2047,9 +2060,19 @@ export function validateAppSpecDocument(
     // An alias that points into its own anchor builds a value that contains
     // itself (as a merge source, `toJS` expands it forever): refused as a YAML
     // problem before anything is expanded.
+    // A file of version 2 that today's reading cannot turn into a value (an alias inside its own anchor or naming no
+    // anchor, more aliases than today's limit) is still read by the strict step, which names the place.
+    const strictFromTree = (): AppSpecValidationResult | null => {
+        const version2 = version2Of(appSpecVersionBlockInDocument(document), options);
+        return version2 === null
+            ? null
+            : strictVersion2Result(text, document, counter, lookup, version2, rootKind, options);
+    };
     try {
         assertNoRecursiveAlias(document, '.works/works.yml');
     } catch (error) {
+        const strict = strictFromTree();
+        if (strict !== null) return strict;
         return runPipeline(
             { specBlock: null, lookup, rootKind, fatal: yamlSyntaxFinding(error), leading: [] },
             options,
@@ -2066,24 +2089,11 @@ export function validateAppSpecDocument(
         // is 100 expansions and accepted, and one with 101 is refused.
         raw = document.toJS({ maxAliasCount: APP_SPEC_YAML_MAX_ALIASES });
     } catch (error) {
+        // APW-18: the alias limit of a version 2 file is higher than today's, and an alias that names no anchor has a
+        // place in it, so its version is read from the document as today's reading composed it.
+        const strict = strictFromTree();
+        if (strict !== null) return strict;
         if (isAliasExpansionError(error)) {
-            // APW-18: the alias limit of a version 2 file is higher than today's, so its version is read from the
-            // document as today's reading composed it.
-            const version2 = version2Of(
-                { appSpecVersion: appSpecVersionInDocument(document) },
-                options,
-            );
-            if (version2 !== null) {
-                return strictVersion2Result(
-                    text,
-                    document,
-                    counter,
-                    lookup,
-                    version2,
-                    rootKind,
-                    options,
-                );
-            }
             const pointer = firstAliasPointer(document.contents) ?? DOCUMENT_POINTER;
             return runPipeline(
                 {
@@ -2108,9 +2118,9 @@ export function validateAppSpecDocument(
     }
 
     // ── version 2 and newer: the YAML step of S1 §1 (APW-18) ───────────────
-    // Today's reading decides whether a file is of version 2 (S1 §1); the switch on, such a file is read by the
-    // strict step instead of the rest of today's (decided by the lead on 2026-12-20). A version 1 file goes on below,
-    // unchanged.
+    // Today's reading decides whether a file is of version 2: it declares 2 or more, or states a version that is not
+    // one (S1 §1). The switch on, such a file is read by the strict step instead of the rest of today's (decided by
+    // the lead on 2026-12-20). A version 1 file, one without `appSpecVersion` too, goes on below, unchanged.
     if (isPlainObject(raw) && isPlainObject(raw['spec'])) {
         const version2 = version2Of(raw['spec'], options);
         if (version2 !== null) {
@@ -2233,7 +2243,8 @@ export function validateAppSpecDocument(
  *
  * Either way the issues carry no `line`/`column`: there is no file to point into,
  * and a consumer renders the `displayPath` without a link. The depth limit of
- * §2.5 still applies, measured on what was handed over.
+ * §2.5 still applies to a version 1 block, measured on what was handed over; for
+ * version 2 and newer depth is the shared rules' (APW-18).
  */
 export function validateAppSpecObject(
     obj: unknown,
@@ -2244,6 +2255,14 @@ export function validateAppSpecObject(
         Object.prototype.hasOwnProperty.call(obj, 'spec') &&
         isPlainObject(obj['spec']);
     const specBlock = asDocument ? (obj as Record<string, unknown>)['spec'] : obj;
+
+    // Version 2 and newer: depth is the shared rules' (one issue at the first place too deep, as in the text path;
+    // decided by the lead on 2026-12-20). Version 1 keeps the check below.
+    const version2 = version2Of(specBlock, options);
+    if (version2 !== null) {
+        const document = asDocument ? (obj as Record<string, unknown>) : { spec: specBlock };
+        return version2Result(document, version2, null, [], options);
+    }
 
     const deepest = deepestDepth(specBlock);
     if (deepest.depth > APP_SPEC_MAX_DEPTH) {
@@ -2274,12 +2293,6 @@ export function validateAppSpecObject(
     const rootKind = asDocument
         ? (kindOf(obj) ?? options.rootKind ?? null)
         : (options.rootKind ?? null);
-
-    const version2 = version2Of(specBlock, options);
-    if (version2 !== null) {
-        const document = asDocument ? (obj as Record<string, unknown>) : { spec: specBlock };
-        return version2Result(document, version2, null, [], options);
-    }
 
     return runPipeline({ specBlock, lookup: null, rootKind, fatal: null, leading: [] }, options);
 }
