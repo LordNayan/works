@@ -6,6 +6,7 @@ import { User } from '../../entities/user.entity';
 import { getWebsiteTemplateBranch } from './config/website-template.config';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { withOwnCheckouts } from '../../utils/own-checkout.utils';
 import { getWorkOwner } from '../../utils/work.utils';
 import { WebsiteTemplateResolverService } from './website-template-resolver.service';
 import {
@@ -288,42 +289,45 @@ export class WebsiteUpdateService {
         const websiteRepo = work.getWebsiteRepo();
         const template = await this.websiteTemplateResolver.resolveForWork(work);
         const resolvedBranch = branch || template.branch;
+        const gitOptions = {
+            userId: workOwner.id,
+            providerId: work.gitProvider,
+            workId: work.id,
+        };
 
-        await this.gitFacade.removeLocalDir(work.gitProvider, template.owner, template.repo);
+        // The template in a working copy of this update's own: its `origin` is pointed at this
+        // Work's website repository below, and every Work on the template clones the same one.
+        await withOwnCheckouts(
+            this.gitFacade,
+            `work:${work.id}:website-update`,
+            [
+                {
+                    owner: template.owner,
+                    repo: template.repo,
+                    branch: resolvedBranch,
+                    committer: work.resolveCommitter(user),
+                },
+            ],
+            gitOptions,
+            async ([originalDir]) => {
+                // Get the target repository URL
+                const targetRepoUrl = await this.gitFacade.getCloneUrl(
+                    work.gitProvider,
+                    websiteOwner,
+                    websiteRepo,
+                );
 
-        // Clone the original template repository
-        const originalDir = await this.gitFacade.cloneOrPull(
-            {
-                owner: template.owner,
-                repo: template.repo,
-                branch: resolvedBranch,
-                committer: work.resolveCommitter(user),
-            },
-            {
-                userId: workOwner.id,
-                providerId: work.gitProvider,
-                workId: work.id,
-            },
-        );
+                // Remove existing origin and add new one
+                await this.gitFacade.switchBranch(work.gitProvider, originalDir, resolvedBranch);
+                await this.gitFacade.replaceRemote(
+                    work.gitProvider,
+                    originalDir,
+                    'origin',
+                    targetRepoUrl,
+                );
 
-        // Get the target repository URL
-        const targetRepoUrl = await this.gitFacade.getCloneUrl(
-            work.gitProvider,
-            websiteOwner,
-            websiteRepo,
-        );
-
-        // Remove existing origin and add new one
-        await this.gitFacade.switchBranch(work.gitProvider, originalDir, resolvedBranch);
-        await this.gitFacade.replaceRemote(work.gitProvider, originalDir, 'origin', targetRepoUrl);
-
-        // Push to the target repository
-        await this.gitFacade.push(
-            { dir: originalDir, force: true },
-            {
-                userId: workOwner.id,
-                providerId: work.gitProvider,
-                workId: work.id,
+                // Push to the target repository
+                await this.gitFacade.push({ dir: originalDir, force: true }, gitOptions);
             },
         );
 
@@ -342,10 +346,17 @@ export class WebsiteUpdateService {
         const websiteRepo = work.getWebsiteRepo();
         const template = await this.websiteTemplateResolver.resolveForWork(work);
         const resolvedBranch = branch || template.branch;
+        const gitOptions = {
+            userId: workOwner.id,
+            providerId: work.gitProvider,
+            workId: work.id,
+        };
 
-        // Clone both repositories
-        const [originalDir, targetDir] = await Promise.all([
-            this.gitFacade.cloneOrPull(
+        // Clone both repositories, each into a working copy of this update's own
+        await withOwnCheckouts(
+            this.gitFacade,
+            `work:${work.id}:website-update`,
+            [
                 {
                     owner: template.owner,
                     repo: template.repo,
@@ -353,52 +364,49 @@ export class WebsiteUpdateService {
                     committer,
                 },
                 {
-                    userId: workOwner.id,
-                    providerId: work.gitProvider,
-                    workId: work.id,
-                },
-            ),
-
-            this.gitFacade.cloneOrPull(
-                {
                     owner: websiteOwner,
                     repo: websiteRepo,
                     branch: resolvedBranch,
                     committer,
                 },
-                {
-                    userId: workOwner.id,
-                    providerId: work.gitProvider,
-                    workId: work.id,
-                },
-            ),
-        ]);
+            ],
+            gitOptions,
+            async ([originalDir, targetDir]) => {
+                await this.replaceRepositoryFiles(originalDir, targetDir);
 
-        // Copy files from original to target (excluding .git work)
-        await this.copyRepositoryFiles(originalDir, targetDir);
+                // Add, commit, and push changes. `addAll`, not `add('.')`: that one stages only
+                // files that exist, so a file the template deleted stayed in the website.
+                await this.gitFacade.addAll(work.gitProvider, targetDir);
 
-        // Add, commit, and push changes
-        await this.gitFacade.add(work.gitProvider, targetDir, '.');
+                await this.gitFacade.commit(
+                    work.gitProvider,
+                    targetDir,
+                    `Update website from template (${resolvedBranch})`,
+                    committer,
+                );
 
-        await this.gitFacade.commit(
-            work.gitProvider,
-            targetDir,
-            `Update website from template (${resolvedBranch})`,
-            committer,
-        );
-
-        await this.gitFacade.push(
-            { dir: targetDir, force: true },
-            {
-                userId: workOwner.id,
-                providerId: work.gitProvider,
-                workId: work.id,
+                await this.gitFacade.push({ dir: targetDir, force: true }, gitOptions);
             },
         );
 
         this.logger.log(
             `Successfully updated ${websiteOwner}/${websiteRepo} using template method (branch: ${resolvedBranch})`,
         );
+    }
+
+    /**
+     * Makes the files in `targetDir` exactly those in `sourceDir`; `.git` stays as it is in both.
+     * The old files go first, so nothing the template deleted or renamed is left over, and no
+     * copy is written through a symbolic link the website repository contains.
+     */
+    private async replaceRepositoryFiles(sourceDir: string, targetDir: string): Promise<void> {
+        for (const entry of await fs.readdir(targetDir, { withFileTypes: true })) {
+            if (entry.name !== '.git') {
+                await fs.rm(path.join(targetDir, entry.name), { recursive: true, force: true });
+            }
+        }
+
+        await this.copyRepositoryFiles(sourceDir, targetDir);
     }
 
     /**
@@ -432,14 +440,6 @@ export class WebsiteUpdateService {
             const targetPath = path.join(targetDir, entry.name);
 
             if (entry.isDirectory()) {
-                // Remove existing work if it exists
-                try {
-                    await fs.rm(targetPath, { recursive: true, force: true });
-                } catch (error) {
-                    // Work might not exist, which is fine
-                }
-
-                // Create new work and copy contents
                 await fs.mkdir(targetPath, { recursive: true });
                 await this.copyRepositoryFiles(sourcePath, targetPath);
             } else {
