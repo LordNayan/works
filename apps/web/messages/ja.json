@@ -7500,11 +7500,12 @@
                 "openOnGitHub": "GitHub で開く",
                 "reconnectGitHub": "GitHub を再接続",
                 "openPullRequest": "プルリクエストを開く",
+                "openActivity": "アクティビティを開く",
                 "retryLimit": "この 1 時間の再試行 3 回をすべて使いました。後でもう一度お試しください。",
                 "retryFailed": "再試行を開始できませんでした。もう一度お試しください。",
                 "failedReasons": {
                     "works_yml_unparseable": "デフォルトブランチの .works/works.yml が有効な YAML ではありません。ファイルを修正または削除してから、もう一度お試しください。",
-                    "works_yml_not_writable": "Ever Works はファイル全体を書き直さずに .works/works.yml を更新できなかったため、ファイルをそのままにしました。ファイルをご自身で変更してから、もう一度お試しください。",
+                    "works_yml_not_writable": "Ever Works はファイル全体を書き直さずに .works/works.yml を更新できなかったため、ファイルをそのままにしました。手動で行う変更はこの Work のアクティビティに記載されています。ファイルで変更してから、もう一度お試しください。",
                     "works_yml_other_kind": ".works/works.yml ではすでに別の種類の Work が宣言されています。kind: app を設定するかファイルを削除してから、もう一度お試しください。",
                     "push_rejected": "GitHub が .works/works.yml を追加するコミットを拒否し続けました。",
                     "provider_unsupported": "このリポジトリの Git プロバイダーは自動でセットアップできません。",

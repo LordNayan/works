@@ -7500,11 +7500,12 @@
                 "openOnGitHub": "Mở trên GitHub",
                 "reconnectGitHub": "Kết nối lại GitHub",
                 "openPullRequest": "Mở pull request",
+                "openActivity": "Mở Hoạt động",
                 "retryLimit": "Bạn đã dùng hết 3 lần thử lại trong giờ này. Hãy thử lại sau.",
                 "retryFailed": "Không thể bắt đầu lần thử khác. Hãy thử lại.",
                 "failedReasons": {
                     "works_yml_unparseable": ".works/works.yml trên nhánh mặc định không phải YAML hợp lệ. Hãy sửa hoặc xóa tệp, rồi thử lại.",
-                    "works_yml_not_writable": "Ever Works không thể cập nhật .works/works.yml mà không viết lại toàn bộ tệp, nên đã giữ nguyên tệp. Hãy tự thực hiện thay đổi trong tệp, rồi thử lại.",
+                    "works_yml_not_writable": "Ever Works không thể cập nhật .works/works.yml mà không viết lại toàn bộ tệp, nên đã giữ nguyên tệp. Mục Hoạt động của Work này nêu thay đổi bạn cần tự thực hiện: hãy thực hiện nó trong tệp, rồi thử lại.",
                     "works_yml_other_kind": ".works/works.yml đã khai báo một loại Work khác. Hãy đặt kind: app hoặc xóa tệp, rồi thử lại.",
                     "push_rejected": "GitHub liên tục từ chối commit thêm .works/works.yml.",
                     "provider_unsupported": "Không thể tự động thiết lập nhà cung cấp Git của kho mã này.",

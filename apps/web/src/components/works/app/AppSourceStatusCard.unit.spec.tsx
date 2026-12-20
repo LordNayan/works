@@ -210,6 +210,36 @@ describe('AppSourceStatusCard', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it('a file it cannot write in place links to the Activity that names the change, beside Try again', () => {
+        renderCard(
+            state({
+                state: 'failed',
+                reason: 'handler_failed',
+                handlerReason: { code: 'works_yml_not_writable' },
+            }),
+        );
+        expect(
+            screen.getByText(
+                "Preparing this App Work failed: Ever Works couldn't update .works/works.yml without rewriting the whole file, so it left the file as it is. This Work's Activity names the change to make by hand: make it in the file, then try again.",
+            ),
+        ).toBeTruthy();
+        const link = screen.getByTestId('app-source-open-activity');
+        expect(link.getAttribute('href')).toBe('/works/w1/activity');
+        expect(link.textContent).toBe('Open Activity');
+        expect(screen.getByTestId('app-source-retry')).toBeTruthy();
+    });
+
+    it('another failure offers no Activity link', () => {
+        renderCard(
+            state({
+                state: 'failed',
+                reason: 'handler_failed',
+                handlerReason: { code: 'works_yml_unparseable' },
+            }),
+        );
+        expect(screen.queryByTestId('app-source-open-activity')).toBeNull();
+    });
+
     it('closed setup PR offers Try again; no retries left disables it with the limit copy', () => {
         renderCard(
             state({ state: 'failed', reason: 'setup_pull_request_closed', manualRetriesLeft: 0 }),

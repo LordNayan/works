@@ -7574,11 +7574,12 @@
                 "openOnGitHub": "Auf GitHub öffnen",
                 "reconnectGitHub": "GitHub erneut verbinden",
                 "openPullRequest": "Pull Request öffnen",
+                "openActivity": "Aktivität öffnen",
                 "retryLimit": "Sie haben alle 3 Wiederholungsversuche für diese Stunde aufgebraucht. Versuchen Sie es später erneut.",
                 "retryFailed": "Ein weiterer Versuch konnte nicht gestartet werden. Versuchen Sie es erneut.",
                 "failedReasons": {
                     "works_yml_unparseable": ".works/works.yml im Standard-Branch ist kein gültiges YAML. Korrigieren oder entfernen Sie die Datei und versuchen Sie es dann erneut.",
-                    "works_yml_not_writable": "Ever Works konnte .works/works.yml nicht aktualisieren, ohne die ganze Datei neu zu schreiben, und hat sie deshalb unverändert gelassen. Nehmen Sie die Änderung selbst in der Datei vor und versuchen Sie es dann erneut.",
+                    "works_yml_not_writable": "Ever Works konnte .works/works.yml nicht aktualisieren, ohne die ganze Datei neu zu schreiben, und hat sie deshalb unverändert gelassen. Die Aktivität dieses Works nennt die Änderung, die Sie von Hand vornehmen müssen: Nehmen Sie sie in der Datei vor und versuchen Sie es dann erneut.",
                     "works_yml_other_kind": ".works/works.yml deklariert bereits eine andere Art von Werk. Setzen Sie kind: app oder entfernen Sie die Datei und versuchen Sie es dann erneut.",
                     "push_rejected": "GitHub hat den Commit, der .works/works.yml hinzufügt, wiederholt abgelehnt.",
                     "provider_unsupported": "Der Git-Anbieter dieses Repositorys kann nicht automatisch eingerichtet werden.",

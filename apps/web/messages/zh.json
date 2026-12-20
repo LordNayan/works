@@ -7500,11 +7500,12 @@
                 "openOnGitHub": "在 GitHub 上打开",
                 "reconnectGitHub": "重新连接 GitHub",
                 "openPullRequest": "打开拉取请求",
+                "openActivity": "打开活动",
                 "retryLimit": "您已用完本小时的 3 次重试机会。请稍后再试。",
                 "retryFailed": "无法开始新的尝试。请重试。",
                 "failedReasons": {
                     "works_yml_unparseable": "默认分支上的 .works/works.yml 不是有效的 YAML。请修复或删除该文件，然后重试。",
-                    "works_yml_not_writable": "Ever Works 无法在不重写整个文件的情况下更新 .works/works.yml，因此保留了该文件原样。请自行在文件中进行更改，然后重试。",
+                    "works_yml_not_writable": "Ever Works 无法在不重写整个文件的情况下更新 .works/works.yml，因此保留了该文件原样。此 Work 的活动中列出了需要手动进行的更改：请在文件中进行该更改，然后重试。",
                     "works_yml_other_kind": ".works/works.yml 已声明了其他类型的 Work。请设置 kind: app 或删除该文件，然后重试。",
                     "push_rejected": "GitHub 一直拒绝添加 .works/works.yml 的提交。",
                     "provider_unsupported": "此仓库的 Git 提供方无法自动设置。",

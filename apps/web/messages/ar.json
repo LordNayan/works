@@ -7574,11 +7574,12 @@
                 "openOnGitHub": "فتح على GitHub",
                 "reconnectGitHub": "إعادة ربط GitHub",
                 "openPullRequest": "فتح طلب السحب",
+                "openActivity": "فتح النشاط",
                 "retryLimit": "استنفدت المحاولات الثلاث المتاحة لهذه الساعة. حاول مرة أخرى لاحقًا.",
                 "retryFailed": "تعذّر بدء محاولة أخرى. حاول مرة أخرى.",
                 "failedReasons": {
                     "works_yml_unparseable": "الملف .works/works.yml في الفرع الافتراضي ليس YAML صالحًا. أصلح الملف أو احذفه، ثم حاول مرة أخرى.",
-                    "works_yml_not_writable": "تعذّر على Ever Works تحديث الملف .works/works.yml دون إعادة كتابته بالكامل، لذا تركه كما هو. أجرِ التغيير في الملف بنفسك، ثم حاول مرة أخرى.",
+                    "works_yml_not_writable": "تعذّر على Ever Works تحديث الملف .works/works.yml دون إعادة كتابته بالكامل، لذا تركه كما هو. يذكر النشاط في هذا العمل التغيير الذي يجب إجراؤه يدويًا: أجرِه في الملف، ثم حاول مرة أخرى.",
                     "works_yml_other_kind": "يُعلن الملف .works/works.yml بالفعل عن نوع مختلف من الأعمال. اضبط kind: app أو احذف الملف، ثم حاول مرة أخرى.",
                     "push_rejected": "واصل GitHub رفض الـcommit الذي يضيف .works/works.yml.",
                     "provider_unsupported": "لا يمكن إعداد مزوّد Git الخاص بهذا المستودع تلقائيًا.",

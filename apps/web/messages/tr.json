@@ -7500,11 +7500,12 @@
                 "openOnGitHub": "GitHub'da aç",
                 "reconnectGitHub": "GitHub'ı yeniden bağla",
                 "openPullRequest": "Pull request'i aç",
+                "openActivity": "Etkinliği aç",
                 "retryLimit": "Bu saat için 3 yeniden deneme hakkınızın tümünü kullandınız. Daha sonra tekrar deneyin.",
                 "retryFailed": "Yeni bir deneme başlatılamadı. Tekrar deneyin.",
                 "failedReasons": {
                     "works_yml_unparseable": "Varsayılan daldaki .works/works.yml geçerli bir YAML değil. Dosyayı düzeltin veya kaldırın, ardından tekrar deneyin.",
-                    "works_yml_not_writable": "Ever Works, dosyanın tamamını yeniden yazmadan .works/works.yml dosyasını güncelleyemedi, bu yüzden dosyayı olduğu gibi bıraktı. Değişikliği dosyada kendiniz yapın, ardından tekrar deneyin.",
+                    "works_yml_not_writable": "Ever Works, dosyanın tamamını yeniden yazmadan .works/works.yml dosyasını güncelleyemedi, bu yüzden dosyayı olduğu gibi bıraktı. Elle yapmanız gereken değişiklik bu Work'ün Etkinlik bölümünde yazıyor: değişikliği dosyada yapın, ardından tekrar deneyin.",
                     "works_yml_other_kind": ".works/works.yml zaten farklı türde bir Work bildiriyor. kind: app olarak ayarlayın veya dosyayı kaldırın, ardından tekrar deneyin.",
                     "push_rejected": "GitHub, .works/works.yml ekleyen commit'i reddetmeye devam etti.",
                     "provider_unsupported": "Bu deponun Git sağlayıcısı otomatik olarak kurulamıyor.",

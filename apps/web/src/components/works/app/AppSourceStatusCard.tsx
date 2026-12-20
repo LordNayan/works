@@ -286,7 +286,23 @@ export function AppSourceStatusCard({
             title = t('failedOther', {
                 reason: t(`failedReasons.${failure.leaf}` as 'failedReasons.other'),
             });
-            actions = retryButton;
+            // APW-18 (S1 §8): the refused change is handed to the person — the Work's
+            // Activity entry names it (path and value), so the card links there.
+            actions =
+                failure.leaf === 'works_yml_not_writable' ? (
+                    <div className="flex flex-wrap items-start gap-3">
+                        <Link
+                            href={ROUTES.DASHBOARD_WORK_ACTIVITY(workId)}
+                            className="text-sm font-medium underline"
+                            data-testid="app-source-open-activity"
+                        >
+                            {t('openActivity')}
+                        </Link>
+                        {retryButton}
+                    </div>
+                ) : (
+                    retryButton
+                );
         }
     }
 

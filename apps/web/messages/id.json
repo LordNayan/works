@@ -7500,11 +7500,12 @@
                 "openOnGitHub": "Buka di GitHub",
                 "reconnectGitHub": "Hubungkan ulang GitHub",
                 "openPullRequest": "Buka pull request",
+                "openActivity": "Buka Aktivitas",
                 "retryLimit": "Anda telah menggunakan ketiga percobaan ulang untuk jam ini. Coba lagi nanti.",
                 "retryFailed": "Tidak dapat memulai percobaan lain. Coba lagi.",
                 "failedReasons": {
                     "works_yml_unparseable": ".works/works.yml di branch default bukan YAML yang valid. Perbaiki atau hapus file tersebut, lalu coba lagi.",
-                    "works_yml_not_writable": "Ever Works tidak dapat memperbarui .works/works.yml tanpa menulis ulang seluruh file, jadi file dibiarkan apa adanya. Lakukan perubahan di file tersebut sendiri, lalu coba lagi.",
+                    "works_yml_not_writable": "Ever Works tidak dapat memperbarui .works/works.yml tanpa menulis ulang seluruh file, jadi file dibiarkan apa adanya. Aktivitas Work ini menyebutkan perubahan yang perlu Anda buat secara manual: buat perubahan itu di file, lalu coba lagi.",
                     "works_yml_other_kind": ".works/works.yml sudah mendeklarasikan jenis Karya yang berbeda. Atur kind: app atau hapus file tersebut, lalu coba lagi.",
                     "push_rejected": "GitHub terus menolak commit yang menambahkan .works/works.yml.",
                     "provider_unsupported": "Penyedia Git repositori ini tidak dapat disiapkan secara otomatis.",

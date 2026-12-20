@@ -7574,11 +7574,12 @@
                 "openOnGitHub": "Ouvrir sur GitHub",
                 "reconnectGitHub": "Reconnecter GitHub",
                 "openPullRequest": "Ouvrir la pull request",
+                "openActivity": "Ouvrir l'Activité",
                 "retryLimit": "Vous avez utilisé vos 3 tentatives pour cette heure. Réessayez plus tard.",
                 "retryFailed": "Impossible de lancer une nouvelle tentative. Réessayez.",
                 "failedReasons": {
                     "works_yml_unparseable": "Le fichier .works/works.yml de la branche par défaut n'est pas un YAML valide. Corrigez ou supprimez le fichier, puis réessayez.",
-                    "works_yml_not_writable": "Ever Works n'a pas pu mettre à jour .works/works.yml sans réécrire tout le fichier ; il l'a donc laissé tel quel. Faites la modification vous-même dans le fichier, puis réessayez.",
+                    "works_yml_not_writable": "Ever Works n'a pas pu mettre à jour .works/works.yml sans réécrire tout le fichier ; il l'a donc laissé tel quel. L'Activité de ce Work indique la modification à faire à la main : faites-la dans le fichier, puis réessayez.",
                     "works_yml_other_kind": "Le fichier .works/works.yml déclare déjà un autre type de Travail. Définissez kind: app ou supprimez le fichier, puis réessayez.",
                     "push_rejected": "GitHub a rejeté à plusieurs reprises le commit qui ajoute .works/works.yml.",
                     "provider_unsupported": "Le fournisseur Git de ce dépôt ne peut pas être configuré automatiquement.",

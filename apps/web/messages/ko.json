@@ -7500,11 +7500,12 @@
                 "openOnGitHub": "GitHub에서 열기",
                 "reconnectGitHub": "GitHub 다시 연결",
                 "openPullRequest": "풀 리퀘스트 열기",
+                "openActivity": "활동 열기",
                 "retryLimit": "이번 시간의 재시도 3회를 모두 사용했습니다. 나중에 다시 시도해 주세요.",
                 "retryFailed": "다시 시도를 시작할 수 없습니다. 다시 시도해 주세요.",
                 "failedReasons": {
                     "works_yml_unparseable": "기본 브랜치의 .works/works.yml이 올바른 YAML이 아닙니다. 파일을 수정하거나 제거한 다음 다시 시도하세요.",
-                    "works_yml_not_writable": "Ever Works가 파일 전체를 다시 쓰지 않고는 .works/works.yml을 업데이트할 수 없어 파일을 그대로 두었습니다. 파일을 직접 변경한 다음 다시 시도하세요.",
+                    "works_yml_not_writable": "Ever Works가 파일 전체를 다시 쓰지 않고는 .works/works.yml을 업데이트할 수 없어 파일을 그대로 두었습니다. 직접 해야 할 변경 사항은 이 Work의 활동에 나와 있습니다. 파일에서 변경한 다음 다시 시도하세요.",
                     "works_yml_other_kind": ".works/works.yml에 이미 다른 종류의 Work가 선언되어 있습니다. kind: app으로 설정하거나 파일을 제거한 다음 다시 시도하세요.",
                     "push_rejected": "GitHub가 .works/works.yml을 추가하는 커밋을 계속 거부했습니다.",
                     "provider_unsupported": "이 리포지토리의 Git 제공자는 자동으로 설정할 수 없습니다.",

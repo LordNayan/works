@@ -7574,11 +7574,12 @@
                 "openOnGitHub": "פתח ב-GitHub",
                 "reconnectGitHub": "חבר מחדש את GitHub",
                 "openPullRequest": "פתח pull request",
+                "openActivity": "פתח את הפעילות",
                 "retryLimit": "השתמשת בכל 3 הניסיונות החוזרים לשעה זו. נסה שוב מאוחר יותר.",
                 "retryFailed": "לא ניתן היה להתחיל ניסיון נוסף. נסה שוב.",
                 "failedReasons": {
                     "works_yml_unparseable": ".works/works.yml בענף ברירת המחדל אינו YAML תקין. תקן או הסר את הקובץ, ואז נסה שוב.",
-                    "works_yml_not_writable": "Ever Works לא הצליח לעדכן את .works/works.yml בלי לכתוב מחדש את כל הקובץ, ולכן השאיר אותו כפי שהוא. בצע את השינוי בקובץ בעצמך, ואז נסה שוב.",
+                    "works_yml_not_writable": "Ever Works לא הצליח לעדכן את .works/works.yml בלי לכתוב מחדש את כל הקובץ, ולכן השאיר אותו כפי שהוא. הפעילות של ה-Work הזה מציינת את השינוי שיש לבצע ידנית: בצע אותו בקובץ, ואז נסה שוב.",
                     "works_yml_other_kind": ".works/works.yml כבר מצהיר על סוג אחר של עבודה. הגדר kind: app או הסר את הקובץ, ואז נסה שוב.",
                     "push_rejected": "GitHub המשיך לדחות את ה-commit שמוסיף את .works/works.yml.",
                     "provider_unsupported": "לא ניתן להגדיר אוטומטית את ספק ה-Git של מאגר זה.",
