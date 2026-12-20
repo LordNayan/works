@@ -34,7 +34,11 @@ const config: Config = {
 				highlightSearchTermsOnTargetPage: true,
 				explicitSearchResultPath: true,
 				docsRouteBasePath: '/',
-				docsDir: '../../docs'
+				docsDir: '../../docs',
+				// The whole search file is downloaded on the first search. Feature specs and working
+				// notes were three quarters of its 95 MB and pushed the guides down the results.
+				// Their pages stay online. Matched against the route without the locale.
+				ignoreFiles: [/^(internal|specs)(\/|$)/]
 			}
 		],
 		'@docusaurus/theme-mermaid'
