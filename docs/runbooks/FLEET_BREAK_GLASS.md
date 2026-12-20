@@ -317,5 +317,5 @@ node, a Trigger.dev worker, or a green CI run to execute.
 
 ## Related
 
-- [Fleet](../features/fleet.md) · [Headless node](../../apps/node/README.md)
+- [Fleet](../features/fleet.md) · [Headless node](https://github.com/ever-co/works/blob/develop/apps/node/README.md)
 - `.github/workflows/promotion-gate.yml` · `.github/workflows/ci.yml` (`node-contract-gate`)
