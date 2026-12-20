@@ -184,7 +184,7 @@ it makes a plan and approves it only under the "small changes" rule. Refusal cod
 | `app-removal-due` **(new)**      | hourly                                                           | only when ledger, account and date agree             |
 
 Switches: flag `works-app-cloud-target` and `EVER_WORKS_APP_CLOUD_TARGET_ENABLED` (`false`); `EVER_WORKS_APP_CLOUD_OPS_ENABLED` (`true`, background work);
-`EVER_WORKS_APP_AUTO_DEPLOY_ENABLED` covers deploys on push as today; `EVER_WORKS_APP_NEUTRAL_INPUT` = `off`, `shadow`, `on` (default `false`). Caps: `EVER_WORKS_APP_ENVIRONMENTS_MAX` 5,
+`EVER_WORKS_APP_AUTO_DEPLOY_ENABLED` covers deploys on push as today; `EVER_WORKS_APP_NEUTRAL_INPUT` = `off`, `shadow`, `on` (default `off`). Caps: `EVER_WORKS_APP_ENVIRONMENTS_MAX` 5,
 `EVER_WORKS_APP_NEEDS_MAX` 20. Signals: release in one stage over 15 minutes; lease older than 1 hour; removal over its date by 24 hours;
 any `app_is_public`. CONTRACTS §4 to §7A, §11 and §12 get their rows in the pull request that adds them.
 
