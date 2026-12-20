@@ -235,6 +235,63 @@ describe('Work creation honours the managed Ever Works Git storage choice', () =
             );
         });
 
+        describe('target keywords of the first generation', () => {
+            const sentKeywords = () =>
+                itemsGenerateMock.mock.calls[0][1].pluginConfig.target_keywords;
+
+            beforeEach(() => {
+                generateDetailsMock.mockResolvedValue({
+                    name: 'K8s Operators',
+                    slug: 'k8s-operators',
+                    description: 'desc',
+                    keywords: ['kubernetes', 'cloud native'],
+                    categories: [],
+                });
+            });
+
+            it('keeps the ones the person typed, whatever the AI suggests', async () => {
+                const { createWorkWithAI } = await import('./works');
+
+                await createWorkWithAI({
+                    ...AI_REQUEST,
+                    providers: { ai: 'openrouter' },
+                    pluginConfig: { target_keywords: [' postgres operator ', ''], max_pages: 5 },
+                });
+
+                expect(generateDetailsMock).toHaveBeenCalledTimes(1);
+                expect(itemsGenerateMock.mock.calls[0][1].pluginConfig).toEqual({
+                    target_keywords: ['postgres operator'],
+                    max_pages: 5,
+                });
+            });
+
+            it('keeps them when no AI provider is selected', async () => {
+                const { createWorkWithAI } = await import('./works');
+
+                await createWorkWithAI({
+                    ...AI_REQUEST,
+                    pluginConfig: { target_keywords: ['postgres operator'] },
+                });
+
+                expect(sentKeywords()).toEqual(['postgres operator']);
+            });
+
+            it.each([undefined, [], [' '], 'postgres operator'])(
+                "uses the AI's when the person typed none (%j)",
+                async (typed) => {
+                    const { createWorkWithAI } = await import('./works');
+
+                    await createWorkWithAI({
+                        ...AI_REQUEST,
+                        providers: { ai: 'openrouter' },
+                        pluginConfig: { target_keywords: typed },
+                    });
+
+                    expect(sentKeywords()).toEqual(['kubernetes', 'cloud native']);
+                },
+            );
+        });
+
         it('never asks whether a personal git provider is connected', async () => {
             const { createWorkWithAI } = await import('./works');
 

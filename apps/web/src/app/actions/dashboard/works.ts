@@ -66,6 +66,7 @@ import { revalidatePath } from 'next/cache';
 import { ROUTES } from '@/lib/constants';
 import { redirect } from 'next/navigation';
 import { sanitizeName, sanitizeDescription, sanitizePrompt } from '@/lib/utils/sanitize';
+import { targetKeywordsFor } from '@/lib/works/target-keywords.shared';
 import {
     TYPED_WORK_SLUG_MAX_LENGTH,
     isValidWorkSlug,
@@ -777,10 +778,10 @@ export async function createWorkWithAI(request: AIWorkOptions) {
                 providers: request.providers || undefined,
                 pluginConfig: {
                     ...(request.pluginConfig || {}),
-                    // Security: server-authoritative key listed AFTER the
-                    // user-supplied spread so a malicious caller cannot override
-                    // the generation target keywords via pluginConfig.
-                    target_keywords: workDetails.keywords,
+                    target_keywords: targetKeywordsFor(
+                        request.pluginConfig?.target_keywords,
+                        workDetails.keywords,
+                    ),
                 },
             });
         } catch (generationError) {
