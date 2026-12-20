@@ -2,6 +2,7 @@ import { BasePlugin } from './base-plugin.js';
 import type {
 	IGitOperations,
 	GitAuth,
+	GitAddAllOptions,
 	GitCommitter,
 	GitCloneOptions,
 	GitPushOptions,
@@ -105,7 +106,7 @@ export abstract class BaseGitProvider extends BasePlugin implements IGitOperatio
 	abstract cloneOrPull(options: GitCloneOptions): Promise<string>;
 	abstract pull(dir: string, token: string, committer?: GitCommitter): Promise<void>;
 	abstract add(dir: string, paths: string | string[]): Promise<void>;
-	abstract addAll(dir: string): Promise<void>;
+	abstract addAll(dir: string, options?: GitAddAllOptions): Promise<void>;
 	abstract commit(dir: string, message: string, committer?: GitCommitter): Promise<string>;
 	abstract push(options: GitPushOptions): Promise<void>;
 	abstract getCurrentBranch(dir: string): Promise<string | null>;

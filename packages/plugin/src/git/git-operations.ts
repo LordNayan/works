@@ -9,6 +9,7 @@ import * as nodeHttp from 'isomorphic-git/http/node';
 import type {
 	IGitOperations,
 	GitAuth,
+	GitAddAllOptions,
 	GitCommitter,
 	GitCloneOptions,
 	GitCloneBranchOptions,
@@ -468,7 +469,9 @@ export class GitOperations implements IGitOperations {
 
 	/**
 	 * Stage every change in the working tree: deleted files are removed from the index, new and
-	 * modified files are added.
+	 * modified files are added. After a full checkout replacement, files can have new bytes
+	 * but identical size and timestamps. With rereadTrackedFiles, stage every present path
+	 * from the same scan, keeping ignore rules and the batch limit.
 	 *
 	 * Each isomorphic-git index call reads, parses and rewrites the whole `.git/index`, which on a
 	 * large checkout blocks the event loop for hundreds of milliseconds. So the changed files are
@@ -476,7 +479,7 @@ export class GitOperations implements IGitOperations {
 	 * every call shares one cache, which keeps the index `statusMatrix` parsed instead of reading
 	 * it again.
 	 */
-	async addAll(dir: string): Promise<void> {
+	async addAll(dir: string, options?: GitAddAllOptions): Promise<void> {
 		const cache = {};
 		const statusMatrix = await git.statusMatrix({ fs, dir, cache });
 		const changed: string[] = [];
@@ -484,7 +487,10 @@ export class GitOperations implements IGitOperations {
 		for (const [filepath, headStatus, workdirStatus, stageStatus] of statusMatrix) {
 			if (headStatus === 1 && workdirStatus === 0) {
 				await git.remove({ fs, dir, filepath, cache });
-			} else if (workdirStatus !== 0 && (headStatus !== workdirStatus || stageStatus !== workdirStatus)) {
+			} else if (
+				workdirStatus !== 0 &&
+				(options?.rereadTrackedFiles || headStatus !== workdirStatus || stageStatus !== workdirStatus)
+			) {
 				changed.push(filepath);
 			}
 		}
