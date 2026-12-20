@@ -6,7 +6,6 @@ import { APP_SPEC_FILE_MAX_BYTES } from '@ever-works/contracts';
 
 import {
     appSpecProblemsOf,
-    refusedAsNotUtf8,
     validateAppSpecBytes,
     validateAppSpecDocument,
 } from '../../app-spec.validate';
@@ -15,6 +14,13 @@ import {
     appSpecTextOfBytes,
     utf8ValidUpTo,
 } from '../app-spec-v2.text-bytes';
+
+/** Whether a result refuses the file at a byte that is not UTF-8 (only `validateAppSpecBytes` gives one). */
+const refusedAsNotUtf8 = (result: ReturnType<typeof validateAppSpecBytes>): boolean =>
+    appSpecProblemsOf(result).some(
+        (issue) =>
+            issue.code === 'yaml_syntax' && issue.params?.['reason'] === APP_SPEC_TEXT_NOT_UTF8,
+    );
 
 const bytesOf = (...parts: readonly (string | readonly number[])[]): Uint8Array =>
     new Uint8Array(

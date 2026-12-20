@@ -2032,14 +2032,6 @@ export function validateAppSpecBytes(
     return validateText(read.text, options, read);
 }
 
-/** Whether a result refuses the file at a byte that is not UTF-8 (only {@link validateAppSpecBytes} gives one). */
-export function refusedAsNotUtf8(result: AppSpecValidationResult): boolean {
-    return appSpecProblemsOf(result).some(
-        (issue) =>
-            issue.code === 'yaml_syntax' && issue.params?.['reason'] === APP_SPEC_TEXT_NOT_UTF8,
-    );
-}
-
 /** Both entry points: `read` is the bytes' reading when the caller had them, `null` for a text. */
 function validateText(
     text: unknown,
