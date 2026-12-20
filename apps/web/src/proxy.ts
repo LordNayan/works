@@ -1,7 +1,14 @@
 import createMiddleware from 'next-intl/middleware';
 import { routing } from './i18n/routing';
 import { NextRequest, NextResponse } from 'next/server';
-import { ALLOWED_REDIRECT_URLS, API_URL, LOCALES, PUBLIC_ROUTES, ROUTES } from './lib/constants';
+import {
+    ALLOWED_REDIRECT_URLS,
+    API_URL,
+    LOCALES,
+    PUBLIC_ROUTES,
+    ROUTES,
+    WEB_URL,
+} from './lib/constants';
 import {
     AUTH_COOKIE_NAME,
     authCookieName,
@@ -30,6 +37,7 @@ import {
     workspaceSelectionOwner,
 } from './lib/workspace-selection';
 import { configuredPublicOrigin } from './lib/public-origin';
+import { signedOutPageHref } from './lib/signed-out-pages';
 
 const nextIntlMiddleware = createMiddleware(routing);
 
@@ -313,6 +321,27 @@ async function restoreSelectedWorkspace(
     return { redirect: applySecurityHeaders(redirect), seeded: null };
 }
 
+/**
+ * `/about`, `/contact` and `/help` for a signed-out visitor of Ever's own hosted app: the public
+ * page instead of sign-in or "Page not found". `null` for everyone and everything else.
+ */
+async function redirectSignedOutToPublicPage(
+    req: NextRequest,
+    pathname: string,
+): Promise<NextResponse | null> {
+    const href = signedOutPageHref(pathname, WEB_URL);
+    if (!href || !isPageRead(req)) return null;
+
+    const auth = await getAuthFromRequest();
+    const isSignedIn = auth.isAuthenticated && !auth.isExpired;
+    if (isSignedIn) return null;
+
+    const response = NextResponse.redirect(href, 307);
+    // The same address is a page of the app for a signed-in person.
+    response.headers.set('Cache-Control', 'no-store');
+    return applySecurityHeaders(response);
+}
+
 export default async function proxy(req: NextRequest) {
     const pathname = req.nextUrl.pathname;
 
@@ -390,8 +419,10 @@ export default async function proxy(req: NextRequest) {
     //    internally (the visible URL stays unprefixed).
     const intlResponse = alignLocaleRewriteOrigin(req, await nextIntlMiddleware(scopedRequest));
 
-    // 3) Public routes need no auth check.
+    // 3) Public routes need no auth check, except the three whose signed-out visitor is sent on.
     if (isPublicRoute(pathname)) {
+        const publicPage = await redirectSignedOutToPublicPage(req, pathname);
+        if (publicPage) return publicPage;
         const response = applySecurityHeaders(intlResponse);
         return isAccountDeletionPage(pathname) ? applyAccountDeletionHeaders(response) : response;
     }
