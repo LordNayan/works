@@ -340,39 +340,27 @@ describe('WorkModule', () => {
             const exports = meta('exports');
             const providers = meta('providers');
 
-            // Pinned: WorksConfigSyncListener is NOT exported (Nest doesn't
-            // export listeners, they're internal) and SettingsSchemaValidatorService
-            // is NOT exported (consumers go through PluginOperationsService).
-            // PluginOperationsService IS now exported (campaign activation pins
-            // the Work's pipeline provider through it from CampaignsModule);
-            // the global PluginsModule does not export it, so WorkModule is the
-            // single reachable instance.
+            const internal = new Set<unknown>([
+                // Consumers access releases through WorkSiService.
+                ReleaseStore,
+                WorksConfigSyncListener,
+                // Consumers validate settings through PluginOperationsService.
+                SettingsSchemaValidatorService,
+                EverWorksDeployQuotaService,
+                // WorkLifecycleService creates Works. DeployService manages the cluster and DNS.
+                EverWorksGitProvider,
+                EverWorksK8sDeployProvider,
+                EverWorksDnsService,
+                AgentRepository,
+                // The cleanup service is available only through the cleanup alias.
+                AnonymousUserWorkCleanupService,
+            ]);
             for (const provider of providers) {
-                // Skip non-class providers (the EVER_WORKS_DEPLOY_QUOTA_COUNTER
-                // factory is an object, not a class).
+                // Check classes here. The quota factory and cleanup alias have separate checks.
                 if (typeof provider !== 'function') {
                     continue;
                 }
-                if (
-                    // Consumers access releases through WorkSiService.
-                    provider === ReleaseStore ||
-                    provider === WorksConfigSyncListener ||
-                    provider === SettingsSchemaValidatorService ||
-                    provider === EverWorksDeployQuotaService ||
-                    provider === EverWorksGitProvider ||
-                    provider === EverWorksK8sDeployProvider ||
-                    provider === EverWorksDnsService ||
-                    provider === AgentRepository ||
-                    provider === AnonymousUserWorkCleanupService
-                ) {
-                    // EW-614: EverWorksGitProvider is consumed inside the
-                    // module (by WorkLifecycleService.createWork); not exported.
-                    // EverWorksK8sDeployProvider is likewise consumed internally
-                    // by DeployService and not exported through WorkModule.
-                    // EW-617 G5: EverWorksDnsService is consumed by DeployService;
-                    // not exported through WorkModule.
-                    // Handover C4b: AnonymousUserWorkCleanupService is consumed by
-                    // AnonymousUserCleanupService only (ANON_CLEANUP_WORK_CLEANUP); not exported.
+                if (internal.has(provider)) {
                     expect(exports).not.toContain(provider);
                 } else {
                     expect(exports).toContain(provider);

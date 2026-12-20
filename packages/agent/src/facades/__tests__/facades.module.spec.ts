@@ -146,6 +146,15 @@ describe('FacadesModule + barrel re-exports', () => {
             expect(router.useValue.planWorkSi).toBe(planWorkSi);
             expect(Object.isFrozen(router.useValue)).toBe(true);
         });
+
+        it('exports the provider list with the router value replaced by its token', () => {
+            const tokens = getMeta('providers').map((provider) =>
+                typeof provider === 'function'
+                    ? provider
+                    : (provider as { provide: unknown }).provide,
+            );
+            expect(getMeta('exports')).toEqual(tokens);
+        });
     });
 
     describe('barrel re-exports', () => {
