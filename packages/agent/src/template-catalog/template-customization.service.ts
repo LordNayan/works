@@ -31,6 +31,7 @@ import {
 } from '@src/entities/template-customization.entity';
 import { Template } from '@src/entities/template.entity';
 import { assertCreatedRepositoryTarget } from '@src/utils/git-repository.utils';
+import { withOwnCheckouts } from '@src/utils/own-checkout.utils';
 import { trimEdgeChars } from '@src/utils/text.utils';
 import { getCustomizationPromptForBaseTemplate } from './customization-prompts';
 import { inferFrameworkFromRepository } from './utils/framework-inference';
@@ -504,73 +505,81 @@ export class TemplateCustomizationService {
         const { baseConfig, targetOwner, repoName, committer, userId } = args;
         const gitOptions: GitFacadeOptions = { userId, providerId: GIT_PROVIDER_ID };
 
-        const baseDir = await this.gitFacade.cloneOrPull(
-            {
-                owner: baseConfig.owner,
-                repo: baseConfig.repo,
-                branch: baseConfig.branch,
-                committer,
-            },
-            gitOptions,
-        );
-
-        // Strip reference samples / docs / e2e from the per-template fork
-        // before pushing. See PROVISION_STRIP_PATHS for the why. The strip
-        // is committed (when anything was removed) so the user's repo
-        // history reflects the deliberate slim-down rather than a silent
-        // delta vs. the upstream template.
-        const stripped = await this.stripProvisionedDir(baseDir, baseConfig);
-        if (stripped.length > 0) {
-            await this.gitFacade.addAll(GIT_PROVIDER_ID, baseDir);
-            await this.gitFacade.commit(
-                GIT_PROVIDER_ID,
-                baseDir,
-                `chore(template): remove reference samples for per-Work fork\n\n` +
-                    `These directories live in the upstream template for its own\n` +
-                    `developers (reference samples, docs site, e2e tests) and are\n` +
-                    `not part of a deployed Work site. Stripped to keep the fork\n` +
-                    `lean and avoid confusing the deploying user.\n\n` +
-                    stripped.map((p) => `- ${p}`).join('\n'),
-                committer,
-            );
-        }
-
-        const personal = await this.gitFacade.getUser(gitOptions);
-        const isOrg = personal.login.toLowerCase() !== targetOwner.toLowerCase();
-
-        const created = assertCreatedRepositoryTarget(
-            await this.gitFacade.createRepository(
+        // A working copy of this provision's own: the strip below is committed in it and its
+        // `origin` is pointed at the new repository, so a folder shared with the website updates
+        // and the other provisions of this base would hand them both.
+        return withOwnCheckouts(
+            this.gitFacade,
+            'template-provision',
+            [
                 {
-                    name: repoName,
-                    description: `Custom ${baseConfig.name} template`,
-                    organization: isOrg ? targetOwner : undefined,
-                    isPrivate: true,
+                    owner: baseConfig.owner,
+                    repo: baseConfig.repo,
+                    branch: baseConfig.branch,
+                    committer,
                 },
-                gitOptions,
-            ),
-            targetOwner,
-            repoName,
-            'Custom template repository',
+            ],
+            gitOptions,
+            async ([baseDir]) => {
+                // Strip reference samples / docs / e2e from the per-template fork
+                // before pushing. See PROVISION_STRIP_PATHS for the why. The strip
+                // is committed (when anything was removed) so the user's repo
+                // history reflects the deliberate slim-down rather than a silent
+                // delta vs. the upstream template.
+                const stripped = await this.stripProvisionedDir(baseDir, baseConfig);
+                if (stripped.length > 0) {
+                    await this.gitFacade.addAll(GIT_PROVIDER_ID, baseDir);
+                    await this.gitFacade.commit(
+                        GIT_PROVIDER_ID,
+                        baseDir,
+                        `chore(template): remove reference samples for per-Work fork\n\n` +
+                            `These directories live in the upstream template for its own\n` +
+                            `developers (reference samples, docs site, e2e tests) and are\n` +
+                            `not part of a deployed Work site. Stripped to keep the fork\n` +
+                            `lean and avoid confusing the deploying user.\n\n` +
+                            stripped.map((p) => `- ${p}`).join('\n'),
+                        committer,
+                    );
+                }
+
+                const personal = await this.gitFacade.getUser(gitOptions);
+                const isOrg = personal.login.toLowerCase() !== targetOwner.toLowerCase();
+
+                const created = assertCreatedRepositoryTarget(
+                    await this.gitFacade.createRepository(
+                        {
+                            name: repoName,
+                            description: `Custom ${baseConfig.name} template`,
+                            organization: isOrg ? targetOwner : undefined,
+                            isPrivate: true,
+                        },
+                        gitOptions,
+                    ),
+                    targetOwner,
+                    repoName,
+                    'Custom template repository',
+                );
+
+                const cloneUrl = await this.gitFacade.getCloneUrl(
+                    GIT_PROVIDER_ID,
+                    created.owner,
+                    created.name,
+                );
+                await this.gitFacade.replaceRemote(GIT_PROVIDER_ID, baseDir, 'origin', cloneUrl);
+                await this.gitFacade.push({ dir: baseDir, force: true }, gitOptions);
+
+                const repositoryUrl =
+                    created.url ??
+                    (await this.gitFacade.getWebUrl(GIT_PROVIDER_ID, created.owner, created.name));
+
+                return {
+                    owner: created.owner,
+                    name: created.name,
+                    branch: created.defaultBranch || baseConfig.branch,
+                    repositoryUrl,
+                };
+            },
         );
-
-        const cloneUrl = await this.gitFacade.getCloneUrl(
-            GIT_PROVIDER_ID,
-            created.owner,
-            created.name,
-        );
-        await this.gitFacade.replaceRemote(GIT_PROVIDER_ID, baseDir, 'origin', cloneUrl);
-        await this.gitFacade.push({ dir: baseDir, force: true }, gitOptions);
-
-        const repositoryUrl =
-            created.url ??
-            (await this.gitFacade.getWebUrl(GIT_PROVIDER_ID, created.owner, created.name));
-
-        return {
-            owner: created.owner,
-            name: created.name,
-            branch: created.defaultBranch || baseConfig.branch,
-            repositoryUrl,
-        };
     }
 
     /**
@@ -632,35 +641,44 @@ export class TemplateCustomizationService {
         committer: GitCommitter,
         gitOptions: GitFacadeOptions,
     ): Promise<void> {
-        await this.gitFacade.removeLocalDir(GIT_PROVIDER_ID, baseConfig.owner, baseConfig.repo);
-        const baseDir = await this.gitFacade.cloneOrPull(
-            {
-                owner: baseConfig.owner,
-                repo: baseConfig.repo,
-                branch: baseConfig.branch,
-                committer,
-            },
+        // A working copy of this sync's own, for the reasons in `provisionFromBase`.
+        await withOwnCheckouts(
+            this.gitFacade,
+            'template-sync',
+            [
+                {
+                    owner: baseConfig.owner,
+                    repo: baseConfig.repo,
+                    branch: baseConfig.branch,
+                    committer,
+                },
+            ],
             gitOptions,
-        );
+            async ([baseDir]) => {
+                await this.stripProvisionedDir(baseDir, baseConfig);
+                await this.gitFacade.addAll(GIT_PROVIDER_ID, baseDir);
+                await this.gitFacade.commit(
+                    GIT_PROVIDER_ID,
+                    baseDir,
+                    'chore(template): sync from latest base template',
+                    committer,
+                );
 
-        await this.stripProvisionedDir(baseDir, baseConfig);
-        await this.gitFacade.addAll(GIT_PROVIDER_ID, baseDir);
-        await this.gitFacade.commit(
-            GIT_PROVIDER_ID,
-            baseDir,
-            'chore(template): sync from latest base template',
-            committer,
+                const targetRepoUrl = await this.gitFacade.getCloneUrl(
+                    GIT_PROVIDER_ID,
+                    template.repositoryOwner,
+                    template.repositoryName,
+                );
+                await this.gitFacade.switchBranch(GIT_PROVIDER_ID, baseDir, baseConfig.branch);
+                await this.gitFacade.replaceRemote(
+                    GIT_PROVIDER_ID,
+                    baseDir,
+                    'origin',
+                    targetRepoUrl,
+                );
+                await this.gitFacade.push({ dir: baseDir, force: true }, gitOptions);
+            },
         );
-
-        const targetRepoUrl = await this.gitFacade.getCloneUrl(
-            GIT_PROVIDER_ID,
-            template.repositoryOwner,
-            template.repositoryName,
-        );
-        await this.gitFacade.switchBranch(GIT_PROVIDER_ID, baseDir, baseConfig.branch);
-        await this.gitFacade.replaceRemote(GIT_PROVIDER_ID, baseDir, 'origin', targetRepoUrl);
-        await this.gitFacade.push({ dir: baseDir, force: true }, gitOptions);
-        await this.gitFacade.removeLocalDir(GIT_PROVIDER_ID, baseConfig.owner, baseConfig.repo);
 
         this.logger.log(
             `Synced custom template ${template.repositoryOwner}/${template.repositoryName} from ${baseConfig.owner}/${baseConfig.repo}@${baseConfig.branch} using duplicate method`,

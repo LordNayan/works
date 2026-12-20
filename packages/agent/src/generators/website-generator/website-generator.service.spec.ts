@@ -69,6 +69,7 @@ describe('WebsiteGeneratorService', () => {
             getCloneUrl: jest.fn().mockReturnValue('https://github.com/acme/test-work-web.git'),
             getLocalDir: jest.fn().mockReturnValue('/tmp/test-work-web'),
             replaceRemote: jest.fn().mockResolvedValue(undefined),
+            removeLocalDir: jest.fn().mockResolvedValue(undefined),
             push: jest.fn().mockResolvedValue(undefined),
             updateRepository: jest.fn().mockResolvedValue({} as any),
             listBranches: jest.fn().mockResolvedValue([
@@ -223,6 +224,35 @@ describe('WebsiteGeneratorService', () => {
                 WebsiteRepositoryCreationMethod.CREATE_USING_TEMPLATE,
             ),
         ).rejects.toThrow('push rejected');
+    });
+
+    it.each([
+        ['after the push', undefined],
+        ['when the push fails', new Error('push refused')],
+    ])('duplicates from a working copy of its own and removes it %s', async (_when, failure) => {
+        // The template folder is the same for every Work on the template, and its `origin` is
+        // pointed at this Work's website repository.
+        const gitFacade = createGitFacadeMock();
+        if (failure) {
+            gitFacade.push.mockRejectedValue(failure);
+        }
+        const service = new WebsiteGeneratorService(
+            gitFacade,
+            createBranchSyncMock(),
+            createTemplateResolverMock(),
+        );
+
+        const result = await service
+            .initialize(createWork(), createUser(), WebsiteRepositoryCreationMethod.DUPLICATE)
+            .catch((error) => error);
+
+        expect(result).toBe(failure);
+        const [{ owner, repo, checkoutKey }] = gitFacade.cloneOrPull.mock.calls[0];
+        expect(checkoutKey).toMatch(/^work:dir-1:website-create:[0-9a-f]{16}$/);
+        expect(gitFacade.removeLocalDir.mock.calls).toEqual([['github', owner, repo, checkoutKey]]);
+        expect(gitFacade.push.mock.invocationCallOrder[0]).toBeLessThan(
+            gitFacade.removeLocalDir.mock.invocationCallOrder[0],
+        );
     });
 
     it('does not replace the remote when duplication is cancelled while resolving the clone URL', async () => {

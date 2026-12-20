@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import git from 'isomorphic-git';
 
 import { GitOperations } from '../git-operations.js';
 
@@ -192,6 +193,23 @@ describe('GitOperations.getLocalDir — checkout directory keys', () => {
 		const work = ops.getLocalDir('acme', 'app', 'work:work-1:work');
 
 		expect(data).not.toBe(work);
+	});
+
+	it('cloneBranch gives two calls in one millisecond different directories', async () => {
+		// The caller points the clone's `origin` at another repository and force-pushes: with one
+		// directory for two calls, both pushes go to whichever repository was set last.
+		vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+		vi.spyOn(git, 'clone').mockResolvedValue(undefined);
+		try {
+			const ops = makeOps(githubCloneUrl);
+			const clone = () => ops.cloneBranch({ owner: 'acme', repo: 'web', branch: 'main', token: 'token' });
+
+			const [first, second] = await Promise.all([clone(), clone()]);
+
+			expect(first).not.toBe(second);
+		} finally {
+			vi.restoreAllMocks();
+		}
 	});
 
 	it('refuses a checkout key that is not filesystem-safe', () => {
