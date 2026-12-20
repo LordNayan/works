@@ -610,11 +610,19 @@ export const APP_FAILURE_LEAVES_WITHOUT_FAILURE_CODE = ['imageNotPinned'] as con
  * - `volume_state_unknown` — the claims of the App's namespace could not be listed before the
  *   render (the credential may not list them, the call timed out, or it failed), so no volume was
  *   checked for shrinking and no live claim was compared. The Deployment goes ahead as before.
+ * - `storage_class_kept` — the target names a storage class, and a volume claim that already exists
+ *   keeps the class it was created with (a claim's class cannot change). New claims get the target's.
+ * - `storage_class_invalid` — the saved target setting `storageClass` is not a Kubernetes object
+ *   name, so it is not used. `PUT app-target` refuses such a value; only an older row can hold one.
  *
  * Append-only, like every code list here: a code is never renamed, removed or reused, because it
  * is a stored warning code and an i18n leaf name.
  */
-export const APP_DEPLOY_WARNING_CODES = ['volume_state_unknown'] as const;
+export const APP_DEPLOY_WARNING_CODES = [
+	'volume_state_unknown',
+	'storage_class_kept',
+	'storage_class_invalid'
+] as const;
 
 /** Union derived from {@link APP_DEPLOY_WARNING_CODES}. */
 export type AppDeployWarningCode = (typeof APP_DEPLOY_WARNING_CODES)[number];
@@ -625,7 +633,9 @@ export type AppDeployWarningCode = (typeof APP_DEPLOY_WARNING_CODES)[number];
  * (`{reason}`: `forbidden`, `timeout` or `other`) — never a value from the App's env.
  */
 export const APP_DEPLOY_WARNING_MESSAGE_LEAVES = {
-	volume_state_unknown: 'volumeStateUnknown'
+	volume_state_unknown: 'volumeStateUnknown',
+	storage_class_kept: 'storageClassKept',
+	storage_class_invalid: 'storageClassInvalid'
 } as const satisfies Record<AppDeployWarningCode, string>;
 
 /* ------------------------------------------------------------------------- *

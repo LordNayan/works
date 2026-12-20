@@ -1631,10 +1631,14 @@ export function parseSettings(
     if (typeof namespace === 'string' && !/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(namespace)) {
         return { error: 'namespaceOverride must be a DNS-1123 label.' };
     }
-    // §4.6 — the class is rendered as `storageClassName` on every claim, so a value Kubernetes would
-    // reject is refused here, where the owner can still correct it, and never reaches a render.
+    // §4.6 — the class is rendered as `storageClassName` on every new claim, so a value Kubernetes
+    // would reject is refused here, where the owner can still correct it, and never reaches a render.
     const storageClass = out.storageClass;
-    if (typeof storageClass === 'string' && storageClass !== '' && !isKubernetesObjectName(storageClass)) {
+    if (
+        typeof storageClass === 'string' &&
+        storageClass !== '' &&
+        !isKubernetesObjectName(storageClass)
+    ) {
         return {
             error: "storageClass must be the name of a StorageClass: lowercase letters, digits, '-' and '.', starting and ending with a letter or digit, at most 253 characters.",
         };

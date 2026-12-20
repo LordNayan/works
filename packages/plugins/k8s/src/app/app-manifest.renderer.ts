@@ -210,7 +210,7 @@ export interface AppRenderOptions {
 
 /** A warning a caller may show — plan §4.10's and §4.11's codes only. */
 export interface AppRenderWarning {
-	code: 'no_ingress_controller' | AppNetworkPolicyWarning['code'];
+	code: 'no_ingress_controller' | 'storage_class_kept' | AppNetworkPolicyWarning['code'];
 	message: string;
 }
 
@@ -1019,7 +1019,11 @@ export function planAppRender(input: AppRenderInput, options: AppRenderOptions =
 
 	return {
 		objects,
-		warnings: [...noIngressControllerWarning(input, options), ...renderNetworkWarnings(input, options)],
+		warnings: [
+			...noIngressControllerWarning(input, options),
+			...renderNetworkWarnings(input, options),
+			...storageClassKeptWarnings(input, options)
+		],
 		refusals: [...validation.refusals],
 		validation,
 		envChecksum,
@@ -1405,6 +1409,35 @@ function noIngressControllerWarning(input: AppRenderInput, options: AppRenderOpt
 				'No ingress controller was found on your cluster, so the app is reachable only inside the cluster. Install an ingress controller and run Check connection.'
 		}
 	];
+}
+
+/**
+ * §4.6, APW-15: one warning per claim that exists and keeps a class other than the target's. The
+ * claim is still rendered with its own class (see `claimStorageClass`); this only says so. Nothing
+ * is said when the claims were not read, since then no claim takes the target's class and
+ * `volume_state_unknown` already tells why.
+ */
+function storageClassKeptWarnings(input: AppRenderInput, options: AppRenderOptions): AppRenderWarning[] {
+	const wanted = normaliseText(input?.storageClass);
+	const live = options?.existingVolumeClasses;
+	if (!wanted || !live || input?.purpose === 'verification') {
+		return [];
+	}
+
+	const warnings: AppRenderWarning[] = [];
+	for (const component of componentsOf(input)) {
+		for (const volume of volumesOf(component)) {
+			const claim = pvcName(component.name, volume.name);
+			if (!Object.prototype.hasOwnProperty.call(live, claim) || live[claim] === wanted) {
+				continue;
+			}
+			warnings.push({
+				code: 'storage_class_kept',
+				message: `The volume claim ${claim} already exists, so it keeps the storage class it was created with: a claim's class cannot change. The target's storage class ${wanted} applies to new volume claims only.`
+			});
+		}
+	}
+	return warnings;
 }
 
 /* ------------------------------------------------------------------------- *

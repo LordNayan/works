@@ -95,6 +95,7 @@
 			"scaleFailedFirstDeployToZero": true,
 			"requireIsolationEnforced": false
 		},
+		"storageClass": "fast-ssd",
 		"preview": {
 			"prNumber": 52
 		}

@@ -177,8 +177,8 @@ export const APP_RENDER_WARNING_EGRESS_UNRESOLVED = 'egress_unresolved';
 
 /**
  * The stored target setting `storageClass` is not a Kubernetes object name, so it is not rendered and
- * the cluster's default class applies. `PUT app-target` refuses such a value; only a row stored
- * before that check can hold one.
+ * new claims get the cluster's default class. `PUT app-target` refuses such a value; only a row stored
+ * before that check can hold one. Listed in `APP_DEPLOY_WARNING_CODES` (contracts) with its sentence.
  */
 export const APP_RENDER_WARNING_STORAGE_CLASS_INVALID = 'storage_class_invalid';
 
@@ -748,11 +748,15 @@ export class AppRenderInputBuilder implements AppVerificationSpecSource {
             );
         }
 
-        if (ref.target !== 'ever-works-apps' && text(settings?.storageClass) && !targetPolicy.storageClass) {
+        if (
+            ref.target !== 'ever-works-apps' &&
+            text(settings?.storageClass) &&
+            !targetPolicy.storageClass
+        ) {
             warnings.push({
                 code: APP_RENDER_WARNING_STORAGE_CLASS_INVALID,
                 message:
-                    "The saved storage class is not a valid Kubernetes name, so every volume uses the cluster's default class. Save the setting again with a valid name.",
+                    "The saved storage class is not a valid Kubernetes name, so it was not used and new volume claims get the cluster's default class. Save the setting again with a valid name.",
             });
         }
 

@@ -7955,7 +7955,9 @@
                     "verificationNamespaceForbidden": "Namespace tersebut dicadangkan untuk proses verifikasi."
                 },
                 "warnings": {
-                    "volumeStateUnknown": "{reason, select, forbidden {Kredensial kluster tidak diizinkan menampilkan daftar klaim volume aplikasi ini} timeout {Waktu habis saat menampilkan daftar klaim volume aplikasi ini} other {Daftar klaim volume aplikasi ini tidak dapat ditampilkan}}, sehingga ukuran volume tidak diperiksa sebelum Penerapan ini dan tidak ada kelas penyimpanan yang ditetapkan pada volume mana pun."
+                    "volumeStateUnknown": "{reason, select, forbidden {Kredensial kluster tidak diizinkan menampilkan daftar klaim volume aplikasi ini} timeout {Waktu habis saat menampilkan daftar klaim volume aplikasi ini} other {Daftar klaim volume aplikasi ini tidak dapat ditampilkan}}, sehingga ukuran volume tidak diperiksa sebelum Penerapan ini dan tidak ada kelas penyimpanan yang ditetapkan pada volume mana pun.",
+                    "storageClassKept": "Klaim volume {claim} sudah ada, sehingga tetap memakai kelas penyimpanan yang digunakan saat dibuat: kelas sebuah klaim tidak dapat diubah. Kelas penyimpanan target, {class}, hanya berlaku untuk klaim volume baru.",
+                    "storageClassInvalid": "Kelas penyimpanan yang disimpan bukan nama Kubernetes yang valid, sehingga tidak digunakan dan klaim volume baru mendapat kelas bawaan kluster. Simpan lagi pengaturan dengan nama yang valid."
                 },
                 "license": {
                     "loading": "Membaca lisensi…",

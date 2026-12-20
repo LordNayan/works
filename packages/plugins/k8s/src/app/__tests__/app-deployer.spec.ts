@@ -2311,4 +2311,61 @@ describe('APW-15 — the deployer reads the live claims before it renders (§4.6
 		expect(result.outcome).toBe('cancelled');
 		expect(claimLists(cancelled)).toEqual([]);
 	});
+
+	describe("the target's storage class (input.storageClass)", () => {
+		const withClass =
+			(storageClass: string) =>
+			(draft: Json): void => {
+				withVolumes()(draft);
+				draft.storageClass = storageClass;
+			};
+		const keptWarnings = (result: { warnings: readonly { code: string; message: string }[] }) =>
+			result.warnings.filter((warning) => warning.code === 'storage_class_kept');
+
+		it('a new claim gets it; an existing one keeps its own, with `storage_class_kept`, and the outcome stays succeeded', async () => {
+			const h = harness({ change: withClass('fast-ssd'), render: { storageClassName: 'plugin-default' } });
+			h.cluster.seed(
+				liveClaim('web-data', { resources: { requests: { storage: '2Gi' } }, storageClassName: 'standard' })
+			);
+
+			const result = await h.deploy();
+
+			expect(result.outcome).toBe('succeeded');
+			expect(appliedClaim(h, 'web-data')?.spec.storageClassName).toBe('standard');
+			expect(appliedClaim(h, 'web-cache')?.spec.storageClassName).toBe('fast-ssd');
+			expect(keptWarnings(result)).toHaveLength(1);
+			expect(keptWarnings(result)[0].message).toContain('web-data');
+			expect(keptWarnings(result)[0].message).toContain('fast-ssd');
+		});
+
+		it('a live claim without a class keeps none, and a live "" stays ""', async () => {
+			const h = harness({ change: withClass('fast-ssd') });
+			h.cluster.seed(liveClaim('web-data', { resources: { requests: { storage: '2Gi' } } }));
+			h.cluster.seed(
+				liveClaim('web-cache', { resources: { requests: { storage: '1Gi' } }, storageClassName: '' })
+			);
+
+			const result = await h.deploy();
+
+			expect(appliedClaim(h, 'web-data')?.spec).not.toHaveProperty('storageClassName');
+			expect(appliedClaim(h, 'web-cache')?.spec.storageClassName).toBe('');
+			expect(keptWarnings(result).map((warning) => warning.message.includes('web-data'))).toEqual([true, false]);
+			expect(keptWarnings(result)).toHaveLength(2);
+		});
+
+		it('a failed list renders no class from it on any claim, and says only `volume_state_unknown`', async () => {
+			const h = harness({ change: withClass('fast-ssd') });
+			failClaimList(h, async () => {
+				throw new Error('connect ECONNREFUSED 10.0.0.1:6443');
+			});
+
+			const result = await h.deploy();
+
+			expect(result.outcome).toBe('succeeded');
+			expect(appliedClaim(h, 'web-data')?.spec).not.toHaveProperty('storageClassName');
+			expect(appliedClaim(h, 'web-cache')?.spec).not.toHaveProperty('storageClassName');
+			expect(unknownWarnings(result)).toHaveLength(1);
+			expect(keptWarnings(result)).toEqual([]);
+		});
+	});
 });

@@ -7955,7 +7955,9 @@
                     "verificationNamespaceForbidden": "Ta przestrzeń nazw jest zarezerwowana dla przebiegów weryfikacji."
                 },
                 "warnings": {
-                    "volumeStateUnknown": "{reason, select, forbidden {Dane dostępowe klastra nie pozwalają wyświetlić żądań woluminów tej aplikacji} timeout {Upłynął limit czasu pobierania żądań woluminów tej aplikacji} other {Nie udało się pobrać żądań woluminów tej aplikacji}}, więc rozmiary woluminów nie zostały sprawdzone przed tym Wdrożeniem i żaden wolumin nie otrzymał klasy pamięci masowej."
+                    "volumeStateUnknown": "{reason, select, forbidden {Dane dostępowe klastra nie pozwalają wyświetlić żądań woluminów tej aplikacji} timeout {Upłynął limit czasu pobierania żądań woluminów tej aplikacji} other {Nie udało się pobrać żądań woluminów tej aplikacji}}, więc rozmiary woluminów nie zostały sprawdzone przed tym Wdrożeniem i żaden wolumin nie otrzymał klasy pamięci masowej.",
+                    "storageClassKept": "Żądanie woluminu {claim} już istnieje, więc zachowuje klasę pamięci masowej, z którą zostało utworzone: klasy żądania nie można zmienić. Klasa pamięci masowej celu, {class}, dotyczy tylko nowych żądań woluminów.",
+                    "storageClassInvalid": "Zapisana klasa pamięci masowej nie jest prawidłową nazwą Kubernetes, więc nie została użyta, a nowe żądania woluminów otrzymują domyślną klasę klastra. Zapisz ustawienie ponownie z prawidłową nazwą."
                 },
                 "license": {
                     "loading": "Odczytywanie licencji…",

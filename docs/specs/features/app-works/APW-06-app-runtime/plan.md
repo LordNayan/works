@@ -527,6 +527,8 @@ an absent `cpuLimit` becomes `max(1, 4 × cpu)` so the quota admits the pod.
 `PersistentVolumeClaim { accessModes: [ReadWriteOnce], resources.requests.storage: size, storageClassName:
 <target setting or cluster default> }` (the target setting reaches the renderer as `AppRenderInput.storageClass`, §3; without
 it `storageClassName` is left out and the cluster's default class applies), annotation `ever-works.io/backup: "true|false"`. Mounted at `path`.
+The setting is a DNS-1123 subdomain: `PUT app-target` refuses any other value, and a stored one that is not
+(saved before that check) is dropped by the builder with the warning `storage_class_invalid`.
 SSA only ever raises `storage`; a lower value is refused before apply (`volume_shrink`). `replicas > 1` with
 volumes is refused (`volume_replicas`) — see spec §9.
 
@@ -537,7 +539,9 @@ that exists is rendered with the class the cluster holds (`""` kept, none when i
 field cannot change after creation and server-side apply would refuse a different value or a dropped one.
 When the list fails (refused, no answer within 10 s, any other error) the Deployment renders as before, with
 no class and no shrink check, and carries the warning `volume_state_unknown` naming the reason; it does not
-fail and is not downgraded.
+fail and is not downgraded. So the target's class is written only on a claim the read did not find: a claim
+that exists keeps its own class, with the render warning `storage_class_kept` naming the claim and the
+target's class when the two differ, and when the list failed no claim gets the target's class at all.
 
 ### 4.7 Env and pull Secrets
 
@@ -1691,7 +1695,8 @@ states incl. `deleting` and `cancelledQuarantined`), `phases.*` (11), `precondit
 `imagePull`, `imageRunsAsRoot`, `imageUserUnverifiable`, `rolloutTimeout`, `jobFailed`, `smokeFailed`, `publishFailed`,
 `rollbackFailed`, `imageNotPinned`, `imageNotFound`, `imagePrivateUnsupported`, `imageUnresolvable`,
 `volumeShrink` — APW-15, the same sentence as `preconditions.volumeShrink`), `warnings.*` (APW-15: one per
-`APP_DEPLOY_WARNING_CODES` entry, e.g. `volumeStateUnknown`; the older deploy warnings have none yet),
+`APP_DEPLOY_WARNING_CODES` entry: `volumeStateUnknown`, `storageClassKept`, `storageClassInvalid`; the older
+deploy warnings have none yet),
 `smoke.{inCluster,public,hairpin,hairpinWarning}`, `jobs.*`, `cron.*`, `history.*`,
 `rollback.{confirm,disclaimer}`, `logs.*`, `lifecycle.{pause,resume,remove,deleteData,typeToConfirm,refusedDuringDeploy}`,
 `deletion.{kept,alsoDeleteStoredData,typeToConfirm,generatedValuesWarning,deleting,mayRemain}`,
