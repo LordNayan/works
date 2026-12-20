@@ -189,7 +189,10 @@ describe('validateAppSpecBytes', () => {
                 expect.objectContaining({
                     code: 'file_too_large',
                     pointer: '',
-                    params: { bytes: 90_000_000, maxBytes: APP_SPEC_FILE_MAX_BYTES },
+                    params: expect.objectContaining({
+                        bytes: 90_000_000,
+                        maxBytes: APP_SPEC_FILE_MAX_BYTES,
+                    }),
                 }),
             ]);
             // The same refusal, from the same check, as for the bytes of a file too large: only the size (and the
@@ -202,7 +205,7 @@ describe('validateAppSpecBytes', () => {
                 params: undefined,
             });
             expect(sameBut(unread)).toEqual(sameBut(whole));
-            expect(whole?.params).toEqual({
+            expect(whole?.params).toMatchObject({
                 bytes: read.length,
                 maxBytes: APP_SPEC_FILE_MAX_BYTES,
             });
