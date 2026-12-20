@@ -111,12 +111,16 @@ describe('validateAppSpecBytes', () => {
         expect(result.appSpecVersion).toBe(2);
         expect(result.errorCount).toBe(1);
         expect(refusedAsNotUtf8(result)).toBe(true);
+        // As every refusal of the YAML step: at the path `''`, the place's line and column in its parameters.
         expect(appSpecProblemsOf(result)).toEqual([
             expect.objectContaining({
                 code: 'yaml_syntax',
-                line: 7,
-                column: 6,
-                params: expect.objectContaining({ reason: APP_SPEC_TEXT_NOT_UTF8 }),
+                pointer: '',
+                params: expect.objectContaining({
+                    reason: APP_SPEC_TEXT_NOT_UTF8,
+                    line: 7,
+                    column: 6,
+                }),
             }),
         ]);
     });
@@ -167,7 +171,7 @@ describe('validateAppSpecBytes', () => {
     });
 
     it('never throws for something that is not bytes', () => {
-        const result = validateAppSpecBytes('text' as unknown as Uint8Array, on);
+        const result = validateAppSpecBytes(42 as unknown as Uint8Array, on);
         expect(appSpecProblemsOf(result)[0]?.code).toBe('yaml_syntax');
         expect(refusedAsNotUtf8(result)).toBe(false);
     });

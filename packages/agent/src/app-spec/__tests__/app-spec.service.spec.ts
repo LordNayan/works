@@ -1050,9 +1050,7 @@ describe('AppSpecService (APW-03 T12)', () => {
             expect(issues).toHaveLength(1);
             expect(issues[0]).toMatchObject({
                 code: 'yaml_syntax',
-                line: 7,
-                column: 6,
-                params: { reason: 'NOT_UTF8' },
+                params: { reason: 'NOT_UTF8', line: 7, column: 6 },
             });
         });
 
