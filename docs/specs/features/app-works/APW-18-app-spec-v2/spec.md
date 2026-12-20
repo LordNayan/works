@@ -242,8 +242,10 @@ all of them ours:
 
 - **FR-60.** New rights: editing the file needs _editor_; answering a request (FR-34), joining a renamed file and accepting a newer file need _manager_ in an interactive
   session. No API key gets one of them.
-- **FR-61.** Written to Activity, with names and codes only: file drafted, upgrade proposed, request opened, replaced, allowed, refused and expired, App closed
-  for setup and opened, file renamed or missing.
+- **FR-61.** Written to Activity, with names and codes only (the keys are plan §8's): file drafted (`app.spec.drafted`), upgrade proposed
+  (`app.spec.upgrade_proposed`), request opened (`app.rights.requested`), replaced (`app.rights.replaced`), allowed (`app.rights.allowed`), refused
+  (`app.rights.refused`) and expired (`app.rights.expired`), App closed for setup (`app.setup.closed`) and opened (`app.setup.completed`), file renamed
+  (`app.spec.file_adopted`) or missing (`app.spec.file_missing`), a newer file accepted as it is read (`app.spec.newer_accepted`, FR-6).
 - **FR-62.** Measured, without content: files by version, problems by code, answer of the comparison by target kind, requests by outcome and waiting time, drafts
   by source and by whether they were changed before the first Deployment.
 - **FR-63.** One operator switch turns version 2 off. Then a version 2 file is reported as _not switched on here_, Apps already running on it keep running, and

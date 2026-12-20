@@ -558,7 +558,7 @@ abbreviates it that way is referring to this one.
 | `app.launcher.exposed`, `app.launcher.hidden`                                                                                                                                                                                                       | APW-11 |
 | Added by APW-10: `app.tier.quarantined`, `app.tier.released`, `app.tier.deploy_refused`, `app.tier.egress_threshold`, `app.tier.usage_daily` (category only — never operator reasons)                                                               | APW-10 |
 | Added by APW-18 (type `app_spec`): `app.spec.drafted`, `app.spec.upgrade_proposed`, `app.spec.file_missing`, `app.spec.file_adopted`, `app.spec.newer_accepted` — names and codes only (FR-61)                                                      | APW-18 |
-| Added by APW-18 (type `app_spec`): `app.rights.requested`, `app.rights.allowed`, `app.rights.refused`, `app.rights.expired`, `app.setup.closed`, `app.setup.completed` (FR-61)                                                                      | APW-18 |
+| Added by APW-18 (type `app_spec`): `app.rights.requested`, `app.rights.replaced`, `app.rights.allowed`, `app.rights.refused`, `app.rights.expired`, `app.setup.closed`, `app.setup.completed` (FR-61)                                               | APW-18 |
 
 ## 7. Feature flags and environment variables
 

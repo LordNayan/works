@@ -92,6 +92,11 @@ The stable code of a problem is snake case; the rule number of S1 §4 is an extr
 Also: `form_unavailable`, `limit_above_target`, `override_not_allowed`, `environment_wider_access`, `app_name_mismatch`, `category_unknown`, `newer_version_not_effective`,
 `target_unknown_now`. V2-09 applies to version 2 only, because a version 1 file may hold such names today.
 
+The list in code is the authority, and the table and the line above are examples (decided by the lead on 2026-12-20). `APP_SPEC_ISSUE_CODES` in
+`packages/contracts/src/apps/app-spec-issues.ts` holds today's version 1 codes, every code of the pinned `AppIssueCode` (T5), and the codes the product adds itself:
+`newer_version_not_effective` and `spec_not_checked` today, then `app_id_permanent`, `app_file_unclear`, `app_name_mismatch` and `target_unknown_now` with the tasks
+that find them. The codes of the shared rules are named in S1 §4, not here.
+
 ### 2.4 Rights
 
 `packages/agent/src/app-spec/app-rights.service.ts` (new) owns both new tables. It is called by the evaluation after a version became effective, by the first-install
@@ -154,7 +159,7 @@ Both vector files are pinned with the shared rules at `d0e90273` (`packages/cont
 
 ## 3. Data model
 
-Migration `1792180000000-AddAppSpecV2State.ts` — columns on `work_app_spec_states`, all nullable or with a default:
+Migration `1798400000000-AddAppSpecV2State.ts` — columns on `work_app_spec_states`, all nullable or with a default:
 
 | Column              | Type                                    | Use                                                        |
 | ------------------- | --------------------------------------- | ---------------------------------------------------------- |
@@ -254,8 +259,8 @@ guard of APW-04 accepts `.works/apps/<name>.yml` for the App it works on and ref
 Counters: `app_spec_version`, `app_spec_issue`, `app_spec_fit`, `app_rights_request`, `app_draft`; labels are codes and kinds only.
 
 Activity (type `app_spec`): `app.spec.drafted`, `app.spec.upgrade_proposed`, `app.spec.file_missing`, `app.spec.file_adopted`, `app.spec.newer_accepted`,
-`app.rights.requested`, `app.rights.allowed`, `app.rights.refused`, `app.rights.expired`, `app.setup.closed`, `app.setup.completed`; with feed rows and "never publish"
-entries as R-34 asks. `app.spec.newer_accepted` (T6) records who accepted, the Work, the declared version and the first 12 hex digits of the file hash, never any file
+`app.rights.requested`, `app.rights.replaced`, `app.rights.allowed`, `app.rights.refused`, `app.rights.expired`, `app.setup.closed`, `app.setup.completed`; with feed
+rows and "never publish" entries as R-34 asks. This list is the authority for the keys, and FR-61 names each one (decided by the lead on 2026-12-20). `app.spec.newer_accepted` (T6) records who accepted, the Work, the declared version and the first 12 hex digits of the file hash, never any file
 content; its feed row is narrated by action (`FEED_ACTION_NARRATORS`, key `appSpecNewerAccepted`, 21 locales). Notification
 `app_rights_requested` (manager, normal, key `work:<id>:rights`).
 
