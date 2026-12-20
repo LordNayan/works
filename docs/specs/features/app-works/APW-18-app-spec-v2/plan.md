@@ -9,22 +9,22 @@
 
 ## 1. Current state in the codebase
 
-| Piece         | Where                                                                                                                                  | What it does today                                                                                            | What this epic does with it                                                   |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Shape         | `packages/agent/src/works-config/schema/app-spec.schema.ts`                                                                            | `appSpecSchema` (zod, strict, `x-` keys stripped first)                                                       | Frozen. Version 1 only                                                        |
-| Validator     | `…/schema/app-spec.validate.ts`                                                                                                        | `validateAppSpecDocument`, `validateAppSpecObject`; `APP_SPEC_SUPPORTED_VERSION = 1`                          | Dispatches on version; one pipeline, two shapes                               |
-| Rules         | `…/schema/app-spec.rules.ts`                                                                                                           | `APP_SPEC_RULES` R1 to R27, `evaluateAppSpecRules(spec, ctx)`                                                 | Frozen; version 2 imports the ones it shares                                  |
-| References    | `…/schema/app-spec.refs.ts`                                                                                                            | `tokenizeReference`, `tokenizeTemplate`, `buildReferenceTables`, `resolveReference`                           | Extended by optional tables, off for version 1                                |
-| Problem texts | `…/schema/app-spec.issues.ts`, `packages/contracts/src/apps/app-spec-issues.ts`                                                        | `describeIssue`, `suggestKey`, append-only `APP_SPEC_ISSUE_CODES`                                             | New codes appended                                                            |
-| JSON Schema   | `…/schema/emit-app-spec-json-schema.ts`, `app-spec.v1.schema.json`                                                                     | Emits and checks in the version 1 schema                                                                      | Second emitter entry for version 2                                            |
-| Whole file    | `…/schema/works-config.schema.ts`, `works.v2.schema.json`                                                                              | Hands `spec` of `kind: app` to `validateAppSpecObject`                                                        | Unchanged; note: `version: 2` there is the envelope, not the App spec version |
-| Text edits    | `packages/agent/src/works-config/works-yaml-patch.ts`                                                                                  | `patchWorksYamlText`: splices values at their source range; **mapping keys only**; falls back to re-rendering | Extended to list items; the fallback is refused for form edits                |
-| State         | `packages/agent/src/app-spec/app-spec.service.ts`, entity `work-app-spec-state.entity.ts` (`work_app_spec_states`, one row per Work)   | Evaluation, effective version, `validateDraft`, `getState`; reads the fixed file `.works/works.yml`           | Reads the file of the App; adds version and comparison                        |
-| Guards        | `…/app-spec/app-spec-guarded-blocks.ts`, `packages/agent/src/app-works/app-change-guard.ts`                                            | Blocks an agent may not change alone                                                                          | Version 2 rights added as _asks for more_                                     |
-| Detection     | `packages/agent/src/app-works/app-repository-detector.ts`                                                                              | `detectAppRepository(snapshot)`, pure; drafts version 1                                                       | Extended; second writer for version 2                                         |
-| Agent         | `packages/agent/src/app-works/app-provisioning.service.ts`, `app-provisioning-feedback.service.ts`, `app-provisioning-output.guard.ts` | Attempts, evidence, writable paths                                                                            | Output may be version 2                                                       |
-| API           | `apps/api/src/works/work-app-spec.controller.ts`, `apps/api/src/onboarding/works-schema.controller.ts`                                 | State, validate, Blueprint runs; two public schema routes                                                     | New routes below                                                              |
-| Screen        | `apps/web/src/components/works/detail/settings/app-spec/AppSpecPageClient.tsx`, `AppSpecSections.tsx`, `AppSpecProblemsList.tsx`       | Read-only sections and problems                                                                               | New sections, edit mode, requests                                             |
+| Piece         | Where                                                                                                                                  | What it does today                                                                                            | What this epic does with it                                                    |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Shape         | `packages/agent/src/works-config/schema/app-spec.schema.ts`                                                                            | `appSpecSchema` (zod, strict, `x-` keys stripped first)                                                       | Frozen. Version 1 only                                                         |
+| Validator     | `…/schema/app-spec.validate.ts`                                                                                                        | `validateAppSpecDocument`, `validateAppSpecObject`; `APP_SPEC_SUPPORTED_VERSION = 1`                          | Dispatches on version; one pipeline, two shapes                                |
+| Rules         | `…/schema/app-spec.rules.ts`                                                                                                           | `APP_SPEC_RULES` R1 to R27, `evaluateAppSpecRules(spec, ctx)`                                                 | Frozen; version 2 imports the ones it shares                                   |
+| References    | `…/schema/app-spec.refs.ts`                                                                                                            | `tokenizeReference`, `tokenizeTemplate`, `buildReferenceTables`, `resolveReference`                           | Extended by optional tables, off for version 1                                 |
+| Problem texts | `…/schema/app-spec.issues.ts`, `packages/contracts/src/apps/app-spec-issues.ts`                                                        | `describeIssue`, `suggestKey`, append-only `APP_SPEC_ISSUE_CODES`                                             | New codes appended                                                             |
+| JSON Schema   | `…/schema/emit-app-spec-json-schema.ts`, `app-spec.v1.schema.json`                                                                     | Emits and checks in the version 1 schema                                                                      | Second emitter entry for version 2                                             |
+| Whole file    | `…/schema/works-config.schema.ts`, `works.v2.schema.json`                                                                              | Hands `spec` of `kind: app` to `validateAppSpecObject`                                                        | Unchanged; note: `version: 2` there is the envelope, not the App spec version  |
+| Text edits    | `packages/agent/src/works-config/works-yaml-patch.ts`                                                                                  | `patchWorksYamlText`: splices values at their source range; **mapping keys only**; falls back to re-rendering | Extended to lists and block texts; a change through an alias is refused (§2.5) |
+| State         | `packages/agent/src/app-spec/app-spec.service.ts`, entity `work-app-spec-state.entity.ts` (`work_app_spec_states`, one row per Work)   | Evaluation, effective version, `validateDraft`, `getState`; reads the fixed file `.works/works.yml`           | Reads the file of the App; adds version and comparison                         |
+| Guards        | `…/app-spec/app-spec-guarded-blocks.ts`, `packages/agent/src/app-works/app-change-guard.ts`                                            | Blocks an agent may not change alone                                                                          | Version 2 rights added as _asks for more_                                      |
+| Detection     | `packages/agent/src/app-works/app-repository-detector.ts`                                                                              | `detectAppRepository(snapshot)`, pure; drafts version 1                                                       | Extended; second writer for version 2                                          |
+| Agent         | `packages/agent/src/app-works/app-provisioning.service.ts`, `app-provisioning-feedback.service.ts`, `app-provisioning-output.guard.ts` | Attempts, evidence, writable paths                                                                            | Output may be version 2                                                        |
+| API           | `apps/api/src/works/work-app-spec.controller.ts`, `apps/api/src/onboarding/works-schema.controller.ts`                                 | State, validate, Blueprint runs; two public schema routes                                                     | New routes below                                                               |
+| Screen        | `apps/web/src/components/works/detail/settings/app-spec/AppSpecPageClient.tsx`, `AppSpecSections.tsx`, `AppSpecProblemsList.tsx`       | Read-only sections and problems                                                                               | New sections, edit mode, requests                                              |
 
 **Facts that decide the design:**
 
@@ -73,7 +73,7 @@ schema and reader. It runs in the existing test command of the package, so no wo
 
 All are pure and without I/O. `validateAppSpecDocument` reads `spec.appSpecVersion` after the size and YAML checks: `1` or absent → today's pipeline; `2` → the new one;
 greater → the new one with the newer-version rule. The result type gets two optional fields (`appSpecVersion`, `ignoredBlocks`). The neutral order of problems is: errors
-first, then line, then code.
+first, then line, then code. A file the new one takes goes through the stricter YAML step of §2.5 first.
 
 ### 2.3 Codes
 
@@ -98,6 +98,41 @@ Also: `form_unavailable`, `limit_above_target`, `override_not_allowed`, `environ
 dialog, and by the answer route. It offers `grantedFor(workId, environment)`, the only source that APW-15 (Deployment), APW-17 (policy) and APW-19 (services) read. A change
 emits the in-process event `app.rights.changed` with ids only. Existing App Works on version 1 have no row; a missing row means _version 1 rules_, so nothing changes for
 them.
+
+### 2.5 The YAML step and the round trip (decided by the lead on 2026-12-20, from spike 4)
+
+**Which files.** Today's reading decides whether a file is of version 2, as S1 §1 says: the switch `EVER_WORKS_APP_SPEC_V2_ENABLED` is on and `spec.appSpecVersion`, as
+today's YAML step reads it, is a number above 1. When today's step refuses a file only for its alias limit (99 alias nodes), the version is read from the parsed document
+without expanding anything. Such a file goes through the YAML step of S1 §1 (`schema/v2/app-spec-v2.yaml-step.ts`) instead of the rest of today's step. A version 1
+file, and every file with the switch off, is read exactly as today: `duplicate_key` not fatal, `%YAML 1.1` honoured, depth counted from the root with the limit 12, tags
+read.
+
+**The step.** It reads YAML 1.2 with the core schema only: `-0` is 0 and `<<` is a plain key. It refuses the whole file:
+
+- with `yaml_syntax` for a directive other than `%YAML 1.2`, any tag, more than one document, a carriage return alone as a line end, and an escape that is a lone
+  surrogate (a pair is one character);
+- with `invalid_type` for a key that is not text and `duplicate_key` for a key that is there twice, both at the block that holds the key;
+- with `out_of_range` for a number that is not finite or a whole number beyond ±9,007,199,254,740,991 in any form (`1e20` too), at its place;
+- with `yaml_alias_limit` for more than 100 alias nodes, or more than 10,000 nodes made by them, at the alias that passes the limit. Each alias counts every node of the
+  value it stands for, keys included and the aliases inside it expanded. The node limit is given in the existing parameter `limit`;
+- with `out_of_range` for more than 128 levels from the root, at the first place that is too deep. Depth 12 from `spec` is left to the shared rules.
+
+Of several refusals the first in the order of the text counts. A file of more than 256 KiB is `file_too_large`, as today. A refused file has one error and the rules
+do not run; its result still carries `appSpecVersion` and a version 2 reading that holds the one problem. No code is new.
+
+**The round trip.** `patchWorksYamlText` (`works-config/works-yaml-patch.ts`) splices the changed node into the text in blocks, in lists (block and flow: an item
+changed, added after the last one or removed, a new key in a flow mapping inside a list) and in block texts (literal and folded: the style stays when the new text allows
+it, the chomping follows the new text). A path may hold list indexes. In every version, a change whose path passes a YAML alias is refused with
+`WorksYamlAliasedValueError`, code `aliased_value`, and nothing is written; a change of the value under an anchor is written there, so its aliases read the new value.
+The ready handler reports the refusal as `works_yml_unparseable` and the Blueprint apply as `blueprintUnparseable`, as both report a file they cannot keep.
+
+The Document fallback is still there. Over the 1,540 changes of spike 4's corpus at this commit, 1,535 are spliced, 5 are refused (`aliased_value`) and none goes to
+the Document or the `yaml.stringify` fallback. What still goes to the Document fallback: a file with a `__proto__`, `constructor` or `prototype` key, removing the only key
+of a block or the only item of a block list, removing the first key of a list item when a comment stands before the next key, a block text whose first line starts with a
+blank or whose header has an indentation indicator, a block item replaced by a value of another kind, and a file whose root is not a mapping. A path into a list item that
+is a text, or an index past the end of a list, still goes to `yaml.stringify`. S1 §8 says the document is never written anew; refusing these for version 2 is an open
+question. The 234 splice vectors of spike 4 are a test of this product (`works-config/__tests__/works-yaml-patch.vectors.json`) until the copy in the shared rules is
+pinned.
 
 ## 3. Data model
 
@@ -206,20 +241,21 @@ entries as R-34 asks. `app.spec.newer_accepted` (T6) records who accepted, the W
 content; its feed row is narrated by action (`FEED_ACTION_NARRATORS`, key `appSpecNewerAccepted`, 21 locales). Notification
 `app_rights_requested` (manager, normal, key `work:<id>:rights`).
 
-| Failure                                       | Behaviour                                                                                          |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Git provider does not answer                  | Effective version stays; state `unreadable`; retried by the next read                              |
-| Report cannot be read                         | `target_unknown_now`; approval is not possible, old Deployment untouched                           |
-| Splice cannot keep the rest of the text       | The form save is refused; the text tab opens with the wanted value marked                          |
-| Two evaluations at once                       | Existing sequence numbers of `work_app_spec_states`; only the newest writes rights                 |
-| Crash between effective version and request   | The next evaluation computes the same difference and opens it; no right is ever granted by default |
-| Switch turned off with version 2 Apps running | They keep their last Deployment; new ones answer `spec_v2_off`                                     |
+| Failure                                        | Behaviour                                                                                                                                                 |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Git provider does not answer                   | Effective version stays; state `unreadable`; retried by the next read                                                                                     |
+| Report cannot be read                          | `target_unknown_now`; approval is not possible, old Deployment untouched                                                                                  |
+| Splice cannot keep the rest of the text        | The form save is refused; the text tab opens with the wanted value marked                                                                                 |
+| A change passes a YAML alias (`aliased_value`) | Nothing is written: the ready handler answers `works_yml_unparseable`, the Blueprint apply `blueprintUnparseable`, a form save is refused as above (§2.5) |
+| Two evaluations at once                        | Existing sequence numbers of `work_app_spec_states`; only the newest writes rights                                                                        |
+| Crash between effective version and request    | The next evaluation computes the same difference and opens it; no right is ever granted by default                                                        |
+| Switch turned off with version 2 Apps running  | They keep their last Deployment; new ones answer `spec_v2_off`                                                                                            |
 
 ## 9. Tests
 
 - Packages `(primitives)`: every vector in both languages. Contracts (Vitest): pin check, same fields in schema and reader, all neutral documents.
 - Agent (Jest, `packages/agent/src/works-config/schema/v2/__tests__/`): version 1 golden record, rules, references, overrides, comparison, rights (property tests: a subset
-  never opens a request), upgrade equality, splice round trip with 200 generated files, 1,000 broken documents.
+  never opens a request), upgrade equality, splice round trip with 200 generated files and the 234 vectors of spike 4, 1,000 broken documents, the YAML step of §2.5 in both versions.
 - API (Jest next to the controllers, R-22): roles, human-only, conflicts, public schema.
 - Web: unit tests per component; `apps/web/e2e/flow-app-spec-v2.spec.ts` for S2, S4, S5, S11 with keyboard and axe.
 - Spike 4: `packages/agent/src/works-config/schema/v2/__tests__/one-result.spec.ts` compares this reader with the recorded answers that the Rust form wrote into the vectors, as data.
