@@ -18,6 +18,8 @@ export * from './auth-client';
 export * from './capabilities';
 export * from './atomic-state-file';
 export * from './config-store';
+// Control 18: the policy summary, a change and the warnings every shell shows after one.
+export { applyExecutionPolicyChange, describeExecutionPolicy, executionPolicyChangeNotices } from './execution-policy';
 export * from './resource-limits';
 export * from './fleet-client';
 export * from './gpu-probe';

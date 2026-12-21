@@ -225,6 +225,33 @@ export interface DesktopConsentsView {
  */
 export const DEFAULT_DESKTOP_CONSENTS: DesktopConsentsView = { work: true, attend: false, manage: false };
 
+/**
+ * Control 18 — the switches of the machine owner's local execution policy the
+ * status window offers, the same ones `ever-works-node policy` sets. They are
+ * stored in `node-config.json` and decided on this machine only; the platform
+ * cannot change them.
+ */
+export interface DesktopExecutionPolicyView {
+	/** Let a job run the model CLI with its permission checks off. Off by default. */
+	allowSkipPermissions: boolean;
+	/** Let a job make this node run setup, command steps and acceptance checks. Off by default. */
+	allowShellCommands: boolean;
+	/** Start Claude Code in restricted mode when the CLI supports it. On by default. */
+	restrictedMode: boolean;
+}
+
+export type DesktopExecutionPolicySwitch = keyof DesktopExecutionPolicyView;
+
+/** The answer to a change: what is stored now, and what the owner should know about it. */
+export interface DesktopExecutionPolicyOutcome {
+	ok: boolean;
+	policy: DesktopExecutionPolicyView;
+	/** The warnings `ever-works-node policy` prints for what the stored policy allows. */
+	notices: string[];
+	/** Why the change was not saved; the stored policy is unchanged. */
+	error?: string;
+}
+
 export interface EnrollOutcome {
 	ok: boolean;
 	identity?: NodeIdentityView;
@@ -264,6 +291,8 @@ export const IpcChannels = {
 	unenroll: 'node:unenroll',
 	getConsents: 'consents:get',
 	setConsents: 'consents:set',
+	getExecutionPolicy: 'policy:get',
+	setExecutionPolicy: 'policy:set',
 	statusEvent: 'node:status-event',
 	logEvent: 'node:log-event'
 } as const;
@@ -293,6 +322,13 @@ export interface DesktopNodeBridge {
 	getConsents(): Promise<DesktopConsentsView>;
 	/** Change them; the connection restarts so the node reports the new set. */
 	setConsents(next: DesktopConsentsView): Promise<DesktopConsentsView>;
+	/** Control 18 — this machine's local execution policy. */
+	getExecutionPolicy(): Promise<DesktopExecutionPolicyView>;
+	/**
+	 * Change the switches named in `change`; the main process checks the request, saves it the way
+	 * `ever-works-node policy` does and reconnects so a running worker applies it.
+	 */
+	setExecutionPolicy(change: Partial<DesktopExecutionPolicyView>): Promise<DesktopExecutionPolicyOutcome>;
 	onStatus(listener: (status: ConnectionStatusView) => void): () => void;
 	onLog(listener: (entry: LogEntry) => void): () => void;
 }

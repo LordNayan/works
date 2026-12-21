@@ -82,11 +82,15 @@ import {
 	redactConfig,
 	resolveNodeExecutionPolicy,
 	type NodeConfig,
-	type NodeExecutionPolicy,
 	type NodeResourceLimits,
 	type NodeWorkspaceGcPolicy
 } from '../core/types';
 import { API_URL_ENV, describeApiBase, readApiUrlPin, resolveApiBase } from '../core/api-base';
+import {
+	applyExecutionPolicyChange,
+	describeExecutionPolicy,
+	executionPolicyChangeNotices
+} from '../core/execution-policy';
 import {
 	compareFleetNodeVersions,
 	FLEET_NODE_UPGRADE_COMMAND,
@@ -1367,16 +1371,6 @@ export interface PolicyCommandOptions {
 	moveCredentialToKeychain?: boolean;
 }
 
-/** One line: every local execution-policy switch, in words. */
-export function describeExecutionPolicy(policy: NodeExecutionPolicy): string {
-	return (
-		`skip-permissions ${policy.allowSkipPermissions ? 'ALLOWED' : 'refused'}, ` +
-		`node-run shell commands ${policy.allowShellCommands ? 'ALLOWED' : 'refused'}, ` +
-		`Claude Code restricted mode ${policy.restrictedMode ? 'on' : 'OFF'}, ` +
-		`platform MCP bridge ${policy.allowMcpBridge ? 'allowed' : 'REFUSED'}`
-	);
-}
-
 function parsePolicySwitch(flag: string, value: string | undefined): boolean | undefined {
 	if (value === undefined) return undefined;
 	const normalized = value.trim().toLowerCase();
@@ -1409,12 +1403,12 @@ export async function runPolicy(deps: CliDeps, options: PolicyCommandOptions): P
 		);
 		return;
 	}
-	const next: NodeExecutionPolicy = {
-		allowSkipPermissions: skip ?? current.allowSkipPermissions,
-		allowShellCommands: shell ?? current.allowShellCommands,
-		restrictedMode: restricted ?? current.restrictedMode,
-		allowMcpBridge: mcpBridge ?? current.allowMcpBridge
-	};
+	const next = applyExecutionPolicyChange(current, {
+		allowSkipPermissions: skip,
+		allowShellCommands: shell,
+		restrictedMode: restricted,
+		allowMcpBridge: mcpBridge
+	});
 	await saveConfig(
 		deps.fs,
 		deps.configPath,
@@ -1427,30 +1421,8 @@ export async function runPolicy(deps: CliDeps, options: PolicyCommandOptions): P
 		}
 	);
 	deps.out(`policy       ${describeExecutionPolicy(next)}`);
-	if (next.allowSkipPermissions) {
-		deps.out(
-			'WARNING: jobs may now run the model CLI with its permission checks OFF. A prompt injection in a Task, ' +
-				'a repository or a review comment then has an unrestricted shell as this account, with no filesystem ' +
-				'or network boundary.'
-		);
-	}
-	if (next.allowShellCommands) {
-		deps.out(
-			'WARNING: jobs may now make this node run shell commands (setup, acceptance checks). They execute ' +
-				'repository code as this account — after a model step, code the model may have written.'
-		);
-	}
-	if (!next.restrictedMode) {
-		deps.out(
-			'Note: Claude Code restricted mode is OFF — runs keep the baseline isolation (no repository settings, no ' +
-				'hooks) but get the command-running built-ins back and read your ~/.claude/settings.json.'
-		);
-	}
-	if (!next.allowMcpBridge) {
-		deps.out(
-			'Note: the platform MCP bridge is OFF — jobs whose Agent has external tools enabled are refused on this ' +
-				'machine instead of running with platform tools.'
-		);
+	for (const notice of executionPolicyChangeNotices(next)) {
+		deps.out(notice);
 	}
 	deps.out('Restart the node service for a running worker to apply the change.');
 }

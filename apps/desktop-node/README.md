@@ -12,7 +12,9 @@ app contributes the wizard, the status window, the tray and the credential-ownin
 1. **Setup wizard** (first launch): welcome → choose API host (local desktop install /
    self-hosted URL / cloud) → paste the one-time enrollment token → enroll → running.
 2. **Status window**: node id, API host, last heartbeat, capability tags, connection state and a
-   live log pane, with connect / disconnect / un-enroll.
+   live log pane, with connect / disconnect / un-enroll, and the local execution policy (shell
+   commands, skip-permissions, restricted mode), with the same defaults and warnings as
+   `ever-works-node policy`.
 3. **Tray**: status summary, connect, disconnect, quit. Closing the window minimizes to tray and
    keeps the node heartbeating.
 4. **Auto-start**: an already-enrolled machine starts heartbeating on launch, without the window
@@ -28,6 +30,9 @@ app contributes the wizard, the status window, the tray and the credential-ownin
   Ever Works Desktop wrote to `<appData>/ever-works-desktop/ever-works-desktop.env` after picking
   free ports, falling back to `http://127.0.0.1:3100` only when it wrote none. A node enrolled
   against it records that choice in `node-api-host.json` and follows the desktop's API when it moves.
+- `src/main/execution-policy.ts` — the execution policy switches: the main process keeps only a
+  literal boolean for each switch the window offers, re-reads `node-config.json` and saves it
+  through the node's config store, then reconnects so a running worker applies the change.
 - `src/main/preload.ts` — minimal typed IPC bridge (`window.everworksNode`).
 - `src/shared/` — IPC contract + status labels shared across processes.
 - `src/renderer/` — small React/Vite UI: wizard (`wizard/steps.ts` holds all sequencing) + status.

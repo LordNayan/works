@@ -254,6 +254,14 @@ input[type='password'] {
 	color: var(--err);
 }
 
+.warn-note {
+	margin-top: 12px;
+	padding: 10px 12px;
+	border: 1px solid var(--warn);
+	border-radius: 8px;
+	color: var(--warn);
+}
+
 .log-line.warn {
 	color: var(--warn);
 }

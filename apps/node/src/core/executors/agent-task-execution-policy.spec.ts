@@ -164,6 +164,20 @@ describe('control 18 — the node’s local execution policy (agent-task)', () =
 		expect(commands).toHaveLength(0);
 	});
 
+	it('points the MCP bridge refusal at the command, which the desktop window does not replace', async () => {
+		const mint = vi.fn(async () => ({ token: 'run-token', serverUrl: 'https://api.ever.works/mcp' }));
+		const { io: value } = io(
+			{ ...OFF, allowMcpBridge: false },
+			{ mcpBridge: { mint, revoke: vi.fn(async () => undefined) } as never }
+		);
+
+		const refusal = await runAgentTaskJob(job(bridgePayload), value).catch((error: unknown) => error);
+		expect(refusal).toBeInstanceOf(NodeExecutionPolicyError);
+		const message = (refusal as Error).message;
+		expect(message).toContain('run the command with EVER_WORKS_NODE_CONFIG set');
+		expect(message).not.toContain('Local execution policy');
+	});
+
 	it('works-security 0.2.7: the switch only refuses jobs that ASK for the bridge', async () => {
 		const { commands, spawnFn } = recordingSpawn();
 		const { io: value } = io({ ...OFF, allowMcpBridge: false }, { spawnFn });
@@ -253,6 +267,19 @@ describe('control 18 — the node’s local execution policy (agent-task)', () =
 			)
 		).rejects.toThrowError(/1 command-template step/);
 		expect(commands).toHaveLength(0);
+	});
+
+	it.each([
+		['skip-permissions', { execution: { ...modelPayload.execution, skipPermissions: true } }],
+		['a setup phase', { setup: [{ id: 'install', command: 'pnpm install', required: true }] }],
+		['command steps', { steps: [{ id: 'lint', command: 'pnpm lint', required: true }] }],
+		['acceptance checks', { acceptanceChecks: [check] }]
+	])('tells the owner of a desktop app where its switches are when it refuses %s', async (_name, extra) => {
+		const { io: value } = io(OFF);
+
+		await expect(runAgentTaskJob(job({ ...modelPayload, ...extra }), value)).rejects.toThrowError(
+			/in the desktop app, use Local execution policy in the status window/
+		);
 	});
 
 	it('runs the commands once the owner allowed node-run shell commands on this machine', async () => {
