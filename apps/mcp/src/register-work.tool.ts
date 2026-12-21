@@ -1,10 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Tool } from '@rekog/mcp-nest';
 import { z } from 'zod';
 // Security: reuse the canonical MCP response sanitiser so any sensitive field
 // (accessToken, apiKey, token, …) the upstream API echoes back in a success or
 // error body is stripped before the payload is surfaced to the LLM.
 import { sanitizeResponse } from './api-client/sanitize.js';
+import { fenceUntrustedToolResult } from './api-client/fence-untrusted.js';
+import { McpConfigService } from './config/mcp-config.service.js';
 
 const SUBDOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 const PRINTABLE_ASCII = /^[\x21-\x7E]+$/;
@@ -38,12 +40,14 @@ const RegisterWorkSchema = z.object({
 /**
  * MCP tool that mirrors POST /api/register-work. Public — no Ever Works
  * credential required (the registration call IS the bootstrap of the
- * agent's account). The tool POSTs to the API base URL configured at
- * `EVER_WORKS_API_URL` (defaults to `https://api.ever.works`).
+ * agent's account). The tool POSTs to the same API address as every other
+ * tool (`McpConfigService.apiUrl`, from `EVER_WORKS_API_URL`).
  */
 @Injectable()
 export class RegisterWorkTool {
 	private readonly logger = new Logger(RegisterWorkTool.name);
+
+	constructor(@Inject(McpConfigService) private readonly config: McpConfigService) {}
 
 	@Tool({
 		name: 'register_work',
@@ -54,8 +58,7 @@ export class RegisterWorkTool {
 		parameters: RegisterWorkSchema
 	})
 	async register(input: z.infer<typeof RegisterWorkSchema>) {
-		const apiBase = process.env.EVER_WORKS_API_URL || 'https://api.ever.works';
-		const url = `${apiBase.replace(/\/$/, '')}/api/register-work`;
+		const url = `${this.config.apiUrl}/register-work`;
 		const headers: Record<string, string> = {
 			'Content-Type': 'application/json',
 			Accept: 'application/json',
@@ -87,13 +90,14 @@ export class RegisterWorkTool {
 			// apiKey, …) before it reaches the LLM tool result — both the success
 			// and error envelopes serialise `parsed`.
 			parsed = sanitizeResponse(parsed);
+			const fencedBody = fenceUntrustedToolResult(JSON.stringify(parsed, null, 2));
 
 			if (response.status >= 200 && response.status < 300) {
 				return {
 					content: [
 						{
 							type: 'text' as const,
-							text: JSON.stringify(parsed, null, 2)
+							text: fencedBody
 						}
 					]
 				};
@@ -104,7 +108,7 @@ export class RegisterWorkTool {
 				content: [
 					{
 						type: 'text' as const,
-						text: `Ever Works register-work failed (HTTP ${response.status}): ${JSON.stringify(parsed, null, 2)}`
+						text: `Ever Works register-work failed (HTTP ${response.status}):\n${fencedBody}`
 					}
 				]
 			};
