@@ -33,10 +33,13 @@ Every route is authenticated. Send either your dashboard session cookie or an [A
 | `/api/webhooks/:id/rotate-secret`                | `POST`   | Mint a new signing secret. The old one is irretrievable afterwards.                                                                                                                          | 5 / min    |
 | `/api/webhooks/deliveries`                       | `GET`    | Recent deliveries across your subscriptions, newest first. Optional `subscriptionId` and `limit` (default 50, at most 200).                                                                  | global     |
 | `/api/webhooks/deliveries/:deliveryId/redeliver` | `POST`   | Re-enqueue one past delivery, reusing its original payload. Answers `202`.                                                                                                                   | 10 / min   |
+| `/api/webhooks/integration-keys`                 | `GET`    | The subscriptions owned by the integration keys you manage. See [Webhooks of integration keys](#webhooks-of-integration-keys).                                                               | global     |
+
+An [integration key](/features/api-keys#integration-keys) (`ew_int_…`) cannot call these routes. It manages the subscriptions it owns through `/api/integrations/v1/webhooks`, with the `webhooks:manage` scope.
 
 ## Which events fire
 
-A subscription is either **account-scoped** (no `workId`) or **Work-scoped** (`workId` set — the caller must be allowed to view that Work, or the create call answers 404). Account-scoped subscriptions receive the events of every Work you own; Work-scoped subscriptions receive only that Work's.
+A v1 subscription is either **account-scoped** (no `workId`) or **Work-scoped** (`workId` set — the caller must be allowed to view that Work, or the create call answers 404). Account-scoped subscriptions receive the events of every Work you own; Work-scoped subscriptions receive only that Work's.
 
 | Event                       | Fires when                              | Extra payload fields                                             |
 | --------------------------- | --------------------------------------- | ---------------------------------------------------------------- |
@@ -48,6 +51,66 @@ A subscription is either **account-scoped** (no `workId`) or **Work-scoped** (`w
 | `webhook.test`              | You call `POST /api/webhooks/:id/test`  | `note`                                                           |
 
 That is the whole catalog of a v1 subscription, which receives every event in its scope. A v2 subscription picks its own `events` (catalog types, `<prefix>.*` or `*`) and the `organizationIds` it covers.
+
+## Webhooks v2: organization events
+
+A v2 subscription follows what happens inside one or more [Organizations](/features/organizations): Tasks, Agents, Missions, Knowledge Base documents and the rest of the event catalog below. Send `events` and `organizationIds` together to create one. With neither, the call creates a v1 subscription; with only one of the two, it answers `400`. **Settings → Webhooks** always creates v2 subscriptions: its **New webhook** dialog asks for at least one Organization and one event group.
+
+### Who a subscription belongs to
+
+| Kind                  | Scoped by                                                       | Receives                                  |
+| --------------------- | --------------------------------------------------------------- | ----------------------------------------- |
+| v1, no `workId`       | Your account                                                    | The v1 events of every Work you own       |
+| v1 with `workId`      | One Work you can view                                           | That Work's v1 events                     |
+| v2                    | `organizationIds`, 1 to 50 Organizations                        | The catalog events of those Organizations |
+| v2, integration-owned | The Organizations of its integration key, a subset of the key's | The same, as long as the key stays active |
+
+Every listed Organization must belong to your account's Tenant (see [Tenant vs. Organization](/features/organizations#tenant-vs-organization)), or the call answers `404`. A v2 subscription cannot also carry a `workId`.
+
+A v2 subscription receives only events that happen after it was created. A subscription you created receives an event only while you are still a member of that Organization and can still read the record in the app; a private record arrives only as its id-only `*.visibility_changed` notice. Events of your personal scope, outside any Organization, never arrive.
+
+### Choosing events
+
+Each entry of `events` is one of:
+
+- an exact event type, such as `task.comment.created`;
+- a group, written `<prefix>.*`, such as `task.*`. It matches every type that starts with `task.`, and never a longer word such as `taskforce.x`. The prefix must exist in the catalog;
+- `*`, every type.
+
+Up to 200 entries, each at most 64 characters. `task.runtime_updated` (pull request, CI and run state) is frequent, so it is delivered only when you name it exactly: neither `*` nor `task.*` includes it. The **New webhook** dialog offers one checkbox per group, plus a separate one for `task.runtime_updated`.
+
+| Group            | Event types                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organization.*` | `created`, `updated`, `member.added`, `member.updated`, `member.removed`                                                                                                                                                                                                                                                                                      |
+| `agent.*`        | `created`, `updated`, `status_changed`, `archived`, `deleted`, `visibility_changed`                                                                                                                                                                                                                                                                           |
+| `team.*`         | `created`, `updated`, `deleted`, `member.added`, `member.updated`, `member.removed`, `resource.added`, `resource.removed`                                                                                                                                                                                                                                     |
+| `work.*`         | `created`, `updated`, `archived`, `deleted`, `member.added`, `member.updated`, `member.removed`                                                                                                                                                                                                                                                               |
+| `mission.*`      | `created`, `updated`, `status_changed`, `deleted`, `goal.linked`, `goal.unlinked`, `work.linked`, `work.unlinked`, `visibility_changed`                                                                                                                                                                                                                       |
+| `goal.*`         | `created`, `updated`, `status_changed`, `archived`, `unarchived`, `deleted`, `progress_changed`, `visibility_changed`                                                                                                                                                                                                                                         |
+| `idea.*`         | `created`, `updated`, `status_changed`, `deleted`, `visibility_changed`                                                                                                                                                                                                                                                                                       |
+| `task.*`         | `created`, `updated`, `transitioned`, `deleted`, `assignee.added`, `assignee.removed`, `watcher.added`, `watcher.removed`, `block.added`, `block.removed`, `relation.added`, `relation.removed`, `comment.created`, `comment.updated`, `comment.deleted`, `attachment.added`, `attachment.removed`, `visibility_changed`, and `runtime_updated` by exact name |
+| `inbox.*`        | `item.created`, `item.answered`, `item.state_changed`, `item.deleted`, `item.updated`                                                                                                                                                                                                                                                                         |
+| `kb.*`           | `document.created`, `document.updated`, `document.moved`, `document.archived`, `document.unarchived`, `document.deleted`, `document.review_changed`, `folder.created`, `folder.updated`, `folder.deleted`                                                                                                                                                     |
+| `email.*`        | `message.received`, `message.sent`, `message.status_changed`                                                                                                                                                                                                                                                                                                  |
+
+`inbox.*` and `email.*` events are one person's messages. They go only to a subscription owned by an integration key that holds `inbox:read` or `email:read`; a subscription you create in Settings never receives them.
+
+Each v2 delivery is one event envelope with `id`, `seq`, `type`, `version`, `occurredAt`, `tenantId`, `organizationId`, `aggregate`, `actor`, `origin`, `changedFields`, `data`, `previous` and, when set, `correlationId`. Its headers are listed in [What arrives on the wire](#what-arrives-on-the-wire). So the v2 `work.created` is a different delivery from the v1 `work.created` in the table above, even though the two share a name.
+
+### Skipping your own changes
+
+When your system writes to Ever Works and also listens to its events, it would receive its own changes back. To avoid that, send an `X-Sync-Origin` header on your writes, and list the same value in the subscription's `excludeOriginTags`. Events caused by a write that carried one of those tags are not delivered.
+
+- A tag is 1 to 100 printable characters, without spaces. Any other value is ignored, and the write still succeeds.
+- Matching is exact. A subscription takes up to 20 tags.
+- Ever Gauzy tags its writes `gauzy:<connectionId>`.
+- In the **New webhook** dialog, the **Skip events from these origins** field takes a comma-separated list.
+
+### Webhooks of integration keys
+
+A subscription created through the integration API belongs to the integration key, and lists only Organizations that key is pinned to. The same rule holds when you edit it from Settings. When the key is revoked, its subscriptions switch to `disabled`, and a disabled subscription can no longer be paused or resumed.
+
+`GET /api/webhooks/integration-keys` lists these subscriptions, without any secret material, for the keys you manage. The Tenant owner gets the subscriptions of every active key in the Tenant. An Organization admin gets those of the keys they created. Anyone else gets an empty list. **Settings → Integrations → Ever Gauzy** shows the same subscriptions under each key.
 
 ## What arrives on the wire
 

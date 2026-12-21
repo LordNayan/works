@@ -172,6 +172,8 @@ Taxonomy data is stored in the data repository as YAML files:
       item-slug.yml     # References category and tags by ID
 ```
 
+When the data repository has a folder named `categories`, `tags` or `collections` at its root, that list lives inside the folder instead: `categories/categories.yml`, `tags/tags.yml` or `collections/collections.yml`. The platform reads and writes the file there, and the root file is not used for that list.
+
 ### categories.yml Example
 
 ```yaml

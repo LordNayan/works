@@ -45,18 +45,33 @@ These jobs are cron-driven: nothing enqueues them, they simply fire. Times are U
 | `goal-evaluate-dispatcher`       | Every minute                      | Re-measures each Goal on its own `checkFrequencyMinutes` cadence.                                                                              |
 | `user-research-rerun-dispatcher` | Every minute                      | Runs the scheduled Work-proposal batch — the recurring research behind proposed [Ideas](./ideas.md).                                           |
 | `data-repo-sync-dispatcher`      | Every minute (configurable)       | Dispatches due data-repository syncs. Cron overridable with `DATA_SYNC_DISPATCHER_CRON`.                                                       |
+| `fleet-cloud-bootstrap-watch`    | Every minute                      | Settles [cloud computers](./fleet-cloud-computers.md) in flight: a create the provider never answered in 10 minutes becomes `failed`.          |
 | `goal-advance-dispatcher`        | Every 5 minutes                   | Drives the Goal execution loop — proposes and advances the next step.                                                                          |
 | `event-ingest-tick`              | Every 5 minutes                   | Processes the event-ingest spine, including the pull path.                                                                                     |
 | `credits-meter-flush`            | Every 5 minutes                   | Resends metered usage rows the settlement path could not deliver. See [Credits & Billing](./credits-and-billing.md).                           |
 | `fleet-job-lease-sweeper`        | Every 5 minutes, at :03 / :08 / … | Reclaims expired [Fleet](./fleet.md) job leases so a queue does not freeze when every node goes away.                                          |
+| `fleet-runners-poll`             | Every 5 minutes, at :01 / :06 / … | Refreshes the [Actions runners](./fleet-actions-runners.md) on your computers from GitHub and from each online computer.                       |
+| `fleet-session-sweeper`          | Every 5 minutes, at :04 / :09 / … | Ends [Sessions](./fleet-sessions.md) still `starting` a minute after they were asked for. Sessions on an offline computer are left alone.      |
+| `fleet-virtual-reconcile`        | Every 5 minutes, at :04 / :09 / … | Marks [virtual computers](./fleet-virtual-computers.md) whose machine is gone from the host, or that never enrolled within 20 minutes.         |
 | `deploy-ready-poller`            | Every 2 minutes                   | Flips mid-deploy Works to READY once their health endpoint answers `200`.                                                                      |
 | `task-pr-status-sync`            | Every 2 minutes                   | Refreshes cached PR and CI verdicts on Tasks whose pull request is still open. A failed read backs off, up to 6 hours.                         |
+| `fleet-cloud-idle`               | Every 10 minutes, at :05, :15, …  | Applies each cloud computer's idle policy: it tells you, or powers the machine off. It never destroys a machine.                               |
+| `fleet-cloud-usage`              | Every 10 minutes                  | Recomputes each cloud computer's cost estimate and, where the provider reports one, its month-to-date figure.                                  |
+| `fleet-checkout-reconcile`       | Every 10 minutes, at :07, :17, …  | Marks [checkouts](./fleet-checkouts.md) stuck `creating` for 10 minutes as `missing`, and asks computers again for stale checkout lists.       |
+| `fleet-health-rollup`            | Hourly, at :07                    | Rolls [computer health](./fleet-health.md) samples into hourly rows; deletes raw samples past 7 days and hourly rows past 90 days.             |
+| `fleet-cloud-reconcile`          | Hourly, at :17                    | Asks each cloud computer's provider for its machine. One the provider no longer knows reads `gone`, and its cost stops.                        |
+| `skill-readiness-sweep`          | Hourly, at :17                    | Re-checks [Skills](./skills-catalog.md) whose readiness badge is missing or more than an hour old, at most 500 a run.                          |
+| `workspace-backup-sweeper`       | Hourly, at :17                    | Expires [backup](./workspace-backup.md) archives past 14 days, fails stalled or overdue backups, prunes records 90 days later.                 |
+| `workflow-run-sweeper`           | Hourly, at :37                    | Marks as `failed` the workflow runs a worker left `queued` or `running` when it died.                                                          |
 | `agent-run-sweeper`              | Every 2 hours, at :23             | Reaps `agent_runs` rows stranded in `queued` / `running` by a killed worker.                                                                   |
 | `model-account-health`           | Every 6 hours, at :19             | Checks each enabled provider account's credential; marks accounts expiring, expired or rejected. Never changes their order.                    |
 | `credits-daily-grant`            | Daily, 00:05                      | Grants the daily credit allowance.                                                                                                             |
 | `anonymous-user-cleanup`         | Daily, 03:17                      | Purges expired anonymous users and the files they uploaded.                                                                                    |
 | `terminal-transcript-gc`         | Daily, 03:17                      | Prunes terminal transcript chunks past each run owner's retention window.                                                                      |
+| `computer-recording-gc`          | Daily, 03:23                      | Deletes [Desktop view](./fleet-desktop.md) recordings past their retention: 14 days by default, 1 to 90 per computer.                          |
+| `fleet-checkout-bin-purge`       | Daily, 03:23                      | Drops checkout records left in the bin for more than 30 days. It never deletes a folder.                                                       |
 | `kb-reconcile`                   | Daily, 03:42                      | Reconciles [Knowledge Base](./knowledge-base.md) documents against their mirrored files.                                                       |
+| `memory-fact-gc`                 | Daily, 04:13                      | Purges [memory facts](./memory.md) forgotten over 30 days ago, and embeds facts saved while no provider was available.                         |
 | `task-branch-gc`                 | Daily, 04:41                      | Deletes remote `task/*` branches for finished or abandoned Tasks, per the Work's branch-cleanup policy. See [Repositories](./repositories.md). |
 | `digest-dispatcher`              | Daily, 07:15                      | Sends the daily [digests](./digests.md); on Mondays the weekly ones ride the same run.                                                         |
 | `memory-consolidation-tick`      | Daily, 08:37                      | Consolidates [Memory](./memory.md) across the workspace.                                                                                       |
@@ -81,6 +96,7 @@ Everything else is enqueued by something you — or an Agent — did. The API re
 | `terminal-session`              | You open an [Agent Terminal](./agent-terminals.md).                                 | 60 minutes           |
 | `template-customization`        | A [template](./website-templates.md) is customized for a Work.                      | 60 minutes           |
 | `workflow-run`                  | `POST /api/workflows/:id/run` creates the run row, then enqueues it.                | 60 minutes           |
+| `workspace-backup`              | You start a [workspace backup](./workspace-backup.md).                              | 60 minutes           |
 | `webhook-delivery`              | An event matches an [outbound webhook](../advanced/webhook-system.md) subscription. | 30 minutes           |
 | `kb-reembed-work`               | A Work's Knowledge Base needs re-embedding wholesale.                               | 30 minutes           |
 | `kb-transcribe`                 | An uploaded audio source needs a transcript.                                        | 30 minutes           |
@@ -91,7 +107,10 @@ Everything else is enqueued by something you — or an Agent — did. The API re
 | `kb-org-overlay-fanout`         | An org-scope Knowledge Base document must fan out to the Works it covers.           | 10 minutes           |
 | `agent-heartbeat`               | The dispatcher claims a due Agent — or you fire one by hand.                        | 30 minutes (default) |
 | `agent-chat-reply`              | An Agent is mentioned in a Task chat thread.                                        | 5 minutes            |
+| `agent-conversation-reply`      | A message in a Conversation is addressed to an Agent.                               | 5 minutes            |
 | `notification-channel-delivery` | A [notification](./notifications.md) has to reach a channel.                        | 5 minutes            |
+| `roster-provision`              | The **Your agents** [onboarding](./onboarding.md) step creates a starting team.     | 3 minutes            |
+| `memory-fact-embed`             | A memory fact is created, edited, restored or accepted.                             | 2 minutes            |
 
 Two of those limits are configurable rather than fixed: `agent-heartbeat` uses `AGENT_MAX_RUN_DURATION_SECONDS` (default `1800`), and the platform-wide ceiling for any single job is five hours.
 

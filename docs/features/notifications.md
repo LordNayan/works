@@ -12,13 +12,13 @@ happens in three layers, and they are deliberately independent: the **bell** alw
 everything in-app, **channels** push the same events out to Slack, Discord, Telegram, WhatsApp or
 Novu, and **event subscriptions** decide which event reaches which channel.
 
-| Layer                    | Where it lives                                               | Status in this version                                                                              |
-| ------------------------ | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| **In-app notifications** | The bell in the dashboard header                             | Shipped — unread count, read/read-all, dismiss, persistent alerts.                                  |
-| **Novu inbox embed**     | Settings → Notifications                                     | Shipped, opt-in — renders only when Novu is configured (see below).                                 |
-| **Channels**             | Settings → Channels (`/settings/integrations/channels`)      | Shipped — add, test-send, remove; five providers.                                                   |
-| **Event subscriptions**  | Settings → Notifications, `/api/notifications/preferences/*` | Shipped. The Settings grid saves each switch as you change it; the API does the same from a script. |
-| **Digests**              | Settings → Digest (`/settings/digest`)                       | Separate feature — see [Digests](./digests.md).                                                     |
+| Layer                    | Where it lives                                                                                 | Status in this version                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **In-app notifications** | The bell in the dashboard header                                                               | Shipped — unread count, read/read-all, dismiss, persistent alerts.                                  |
+| **Novu inbox embed**     | Settings → Notifications                                                                       | Shipped, opt-in — renders only when Novu is configured (see below).                                 |
+| **Channels**             | Settings → Channels (`/settings/integrations/channels`)                                        | Shipped — add, test-send, remove; five providers.                                                   |
+| **Event subscriptions**  | Settings → Notifications, `/api/notifications/matrix/*` and `/api/notifications/preferences/*` | Shipped. The Settings grid saves each switch as you change it; the API does the same from a script. |
+| **Digests**              | Settings → Digest (`/settings/digest`)                                                         | Separate feature — see [Digests](./digests.md).                                                     |
 
 The in-app layer is kept by default. A notification is written to the bell first, so nothing you
 muted is lost: you can go back and read it. The exception is an event whose channel list leaves out
@@ -253,6 +253,36 @@ Use it for ad-hoc, proactive status pings — _"the deploy is green, here is the
 that is a recurring, structured event, prefer letting the subscription fanout handle delivery so the
 user's own preferences, mutes and quiet hours still apply.
 
+## Email: the built-in target
+
+Email needs no channel: it is built in, like in-app, and it is never a row on **Settings → Channels**.
+It always goes to your own account's address, through the same mail the platform uses for password
+resets, so there is nothing to connect.
+
+Two things must be true, or the **Email** column on **Settings → Notifications** is greyed out:
+
+| The column says                      | Why                                                                  | What to do                                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Not configured on this workspace** | The installation sends no mail: `MAILER_PROVIDER` is unset or `none` | The operator sets `MAILER_PROVIDER` (see [Environment Variables](../environment-variables.md)) |
+| **Not verified**                     | Your account's email address is not verified                         | Press **Verify now →**, which opens your profile settings                                      |
+
+To get an event by email, turn on its **Email** switch in the grid. From a script, put `"email"` in
+the `channelIds` of that event (see [The preferences API](#the-preferences-api)). A category mute
+drops the email, and quiet hours hold a non-urgent email until the window ends, as for any channel
+other than in-app.
+
+With no choice of your own, these events email you as well as landing in the bell:
+`ai_credits_depleted`, `git_auth_expired`, `mission_blocked`, `agent_run_escalated`,
+`inbox_question`, `inbox_approval_requested`, `inbox_escalation`, `fleet_session_needs_you`,
+`credits_balance_exhausted`, `payg_cap_100`, `payg_past_due` and `digest_ready`.
+
+Budget alerts (`budget_threshold_warning`, `budget_threshold_reached`) are the exception: their
+email follows **Email me budget alerts** under **Budget alert emails** in your profile settings,
+so you never get the same alert twice.
+
+Each email's subject is `[<app name>] <title>`. When the notification points at a page, its button opens that page in the web app,
+and every email links to **Settings → Notifications**.
+
 ## Event subscriptions: which event goes where
 
 :::info The preferences grid saves as you go
@@ -286,14 +316,17 @@ version — the map exists in the database for operators who seed it directly.
 
 ### The preferences API
 
-| Method   | Route                                            | What it does                                                                               |
-| -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `GET`    | `/api/notifications/event-types`                 | The whole event registry — key, category, title, description, `urgent`, `defaultChannels`. |
-| `GET`    | `/api/notifications/preferences`                 | Your subscriptions, quiet-hours row, and **active** mutes.                                 |
-| `PUT`    | `/api/notifications/preferences/event/:eventKey` | Set the channel list for one event type.                                                   |
-| `PUT`    | `/api/notifications/preferences/quiet-hours`     | Set or clear the window and timezone.                                                      |
-| `POST`   | `/api/notifications/preferences/mute`            | Mute a category, optionally until a timestamp.                                             |
-| `DELETE` | `/api/notifications/preferences/mute/:category`  | Unmute a category (returns `204`).                                                         |
+| Method   | Route                                            | What it does                                                                                            |
+| -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/notifications/event-types`                 | The whole event registry — key, category, title, description, `urgent`, `defaultChannels`.              |
+| `GET`    | `/api/notifications/preferences`                 | Your subscriptions, quiet-hours row, and **active** mutes.                                              |
+| `PUT`    | `/api/notifications/preferences/event/:eventKey` | Set the channel list for one event type.                                                                |
+| `PUT`    | `/api/notifications/preferences/quiet-hours`     | Set or clear the window and timezone.                                                                   |
+| `POST`   | `/api/notifications/preferences/mute`            | Mute a category, optionally until a timestamp.                                                          |
+| `DELETE` | `/api/notifications/preferences/mute/:category`  | Unmute a category (returns `204`).                                                                      |
+| `GET`    | `/api/notifications/matrix`                      | What the Settings grid reads: every event with its delivery targets, quiet hours and mutes in one call. |
+| `PUT`    | `/api/notifications/matrix/event/:eventKey`      | What a grid switch saves: the complete list of delivery targets for one event.                          |
+| `POST`   | `/api/notifications/matrix/reset`                | **Reset to recommended**: put your choices back to the defaults, optionally for some `eventKeys` only.  |
 
 ```bash
 # 1. See what you can subscribe to
@@ -345,20 +378,22 @@ night, not an empty range. A window where start equals end never matches.
 These are the core event types seeded into the registry. `Urgent` events bypass quiet hours;
 `Default` is where they go when you have expressed no preference.
 
-| Event key                      | Category     | Title                        | Urgent | Default           |
-| ------------------------------ | ------------ | ---------------------------- | ------ | ----------------- |
-| `ai_credits_depleted`          | `ai_credits` | AI credits depleted          | Yes    | `in-app`, `email` |
-| `ai_provider_error`            | `ai_credits` | AI provider error            | No     | `in-app`          |
-| `generation_error`             | `generation` | Generation failed            | No     | `in-app`          |
-| `schedule_paused`              | `generation` | Schedule paused              | No     | `in-app`          |
-| `git_auth_expired`             | `security`   | Git authentication expired   | Yes    | `in-app`, `email` |
-| `work_generation_finished`     | `generation` | Work generation finished     | No     | `in-app`          |
-| `work_published`               | `generation` | Work published               | No     | `in-app`          |
-| `agent_task_completed`         | `system`     | Agent task completed         | No     | `in-app`          |
-| `agent_task_failed`            | `system`     | Agent task failed            | No     | `in-app`          |
-| `agent_inbound_email_received` | `system`     | Agent received inbound email | No     | `in-app`          |
-| `mission_completed`            | `system`     | Mission completed            | No     | `in-app`          |
-| `mission_blocked`              | `system`     | Mission blocked              | Yes    | `in-app`, `email` |
+| Event key                      | Category       | Title                        | Urgent | Default           |
+| ------------------------------ | -------------- | ---------------------------- | ------ | ----------------- |
+| `ai_credits_depleted`          | `ai_credits`   | AI credits depleted          | Yes    | `in-app`, `email` |
+| `ai_provider_error`            | `ai_credits`   | AI provider error            | No     | `in-app`          |
+| `generation_error`             | `generation`   | Generation failed            | No     | `in-app`          |
+| `schedule_paused`              | `generation`   | Schedule paused              | No     | `in-app`          |
+| `git_auth_expired`             | `integrations` | Git authentication expired   | Yes    | `in-app`, `email` |
+| `work_generation_finished`     | `generation`   | Work generation finished     | No     | `in-app`          |
+| `work_published`               | `generation`   | Work published               | No     | `in-app`          |
+| `agent_task_completed`         | `system`       | Agent task completed         | No     | `in-app`          |
+| `agent_task_failed`            | `system`       | Agent task failed            | No     | `in-app`          |
+| `agent_inbound_email_received` | `system`       | Agent received inbound email | No     | `in-app`          |
+| `mission_completed`            | `system`       | Mission completed            | No     | `in-app`          |
+| `mission_blocked`              | `system`       | Mission blocked              | Yes    | `in-app`, `email` |
+
+`git_auth_expired` is registered under `integrations`, while its in-app notification is filed under `security`. To mute it, mute `security`: that mute applies to the event under either name. `integrations` itself is not a category you can mute.
 
 The registry is not frozen at those twelve. Two more sources top it up, which is why
 `GET /api/notifications/event-types` is the authoritative list for your installation:

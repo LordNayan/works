@@ -231,6 +231,50 @@ The API cannot tell an MCP caller holding the owner's key from the owner. A tool
 | `generate_manual_comparison` | Generate comparison for two specific items |
 | `delete_comparison`          | Delete a comparison                        |
 
+### Missions (14 tools)
+
+A [Mission](./missions.md) is a long-running goal you give the platform; it proposes Ideas and can build them. Without `MCP_PRIVILEGED_TOOLS`, `create_mission` and `update_mission` drop the `schedule`, `autoBuildWorks` and `guardrailsOverride` fields, so a client can file and edit a one-shot Mission and a person starts it in the app.
+
+| Tool                       | Description                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `list_missions`            | List my Missions                                                                                   |
+| `create_mission`           | Create a Mission                                                                                   |
+| `get_mission`              | Get one Mission                                                                                    |
+| `get_mission_budget`       | This period's spend and cap status for the Mission                                                 |
+| `update_mission`           | Update Mission fields (partial)                                                                    |
+| `delete_mission`           | Delete a Mission, whatever its status (privileged)                                                 |
+| `pause_mission`            | Pause an active Mission                                                                            |
+| `resume_mission`           | Resume a paused Mission (privileged)                                                               |
+| `complete_mission`         | Mark an active or paused Mission complete                                                          |
+| `clone_mission`            | Copy a Mission and its Ideas that were not dismissed, as pending; no Works are copied (privileged) |
+| `run_mission_now`          | Run the Mission once now, outside its schedule (privileged)                                        |
+| `list_mission_works`       | List the Works the Mission relates to                                                              |
+| `attach_work_to_mission`   | Attach an existing Work to the Mission with a relation                                             |
+| `detach_work_from_mission` | Remove one Mission and Work relation; the Work itself is untouched                                 |
+
+### Ideas (16 tools)
+
+An [Idea](./ideas.md) is a proposed Work. The tools use the API's `/api/me/work-proposals` routes.
+
+| Tool                       | Description                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| `create_idea`              | Create an Idea yourself                                                          |
+| `list_ideas`               | List my Ideas                                                                    |
+| `get_ideas_refresh_status` | Whether a research run is in progress, and whether a new one can start           |
+| `refresh_ideas`            | Start a fresh research run that proposes Ideas                                   |
+| `get_idea_preferences`     | Get my research preferences                                                      |
+| `update_idea_preferences`  | Update my research preferences                                                   |
+| `get_idea`                 | Get one Idea, whatever its status                                                |
+| `get_idea_budget`          | This period's spend and cap status for the Idea                                  |
+| `dismiss_idea`             | Dismiss a pending Idea                                                           |
+| `get_idea_build_options`   | What the Idea can be built into: Work types, suggested plugins, Works to improve |
+| `set_idea_build_choices`   | Record the type, plugins and target Work of the next build                       |
+| `build_idea`               | Queue the Idea for a build (privileged)                                          |
+| `retry_idea`               | Retry a failed build (privileged)                                                |
+| `rebuild_idea`             | Build a done Idea again into a new Work; the first Work stays (privileged)       |
+| `improve_work_with_idea`   | Improve an existing Work with the Idea, now (privileged)                         |
+| `accept_idea`              | Accept the Idea against a Work (privileged)                                      |
+
 ### Tasks (23 tools)
 
 Tasks are units of work an Agent executes (on the cloud runtime or on one of the owner's Fleet nodes); the Task's PR, diff, chat and spend are readable here.

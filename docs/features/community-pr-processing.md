@@ -22,6 +22,7 @@ Before enabling Community PR Processing, make sure the following are in place:
 3. **Data repository linked** — The work must have a connected GitHub data repository where items are stored.
 4. **AI provider active** — At least one AI provider plugin must be enabled for item extraction (see [AI & Generation](/ai-agents)).
 5. **Auto-apply switched on**: the API must run with `COMMUNITY_PR_AUTO_APPLY=true`. While it is off (the default), open PRs are left untouched for a maintainer.
+6. **Optional, trusted authors only**: set `COMMUNITY_PR_VERIFIED_ORGS` to a comma-separated list of GitHub organization logins (for example `my-org,my-other-org`). Only PRs whose author is a member of one of those organizations are then applied; the others are left untouched for a maintainer. While it is unset, a PR from any author is applied.
 
 ## How It Works
 

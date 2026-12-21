@@ -2,7 +2,7 @@
 id: new-page
 title: The + New page
 sidebar_label: The + New page
-description: The single creation surface behind the sidebar + New button — one prompt box plus chips for Missions, Ideas, Agents, Tasks, every Work kind, and Companies.
+description: The single creation surface at /new, opened from the + beside the sidebar search. One prompt box plus chips for Missions, Ideas, Agents, Tasks, the Work kinds you can pick, and Companies.
 ---
 
 # The + New page

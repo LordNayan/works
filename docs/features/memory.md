@@ -356,6 +356,18 @@ Everything else on this page is shipped and reachable today.
 | `POST`  | `/api/works/:id/kb/documents/:docId/unarchive` | Restore an archived Work document (the inverse of `/archive`)                    |
 | `GET`   | `/api/organizations/:orgId/kb/documents`       | List organization-level documents                                                |
 | `POST`  | `/api/organizations/:orgId/kb/documents`       | Create an organization-level document                                            |
+| `GET`   | `/api/memory/facts`                            | List or search your facts: `q`, `status`, `scope`, `agentId`, `pinnedOnly`       |
+| `GET`   | `/api/memory/facts/stats`                      | Counts per status, the caps, and whether search by meaning is available          |
+| `POST`  | `/api/memory/facts`                            | Remember a fact (`body`, 1 to 500 characters); it is active at once              |
+| `POST`  | `/api/memory/facts/forget-all`                 | Forget every active and proposed fact; needs `{"confirm": "FORGET ALL"}`         |
+| `GET`   | `/api/memory/facts/:id`                        | Read one fact                                                                    |
+| `PATCH` | `/api/memory/facts/:id`                        | Edit the text, pin or unpin it, or limit it to one agent (`scope`, `agentId`)    |
+| `POST`  | `/api/memory/facts/:id/forget`                 | Forget one fact; it can be restored for 30 days                                  |
+| `POST`  | `/api/memory/facts/:id/restore`                | Restore a forgotten fact                                                         |
+| `POST`  | `/api/memory/facts/:id/accept`                 | Accept a proposed fact so agents use it                                          |
+| `POST`  | `/api/memory/facts/:id/discard`                | Discard a proposed fact                                                          |
+
+The `/api/memory/facts` routes work on your own facts in the active workspace. The list is newest first, up to 50 a page (`limit`, `cursor`). A fact from another workspace answers `404`. You can keep at most 2,000 active facts in a workspace, 200 proposed and 20 pinned: past a cap, or for a fact you already have, the answer is `409`. A fact forgotten more than 30 days ago answers `410` to a restore. Forget all leaves documents, uploads, meetings, context files and agent files alone.
 
 ## Related
 

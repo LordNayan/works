@@ -142,7 +142,7 @@ Import is a two-step process: **preview** then **apply**.
 
 ### Step 1: Preview
 
-Upload a JSON file to analyze its contents before making any changes. The preview returns:
+Upload a JSON file to analyze its contents before making any changes. The preview accepts version 1 files only for now: a version 2 file, one with Agents, Skills or Tasks, is refused with _Unsupported export version: 2_. The preview returns:
 
 | Field              | Description                                                     |
 | ------------------ | --------------------------------------------------------------- |
@@ -220,7 +220,7 @@ GitHub Sync pushes your account configuration to a private GitHub repository and
 When you push to GitHub, the sync creates a structured file layout:
 
 ```
-manifest.json                    # Version and timestamp
+manifest.json                    # Version, time, and the counts of Works, Agents, Skills and Tasks
 profile.json                     # Username, email, avatar
 plugins/
   user-plugins.json              # User plugin configurations
@@ -239,7 +239,15 @@ works/
     tags.json                    # Tags
     collections.json             # Collections
     comparisons.json             # Comparison data
+agents/
+  my-agent.json                  # One file per Agent, when Agents are included
+skills/
+  my-skill.json                  # One file per Skill, when Skills are included
+tasks/
+  my-task.json                   # One file per Task, when Tasks are included
 ```
+
+The `agents/`, `skills/` and `tasks/` folders appear only when the push includes them, and the manifest's `version` is then `2`.
 
 ### Secret Handling in GitHub Sync
 
@@ -253,9 +261,13 @@ GitHub Sync follows the same security model as export:
 
 Exports all account data, writes the structured files to the repository, commits, and pushes.
 
+Under **Additional sections (v2 payload)**, four boxes add **Agents**, **Skills** (with their bindings), **Tasks** and **Task chat threads** to the push. They start unchecked, and Task chat threads needs Tasks. A call to `POST /api/account/sync/push` can send `includeSecrets`, `includeAgents`, `includeSkills`, `includeTasks` and `includeTaskChat`; a call that leaves them out includes Agents and Skills and leaves Tasks out.
+
 ### Pull
 
 Reads the structured files from the repository, reconstructs an export payload, and presents it as an import preview. The same conflict resolution flow applies.
+
+Pull reads version 1 repositories only for now. A repository with an `agents/`, `skills/` or `tasks/` folder is refused at the preview with _Unsupported export version: 2_.
 
 ### API Endpoints
 

@@ -1133,6 +1133,11 @@ export const HELP_ARTICLES = [
                 level: 2,
             },
             {
+                id: 'email-the-built-in-target',
+                text: 'Email: the built-in target',
+                level: 2,
+            },
+            {
                 id: 'event-subscriptions-which-event-goes-where',
                 text: 'Event subscriptions: which event goes where',
                 level: 2,

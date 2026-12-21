@@ -51,11 +51,14 @@ Only the first two are stored rows. Work-derived entries are computed on every r
 | `credentialMode`         | **Credential Key**             | `inherit`, `github-app` or `secret-ref` — see **Credential keys** below.                                         |
 | `credentialRef`          | (second field under the above) | A **pointer**, ≤ 200 characters. Never a raw token.                                                              |
 | `envFiles`               | **Environment** tab            | ≤ 8 files, each ≤ 32 KB. Encrypted at rest, masked in API responses.                                             |
+| `envGrants`              | —                              | API only. Up to 32 variable names a fleet run may read on its computer; see below.                               |
 | `availableInAllProjects` | **Available in all projects**  | On by default — a declaration that the repository is offered everywhere without an explicit attachment.          |
 | `sourceType`             | **Source** column              | `manual`, `github-app` or `work`.                                                                                |
 | `enabled`                | —                              | Row-level kill switch, on by default; settable through the API. A disabled row resolves for nobody.              |
 
 The **Mount Path** rule is deliberately strict: the effective mount directory is always a single traversal-free segment, so an entry can never escape `/workspace/<dir>`. If you leave it empty, the display name is sanitized into a segment instead (spaces and separators collapse to `-`).
+
+A run on a [Fleet](./fleet.md) computer does not see the variables of that computer that hold credentials or platform settings, such as `DATABASE_URL` or `GH_TOKEN`. **`envGrants`** names the ones the runs of this repository may read anyway. Each entry is one exact name, such as `DATABASE_URL`, with no wildcard or prefix. Names starting with `FLEET_`, `EVER_WORKS_`, `PLUGIN_`, `AUTH_`, `BETTER_AUTH_` or `PLATFORM_` are refused. Only the names are stored: the values stay on the computer. Set the list with `POST /api/repo-connections` or `PATCH /api/repo-connections/:id` (`"envGrants": ["DATABASE_URL"]`); an empty list clears it.
 
 ### Repositories derived from your Works
 

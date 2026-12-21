@@ -57,7 +57,7 @@ The API guard tries API key authentication first. A value with none of the machi
 
 ## Limits
 
-- Maximum **10 API keys** per user
+- Maximum **10 API keys** per user ([integration keys](#integration-keys) have a cap of their own)
 - Optional expiration date (must be in the future when creating)
 - `lastUsedAt` is updated automatically on each successful authentication
 
@@ -153,6 +153,52 @@ curl -X DELETE http://localhost:3100/api/auth/api-keys/<key-id> \
 ```
 
 Revoked keys are immediately invalid. Any requests using a revoked key will return `401 Unauthorized`.
+
+## Integration keys
+
+An integration key lets another system, such as Ever Gauzy, work inside chosen Organizations of your workspace. It starts with `ew_int_`. In the dashboard, open **Settings → API keys**; integration keys have their own **Integration keys** section, listed apart from personal keys.
+
+|                 | Personal key (`ew_live_`)                  | Integration key (`ew_int_`)                                               |
+| --------------- | ------------------------------------------ | ------------------------------------------------------------------------- |
+| Acts            | As you, on every route                     | Only on routes that accept integration keys, inside the scopes it carries |
+| Limited to      | Your account                               | The Organizations it is pinned to, 1 to 50                                |
+| Cap             | 10 per user                                | 20 per workspace, apart from the personal-key cap                         |
+| Can manage keys | Lists and revokes; cannot create or rotate | Never: it cannot manage keys, accounts, security, billing or Ever ID      |
+| Revoking it     | Deletes the key                            | Switches it off and keeps the record                                      |
+
+### Who can create one
+
+The workspace owner can create integration keys for any Organization of the workspace. An Organization admin can create them for the Organizations they administer, and sees only the keys they created. Creating a key needs a signed-in session: no API key can create one.
+
+| Method | Endpoint                         | Description                                                                                                    |
+| ------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/api/auth/api-keys/integration` | Create an integration key. The full key is returned only once, in this response.                               |
+| `GET`  | `/api/auth/api-keys/integration` | Active integration keys: every key of the workspace for its owner, your own for an admin, none for anyone else |
+
+Rotate and revoke an integration key with the same `/api/auth/api-keys/:id/rotate` and `DELETE /api/auth/api-keys/:id` routes as a personal key. The workspace owner can also rotate or revoke a key an admin created.
+
+**Request body:**
+
+| Field             | Type     | Required | Description                             |
+| ----------------- | -------- | -------- | --------------------------------------- |
+| `name`            | string   | Yes      | Up to 100 characters                    |
+| `description`     | string   | No       | Up to 500 characters                    |
+| `integrationKind` | string   | No       | `ever-gauzy` or `generic` (the default) |
+| `scopes`          | string[] | Yes      | At least one scope from the list below  |
+| `organizationIds` | string[] | Yes      | 1 to 50 Organizations you may pin       |
+| `expiresAt`       | string   | No       | An ISO date in the future               |
+
+### Scopes
+
+`org:read`, `org:write`, `members:read`, `members:write`, `agents:read`, `teams:read`, `teams:write`, `works:read`, `works:write`, `missions:read`, `missions:write`, `goals:read`, `goals:write`, `ideas:read`, `ideas:write`, `tasks:read`, `tasks:write`, `inbox:read`, `inbox:write`, `kb:read`, `kb:write`, `email:read`, `email:write`, `events:read`, `webhooks:manage`, `links:write`, `merges:decide`, `decisions:individual`.
+
+The **Ever Gauzy** preset of the dialog grants every scope except four that stay opt-in: `org:write`, `email:write`, `merges:decide` and `decisions:individual`. The link `/settings/api-keys?new=integration&preset=ever-gauzy` opens the dialog with that preset chosen.
+
+### Calling the API with one
+
+Each request names one of the key's Organizations in `X-Scope-Slug` or `X-Organization-Id`, or it is refused with `403 org_not_pinned`. A route that does not accept integration keys answers `403 scope_missing`. On a write, `X-Act-As-User: <userId>` runs the request as an active member of that Organization; without it, the write runs as the key's creator. Most routes an integration key can call live under `/api/integrations/v1/`, and `GET /api/integrations/v1/openapi.json` lists them.
+
+A key with `webhooks:manage` creates [webhooks](./webhooks.md#webhooks-of-integration-keys) of its own. Revoking the key disables them.
 
 ## Related
 

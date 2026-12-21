@@ -259,6 +259,58 @@ Earlier drafts of this page promised an `EMAIL_SENT` activity-log entry. No such
 
 :::
 
+## Sending policy
+
+The **Sending policy** panel on an Agent's **Inbox** tab decides whether the mail the Agent writes waits for you, and how much it may send. The server checks both when a message is sent, so nothing the Agent writes can change them.
+
+### Approval
+
+| Mode                 | What happens                                                                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Draft for review** | Nothing the Agent writes is sent until a person approves it. The held draft shows **Approve & send** and **Discard** in the Inbox, and in the approvals queue. |
+| **Auto-send**        | The Agent sends on its own, within the send limits. Choosing it asks you to confirm that you are turning the approval gate off.                                |
+
+The mode comes from the most specific place that sets one: the Agent's own settings, then the organization's default, then the deployment's default. The panel says which one applies.
+
+When nothing sets a mode, the deployment default is **Auto-send**, with one exception: a message to someone the Agent has never corresponded with is held for review. People who mailed the Agent or got mail from it, your own addresses and the entries of `EMAIL_AGENT_AUTO_SEND_ALLOWLIST` are sent to without review.
+
+Mail you write yourself from the Inbox is never held, since you are the one approving it. The send limits still apply to it.
+
+### Send limits
+
+| Limit                              | What it counts                                          | Recommended |
+| ---------------------------------- | ------------------------------------------------------- | ----------- |
+| Sends per 24 hours                 | Messages this Agent sent in the last 24 hours           | 100         |
+| Sends per minute                   | Messages this Agent sent in the last minute             | 10          |
+| Recipients per 5 minutes           | Different recipients this Agent reached in 5 minutes    | 20          |
+| Recipients per message             | To, Cc and Bcc addresses on one message                 | 50          |
+| Account sends in the last 24 hours | Messages sent by all the Agents of one account, 24 h    | 500         |
+| Account sends in the last 30 days  | Messages sent by all the Agents of one account, 30 days | 10,000      |
+
+- **Every limit is off until something sets it.** With nothing set, the panel says _No send limits are configured for this agent_ and offers **Apply recommended limits**.
+- **The most specific setting wins, limit by limit:** the Agent's own settings, then the organization's policy, then the deployment. An Agent's own settings cover the first four limits only; the two account limits come from the organization or the deployment.
+- **A blank field inherits, and `0` means no limit.** Once an Agent has settings of its own, a per-Agent limit that nothing sets uses the recommended number.
+- **A send over a limit is refused** with `429`, naming the limit. When the 24-hour limit is reached, the panel shows the inbox as paused and the time it resumes on its own.
+
+An organization admin changes the organization's default mode and limits with `PATCH /api/email/organization/send-policy` (`defaultMode`, `caps`); `null` puts a field back to the deployment default.
+
+### Deployment settings
+
+| Variable                                        | Effect                                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `EMAIL_SEND_CAP_INBOX_DAILY`                    | Sends per 24 hours, for every Agent of the deployment                                             |
+| `EMAIL_SEND_CAP_INBOX_PER_MINUTE`               | Sends per minute                                                                                  |
+| `EMAIL_SEND_CAP_INBOX_RECIPIENTS_PER_5_MINUTES` | Recipients per 5 minutes                                                                          |
+| `EMAIL_SEND_CAP_RECIPIENTS_PER_MESSAGE`         | Recipients per message                                                                            |
+| `EMAIL_SEND_CAP_WORKSPACE_DAILY`                | Account sends in the last 24 hours                                                                |
+| `EMAIL_SEND_CAP_WORKSPACE_MONTHLY`              | Account sends in the last 30 days                                                                 |
+| `EMAIL_SEND_CAPS_ENFORCEMENT`                   | `off` turns every send limit off on the deployment                                                |
+| `EMAIL_DEFAULT_AGENT_SEND_MODE`                 | `draft-review` holds the mail of every Agent that has no mode of its own or from its organization |
+| `EMAIL_AGENT_UNKNOWN_RECIPIENT_MODE`            | `auto-send` stops holding mail to new recipients under the deployment default                     |
+| `EMAIL_AGENT_AUTO_SEND_ALLOWLIST`               | Comma-separated addresses (`ops@example.com`) or domains (`@example.com`) Agents may always mail  |
+
+Setting an `EMAIL_SEND_CAP_*` variable turns that limit on for every account. `0` means no limit, and a value that cannot be read uses the recommended number. Setting `EMAIL_DEFAULT_AGENT_SEND_MODE=auto-send` explicitly also stops holding mail to new recipients.
+
 ## Email API reference
 
 | Method   | Route                                         | Auth      | Purpose                                                          |

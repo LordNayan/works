@@ -24,6 +24,9 @@ A few features share a sidebar entry rather than owning one. **Teams** is the hu
 | [Creating an Account](./creating-an-account.md) | Signing up, social sign-in, magic links, password reset — and what the terms checkbox records                             |
 | [Onboarding & Setup Wizard](./onboarding.md)    | The guided walkthrough that picks your AI, storage, database, deployment and plugins                                      |
 | [The Dashboard](./dashboard.md)                 | The home cockpit at `/`, the sidebar, the header, the Help drawer and the keyboard shortcuts                              |
+| [Command Palette](./command-palette.md)         | One search box for records, screens and commands, opened with `Ctrl` + `K` or `/`                                         |
+| [What's new](./whats-new.md)                    | The top-bar panel of product updates, with an unread count and filters by area                                            |
+| [In-App Manual](./in-app-manual.md)             | The Manual tab of the Help drawer: the documentation of your version, searchable, by screen                               |
 | [The + New page](./new-page.md)                 | One prompt box plus chips for Missions, Ideas, Agents, Tasks, every Work kind, and Companies                              |
 | [Platform Chat & Canvas](./platform-chat.md)    | The chat rail on every page — one tool per platform operation, confirmed before anything destructive, answers on a Canvas |
 | [The Settings Map](./settings-map.md)           | What lives where under Settings, including Usage & Credits                                                                |

@@ -121,6 +121,8 @@ Type the hostname into the field (placeholder `example.com`) and press **Add**, 
 - **Added, not yet verified** — the toast reads _"Domain added. Configure DNS to verify it."_ and the new row expands automatically to show its DNS instructions.
 - **Added and verified immediately** — _"Domain added and verified!"_. This happens when the domain was already attached and verified at the provider; the platform imports it instead of creating a duplicate.
 
+A name under the platform's own domain is refused. That is `EVER_WORKS_DOMAIN` (`ever.works` when unset), plus the App Works domains when they differ. Adding `docs.ever.works`, or the domain itself, answers `400` with the code `PLATFORM_DOMAIN_NOT_ALLOWED` and the message _"Domains under ever.works can't be added as a custom domain. Use the managed subdomain setting instead."_ An address under the platform domain comes from the Work's [managed subdomain](./managed-hosting.md). The check covers whole labels only, so `my-ever.works` is not refused.
+
 Domains already attached at the provider are also imported into the list while the Work has no custom domain of its own, so a domain you wired up outside Ever Works shows up rather than silently disappearing.
 
 ### Read the DNS instructions

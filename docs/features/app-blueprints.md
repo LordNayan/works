@@ -2,7 +2,7 @@
 id: app-blueprints
 title: App Blueprints
 sidebar_label: App Blueprints
-description: Ready-made App specs for known open-source apps — the ever-works/templates listing, the ever-works/<name>-template repositories that hold them, the Cal and Umami Blueprints, how the platform recognises one, and why none is applied yet in this preview.
+description: Ready-made App specs for known open-source apps. The ever-works/templates listing, the ever-works/<name>-template repositories that hold them, the Cal and Umami Blueprints, how the platform recognises one, and how a matched Blueprint is applied to your repository.
 ---
 
 # App Blueprints

@@ -120,6 +120,18 @@ conforming client can install it rather than being configured by hand. It
 contains **no credentials** — your client supplies its own. See
 [MCP Server](./mcp-server.md) for details.
 
+To get that package, sign in with the CLI and run:
+
+```bash
+ever-works plugins agent-plugins descriptor
+```
+
+It writes the package as a folder, `./ever-works-mcp` unless you pass
+`-o <dir>`. On a self-hosted install, `-u <url>` makes the package point at
+your own MCP endpoint. The same files come from
+`GET /api/agent-plugins/descriptor` (with `?url=` for your own endpoint). See
+[Agent Plugins Subcommands](../cli/plugin-commands.md#agent-plugins-subcommands).
+
 ## What Ever Works does and does not implement
 
 The [conformance statement](/specs/features/agent-plugins/conformance) maps
