@@ -7,7 +7,7 @@ import { getAuthFromCookie } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { ROUTES } from '@/lib/constants';
 import { getTranslations } from 'next-intl/server';
-import { VALIDATION_RULES } from './validation';
+import { PASSWORD_RULES, VALIDATION_RULES } from './validation';
 
 // Note: Validation schemas are now created inside each function with translations
 
@@ -91,10 +91,16 @@ export async function updatePassword(data: { currentPassword: string; newPasswor
         currentPassword: z.string().min(1, t('currentRequired')),
         newPassword: z
             .string()
-            .min(8, tAuth('password.minLength', { length: 8 }))
-            .regex(/[a-z]/, tAuth('password.lowercase'))
-            .regex(/(\d|\W)/, tAuth('password.numberOrSpecial'))
-            .regex(/^[^.\n]/, tAuth('password.cannotStartWith')),
+            .min(
+                PASSWORD_RULES.MIN_LENGTH,
+                tAuth('password.minLength', { length: PASSWORD_RULES.MIN_LENGTH }),
+            )
+            .regex(PASSWORD_RULES.LOWERCASE, tAuth('password.lowercase'))
+            .regex(PASSWORD_RULES.NUMBER_OR_SPECIAL, tAuth('password.numberOrSpecial'))
+            .regex(
+                PASSWORD_RULES.NOT_STARTING_WITH_DOT_OR_NEWLINE,
+                tAuth('password.cannotStartWith'),
+            ),
     });
 
     try {
