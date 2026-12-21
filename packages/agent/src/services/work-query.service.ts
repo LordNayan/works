@@ -29,6 +29,7 @@ import {
 import { WorkGenerationHistory } from '@src/entities/work-generation-history.entity';
 import { WorkHistoryActivityType } from '@ever-works/contracts/api';
 import { WorkWebsiteRepositoryStateService } from './work-website-repository-state.service';
+import { WorkClaimTransferFollowService } from './work-claim-transfer-follow.service';
 import { WorkDeploymentRepository } from '@src/database/repositories/work-deployment.repository';
 import { DeploymentEnvironment, WorkDeployment } from '@src/entities/work-deployment.entity';
 import { WorkCustomDomainRepository } from '@src/database/repositories/work-custom-domain.repository';
@@ -147,6 +148,9 @@ export class WorkQueryService {
         private readonly workCustomDomainRepository?: WorkCustomDomainRepository,
         @Optional() private readonly websiteTemplates?: WebsiteTemplateResolverService,
         @Optional() private readonly hostedSi?: WorkSiService,
+        // Appended last + @Optional(): without it a Work whose owner-claim transfer completed
+        // keeps resolving its repositories under the previous owner, as before.
+        @Optional() private readonly claimTransfers?: WorkClaimTransferFollowService,
     ) {}
 
     async getWorks(
@@ -289,6 +293,7 @@ export class WorkQueryService {
         try {
             const accessResult = await this.ownershipService.ensureAccess(id, user.id);
             const work = accessResult.work;
+            await this.claimTransfers?.followCompletedTransfers(work);
             work.owner = work.getRepoOwner();
             const websiteRepositoryInitialized = await this.websiteRepositoryState.isInitialized(
                 work,

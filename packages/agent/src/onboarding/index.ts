@@ -57,6 +57,7 @@ export type {
 export {
     CLAIM_KEPT_REPOSITORY_REASONS,
     planClaimRepositoryTransfers,
+    transferStatusOf,
 } from '../works/claim-repository-transfer';
 export type {
     ClaimRepositoryKeepCode,

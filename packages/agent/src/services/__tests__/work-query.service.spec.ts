@@ -689,6 +689,47 @@ describe('WorkQueryService', () => {
         );
     });
 
+    it('follows a completed owner-claim transfer before it answers the repository owner', async () => {
+        const work = {
+            id: 'work-1',
+            userId: user.id,
+            owner: 'ever-works',
+            slug: 'my-work',
+            name: 'My Work',
+            getRepoOwner(this: { owner: string }) {
+                return this.owner;
+            },
+        } as any;
+        ownershipService.ensureAccess = jest.fn().mockResolvedValue({
+            work,
+            role: WorkMemberRole.OWNER,
+        });
+        const claimTransfers = {
+            followCompletedTransfers: jest.fn(async (followed: { owner: string }) => {
+                followed.owner = 'alice';
+                return true;
+            }),
+        };
+        const following = new WorkQueryService(
+            workRepository,
+            workMemberRepository,
+            dataGenerator as any,
+            generationHistoryRepository,
+            ownershipService as any,
+            websiteRepositoryState,
+            workDeploymentRepository as unknown as WorkDeploymentRepository,
+            workCustomDomainRepository as unknown as WorkCustomDomainRepository,
+            undefined,
+            undefined,
+            claimTransfers as any,
+        );
+
+        const result = await following.getWork(work.id, user);
+
+        expect(claimTransfers.followCompletedTransfers).toHaveBeenCalledWith(work);
+        expect(result.work).toEqual(expect.objectContaining({ id: 'work-1', owner: 'alice' }));
+    });
+
     /**
      * APW-11 T7 (plan §4.4, spec FR-15/FR-19/FR-23) — the Work detail payload
      * gains `appLauncher: { exposed, effectiveExposed, live }` so the exposure

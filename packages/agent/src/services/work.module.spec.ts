@@ -59,6 +59,9 @@ jest.mock('./work-lifecycle.service', () => ({ WorkLifecycleService: class {} })
 jest.mock('./work-source-repository-refresh.service', () => ({
     WorkSourceRepositoryRefreshService: class {},
 }));
+jest.mock('./work-claim-transfer-follow.service', () => ({
+    WorkClaimTransferFollowService: class {},
+}));
 jest.mock('./work-generation.service', () => ({ WorkGenerationService: class {} }));
 jest.mock('./work-memory.service', () => ({ WorkMemoryService: class {} }));
 jest.mock('./work-schedule.service', () => ({ WorkScheduleService: class {} }));
@@ -156,6 +159,7 @@ import {
 import { AnonymousUserWorkCleanupService } from './anonymous-user-work-cleanup.service';
 import { WorkMemberService } from './work-member.service';
 import { WorkInvitationService } from './work-invitation.service';
+import { WorkClaimTransferFollowService } from './work-claim-transfer-follow.service';
 import { WorkImportService } from './work-import.service';
 import { WorkAdvancedPromptsService } from './work-advanced-prompts.service';
 import { WorkTaxonomyService } from './work-taxonomy.service';
@@ -244,6 +248,8 @@ describe('WorkModule', () => {
             // Follows a linked repository that was moved or renamed; exported so the API's
             // Works controller and the Fleet task planner can inject the one instance.
             WorkSourceRepositoryRefreshService,
+            // Follows the repositories an owner-claim transferred (internal, not exported).
+            WorkClaimTransferFollowService,
             WorkGenerationService,
             // Scheduled-run learnings → shared Memory (develop eb3a317a).
             WorkMemoryService,
@@ -357,6 +363,8 @@ describe('WorkModule', () => {
                 AgentRepository,
                 // The cleanup service is available only through the cleanup alias.
                 AnonymousUserWorkCleanupService,
+                // Only WorkQueryService follows claim transfers.
+                WorkClaimTransferFollowService,
             ]);
             for (const provider of providers) {
                 // Check classes here. The quota factory and cleanup alias have separate checks.

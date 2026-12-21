@@ -585,7 +585,7 @@ function resolveRole(
     return owner && repo ? { owner, repo } : null;
 }
 
-function retargetUrl(url: string, owner: string, repo: string): string {
+export function retargetUrl(url: string, owner: string, repo: string): string {
     try {
         const parsed = new URL(url);
         return `${parsed.protocol}//${parsed.host}/${owner}/${repo}`;

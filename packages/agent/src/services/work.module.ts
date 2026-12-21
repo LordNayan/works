@@ -20,6 +20,7 @@ import { WorkOwnershipService } from './work-ownership.service';
 import { WorkQueryService } from './work-query.service';
 import { WorkLifecycleService } from './work-lifecycle.service';
 import { WorkSourceRepositoryRefreshService } from './work-source-repository-refresh.service';
+import { WorkClaimTransferFollowService } from './work-claim-transfer-follow.service';
 import { WorkGenerationService } from './work-generation.service';
 import { WorkMemoryService } from './work-memory.service';
 import { WorkScheduleService } from './work-schedule.service';
@@ -113,6 +114,9 @@ import { AgentRepository } from '@src/database/repositories/agent.repository';
         WorkQueryService,
         WorkLifecycleService,
         WorkSourceRepositoryRefreshService,
+        // Follows the repositories an owner-claim transferred (`WorkQueryService.getWork`).
+        // Internal: not exported.
+        WorkClaimTransferFollowService,
         WorkGenerationService,
         WorkMemoryService,
         WorkDetailService,

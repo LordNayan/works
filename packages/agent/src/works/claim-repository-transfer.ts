@@ -1,4 +1,5 @@
 import type { GitRepositoryIdentity } from '@ever-works/plugin';
+import type { RepoTransferRecord, WorkInvitationTransferState } from '../entities/types';
 import { isAppWorkKind } from '@ever-works/contracts';
 import { hasRepositoryRole, isRepositoryWork, type WorkKindSubject } from './repository-work-guard';
 import {
@@ -138,6 +139,28 @@ export async function planClaimRepositoryTransfers(
         }
     }
     return plans;
+}
+
+/**
+ * The claim's overall transfer status, from the transfers it asked for. A `kept` repository
+ * was never asked for, so it does not count — except that a claim which asked for none at all
+ * (every repository kept) reports `failed`: nothing was handed over. A Work whose kind has no
+ * repository at all has nothing to hand over: `not_required`.
+ */
+export function transferStatusOf(
+    records: RepoTransferRecord[],
+): WorkInvitationTransferState['status'] {
+    if (records.length === 0) {
+        return 'not_required';
+    }
+    const requested = records.filter((record) => record.status !== 'kept');
+    if (requested.length === 0 || requested.every((record) => record.status === 'failed')) {
+        return 'failed';
+    }
+    if (requested.every((record) => record.status === 'completed')) {
+        return 'completed';
+    }
+    return 'pending_recipient_acceptance';
 }
 
 async function planDataRepository(
