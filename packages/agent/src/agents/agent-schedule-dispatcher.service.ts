@@ -1,10 +1,13 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ActivityLogService } from '../activity-log/activity-log.service';
 import { config } from '../config';
 import { AgentRepository } from '../database/repositories/agent.repository';
 import { AgentRunRepository } from '../database/repositories/agent-run.repository';
-import { AgentStatus } from '../entities/agent.entity';
+import { ActivityActionType, ActivityStatus } from '../entities/activity-log.types';
+import { AgentHaltReason, AgentStatus } from '../entities/agent.entity';
 import type { Agent } from '../entities/agent.entity';
-import { computeNextHeartbeat } from './heartbeat-cron';
+import { AgentHaltService } from './agent-halt.service';
+import { computeNextHeartbeat, isScheduledCadence } from './heartbeat-cron';
 import { RunDispatchGateService } from './run-dispatch-gate.service';
 
 export interface AgentDispatchEntry {
@@ -45,6 +48,17 @@ export interface AgentHeartbeatTrigger {
 
 export const AGENT_HEARTBEAT_TRIGGER = 'AGENT_HEARTBEAT_TRIGGER' as const;
 
+/** The Agent whose cadence produced no next heartbeat, and the run it last finished. */
+export interface UnschedulableCadenceInput {
+    agentId: string;
+    userId: string;
+    cadence: string;
+    runId?: string | null;
+}
+
+/** Longest stretch of a cadence quoted in the error log line. */
+const LOGGED_CADENCE_MAX_CHARS = 100;
+
 /**
  * Agents/Skills/Tasks PR #1017 — Phase 6.2.
  *
@@ -72,7 +86,68 @@ export class AgentScheduleDispatcherService {
         // per the positional-spec arity rule; without it the dispatcher
         // behaves exactly as it did before.
         @Optional() private readonly dispatchGate?: RunDispatchGateService,
+        // Both appended LAST + @Optional() for the same arity rule. Without
+        // them an unschedulable cadence is logged and nothing else changes.
+        @Optional() private readonly halt?: AgentHaltService,
+        @Optional() private readonly activityLog?: ActivityLogService,
     ) {}
+
+    /**
+     * Stop an Agent whose heartbeat cadence has no upcoming time, and say why.
+     *
+     * `computeNextHeartbeat` answers null for a cadence that does not parse
+     * or never matches again inside its lookahead: a 29 February cron after
+     * its last leap day, or a cadence written by a path that does not run
+     * the create/update check (an Agent import). Releasing such an Agent
+     * with a null slot left it `active` with nothing scheduled, and every
+     * surface read it as idle. It is paused through its halt record
+     * instead, so its status states the reason, and an `AGENT_PAUSED` row
+     * lands in its activity. Changing the cadence and resuming starts it
+     * again.
+     *
+     * The caller has already found that the cadence is scheduled and has
+     * no next slot; it is not recomputed here, since a cadence that never
+     * matches walks the whole lookahead. Returns whether the Agent moved
+     * to `paused`.
+     */
+    async pauseForUnschedulableCadence(input: UnschedulableCadenceInput): Promise<boolean> {
+        const quoted = JSON.stringify(input.cadence.slice(0, LOGGED_CADENCE_MAX_CHARS));
+        this.logger.error(
+            `Agent ${input.agentId}: heartbeat cadence ${quoted} has no upcoming time; pausing it`,
+        );
+        if (!this.halt) return false;
+
+        const result = await this.halt.halt(input.agentId, AgentHaltReason.SCHEDULE, {
+            runId: input.runId ?? null,
+        });
+        if (result.written) {
+            await this.logSchedulePause(input);
+        }
+        return result.transitioned;
+    }
+
+    /** Best-effort: the pause stands even when its activity row cannot be written. */
+    private async logSchedulePause(input: UnschedulableCadenceInput): Promise<void> {
+        if (!this.activityLog) return;
+        try {
+            await this.activityLog.log({
+                userId: input.userId,
+                action: ActivityActionType.AGENT_PAUSED,
+                actionType: ActivityActionType.AGENT_PAUSED,
+                status: ActivityStatus.COMPLETED,
+                summary: `agent ${input.agentId} — ${ActivityActionType.AGENT_PAUSED}`,
+                details: {
+                    status: AgentStatus.PAUSED,
+                    reason: AgentHaltReason.SCHEDULE,
+                    runId: input.runId ?? null,
+                    resourceType: 'agent',
+                    resourceId: input.agentId,
+                },
+            });
+        } catch (err) {
+            this.logger.warn(`Failed to log the schedule pause of Agent ${input.agentId}: ${err}`);
+        }
+    }
 
     /**
      * Heartbeat admission.
@@ -409,13 +484,22 @@ export class AgentScheduleDispatcherService {
         const stuck = await this.agentRepository.findStuckRunning(cutoff);
         let count = 0;
         for (const agent of stuck) {
-            const next = computeNextHeartbeat(agent.heartbeatCadence);
+            const cadence = agent.heartbeatCadence;
+            const next = computeNextHeartbeat(cadence);
             await this.agentRepository.updateById(agent.id, {
                 status: AgentStatus.ACTIVE,
                 nextHeartbeatAt: next,
                 lastRunStatus: 'recovered-stuck',
             });
             count += 1;
+            const scheduleLost = next === null && isScheduledCadence(cadence);
+            if (scheduleLost) {
+                await this.pauseForUnschedulableCadence({
+                    agentId: agent.id,
+                    userId: agent.userId,
+                    cadence,
+                });
+            }
         }
         if (count > 0) {
             this.logger.warn(`Recovered ${count} stuck-running Agent(s)`);

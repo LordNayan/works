@@ -6,9 +6,12 @@ import {
     AgentScope,
     AgentStatus,
     AgentAvatarMode,
+    AgentHaltReason,
     AgentIdleBehavior,
 } from '../../entities/agent.entity';
 import type { Agent } from '../../entities/agent.entity';
+import { ActivityActionType } from '../../entities/activity-log.types';
+import { AgentHaltService } from '../agent-halt.service';
 
 const everScope = {
     tenantId: '11111111-1111-4111-8111-111111111111',
@@ -289,5 +292,124 @@ describe('AgentScheduleDispatcherService', () => {
                 process.env.AGENTS_DISPATCHER_ENABLED = oldEnv;
             }
         }
+    });
+});
+
+describe('AgentScheduleDispatcherService.pauseForUnschedulableCadence', () => {
+    let agentRepo: any;
+    let activityLog: { log: jest.Mock };
+    let svc: AgentScheduleDispatcherService;
+
+    beforeEach(() => {
+        agentRepo = {
+            findById: jest
+                .fn()
+                .mockResolvedValue(
+                    makeAgent({ heartbeatCadence: '0 9 29 2 *', nextHeartbeatAt: null }),
+                ),
+            writeHalt: jest.fn().mockResolvedValue(true),
+            transitionStatus: jest.fn().mockResolvedValue(true),
+        };
+        activityLog = { log: jest.fn().mockResolvedValue(undefined) };
+        svc = new AgentScheduleDispatcherService(
+            agentRepo,
+            {} as any,
+            undefined,
+            new AgentHaltService(agentRepo),
+            activityLog as any,
+        );
+    });
+
+    const input = { agentId: 'a1', userId: 'u1', cadence: '0 9 29 2 *', runId: 'run-7' };
+
+    it('pauses the Agent with the schedule as its stated reason', async () => {
+        await expect(svc.pauseForUnschedulableCadence(input)).resolves.toBe(true);
+
+        expect(agentRepo.writeHalt).toHaveBeenCalledWith(
+            'a1',
+            expect.objectContaining({
+                haltReason: AgentHaltReason.SCHEDULE,
+                haltedRunId: 'run-7',
+                haltRepeatCount: 1,
+            }),
+        );
+        expect(agentRepo.transitionStatus).toHaveBeenCalledWith(
+            'a1',
+            AgentStatus.ACTIVE,
+            AgentStatus.PAUSED,
+        );
+    });
+
+    it('pauses a recovered stuck Agent whose cadence has no next time', async () => {
+        const stuck = makeAgent({
+            id: 'a1',
+            status: AgentStatus.RUNNING,
+            heartbeatCadence: 'not a cron',
+        });
+        agentRepo.findStuckRunning = jest.fn().mockResolvedValue([stuck]);
+        agentRepo.updateById = jest.fn().mockResolvedValue(undefined);
+        agentRepo.findDueForHeartbeat = jest.fn().mockResolvedValue([]);
+
+        const summary = await svc.dispatchDue({ enqueue: jest.fn() });
+
+        expect(summary.recoveredStuck).toBe(1);
+        expect(agentRepo.writeHalt).toHaveBeenCalledWith(
+            'a1',
+            expect.objectContaining({ haltReason: AgentHaltReason.SCHEDULE }),
+        );
+        expect(agentRepo.transitionStatus).toHaveBeenCalledWith(
+            'a1',
+            AgentStatus.ACTIVE,
+            AgentStatus.PAUSED,
+        );
+    });
+
+    it('leaves a recovered stuck manual Agent active', async () => {
+        const stuck = makeAgent({ status: AgentStatus.RUNNING, heartbeatCadence: 'manual' });
+        agentRepo.findStuckRunning = jest.fn().mockResolvedValue([stuck]);
+        agentRepo.updateById = jest.fn().mockResolvedValue(undefined);
+        agentRepo.findDueForHeartbeat = jest.fn().mockResolvedValue([]);
+
+        await svc.dispatchDue({ enqueue: jest.fn() });
+
+        expect(agentRepo.updateById).toHaveBeenCalledWith(
+            stuck.id,
+            expect.objectContaining({ status: AgentStatus.ACTIVE, nextHeartbeatAt: null }),
+        );
+        expect(agentRepo.writeHalt).not.toHaveBeenCalled();
+        expect(agentRepo.transitionStatus).not.toHaveBeenCalled();
+    });
+
+    it("writes one AGENT_PAUSED row in the Agent's activity", async () => {
+        await svc.pauseForUnschedulableCadence(input);
+
+        expect(activityLog.log).toHaveBeenCalledTimes(1);
+        expect(activityLog.log).toHaveBeenCalledWith(
+            expect.objectContaining({
+                userId: 'u1',
+                actionType: ActivityActionType.AGENT_PAUSED,
+                details: expect.objectContaining({
+                    reason: 'schedule',
+                    runId: 'run-7',
+                    resourceType: 'agent',
+                    resourceId: 'a1',
+                }),
+            }),
+        );
+    });
+
+    it('writes no second row when the Agent is already halted for its schedule', async () => {
+        agentRepo.writeHalt.mockResolvedValueOnce(false);
+
+        await svc.pauseForUnschedulableCadence(input);
+
+        expect(activityLog.log).not.toHaveBeenCalled();
+    });
+
+    it('keeps the pause when the activity row cannot be written', async () => {
+        activityLog.log.mockRejectedValueOnce(new Error('activity store down'));
+
+        await expect(svc.pauseForUnschedulableCadence(input)).resolves.toBe(true);
+        expect(agentRepo.transitionStatus).toHaveBeenCalled();
     });
 });

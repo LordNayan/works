@@ -78,6 +78,11 @@ export enum AgentHaltReason {
     CAP = 'cap',
     /** An operator stopped agents platform-wide. */
     PLATFORM = 'platform',
+    /**
+     * Its heartbeat cadence has no upcoming time: it does not parse, or it
+     * never matches again (a 29 February cron after its last leap day).
+     */
+    SCHEDULE = 'schedule',
 }
 
 /**

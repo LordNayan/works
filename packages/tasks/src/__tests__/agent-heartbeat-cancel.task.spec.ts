@@ -110,7 +110,7 @@ describe('agentHeartbeatTask — cancelled run accounting', () => {
                 heartbeatCadence: '*/5 * * * *',
             }),
             releaseAfterRun: vi.fn().mockResolvedValue(undefined),
-            incrementErrorCount: vi.fn().mockResolvedValue(undefined),
+            incrementErrorCount: vi.fn().mockResolvedValue({ paused: false }),
         };
         runs = {
             findById: vi.fn().mockResolvedValue(null),
@@ -223,7 +223,7 @@ describe('agentHeartbeatTask — a claimed row runs under its OWN admission scop
                 heartbeatCadence: '*/5 * * * *',
             }),
             releaseAfterRun: vi.fn().mockResolvedValue(undefined),
-            incrementErrorCount: vi.fn().mockResolvedValue(undefined),
+            incrementErrorCount: vi.fn().mockResolvedValue({ paused: false }),
         };
         runs = {
             findById: vi.fn().mockResolvedValue(null),

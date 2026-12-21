@@ -57,6 +57,7 @@ const HALT_REASON_TO_STATUS: Record<string, AgentStatusReasonCode> = {
     [AgentHaltReason.PLATFORM]: 'stoppedByThePlatform',
     [AgentHaltReason.FAILURES]: 'stoppedByFailures',
     [AgentHaltReason.USER]: 'pausedByYou',
+    [AgentHaltReason.SCHEDULE]: 'blockedOnSchedule',
 };
 
 /** The reasons that mean "this agent is stopped right now". */
@@ -66,6 +67,7 @@ const HALTED_REASONS: ReadonlySet<AgentStatusReasonCode> = new Set<AgentStatusRe
     'stoppedByFailures',
     'stoppedAtACap',
     'stoppedByThePlatform',
+    'blockedOnSchedule',
 ]);
 
 function nonNegative(value: number | null | undefined): number {
@@ -173,7 +175,8 @@ export function buildAgentStatus(agentId: string, input: AgentStatusReasonInput)
             break;
         }
         case 'stoppedAtACap':
-        case 'stoppedByThePlatform': {
+        case 'stoppedByThePlatform':
+        case 'blockedOnSchedule': {
             status.since = iso(input.haltedAt);
             break;
         }

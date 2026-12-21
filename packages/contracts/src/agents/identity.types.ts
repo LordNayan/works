@@ -22,7 +22,7 @@ export const AGENT_RESUME_PROMOTION_BUDGET = 50;
 export const AGENT_HELD_WORK_PAGE_SIZE = 20;
 
 /** Why an agent is not working, as persisted on the agent row. */
-export const AGENT_HALT_REASONS = ['user', 'credential', 'failures', 'cap', 'platform'] as const;
+export const AGENT_HALT_REASONS = ['user', 'credential', 'failures', 'cap', 'platform', 'schedule'] as const;
 
 export type AgentHaltReasonCode = (typeof AGENT_HALT_REASONS)[number];
 

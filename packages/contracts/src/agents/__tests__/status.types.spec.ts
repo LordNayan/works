@@ -15,7 +15,7 @@ import { AGENT_HALT_NOTE_MAX, AGENT_HALT_REASONS, AGENT_RESUME_PROMOTION_BUDGET 
  * silently blank every card mid-deploy.
  */
 describe('agent status contracts', () => {
-	it('states ten reasons, in precedence-friendly order', () => {
+	it('states eleven reasons, in precedence-friendly order', () => {
 		expect(AGENT_STATUS_REASONS).toEqual([
 			'working',
 			'idle',
@@ -25,6 +25,7 @@ describe('agent status contracts', () => {
 			'stoppedByFailures',
 			'stoppedAtACap',
 			'stoppedByThePlatform',
+			'blockedOnSchedule',
 			'notStarted',
 			'archived'
 		]);
@@ -42,6 +43,7 @@ describe('agent status contracts', () => {
 		expect(dot('working')).toBe('green');
 		expect(dot('stoppedByFailures')).toBe('red');
 		expect(dot('pausedByYou')).toBe('amber');
+		expect(dot('blockedOnSchedule')).toBe('amber');
 		expect(dot('notStarted')).toBe('greyOutline');
 		expect(dot('archived')).toBe('grey');
 	});
@@ -52,7 +54,7 @@ describe('agent status contracts', () => {
 	});
 
 	it('pins the halt reasons, the note ceiling and the resume budget', () => {
-		expect(AGENT_HALT_REASONS).toEqual(['user', 'credential', 'failures', 'cap', 'platform']);
+		expect(AGENT_HALT_REASONS).toEqual(['user', 'credential', 'failures', 'cap', 'platform', 'schedule']);
 		expect(AGENT_HALT_NOTE_MAX).toBe(200);
 		expect(AGENT_RESUME_PROMOTION_BUDGET).toBe(50);
 	});

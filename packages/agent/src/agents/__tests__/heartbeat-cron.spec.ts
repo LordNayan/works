@@ -1,4 +1,4 @@
-import { computeNextHeartbeat } from '../heartbeat-cron';
+import { computeNextHeartbeat, isScheduledCadence } from '../heartbeat-cron';
 
 describe('computeNextHeartbeat', () => {
     it('returns null for null / manual cadence', () => {
@@ -43,5 +43,20 @@ describe('computeNextHeartbeat', () => {
         const from = new Date(Date.UTC(2026, 4, 26, 12, 0, 0));
         const next = computeNextHeartbeat('0 9 * * 1', from);
         expect(next?.toISOString()).toBe('2026-06-01T09:00:00.000Z');
+    });
+});
+
+describe('isScheduledCadence', () => {
+    it('is false for the cadences that never schedule a heartbeat', () => {
+        expect(isScheduledCadence(null)).toBe(false);
+        expect(isScheduledCadence(undefined)).toBe(false);
+        expect(isScheduledCadence('')).toBe(false);
+        expect(isScheduledCadence('manual')).toBe(false);
+    });
+
+    it('is true for any cron string, readable or not', () => {
+        expect(isScheduledCadence('*/5 * * * *')).toBe(true);
+        expect(isScheduledCadence('0 9 29 2 *')).toBe(true);
+        expect(isScheduledCadence('not a cron')).toBe(true);
     });
 });

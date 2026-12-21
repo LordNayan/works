@@ -59,6 +59,16 @@ describe('resolveAgentStatusReason', () => {
         ).toBe('stoppedByThePlatform');
     });
 
+    it('5b. a schedule halt says the schedule stopped it, not a person', () => {
+        expect(
+            resolveAgentStatusReason({
+                ...base,
+                status: AgentStatus.PAUSED,
+                haltReason: AgentHaltReason.SCHEDULE,
+            }),
+        ).toBe('blockedOnSchedule');
+    });
+
     it('6. a paused agent with NO stored reason still reads "paused by you"', () => {
         // Every agent paused before AW-23 shipped is this case — no
         // backfill invented a reason for them.
@@ -161,6 +171,22 @@ describe('buildAgentStatus', () => {
         // Nothing resembling a secret can reach the payload: the only
         // free-text field on this branch is the caller-supplied label.
         expect(JSON.stringify(status)).not.toContain('sk-');
+    });
+
+    it('dates a schedule halt and counts its repeats', () => {
+        const status = buildAgentStatus('agent-1', {
+            status: AgentStatus.PAUSED,
+            haltReason: AgentHaltReason.SCHEDULE,
+            haltedAt: new Date('2028-02-29T09:00:30.000Z'),
+            haltRepeatCount: 2,
+            lastRunAt: new Date('2028-02-29T09:00:00.000Z'),
+        });
+        expect(status).toMatchObject({
+            reason: 'blockedOnSchedule',
+            since: '2028-02-29T09:00:30.000Z',
+            repeatCount: 2,
+        });
+        expect(status.note).toBeUndefined();
     });
 
     it('points a waiting agent at its oldest open decision when one is known', () => {

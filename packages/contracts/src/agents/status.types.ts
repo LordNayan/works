@@ -34,6 +34,9 @@
  *                            here; the caps that raise it arrive with the
  *                            costs-and-caps work, so nothing raises it yet.
  * - `stoppedByThePlatform` — an operator stopped agents platform-wide.
+ * - `blockedOnSchedule`    — its heartbeat cadence has no upcoming time (it
+ *                            cannot be read, or it never matches again), so
+ *                            it was paused until the owner changes it.
  * - `notStarted`           — a draft agent, or one that has never run.
  * - `archived`             — retired; read-only.
  */
@@ -46,6 +49,7 @@ export const AGENT_STATUS_REASONS = [
 	'stoppedByFailures',
 	'stoppedAtACap',
 	'stoppedByThePlatform',
+	'blockedOnSchedule',
 	'notStarted',
 	'archived'
 ] as const;
@@ -71,6 +75,7 @@ export const AGENT_STATUS_DOT: Record<AgentStatusReasonCode, AgentStatusDotTone>
 	stoppedByFailures: 'red',
 	stoppedAtACap: 'amber',
 	stoppedByThePlatform: 'amber',
+	blockedOnSchedule: 'amber',
 	notStarted: 'greyOutline',
 	archived: 'grey'
 };
