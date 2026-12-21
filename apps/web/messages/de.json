@@ -1235,6 +1235,15 @@
             },
             "settings": {
                 "identity": {
+                    "runNow": "Jetzt ausführen",
+                    "runStarted": "Lauf gestartet. Verfolge ihn im Tab Aktivität.",
+                    "runAlreadyStarting": "Ein Lauf dieses Agenten startet bereits.",
+                    "runBusy": "Gerade laufen zu viele Läufe. Versuche es gleich noch einmal.",
+                    "runFailed": "Der Lauf konnte nicht gestartet werden. Versuche es erneut.",
+                    "runReasonPaused": "Setze den Agenten fort, um ihn jetzt auszuführen.",
+                    "runReasonDraft": "Aktiviere den Agenten, um ihn jetzt auszuführen.",
+                    "runReasonRunning": "Ein Lauf ist im Gange. Verfolge ihn im Tab Aktivität.",
+                    "runReasonArchived": "Stelle den Agenten wieder her, um ihn jetzt auszuführen.",
                     "pause": "Pausieren",
                     "resume": "Fortsetzen",
                     "activate": "Aktivieren",

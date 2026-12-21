@@ -131,7 +131,7 @@ Agents live under **Sidebar → Teams**, which is the hub for your people _and_ 
 
 - **Sidebar → Teams → Agents tab** lists your Agents as cards, under a **Show** strip: **Mine**, **Shared with me**, **Organization**. Above the cards, type in **Describe the Agent you want**, or pick a template chip.
 - Each **Agent detail page** has these tabs: **Dashboard**, **Activity**, **Terminal**, **Computer** (while the fleet is on, which is the default), **Instructions**, **Skills**, **Capabilities**, **MCP Servers**, **Collaborators**, **Budgets**, **Inbox**, **Settings**. They are listed in full below.
-- Lifecycle actions sit on the **Settings** tab: **Pause** / **Resume** (**Activate** for a draft), **Archive** and **Delete**. To start a heartbeat run, use **Run now** on the Agent's row on the **Schedules** page.
+- Lifecycle actions sit on the **Settings** tab: **Run now**, **Pause** / **Resume** (**Activate** for a draft), **Archive** (**Restore** once archived) and **Delete**. **Run now** starts one run whatever the heartbeat cadence, so it is how a manual Agent runs; it is unavailable while the Agent is paused, a draft, archived or already running, and says which. A heartbeat run can also start from **Run now** on the Agent's row on the **Schedules** page.
 - A Mission's detail page has an **Agents** tab, a Work's header has an **Agents** menu, and an Idea's detail page lists its Agents, so each one shows the Agents that can act on it.
 
 ### The tabs {#the-ten-tabs}
@@ -158,7 +158,7 @@ A **dry-run** mode, which would build the prompt and estimate cost without calli
 :::caution Dry-run is not available in the current API
 There is **no `dry-run` route** on the shipped API. `/api/agents` exposes CRUD, `status`, `heartbeat/pause` and `heartbeat/resume`, `identity`, `held`, `templates` and `from-template/:slug`, `targets`, `guardrails`, `pause`, `resume`, `unarchive`, `files/:name`, `export` / `import`, `run-now`, `runs` (including `runs/:runId` and `runs/:runId/detail`, plus `cancel`, `steer`, `interrupt`, `resume` on a run), `events`, `skills`, `budget`, `assign-task` and `attachments` — dry-run is planned, not shipped.
 
-To rehearse an Agent safely today: leave its [guardrails](./approvals-and-escalations.md) on `require_approval` so every side-effectful action queues for you, then use **Run now** on its heartbeat row on the **Schedules** page and read what happened in the **Activity** tab.
+To rehearse an Agent safely today: leave its [guardrails](./approvals-and-escalations.md) on `require_approval` so every side-effectful action queues for you, then press **Run now** on its **Settings** tab and read what happened in the **Activity** tab.
 :::
 
 You can also **export and import** an Agent as a JSON envelope to back it up, share it, or move it between scopes.

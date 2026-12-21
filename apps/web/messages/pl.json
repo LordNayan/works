@@ -1180,6 +1180,15 @@
             },
             "settings": {
                 "identity": {
+                    "runNow": "Uruchom teraz",
+                    "runStarted": "Uruchomienie rozpoczęte. Śledź je na karcie Aktywność.",
+                    "runAlreadyStarting": "Uruchomienie tego agenta już się rozpoczyna.",
+                    "runBusy": "Trwa teraz zbyt wiele uruchomień. Spróbuj ponownie za chwilę.",
+                    "runFailed": "Nie udało się rozpocząć uruchomienia. Spróbuj ponownie.",
+                    "runReasonPaused": "Wznów agenta, aby uruchomić go teraz.",
+                    "runReasonDraft": "Aktywuj agenta, aby uruchomić go teraz.",
+                    "runReasonRunning": "Trwa uruchomienie. Śledź je na karcie Aktywność.",
+                    "runReasonArchived": "Przywróć agenta, aby uruchomić go teraz.",
                     "pause": "Wstrzymaj",
                     "resume": "Wznów",
                     "activate": "Aktywuj",

@@ -1180,6 +1180,15 @@
             },
             "settings": {
                 "identity": {
+                    "runNow": "今すぐ実行",
+                    "runStarted": "実行を開始しました。アクティビティタブで確認できます。",
+                    "runAlreadyStarting": "このエージェントの実行はすでに開始中です。",
+                    "runBusy": "現在実行中の処理が多すぎます。しばらくしてからもう一度お試しください。",
+                    "runFailed": "実行を開始できませんでした。もう一度お試しください。",
+                    "runReasonPaused": "今すぐ実行するにはエージェントを再開してください。",
+                    "runReasonDraft": "今すぐ実行するにはエージェントを有効化してください。",
+                    "runReasonRunning": "実行中です。アクティビティタブで確認できます。",
+                    "runReasonArchived": "今すぐ実行するにはエージェントを復元してください。",
                     "pause": "一時停止",
                     "resume": "再開",
                     "activate": "有効化",

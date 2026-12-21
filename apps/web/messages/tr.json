@@ -1180,6 +1180,15 @@
             },
             "settings": {
                 "identity": {
+                    "runNow": "Şimdi çalıştır",
+                    "runStarted": "Çalıştırma başladı. Aktivite sekmesinden takip edin.",
+                    "runAlreadyStarting": "Bu ajanın bir çalıştırması zaten başlıyor.",
+                    "runBusy": "Şu anda çok fazla çalıştırma sürüyor. Biraz sonra tekrar deneyin.",
+                    "runFailed": "Çalıştırma başlatılamadı. Tekrar deneyin.",
+                    "runReasonPaused": "Şimdi çalıştırmak için ajanı sürdürün.",
+                    "runReasonDraft": "Şimdi çalıştırmak için ajanı etkinleştirin.",
+                    "runReasonRunning": "Bir çalıştırma sürüyor. Aktivite sekmesinden takip edin.",
+                    "runReasonArchived": "Şimdi çalıştırmak için ajanı arşivden geri yükleyin.",
                     "pause": "Duraklat",
                     "resume": "Sürdür",
                     "activate": "Etkinleştir",

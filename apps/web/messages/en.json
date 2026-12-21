@@ -2053,6 +2053,15 @@
             },
             "settings": {
                 "identity": {
+                    "runNow": "Run now",
+                    "runStarted": "Run started. Follow it on the Activity tab.",
+                    "runAlreadyStarting": "A run of this Agent is already starting.",
+                    "runBusy": "Too many runs are in progress right now. Try again in a moment.",
+                    "runFailed": "Couldn't start the run. Try again.",
+                    "runReasonPaused": "Resume the Agent to run it now.",
+                    "runReasonDraft": "Activate the Agent to run it now.",
+                    "runReasonRunning": "A run is in progress. Follow it on the Activity tab.",
+                    "runReasonArchived": "Restore the Agent to run it now.",
                     "pause": "Pause",
                     "resume": "Resume",
                     "activate": "Activate",

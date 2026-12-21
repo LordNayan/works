@@ -35,6 +35,7 @@ import { addTeamMemberAction, removeTeamMemberAction } from '@/app/actions/dashb
 import { AgentScorecardCard } from '@/components/agents/AgentScorecardCard';
 import { ArchiveAgentDialog } from '@/components/agents/ArchiveAgentDialog';
 import { DeleteAgentDialog } from '@/components/agents/DeleteAgentDialog';
+import { RunAgentNowButton } from '@/components/agents/RunAgentNowButton';
 import { MergePolicyCard } from '@/components/policy/MergePolicyCard';
 import type { MergePolicyOverride } from '@ever-works/contracts';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select';
@@ -374,6 +375,7 @@ export function AgentSettingsClient({
                                     : tIdentity('resume')}
                             </Button>
                         ) : null}
+                        <RunAgentNowButton agentId={agent.id} status={agent.status} />
                         {/* Archive is reversible (the archived tab restores
                             it), so it stays a secondary control and only
                             Delete carries the danger treatment — otherwise

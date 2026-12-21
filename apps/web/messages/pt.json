@@ -1180,6 +1180,15 @@
             },
             "settings": {
                 "identity": {
+                    "runNow": "Executar agora",
+                    "runStarted": "Execução iniciada. Acompanhe na aba Atividade.",
+                    "runAlreadyStarting": "Uma execução deste agente já está começando.",
+                    "runBusy": "Há execuções demais em andamento agora. Tente novamente em instantes.",
+                    "runFailed": "Não foi possível iniciar a execução. Tente novamente.",
+                    "runReasonPaused": "Retome o agente para executá-lo agora.",
+                    "runReasonDraft": "Ative o agente para executá-lo agora.",
+                    "runReasonRunning": "Há uma execução em andamento. Acompanhe na aba Atividade.",
+                    "runReasonArchived": "Restaure o agente para executá-lo agora.",
                     "pause": "Pausar",
                     "resume": "Retomar",
                     "activate": "Ativar",

@@ -1235,6 +1235,15 @@
             },
             "settings": {
                 "identity": {
+                    "runNow": "Exécuter maintenant",
+                    "runStarted": "Exécution lancée. Suivez-la dans l'onglet Activité.",
+                    "runAlreadyStarting": "Une exécution de cet agent est déjà en train de démarrer.",
+                    "runBusy": "Trop d'exécutions sont en cours. Réessayez dans un instant.",
+                    "runFailed": "Impossible de lancer l'exécution. Réessayez.",
+                    "runReasonPaused": "Reprenez l'agent pour l'exécuter maintenant.",
+                    "runReasonDraft": "Activez l'agent pour l'exécuter maintenant.",
+                    "runReasonRunning": "Une exécution est en cours. Suivez-la dans l'onglet Activité.",
+                    "runReasonArchived": "Restaurez l'agent pour l'exécuter maintenant.",
                     "pause": "Mettre en pause",
                     "resume": "Reprendre",
                     "activate": "Activer",

@@ -1180,6 +1180,15 @@
             },
             "settings": {
                 "identity": {
+                    "runNow": "Chạy ngay",
+                    "runStarted": "Đã bắt đầu chạy. Theo dõi trong tab Hoạt động.",
+                    "runAlreadyStarting": "Một lần chạy của agent này đang bắt đầu.",
+                    "runBusy": "Hiện có quá nhiều lần chạy đang diễn ra. Hãy thử lại sau giây lát.",
+                    "runFailed": "Không thể bắt đầu lần chạy. Hãy thử lại.",
+                    "runReasonPaused": "Tiếp tục agent để chạy ngay.",
+                    "runReasonDraft": "Kích hoạt agent để chạy ngay.",
+                    "runReasonRunning": "Đang có một lần chạy. Theo dõi trong tab Hoạt động.",
+                    "runReasonArchived": "Khôi phục agent từ kho lưu trữ để chạy ngay.",
                     "pause": "Tạm dừng",
                     "resume": "Tiếp tục",
                     "activate": "Kích hoạt",
