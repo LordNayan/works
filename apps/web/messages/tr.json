@@ -11857,5 +11857,10 @@
             "confirm": "Yine de oturumu kapat",
             "cancel": "İptal"
         }
+    },
+    "claim": {
+        "errors": {
+            "outsideOrganization": "Bu Work üyesi olmadığınız bir kuruluşa ait olduğu için hesabınıza taşınamaz. Bunun yerine sizi davet eden kişiden sizi Work'e yönetici olarak eklemesini isteyin."
+        }
     }
 }

@@ -1,8 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { EntityManager, Repository, In } from 'typeorm';
 import { WorkMember } from '../../entities/work-member.entity';
 import { WorkMemberRole } from '../../entities/types';
+import type { OwnershipStamp } from '../ownership-scope';
+
+export interface WorkMemberWriteOptions {
+    /** Run in the caller's transaction (an owner-claim changes the roster with the owner). */
+    manager?: EntityManager;
+    /**
+     * The row's workspace columns. Omitted, the insert-time subscriber stamps the request's
+     * scope, as before.
+     */
+    stamp?: OwnershipStamp;
+}
 
 @Injectable()
 export class WorkMemberRepository {
@@ -19,21 +30,28 @@ export class WorkMemberRepository {
         userId: string,
         role: WorkMemberRole,
         invitedById?: string,
+        options: WorkMemberWriteOptions = {},
     ): Promise<WorkMember> {
-        const member = this.repository.create({
+        const members = this.membersOf(options.manager);
+        const member = members.create({
             workId,
             userId,
             role,
             invitedById,
+            ...options.stamp,
         });
-        return this.repository.save(member);
+        return members.save(member);
     }
 
     /**
      * Find a member by work and user ID.
      */
-    async findMember(workId: string, userId: string): Promise<WorkMember | null> {
-        return this.repository.findOne({
+    async findMember(
+        workId: string,
+        userId: string,
+        manager?: EntityManager,
+    ): Promise<WorkMember | null> {
+        return this.membersOf(manager).findOne({
             where: { workId, userId },
             relations: ['user', 'work', 'invitedBy'],
         });
@@ -110,16 +128,17 @@ export class WorkMemberRepository {
         workId: string,
         userId: string,
         newRole: WorkMemberRole,
+        manager?: EntityManager,
     ): Promise<WorkMember | null> {
-        await this.repository.update({ workId, userId }, { role: newRole });
-        return this.findMember(workId, userId);
+        await this.membersOf(manager).update({ workId, userId }, { role: newRole });
+        return this.findMember(workId, userId, manager);
     }
 
     /**
      * Remove a member from a work.
      */
-    async removeMember(workId: string, userId: string): Promise<boolean> {
-        const result = await this.repository.delete({ workId, userId });
+    async removeMember(workId: string, userId: string, manager?: EntityManager): Promise<boolean> {
+        const result = await this.membersOf(manager).delete({ workId, userId });
         return (result.affected ?? 0) > 0;
     }
 
@@ -201,5 +220,12 @@ export class WorkMemberRepository {
             roleMap.set(member.workId, member.role);
         }
         return roleMap;
+    }
+
+    private membersOf(manager?: EntityManager): Repository<WorkMember> {
+        if (manager) {
+            return manager.getRepository(WorkMember);
+        }
+        return this.repository;
     }
 }

@@ -14,6 +14,7 @@ import {
 import { FacadesModule, GitFacadeService } from '@ever-works/agent/facades';
 import { DatabaseModule } from '@ever-works/agent/database';
 import { WorkModule } from '@ever-works/agent/services';
+import { ActivityLogModule } from '@ever-works/agent/activity-log';
 // A55 — the role-seeding service lives with the agent templates it
 // activates; importing the agent-side module (Nest resolves it once for
 // the whole app) is what gives this module the provider without
@@ -47,6 +48,8 @@ import { UsersModule } from '../users/users.module';
         HttpModule.register({ timeout: 10_000 }),
         DatabaseModule,
         WorkModule,
+        // The claim's owner hand-over writes an activity row, as a member role change does.
+        ActivityLogModule,
         AuthModule,
         UsersModule,
         AgentDomainAgentsModule,

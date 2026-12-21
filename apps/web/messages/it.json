@@ -11857,5 +11857,10 @@
             "confirm": "Esci comunque",
             "cancel": "Annulla"
         }
+    },
+    "claim": {
+        "errors": {
+            "outsideOrganization": "Questo Work appartiene a un'organizzazione di cui non fai parte, quindi non può passare al tuo account. Chiedi invece alla persona che ti ha invitato di aggiungerti al Work come gestore."
+        }
     }
 }

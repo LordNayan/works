@@ -11857,5 +11857,10 @@
             "confirm": "Wyloguj się mimo to",
             "cancel": "Anuluj"
         }
+    },
+    "claim": {
+        "errors": {
+            "outsideOrganization": "Ten Work należy do organizacji, do której nie należysz, więc nie można go przenieść na Twoje konto. Poproś osobę, która Cię zaprosiła, aby zamiast tego dodała Cię do Work jako menedżera."
+        }
     }
 }

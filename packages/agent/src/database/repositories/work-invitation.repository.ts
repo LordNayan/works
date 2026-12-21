@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Repository } from 'typeorm';
+import { EntityManager, LessThan, Repository } from 'typeorm';
 import { WorkInvitation } from '../../entities/work-invitation.entity';
 import { WorkInvitationStatus, WorkInvitationTransferState } from '../../entities/types';
 
@@ -53,13 +53,22 @@ export class WorkInvitationRepository {
     /**
      * Compare-and-swap from pending → accepted. Returns true on success;
      * false if someone else already consumed/revoked/expired this row.
+     *
+     * `manager` runs the write in the caller's transaction (an owner-claim
+     * consumes the invitation and hands the Work over together). Callers that
+     * pass nothing keep the previous behaviour exactly.
      */
     async tryMarkAccepted(
         id: string,
         acceptedByUserId: string,
         acceptedAt: Date,
+        manager?: EntityManager,
     ): Promise<boolean> {
-        const result = await this.repository
+        let invitations = this.repository;
+        if (manager) {
+            invitations = manager.getRepository(WorkInvitation);
+        }
+        const result = await invitations
             .createQueryBuilder()
             .update(WorkInvitation)
             .set({

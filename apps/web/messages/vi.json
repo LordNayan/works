@@ -11857,5 +11857,10 @@
             "confirm": "Vẫn đăng xuất",
             "cancel": "Hủy"
         }
+    },
+    "claim": {
+        "errors": {
+            "outsideOrganization": "Work này thuộc về một tổ chức mà bạn không tham gia, nên không thể chuyển sang tài khoản của bạn. Thay vào đó, hãy nhờ người đã mời bạn thêm bạn vào Work với vai trò quản lý."
+        }
     }
 }

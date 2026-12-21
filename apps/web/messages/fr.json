@@ -11856,5 +11856,10 @@
             "confirm": "Se déconnecter quand même",
             "cancel": "Annuler"
         }
+    },
+    "claim": {
+        "errors": {
+            "outsideOrganization": "Ce Work appartient à une organisation dont vous ne faites pas partie, il ne peut donc pas être transféré sur votre compte. Demandez plutôt à la personne qui vous a invité de vous ajouter au Work en tant que gestionnaire."
+        }
     }
 }

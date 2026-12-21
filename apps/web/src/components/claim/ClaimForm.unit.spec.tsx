@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
 import type { ClaimAcceptResult, ClaimPreview } from '@/lib/api/claim';
+import messages from '../../../messages/en.json';
 import { ClaimForm } from './ClaimForm';
 
 /**
@@ -39,9 +41,17 @@ function accepted(over: Partial<ClaimAcceptResult> = {}): ClaimAcceptResult {
     };
 }
 
+function renderForm(preview: ClaimPreview = PREVIEW) {
+    return render(
+        <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+            <ClaimForm token="tok-1" preview={preview} />
+        </NextIntlClientProvider>,
+    );
+}
+
 async function claimWith(result: ClaimAcceptResult, preview: ClaimPreview = PREVIEW) {
     acceptClaim.mockResolvedValue({ ok: true, result });
-    render(<ClaimForm token="tok-1" preview={preview} />);
+    renderForm(preview);
     await userEvent.click(screen.getByRole('button', { name: 'Accept and start transfer' }));
     await screen.findByText('Invitation accepted');
     expect(acceptClaim).toHaveBeenCalledTimes(1);
@@ -197,7 +207,7 @@ describe('ClaimForm', () => {
             );
         });
 
-        it('keeps the pending-transfer message and link when the response has no repoTransfers', async () => {
+        it('keeps the pending-transfer message and link, and opens the Work the claimant now owns', async () => {
             await claimWith(
                 accepted({
                     transferStatus: 'pending_recipient_acceptance',
@@ -211,8 +221,12 @@ describe('ClaimForm', () => {
                 'https://github.com/bob/awesome-go-website/invitations',
             );
             expect(screen.queryByText(KEPT_HEADING)).toBeNull();
-            // A pending transfer shows no "Go to" link, as before.
-            expect(screen.queryByRole('link', { name: /Go to/ })).toBeNull();
+            // The claim made the claimant the Work's owner, so the Work opens even while the
+            // repository transfer still waits on the git provider.
+            expect(screen.getByRole('link', { name: 'Go to Awesome Go →' })).toHaveAttribute(
+                'href',
+                '/works/work-1',
+            );
         });
 
         it('keeps the failed-transfer message', async () => {
@@ -231,12 +245,42 @@ describe('ClaimForm', () => {
                 ok: true,
                 result: accepted({ role: 'editor', transferStatus: 'not_required' }),
             });
-            render(<ClaimForm token="tok-1" preview={{ ...PREVIEW, role: 'editor' }} />);
+            renderForm({ ...PREVIEW, role: 'editor' });
             await userEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
 
             expect(await screen.findByText(/You now have access to/)).toBeInTheDocument();
             expect(acceptClaim).toHaveBeenCalledWith('tok-1');
             expect(screen.queryByText(KEPT_HEADING)).toBeNull();
+        });
+    });
+
+    describe('a refused claim', () => {
+        async function refusedWith(code: string) {
+            acceptClaim.mockResolvedValue({ ok: false, error: code });
+            renderForm();
+            await userEvent.click(
+                screen.getByRole('button', { name: 'Accept and start transfer' }),
+            );
+        }
+
+        it('says what to do instead when the Work belongs to an organization outside the account', async () => {
+            await refusedWith('owner_claim_outside_organization');
+
+            expect(
+                await screen.findByText(
+                    'This Work belongs to an organization you are not part of, so it cannot move to your account. Ask the person who invited you to add you to the Work as a manager instead.',
+                ),
+            ).toBeInTheDocument();
+            expect(screen.queryByText('Invitation accepted')).toBeNull();
+        });
+
+        it('keeps the message for an invitation that changed since it was opened', async () => {
+            await refusedWith('invitation_state_changed');
+
+            expect(
+                await screen.findByText('Someone else just accepted or revoked this invitation.'),
+            ).toBeInTheDocument();
+            expect(screen.queryByText('Invitation accepted')).toBeNull();
         });
     });
 });

@@ -18188,5 +18188,10 @@
                 "failed": "The company could not be created. Try again."
             }
         }
+    },
+    "claim": {
+        "errors": {
+            "outsideOrganization": "This Work belongs to an organization you are not part of, so it cannot move to your account. Ask the person who invited you to add you to the Work as a manager instead."
+        }
     }
 }

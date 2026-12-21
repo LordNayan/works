@@ -11857,5 +11857,10 @@
             "confirm": "Tetap keluar",
             "cancel": "Batal"
         }
+    },
+    "claim": {
+        "errors": {
+            "outsideOrganization": "Work ini milik organisasi yang Anda bukan anggotanya, sehingga tidak dapat dipindahkan ke akun Anda. Sebagai gantinya, minta orang yang mengundang Anda untuk menambahkan Anda ke Work sebagai manajer."
+        }
     }
 }

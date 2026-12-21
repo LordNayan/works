@@ -11857,5 +11857,10 @@
             "confirm": "Toch afmelden",
             "cancel": "Annuleren"
         }
+    },
+    "claim": {
+        "errors": {
+            "outsideOrganization": "Dit Work hoort bij een organisatie waar u geen deel van uitmaakt, dus het kan niet naar uw account worden verplaatst. Vraag de persoon die u heeft uitgenodigd om u in plaats daarvan als beheerder aan het Work toe te voegen."
+        }
     }
 }

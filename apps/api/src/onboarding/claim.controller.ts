@@ -20,13 +20,17 @@ import {
     WorkRepository,
 } from '@ever-works/agent/database';
 import {
+    ActivityActionType,
+    ActivityStatus,
     INVITATION_ROLE_OWNER_CLAIM,
     RepoTransferRecord,
+    User,
     Work,
     WorkInvitation,
     WorkInvitationTransferState,
     WorkMemberRole,
 } from '@ever-works/agent/entities';
+import { ActivityLogService } from '@ever-works/agent/activity-log';
 import { GitFacadeService } from '@ever-works/agent/facades';
 import {
     CLAIM_KEPT_REPOSITORY_REASONS,
@@ -49,6 +53,7 @@ export class ClaimController {
         private readonly authAccountRepository: AuthAccountRepository,
         private readonly authService: AuthService,
         private readonly gitFacade: GitFacadeService,
+        private readonly activityLogService: ActivityLogService,
     ) {}
 
     // M-18: per-IP throttle on the public claim-preview path. Previously 30/min
@@ -89,7 +94,7 @@ export class ClaimController {
     @ApiOperation({
         summary: 'Accept a claim invitation',
         description:
-            'Member-role acceptance creates a WorkMember row immediately. owner-claim acceptance records the claim and marks the repo transfer as pending — the actual repo hand-off completes via the git-provider plugin in a follow-up step.',
+            'Member-role acceptance creates a WorkMember row immediately. owner-claim acceptance makes the claimant the owner of the Work (the previous owner stays as a manager), then asks the git provider to transfer the repositories the Work provably made; a transfer the recipient must confirm stays pending until they do.',
     })
     @ApiResponse({ status: 200, type: ClaimAcceptResponseDto })
     async accept(
@@ -100,7 +105,7 @@ export class ClaimController {
         const claimant = await this.authService.getUser(auth.userId);
 
         if (invitation.role === INVITATION_ROLE_OWNER_CLAIM) {
-            return this.acceptOwnerClaim(invitation, claimant.id);
+            return this.acceptOwnerClaim(invitation, claimant);
         }
         return this.acceptMember(invitation, claimant.id);
     }
@@ -151,8 +156,9 @@ export class ClaimController {
 
     private async acceptOwnerClaim(
         invitation: WorkInvitation,
-        claimantUserId: string,
+        claimant: User,
     ): Promise<ClaimAcceptResponseDto> {
+        const claimantUserId = claimant.id;
         const expectedUsername = invitation.metadata?.expectedProviderUsername as
             string | undefined;
         if (!expectedUsername) {
@@ -173,9 +179,16 @@ export class ClaimController {
             throw new ForbiddenException('claimant_provider_identity_mismatch');
         }
 
-        const consumed = await this.invitations.tryAccept(invitation.id, claimantUserId);
-        if (!consumed) {
-            throw new BadRequestException('invitation_state_changed');
+        // Consumes the invitation and hands the Work over in one transaction. `work` stays as
+        // read: the transfers below act with the previous owner's credential, the account that
+        // issued the claim.
+        const handOver = await this.invitations.acceptOwnerClaim({
+            invitation,
+            work,
+            claimant: { id: claimantUserId, tenantId: claimant.tenantId ?? null },
+        });
+        if (handOver.ownerChanged) {
+            this.logOwnershipClaimed(invitation, claimantUserId, handOver.previousOwnerId);
         }
 
         const transferState = await this.attemptRepoTransfers(work, expectedUsername);
@@ -202,6 +215,25 @@ export class ClaimController {
             );
         }
         return response;
+    }
+
+    /** The Work's activity feed records the hand-over, as it records every other role change. */
+    private logOwnershipClaimed(
+        invitation: WorkInvitation,
+        claimantUserId: string,
+        previousOwnerId: string,
+    ): void {
+        this.activityLogService
+            .log({
+                userId: claimantUserId,
+                workId: invitation.workId,
+                actionType: ActivityActionType.MEMBER_ROLE_CHANGED,
+                action: 'member.ownership_claimed',
+                status: ActivityStatus.COMPLETED,
+                summary: 'Took over ownership of the work; the previous owner is now a manager',
+                details: { invitationId: invitation.id, previousOwnerId, role: 'owner' },
+            })
+            .catch(() => {});
     }
 
     /**

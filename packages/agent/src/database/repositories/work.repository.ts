@@ -412,6 +412,45 @@ export class WorkRepository {
     }
 
     /**
+     * Owner-claim (work-members spec §5.1) — compare-and-set of the Work's owner.
+     *
+     * Hands the Work to `next.userId` ONLY while it still stands where its caller read it: the
+     * same owner, Tenant and Organization. A Work whose owner or workspace changed in between
+     * writes nothing and answers `false`, so an invitation issued by a former owner can never
+     * hand the Work away. `next.tenantId` and `next.owner` are written only when given.
+     * Portable: one conditional UPDATE, the same on Postgres, SQLite, MySQL and MariaDB.
+     */
+    async casOwner(
+        id: string,
+        expected: { userId: string; tenantId: string | null; organizationId: string | null },
+        next: { userId: string; tenantId?: string | null; owner?: string },
+        manager?: EntityManager,
+    ): Promise<boolean> {
+        if (!id || !expected.userId || !next.userId) {
+            return false;
+        }
+        let works = this.repository;
+        if (manager) {
+            works = manager.getRepository(Work);
+        }
+        const where: FindOptionsWhere<Work> = {
+            id,
+            userId: expected.userId,
+            tenantId: expected.tenantId ?? IsNull(),
+            organizationId: expected.organizationId ?? IsNull(),
+        };
+        const patch: Partial<Work> = { userId: next.userId };
+        if (next.tenantId !== undefined) {
+            patch.tenantId = next.tenantId;
+        }
+        if (next.owner !== undefined) {
+            patch.owner = next.owner;
+        }
+        const result = await works.update(where, patch);
+        return (result.affected ?? 0) > 0;
+    }
+
+    /**
      * APW-08 T50 — one page of App Work ids whose Task base branch is still unset, in id order
      * after `afterId` (keyset paging, so a Work the backfill has to leave alone is never read
      * twice in one run). `kind = 'app'` is in the query, so no other kind is ever visited, and

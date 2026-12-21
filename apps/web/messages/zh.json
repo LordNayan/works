@@ -11857,5 +11857,10 @@
             "confirm": "仍然退出",
             "cancel": "取消"
         }
+    },
+    "claim": {
+        "errors": {
+            "outsideOrganization": "此 Work 属于您未加入的组织，因此无法转移到您的账户。请改为让邀请您的人将您以管理员身份添加到该 Work。"
+        }
     }
 }

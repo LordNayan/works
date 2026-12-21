@@ -4,9 +4,16 @@ import {
     ForbiddenException,
     Injectable,
     NotFoundException,
+    Optional,
 } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
 import { WorkInvitationRepository } from '../database/repositories/work-invitation.repository';
+import { WorkRepository } from '../database/repositories/work.repository';
+import { WorkMemberRepository } from '../database/repositories/work-member.repository';
+import type { OwnershipStamp } from '../database/ownership-scope';
+import { DomainEventPublisher } from '../domain-events/domain-event-publisher.service';
 import { WorkInvitation } from '../entities/work-invitation.entity';
+import type { Work } from '../entities/work.entity';
 import { WorkOwnershipService } from './work-ownership.service';
 import {
     ALL_INVITATION_ROLES,
@@ -14,6 +21,7 @@ import {
     InvitationRole,
     WorkInvitationStatus,
     WorkInvitationTransferState,
+    WorkMemberRole,
 } from '../entities/types';
 import { WorkInvitationMetadata } from '../entities/work-invitation.entity';
 export type IssuedInvitation = {
@@ -30,6 +38,32 @@ export type CreateInvitationInput = {
     expiresInDays?: number;
     metadata?: WorkInvitationMetadata | null;
 };
+
+export type OwnerClaimClaimant = {
+    id: string;
+    /** `users.tenantId`: the personal workspace a personal Work moves into. */
+    tenantId?: string | null;
+};
+
+export type AcceptOwnerClaimInput = {
+    invitation: WorkInvitation;
+    /**
+     * The Work as the caller read it before the claim. Its owner, Tenant and Organization are
+     * what the hand-over compares against, so a Work that moved in between is never handed away.
+     */
+    work: Work;
+    claimant: OwnerClaimClaimant;
+};
+
+export type AcceptOwnerClaimResult = {
+    /** `false` when the claimant already owned the Work: only the invitation was consumed. */
+    ownerChanged: boolean;
+    previousOwnerId: string;
+};
+
+type MemberEventType = 'work.member.added' | 'work.member.updated' | 'work.member.removed';
+
+type MemberEventData = { workId: string; userId: string; role: string; deleted?: true };
 
 const DEFAULT_EXPIRES_IN_DAYS = 30;
 const MAX_EXPIRES_IN_DAYS = 90;
@@ -67,6 +101,11 @@ export class WorkInvitationService {
     constructor(
         private readonly invitations: WorkInvitationRepository,
         private readonly ownership: WorkOwnershipService,
+        // Owner-claim hand-over (work-members spec §5.1). Appended LAST and @Optional, so a
+        // graph that only issues and revokes invitations keeps working unchanged.
+        @Optional() private readonly works?: WorkRepository,
+        @Optional() private readonly members?: WorkMemberRepository,
+        @Optional() private readonly domainEvents?: DomainEventPublisher,
     ) {}
 
     async issue(input: CreateInvitationInput): Promise<IssuedInvitation> {
@@ -151,6 +190,109 @@ export class WorkInvitationService {
         return this.invitations.tryMarkAccepted(invitationId, acceptedByUserId, new Date());
     }
 
+    /**
+     * Accept an `owner-claim` invitation (work-members spec FR-3, §5.1): consume it and make the
+     * claimant the Work's owner, in one transaction, so a failure leaves nothing half-done.
+     *
+     * - The Work must still be owned by the account that issued the invitation, and still be in
+     *   the workspace it was read in (`WorkRepository.casOwner`). Otherwise nothing changes and
+     *   the claim is refused with `invitation_state_changed`, like a lost consume.
+     * - An Organization's Work can only go to an account of that Organization's Tenant
+     *   ({@link canTakeOrganizationWork}); it keeps its workspace. Any other claimant is refused
+     *   before anything changes.
+     * - A personal Work moves into the claimant's personal workspace, the way an owner's Works
+     *   follow them into a new Tenant (`OrganizationService.createOrganization`).
+     * - The previous owner stays on the Work as a `manager`: nothing is taken from them without
+     *   their say, and the new owner can remove them like any member.
+     * - The owner is implicit and never listed (FR-2), so the claimant's own member row goes.
+     * - A Work that records no repository owner keeps the one it resolved to, the previous
+     *   owner's username (`Work.getRepoOwner` falls back to the owner's): its repositories do
+     *   not move with the owner.
+     *
+     * A claimant who already owns the Work only consumes the invitation, as before.
+     */
+    async acceptOwnerClaim(input: AcceptOwnerClaimInput): Promise<AcceptOwnerClaimResult> {
+        const { invitation, work, claimant } = input;
+        const previousOwnerId = work.userId;
+        if (previousOwnerId !== invitation.invitedById) {
+            throw new BadRequestException('invitation_state_changed');
+        }
+
+        const claimantOwnsWork = claimant.id === previousOwnerId;
+        if (claimantOwnsWork) {
+            const consumed = await this.tryAccept(invitation.id, claimant.id);
+            if (!consumed) {
+                throw new BadRequestException('invitation_state_changed');
+            }
+            return { ownerChanged: false, previousOwnerId };
+        }
+
+        if (!canTakeOrganizationWork(work, claimant)) {
+            throw new ForbiddenException('owner_claim_outside_organization');
+        }
+
+        const works = this.requireWorks();
+        const members = this.requireMembers();
+        const stamp = ownerClaimStamp(work, claimant);
+        const next: { userId: string; tenantId?: string | null; owner?: string } = {
+            userId: claimant.id,
+        };
+        if (!work.organizationId) {
+            next.tenantId = stamp.tenantId;
+        }
+        const repositoryOwner = repositoryOwnerToKeep(work);
+        if (repositoryOwner) {
+            next.owner = repositoryOwner;
+        }
+
+        await this.inTransaction(async (manager) => {
+            const consumed = await this.invitations.tryMarkAccepted(
+                invitation.id,
+                claimant.id,
+                new Date(),
+                manager,
+            );
+            if (!consumed) {
+                throw new BadRequestException('invitation_state_changed');
+            }
+
+            const moved = await works.casOwner(
+                work.id,
+                {
+                    userId: previousOwnerId,
+                    tenantId: work.tenantId ?? null,
+                    organizationId: work.organizationId ?? null,
+                },
+                next,
+                manager,
+            );
+            if (!moved) {
+                throw new BadRequestException('invitation_state_changed');
+            }
+
+            const claimantRow = await members.findMember(work.id, claimant.id, manager);
+            if (claimantRow) {
+                await members.removeMember(work.id, claimant.id, manager);
+                await this.recordMemberEvent(manager, work.id, 'work.member.removed', {
+                    workId: work.id,
+                    userId: claimant.id,
+                    role: claimantRow.role,
+                    deleted: true,
+                });
+            }
+
+            await this.keepAsManager(manager, members, work.id, previousOwnerId, stamp);
+
+            // Last, so its snapshot carries the new owner and the final roster.
+            await this.domainEvents?.changed(manager, 'work', work.id, 'work.updated', {
+                changedFields: ['owner', 'members'],
+                previous: { owner: { type: 'user', id: previousOwnerId } },
+            });
+        });
+
+        return { ownerChanged: true, previousOwnerId };
+    }
+
     async setTransferState(
         invitationId: string,
         transferState: WorkInvitationTransferState,
@@ -166,6 +308,80 @@ export class WorkInvitationService {
         const expected = this.hashToken(token);
         if (expected.length !== tokenHash.length) return false;
         return timingSafeEqual(Buffer.from(expected), Buffer.from(tokenHash));
+    }
+
+    /**
+     * The previous owner becomes a `manager`. A member row they somehow already hold is raised
+     * to `manager`, never lowered.
+     */
+    private async keepAsManager(
+        manager: EntityManager,
+        members: WorkMemberRepository,
+        workId: string,
+        userId: string,
+        stamp: OwnershipStamp,
+    ): Promise<void> {
+        const existing = await members.findMember(workId, userId, manager);
+        if (!existing) {
+            await members.addMember(workId, userId, WorkMemberRole.MANAGER, undefined, {
+                manager,
+                stamp,
+            });
+            await this.recordMemberEvent(manager, workId, 'work.member.added', {
+                workId,
+                userId,
+                role: WorkMemberRole.MANAGER,
+            });
+            return;
+        }
+        if (existing.hasRoleOrHigher(WorkMemberRole.MANAGER)) {
+            return;
+        }
+        await members.updateRole(workId, userId, WorkMemberRole.MANAGER, manager);
+        await this.recordMemberEvent(
+            manager,
+            workId,
+            'work.member.updated',
+            { workId, userId, role: WorkMemberRole.MANAGER },
+            { role: existing.role },
+        );
+    }
+
+    private async recordMemberEvent(
+        manager: EntityManager,
+        workId: string,
+        type: MemberEventType,
+        data: MemberEventData,
+        previous?: Record<string, unknown>,
+    ): Promise<void> {
+        await this.domainEvents?.child(manager, 'work', workId, type, data, {
+            changedFields: ['members'],
+            previous,
+        });
+    }
+
+    /** The hand-over and its events commit together; queued on single-connection drivers. */
+    private inTransaction<T>(fn: (manager: EntityManager) => Promise<T>): Promise<T> {
+        if (this.domainEvents) {
+            return this.domainEvents.transaction(fn);
+        }
+        return this.requireWorks().withTransaction(fn);
+    }
+
+    private requireWorks(): WorkRepository {
+        if (!this.works) {
+            throw new Error('WorkInvitationService: WorkRepository is not wired in this context');
+        }
+        return this.works;
+    }
+
+    private requireMembers(): WorkMemberRepository {
+        if (!this.members) {
+            throw new Error(
+                'WorkInvitationService: WorkMemberRepository is not wired in this context',
+            );
+        }
+        return this.members;
     }
 
     private assertRole(role: InvitationRole): void {
@@ -192,4 +408,45 @@ export class WorkInvitationService {
     private hashToken(token: string): string {
         return createHash('sha256').update(token).digest('hex');
     }
+}
+
+/**
+ * An Organization's Work can only go to an account of that Organization's Tenant: every account
+ * of a Tenant may open its Organizations (`SessionScopeGuard`), so the Work stays where its
+ * Organization can reach it. Handed to anyone else, it would sit in an Organization its new owner
+ * cannot open, its Organization's knowledge would reach an outsider, or it would leave the
+ * Organization without the Organization deciding. A personal Work can go to anyone.
+ */
+export function canTakeOrganizationWork(work: Work, claimant: OwnerClaimClaimant): boolean {
+    if (!work.organizationId) {
+        return true;
+    }
+    const claimantTenantId = claimant.tenantId ?? null;
+    if (claimantTenantId === null) {
+        return false;
+    }
+    return claimantTenantId === (work.tenantId ?? null);
+}
+
+/** The workspace the Work and its new member row carry once the claim is accepted. */
+function ownerClaimStamp(work: Work, claimant: OwnerClaimClaimant): OwnershipStamp {
+    if (work.organizationId) {
+        return { tenantId: work.tenantId ?? null, organizationId: work.organizationId };
+    }
+    return { tenantId: claimant.tenantId ?? null, organizationId: null };
+}
+
+/**
+ * The repository owner to write on a Work that records none: the previous owner's username,
+ * which is what `Work.getRepoOwner` resolved to. `undefined` when the Work records one already.
+ */
+function repositoryOwnerToKeep(work: Work): string | undefined {
+    if (work.owner) {
+        return undefined;
+    }
+    const username = work.user?.username;
+    if (!username) {
+        return undefined;
+    }
+    return username;
 }

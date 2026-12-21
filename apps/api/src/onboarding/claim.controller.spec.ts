@@ -1,7 +1,10 @@
 jest.mock('@ever-works/agent/services', () => ({}));
 jest.mock('@ever-works/agent/database', () => ({}));
 jest.mock('@ever-works/agent/facades', () => ({}));
+jest.mock('@ever-works/agent/activity-log', () => ({}));
 jest.mock('@ever-works/agent/entities', () => ({
+    ActivityActionType: { MEMBER_ROLE_CHANGED: 'member_role_changed' },
+    ActivityStatus: { COMPLETED: 'completed' },
     INVITATION_ROLE_OWNER_CLAIM: 'owner-claim',
     WorkMemberRole: {
         OWNER: 'owner',
@@ -29,6 +32,7 @@ import type {
     WorkRepository,
 } from '@ever-works/agent/database';
 import type { GitFacadeService } from '@ever-works/agent/facades';
+import type { ActivityLogService } from '@ever-works/agent/activity-log';
 import type { AuthService } from '../auth';
 
 const TOKEN = 'a'.repeat(64);
@@ -109,6 +113,7 @@ describe('ClaimController', () => {
     let invitations: {
         findConsumable: jest.Mock;
         tryAccept: jest.Mock;
+        acceptOwnerClaim: jest.Mock;
         setTransferState: jest.Mock;
     };
     let workRepo: { findById: jest.Mock; findOtherWorksResolvingToRepository: jest.Mock };
@@ -116,12 +121,22 @@ describe('ClaimController', () => {
     let authAccountRepo: { findProviderAccountsByUserId: jest.Mock };
     let authService: { getUser: jest.Mock };
     let gitFacade: { transferRepository: jest.Mock; getRepositoryIdentity: jest.Mock };
+    let activityLog: { log: jest.Mock };
     let controller: ClaimController;
 
     beforeEach(() => {
         invitations = {
             findConsumable: jest.fn(),
             tryAccept: jest.fn().mockResolvedValue(true),
+            // The service consumes the invitation (its own spec covers the hand-over on a real
+            // database); here it answers as the real one does for a claimant who is not the owner.
+            acceptOwnerClaim: jest.fn(async ({ invitation, work, claimant }) => {
+                const consumed = await invitations.tryAccept(invitation.id, claimant.id);
+                if (!consumed) {
+                    throw new BadRequestException('invitation_state_changed');
+                }
+                return { ownerChanged: true, previousOwnerId: work.userId };
+            }),
             setTransferState: jest.fn().mockResolvedValue(undefined),
         };
         workRepo = {
@@ -143,6 +158,7 @@ describe('ClaimController', () => {
                 async (owner: string, repo: string) => GITHUB[`${owner}/${repo}`] ?? null,
             ),
         };
+        activityLog = { log: jest.fn().mockResolvedValue(undefined) };
 
         controller = new ClaimController(
             invitations as unknown as WorkInvitationService,
@@ -151,6 +167,7 @@ describe('ClaimController', () => {
             authAccountRepo as unknown as AuthAccountRepository,
             authService as unknown as AuthService,
             gitFacade as unknown as GitFacadeService,
+            activityLog as unknown as ActivityLogService,
         );
     });
 
@@ -199,6 +216,8 @@ describe('ClaimController', () => {
             const result = await controller.accept(auth, { token: TOKEN });
             expect(invitations.tryAccept).toHaveBeenCalledWith('inv-1', 'user-2');
             expect(memberRepo.addMember).toHaveBeenCalledWith('w-1', 'user-2', 'manager', 'user-1');
+            expect(invitations.acceptOwnerClaim).not.toHaveBeenCalled();
+            expect(activityLog.log).not.toHaveBeenCalled();
             expect(result).toEqual({
                 invitationId: 'inv-1',
                 workId: 'w-1',
@@ -393,6 +412,8 @@ describe('ClaimController', () => {
                 ForbiddenException,
             );
             expect(invitations.tryAccept).not.toHaveBeenCalled();
+            expect(invitations.acceptOwnerClaim).not.toHaveBeenCalled();
+            expect(gitFacade.transferRepository).not.toHaveBeenCalled();
         });
 
         it('only considers accounts whose providerId matches work.gitProvider when set', async () => {
@@ -436,6 +457,111 @@ describe('ClaimController', () => {
                 BadRequestException,
             );
             expect(invitations.setTransferState).not.toHaveBeenCalled();
+        });
+
+        describe('hands the Work to the claimant', () => {
+            beforeEach(() => {
+                authAccountRepo.findProviderAccountsByUserId.mockResolvedValue([
+                    { providerId: 'github', username: 'avelino' },
+                ]);
+            });
+
+            it('makes the claimant the owner before any repository moves, with the Work as read', async () => {
+                const order: string[] = [];
+                invitations.acceptOwnerClaim.mockImplementation(async () => {
+                    order.push('hand-over');
+                    return { ownerChanged: true, previousOwnerId: 'user-1' };
+                });
+                gitFacade.transferRepository.mockImplementation(async () => {
+                    order.push('transfer');
+                    return { status: 'completed' };
+                });
+
+                await controller.accept(auth, { token: TOKEN });
+
+                expect(invitations.acceptOwnerClaim).toHaveBeenCalledWith({
+                    invitation: expect.objectContaining({ id: 'inv-1', invitedById: 'user-1' }),
+                    work: expect.objectContaining({ id: 'w-1', userId: 'user-1' }),
+                    claimant: { id: 'user-2', tenantId: null },
+                });
+                expect(order).toEqual(['hand-over', 'transfer', 'transfer']);
+                // The repositories still move with the account that issued the claim.
+                for (const call of gitFacade.transferRepository.mock.calls) {
+                    expect(call[3]).toEqual({ providerId: 'github', userId: 'user-1' });
+                }
+            });
+
+            it('passes the claimant’s Tenant, so a personal Work lands in their workspace', async () => {
+                authService.getUser.mockResolvedValue({ ...claimant, tenantId: 'tenant-2' });
+
+                await controller.accept(auth, { token: TOKEN });
+
+                expect(invitations.acceptOwnerClaim).toHaveBeenCalledWith(
+                    expect.objectContaining({ claimant: { id: 'user-2', tenantId: 'tenant-2' } }),
+                );
+            });
+
+            it('records the hand-over in the activity feed as a role change', async () => {
+                await controller.accept(auth, { token: TOKEN });
+
+                expect(activityLog.log).toHaveBeenCalledTimes(1);
+                expect(activityLog.log).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        userId: 'user-2',
+                        workId: 'w-1',
+                        actionType: 'member_role_changed',
+                        action: 'member.ownership_claimed',
+                        status: 'completed',
+                        details: {
+                            invitationId: 'inv-1',
+                            previousOwnerId: 'user-1',
+                            role: 'owner',
+                        },
+                    }),
+                );
+            });
+
+            it('records nothing when the claimant already owned the Work', async () => {
+                invitations.acceptOwnerClaim.mockResolvedValue({
+                    ownerChanged: false,
+                    previousOwnerId: 'user-2',
+                });
+
+                await controller.accept(auth, { token: TOKEN });
+
+                expect(activityLog.log).not.toHaveBeenCalled();
+            });
+
+            it('a failed activity row never fails the claim', async () => {
+                activityLog.log.mockRejectedValue(new Error('activity store down'));
+
+                await expect(controller.accept(auth, { token: TOKEN })).resolves.toMatchObject({
+                    workId: 'w-1',
+                });
+            });
+
+            it.each([
+                [
+                    'the owner changed since the invitation',
+                    new BadRequestException('invitation_state_changed'),
+                ],
+                [
+                    'an Organization’s Work and a claimant outside its Tenant',
+                    new ForbiddenException('owner_claim_outside_organization'),
+                ],
+            ])(
+                'a refused hand-over (%s) moves no repository and records nothing',
+                async (_label, refusal) => {
+                    invitations.acceptOwnerClaim.mockRejectedValue(refusal);
+
+                    await expect(controller.accept(auth, { token: TOKEN })).rejects.toBe(refusal);
+
+                    expect(gitFacade.getRepositoryIdentity).not.toHaveBeenCalled();
+                    expect(gitFacade.transferRepository).not.toHaveBeenCalled();
+                    expect(invitations.setTransferState).not.toHaveBeenCalled();
+                    expect(activityLog.log).not.toHaveBeenCalled();
+                },
+            );
         });
     });
 

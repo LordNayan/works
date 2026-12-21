@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { acceptClaim } from '@/app/actions/claim';
 import type { ClaimPreview, ClaimAcceptResult, ClaimRepoTransfer } from '@/lib/api/claim';
@@ -11,6 +12,7 @@ interface ClaimFormProps {
 }
 
 export function ClaimForm({ token, preview }: ClaimFormProps) {
+    const t = useTranslations('claim');
     const [pending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<ClaimAcceptResult | null>(null);
@@ -84,7 +86,9 @@ export function ClaimForm({ token, preview }: ClaimFormProps) {
                         </ul>
                     </div>
                 ) : null}
-                {result.transferStatus !== 'pending_recipient_acceptance' && result.workId ? (
+                {/* An accepted claim always opens the Work: an owner-claim makes the claimant its
+                    owner at once, even while a repository transfer waits on the git provider. */}
+                {result.workId ? (
                     <a href={`/works/${result.workId}`} className="inline-block underline">
                         Go to {preview.workName} →
                     </a>
@@ -93,6 +97,13 @@ export function ClaimForm({ token, preview }: ClaimFormProps) {
         );
     }
 
+    const describeAcceptError = (code: string): string => {
+        if (code.includes('outside_organization')) {
+            return t('errors.outsideOrganization');
+        }
+        return humanizeAcceptError(code);
+    };
+
     const onAccept = () => {
         setError(null);
         startTransition(async () => {
@@ -100,7 +111,7 @@ export function ClaimForm({ token, preview }: ClaimFormProps) {
             if (outcome.ok) {
                 setResult(outcome.result);
             } else {
-                setError(humanizeAcceptError(outcome.error));
+                setError(describeAcceptError(outcome.error));
             }
         });
     };

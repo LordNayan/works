@@ -275,7 +275,7 @@ To bring someone onto a Work:
 3. Choose the mode. **Direct** takes an email and a role and creates the membership immediately — the person must already have an Ever Works account, and there is no acceptance step. **Link** issues a claim URL you can copy and send yourself, at role `manager`, `editor`, `viewer` or `owner-claim` (offered to the Owner only).
 4. Send it. A direct invitee gets an email naming the Work, their role, and a link to it.
 
-The Work creator is always the Owner, is not listed among the members, and cannot leave their own Work — ownership cannot be transferred. Every other member can leave with `POST /api/works/:id/members/leave`.
+The Owner (the Work's creator, until a claim hands it over) is not listed among the members and cannot leave their own Work. To hand a Work over, send an `owner-claim` link: when the recipient accepts it, they become the Owner and you stay on the Work as a Manager. A Work that belongs to an organization can only be handed to someone in that organization's workspace. Every other member can leave with `POST /api/works/:id/members/leave`.
 
 ## Who is allowed to do what today
 

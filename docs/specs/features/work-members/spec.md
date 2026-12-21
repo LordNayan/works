@@ -156,6 +156,20 @@ expectedProviderUsername?, sourceUrl? }`.
   or transfers `work.userId` (owner-claim role) via CAS, and marks
   the invitation `accepted`.
 
+An owner-claim accept makes the claimant the Owner in one
+transaction with the invitation's consumption: it applies only while
+the Work is still owned by the account that issued the invitation,
+and otherwise fails with `invitation_state_changed` and changes
+nothing. The previous Owner stays on the Work as a `manager` (the new
+Owner can remove them); a member row the claimant already had is
+removed, since the Owner is implicit (FR-2). A personal Work moves to
+the claimant's personal workspace. A Work that belongs to an
+Organization changes hands only to an account of that Organization's
+Tenant and stays in the Organization; anyone else is refused with
+`owner_claim_outside_organization` before anything changes. The
+repository transfer that follows runs as before, with the previous
+Owner's git credential.
+
 Invitation roles are `manager | editor | viewer | owner-claim`. The
 `owner-claim` role additionally requires
 `metadata.expectedProviderUsername` (the git host login that must
