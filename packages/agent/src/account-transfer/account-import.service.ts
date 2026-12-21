@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { WorkRepository } from '../database/repositories/work.repository';
 import { WorkMemberRepository } from '../database/repositories/work-member.repository';
@@ -26,7 +26,14 @@ import type {
     ExportedWorkPlugin,
 } from './types';
 import { containsMaskedSecrets, MASKED_SECRET_PREFIX } from './types';
+import { AgentsSkillsTasksImportService } from './agents-skills-tasks-import.service';
+import {
+    DEFAULT_TAIL_IMPORT_OPTIONS,
+    readImportTail,
+    recordTailSummary,
+} from './account-import-tail';
 import { sanitizePrompt } from '../utils/sanitize.util';
+import { getErrorMessage } from '../utils/error.util';
 import {
     matchPlatformRootDomain,
     platformDomainRefusalMessage,
@@ -254,6 +261,12 @@ export class AccountImportService {
          * turn that check off.
          */
         private readonly pluginRegistry: PluginRegistryService,
+        /**
+         * Replays a version 2 file's Agents, Skills and Tasks once its Works are in. Trailing
+         * and `@Optional()` so every positional construction keeps compiling; unbound, the
+         * import reports those rows as not imported instead of dropping them unseen.
+         */
+        @Optional() private readonly agentsSkillsTasksImport?: AgentsSkillsTasksImportService,
     ) {}
 
     async previewImport(userId: string, payload: AccountExportPayload): Promise<ImportPreview> {
@@ -444,7 +457,7 @@ export class AccountImportService {
             }
         }
 
-        return {
+        const preview: ImportPreview = {
             valid: true,
             errors: [],
             version: payload.version,
@@ -457,6 +470,13 @@ export class AccountImportService {
             conflicts,
             missingPlugins,
         };
+        const tail = readImportTail(payload);
+        if (tail) {
+            preview.agentCount = tail.agents.length;
+            preview.skillCount = tail.skills.length;
+            preview.taskCount = tail.tasks.length;
+        }
+        return preview;
     }
 
     async applyImport(
@@ -479,9 +499,9 @@ export class AccountImportService {
         // dereferenced payload.data.works/.userPlugins unguarded — a malformed
         // or unsupported-version body crashed with an unhandled 500. Mirror the
         // preview guard here so only well-formed v1/v2 envelopes proceed; reject
-        // everything else with a clean failed result. v2 is accepted (its tail
-        // arrays are ignored, matching existing behavior); only unknown versions
-        // and missing works/userPlugins arrays are rejected.
+        // everything else with a clean failed result. v2 is accepted (its Agents,
+        // Skills and Tasks are replayed once the Works are committed); only unknown
+        // versions and missing works/userPlugins arrays are rejected.
         if (!payload || typeof payload !== 'object') {
             result.success = false;
             result.errors.push('Invalid payload: expected a JSON object');
@@ -531,6 +551,7 @@ export class AccountImportService {
         const queryRunner = this.dataSource.createQueryRunner();
         await queryRunner.connect();
         await queryRunner.startTransaction();
+        let worksCommitted = false;
 
         try {
             // Import the account-level profile (onboarding answers +
@@ -621,6 +642,7 @@ export class AccountImportService {
             }
 
             await queryRunner.commitTransaction();
+            worksCommitted = true;
         } catch (error) {
             await queryRunner.rollbackTransaction();
             result.success = false;
@@ -631,7 +653,49 @@ export class AccountImportService {
             await queryRunner.release();
         }
 
+        if (worksCommitted) {
+            await this.importAgentsSkillsTasks(userId, payload, result);
+        }
+
         return result;
+    }
+
+    /**
+     * Replays a version 2 file's Agents, Skills and Tasks through the importer that owns
+     * their validation. Runs after the Works transaction and never changes `success`: a
+     * failure here leaves the Works part applied and reported as it was.
+     */
+    private async importAgentsSkillsTasks(
+        userId: string,
+        payload: AccountExportPayload,
+        result: ImportResult,
+    ): Promise<void> {
+        const tail = readImportTail(payload);
+        if (!tail) {
+            return;
+        }
+        if (!this.agentsSkillsTasksImport) {
+            result.warnings.push(
+                'The Agents, Skills and Tasks in this file were not imported: this server cannot import them.',
+            );
+            return;
+        }
+        try {
+            const summary = await this.agentsSkillsTasksImport.importTail(
+                userId,
+                tail,
+                DEFAULT_TAIL_IMPORT_OPTIONS,
+            );
+            recordTailSummary(result, summary);
+        } catch (error) {
+            const message = getErrorMessage(error);
+            this.logger.warn(
+                `Agents, Skills and Tasks import failed for user ${userId}: ${message}`,
+            );
+            result.warnings.push(
+                `Importing the Agents, Skills and Tasks of this file stopped: ${message}`,
+            );
+        }
     }
 
     /**

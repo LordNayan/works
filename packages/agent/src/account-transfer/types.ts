@@ -325,6 +325,13 @@ export interface ImportPreview {
     userPluginCount: number;
     conflicts: ImportConflict[];
     missingPlugins: string[];
+    /**
+     * How many Agents, Skills and Tasks applying the file replays. Present only when a
+     * version 2 file carries some, so every other preview reads exactly as before.
+     */
+    agentCount?: number;
+    skillCount?: number;
+    taskCount?: number;
 }
 
 export interface ConflictResolution {
@@ -345,6 +352,17 @@ export interface ImportResult {
      * callers constructing an `ImportResult` literal keep compiling.
      */
     profileImported?: boolean;
+    /**
+     * What the replay of a version 2 file's Agents, Skills and Tasks did. Absent when the
+     * file carries none (every version 1 file), so those results read exactly as before.
+     * A row that could not be imported is listed in `warnings`.
+     */
+    agentsImported?: number;
+    agentsSkipped?: number;
+    skillsImported?: number;
+    skillsSkipped?: number;
+    tasksImported?: number;
+    tasksSkipped?: number;
     errors: string[];
     warnings: string[];
 }

@@ -2,6 +2,7 @@ import * as accountTransferBarrel from './index';
 import { AccountTransferModule } from './account-transfer.module';
 import { AccountExportService } from './account-export.service';
 import { AccountImportService } from './account-import.service';
+import { AgentsSkillsTasksImportService } from './agents-skills-tasks-import.service';
 import { GitHubSyncService } from './github-sync.service';
 import { UserSyncConfig } from './entities/user-sync-config.entity';
 import { UserSyncConfigRepository } from './repositories/user-sync-config.repository';
@@ -143,6 +144,14 @@ describe('AccountTransferModule + barrel re-exports', () => {
             expect(providers).toContain(AccountExportService);
             expect(providers).toContain(AccountImportService);
             expect(providers).toContain(GitHubSyncService);
+        });
+
+        it('hands AccountImportService the Agents, Skills and Tasks importer the module provides', () => {
+            // Without it an import restores the Works of a file and drops the rest unseen.
+            const params = (Reflect.getMetadata('design:paramtypes', AccountImportService) ??
+                []) as unknown[];
+            expect(params).toContain(AgentsSkillsTasksImportService);
+            expect(getMeta('providers')).toContain(AgentsSkillsTasksImportService);
         });
 
         it('declares UserSyncConfigRepository as a provider', () => {
