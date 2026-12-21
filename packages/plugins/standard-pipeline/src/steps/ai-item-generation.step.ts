@@ -9,6 +9,7 @@ import { z } from 'zod';
 import {
 	extractedItemsSchema,
 	itemDataSchema,
+	parseGeneratedItem,
 	promptUnderstandingAssessmentSchema
 } from '../schemas/item-extraction.schemas.js';
 
@@ -272,18 +273,7 @@ export class AiItemGenerationStep extends BasePipelineStep {
 				logger.debug(`[${workSlug}] AI initially generated ${result.items.length} items.`);
 				for (const generatedItem of result.items) {
 					try {
-						// Convert nulls to undefined for compatibility
-						const itemToValidate: Partial<MutableItemData> = {
-							name: generatedItem.name,
-							description: generatedItem.description,
-							source_url: generatedItem.source_url ?? undefined,
-							featured: generatedItem.featured ?? undefined,
-							brand: generatedItem.brand ?? undefined,
-							brand_logo_url: generatedItem.brand_logo_url ?? undefined,
-							images: generatedItem.images ?? undefined
-						};
-
-						const validatedItem = itemDataSchema.parse(itemToValidate) as MutableItemData;
+						const validatedItem = parseGeneratedItem(itemDataSchema, generatedItem) as MutableItemData;
 						validatedItem.slug = slugifyText(validatedItem.name);
 
 						allGeneratedItems.push(validatedItem);

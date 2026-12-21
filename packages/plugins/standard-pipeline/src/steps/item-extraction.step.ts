@@ -11,7 +11,8 @@ import {
 	extractedItemsSchema,
 	extractedItemsSchemaWithTags,
 	itemDataSchema,
-	itemDataWithCategoriesAndTagsSchema
+	itemDataWithCategoriesAndTagsSchema,
+	parseGeneratedItem
 } from '../schemas/item-extraction.schemas.js';
 
 // Inferred types from schemas
@@ -291,8 +292,9 @@ export class ItemExtractionStep extends BasePipelineStep {
 						const validatedItems: MutableItemData[] = [];
 						for (const extractedItem of allExtractedItems) {
 							try {
-								const validatedItem = validationSchema.parse(
-									this.convertNullsToUndefined(extractedItem)
+								const validatedItem = parseGeneratedItem(
+									validationSchema,
+									extractedItem
 								) as MutableItemData;
 
 								validatedItem.slug = slugifyText(validatedItem.name);
@@ -347,8 +349,9 @@ export class ItemExtractionStep extends BasePipelineStep {
 						const validatedItems: MutableItemData[] = [];
 						for (const extractedItem of extractionResult.items) {
 							try {
-								const validatedItem = validationSchema.parse(
-									this.convertNullsToUndefined(extractedItem)
+								const validatedItem = parseGeneratedItem(
+									validationSchema,
+									extractedItem
 								) as MutableItemData;
 
 								validatedItem.slug = slugifyText(validatedItem.name);
@@ -403,17 +406,6 @@ export class ItemExtractionStep extends BasePipelineStep {
 			`[${workSlug}] Item extraction complete. Extracted ${uniqueExtractedItems.length} unique items from ${pagesWithSufficientContent.length} pages.`
 		);
 		return uniqueExtractedItems;
-	}
-
-	/**
-	 * Convert null values to undefined for type compatibility
-	 */
-	private convertNullsToUndefined(item: Record<string, unknown>): Record<string, unknown> {
-		const result: Record<string, unknown> = {};
-		for (const [key, value] of Object.entries(item)) {
-			result[key] = value === null ? undefined : value;
-		}
-		return result;
 	}
 
 	/**

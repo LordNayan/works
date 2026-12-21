@@ -160,3 +160,31 @@ export const itemDataWithBadgesSchema = baseSchema.extend({
 			'Image URLs or screenshots that visually represent the item. Provide multiple when available. Each must be a valid URL.'
 		)
 });
+
+/**
+ * Validates one item the AI returned with these schemas.
+ *
+ * The schemas let the AI answer null for a field it does not know (no brand, no logo, no
+ * page). Later steps expect such a field to be absent, so once the item is valid a null
+ * becomes the field's default when it has one (`featured`, `images`), else undefined.
+ */
+export function parseGeneratedItem<T extends z.ZodObject>(schema: T, item: unknown): z.output<T> {
+	const validated: Record<string, unknown> = { ...schema.parse(item) };
+	for (const [key, value] of Object.entries(validated)) {
+		if (value === null) {
+			validated[key] = valueWhenAbsent(schema.shape[key]);
+		}
+	}
+	return validated as z.output<T>;
+}
+
+function valueWhenAbsent(field: z.ZodType | undefined): unknown {
+	if (!field) {
+		return undefined;
+	}
+	const result = field.safeParse(undefined);
+	if (!result.success) {
+		return undefined;
+	}
+	return result.data;
+}

@@ -15,8 +15,6 @@ describe('ItemExtractionStep', () => {
 		error: vi.fn()
 	});
 
-	// Note: item-extraction step uses convertNullsToUndefined which converts null to undefined.
-	// Fields without .default() in the schema (brand, brand_logo_url, source_url) need actual values, not null.
 	const createMockAiFacade = () => ({
 		askJson: vi.fn().mockResolvedValue({
 			result: {
@@ -329,8 +327,6 @@ describe('ItemExtractionStep', () => {
 		});
 
 		it('should handle items with all valid fields', async () => {
-			// Note: item-extraction step converts null to undefined via convertNullsToUndefined,
-			// which breaks validation for fields without .default(). So we test with valid values.
 			mockExecContext.aiFacade.askJson = vi.fn().mockResolvedValue({
 				result: {
 					items: [
@@ -354,6 +350,38 @@ describe('ItemExtractionStep', () => {
 			expect(result.extractedWebItems.length).toBe(1);
 			expect(result.extractedWebItems[0].name).toBe('Item');
 			expect(result.extractedWebItems[0].source_url).toBe('https://example.com');
+		});
+
+		it('should keep an item whose brand and logo are null', async () => {
+			mockExecContext.aiFacade.askJson = vi.fn().mockResolvedValue({
+				result: {
+					items: [
+						{
+							name: 'Speckled Bowl',
+							description: 'A hand-glazed serving bowl from a small studio',
+							source_url: 'https://example.com/bowl',
+							brand: null,
+							brand_logo_url: null,
+							featured: null,
+							images: null
+						}
+					]
+				},
+				usage: null,
+				cost: null
+			});
+
+			const result = await step.run(mockContext, mockExecContext);
+
+			expect(result.extractedWebItems).toHaveLength(1);
+			expect(result.extractedWebItems[0]).toMatchObject({
+				name: 'Speckled Bowl',
+				source_url: 'https://example.com/bowl',
+				featured: false,
+				images: []
+			});
+			expect(result.extractedWebItems[0].brand).toBeUndefined();
+			expect(result.extractedWebItems[0].brand_logo_url).toBeUndefined();
 		});
 
 		it('should deduplicate items across pages', async () => {
