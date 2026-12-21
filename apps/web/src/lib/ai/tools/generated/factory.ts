@@ -293,17 +293,24 @@ function buildDescription(spec: OperationSpec): string {
  * Security: key-agnostic check — any array field with length > 1 is flagged,
  * regardless of field name. The previous name-regex heuristic (/id|item|member|email/i)
  * was bypassed by legitimate-looking fields such as `to`, `cc`, `channelIds`,
- * `events`, `tags`, and `categories`.
+ * `events`, `tags`, and `categories`. The one exception is a body key the
+ * operation declares in `bodyListFields` (the tags of the one document being
+ * written), and only while every entry is a string.
  */
-function detectBulk(value: unknown): string | null {
+function detectBulk(value: unknown, listFields: readonly string[] = []): string | null {
     if (!value || typeof value !== 'object') return null;
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
         // Security: flag ANY array field with length > 1, not just those matching a name regex.
-        if (Array.isArray(val) && val.length > 1) {
-            return `Multiple values were supplied for "${key}".`;
-        }
+        if (!Array.isArray(val) || val.length <= 1) continue;
+        if (isListOfOneRecord(key, val, listFields)) continue;
+        return `Multiple values were supplied for "${key}".`;
     }
     return null;
+}
+
+function isListOfOneRecord(key: string, list: unknown[], listFields: readonly string[]): boolean {
+    if (!listFields.includes(key)) return false;
+    return list.every((entry) => typeof entry === 'string');
 }
 
 function deriveTarget(args: Record<string, unknown>): string | undefined {
@@ -365,7 +372,7 @@ export function buildGeneratedTools(
                 }
 
                 // 1. No-bulk guard (top-level args + nested body).
-                const bulk = detectBulk(args) ?? detectBulk(args[BODY_FIELD]);
+                const bulk = detectBulk(args) ?? detectBulk(args[BODY_FIELD], spec.bodyListFields);
                 if (bulk) {
                     const rejected: BulkRejected = {
                         success: false,

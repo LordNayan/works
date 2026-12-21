@@ -30,6 +30,15 @@ const specs: OperationSpec[] = [
         body: true,
     },
     {
+        toolName: 'tag_thing',
+        method: 'POST',
+        path: '/api/things/tagged',
+        summary: 'Make a tagged thing',
+        kind: 'create',
+        body: true,
+        bodyListFields: ['tags'],
+    },
+    {
         toolName: 'del_thing',
         method: 'DELETE',
         path: '/api/things/{id}',
@@ -91,5 +100,38 @@ describe('buildGeneratedTools', () => {
     it('allows a single id (not bulk)', async () => {
         await run(tools.make_thing, { body: { ids: ['only-one'] } });
         expect(callApi).toHaveBeenCalled();
+    });
+
+    it('lets a declared list field of the one record carry several values', async () => {
+        await run(tools.tag_thing, { body: { name: 'n', tags: ['brand', 'voice'] } });
+        expect(callApi).toHaveBeenCalledWith(
+            expect.objectContaining({ body: { name: 'n', tags: ['brand', 'voice'] } }),
+        );
+    });
+
+    it('still refuses records sent under a declared list field', async () => {
+        const result = await run(tools.tag_thing, {
+            body: { tags: [{ name: 'a' }, { name: 'b' }] },
+        });
+        expect(result.bulkRejected).toBe(true);
+        expect(callApi).not.toHaveBeenCalled();
+    });
+
+    it('still refuses numbers, which could be ids, under a declared list field', async () => {
+        const result = await run(tools.tag_thing, { body: { tags: [1, 2] } });
+        expect(result.bulkRejected).toBe(true);
+        expect(callApi).not.toHaveBeenCalled();
+    });
+
+    it('still refuses an undeclared list sent next to a declared one', async () => {
+        const result = await run(tools.tag_thing, { body: { tags: ['a', 'b'], ids: ['x', 'y'] } });
+        expect(result.bulkRejected).toBe(true);
+        expect(callApi).not.toHaveBeenCalled();
+    });
+
+    it('keeps refusing the same list on a tool that does not declare it', async () => {
+        const result = await run(tools.make_thing, { body: { tags: ['a', 'b'] } });
+        expect(result.bulkRejected).toBe(true);
+        expect(callApi).not.toHaveBeenCalled();
     });
 });

@@ -104,6 +104,13 @@ export interface OperationSpec {
         privileged?: readonly string[];
     };
     /**
+     * Body keys that hold a list belonging to the ONE record being written
+     * (a document's tags). The no-bulk guard lets them carry several
+     * strings; any other list, or an entry that is not a string (an object,
+     * a list, a number that could be an id), is still refused as bulk.
+     */
+    bodyListFields?: readonly string[];
+    /**
      * Security: refuse the call when any string argument (path, query or
      * body, nested) carries something that looks like a credential. For tools
      * that hand a URL or text to a third party (screenshot, web search), where
@@ -1103,6 +1110,7 @@ export const OPERATION_REGISTRY: OperationSpec[] = [
         body: true,
         bodyHint:
             'path, title, class ("brand" | "legal" | "seo" | "style" | "glossary" | "competitors" | "personas" | "research" | "output" | "freeform" | "decision"), body (Markdown), optional description, tags[].',
+        bodyListFields: ['tags'],
     },
     {
         toolName: 'update_kb_document',
@@ -1115,6 +1123,7 @@ export const OPERATION_REGISTRY: OperationSpec[] = [
         params: [id('Work id'), { name: 'docId', in: 'path', required: true, type: 'string' }],
         body: true,
         bodyHint: 'Any of: title, description, body (Markdown), tags[].',
+        bodyListFields: ['tags'],
     },
     {
         toolName: 'delete_kb_document',
