@@ -39,7 +39,6 @@ export const MAX_ACCOUNT_IMPORT_BODY_LIMIT_BYTES = 50 * 1024 * 1024;
 export function resolveAccountImportBodyLimit(
     requested: string | undefined,
     warn: (message: string) => void = (message) => {
-        // eslint-disable-next-line no-console
         console.warn(message);
     },
 ): number {

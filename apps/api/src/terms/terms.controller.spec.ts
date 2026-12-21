@@ -1,6 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { Controller } from '@nestjs/common';
 import { TermsController } from './terms.controller';
 
 /**

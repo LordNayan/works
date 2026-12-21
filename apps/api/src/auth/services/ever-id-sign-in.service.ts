@@ -55,6 +55,7 @@ export function safeReturnTo(value: unknown): string | null {
     if (!trimmed || trimmed.length > 2_048) return null;
     if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\'))
         return null;
+    // eslint-disable-next-line no-control-regex
     if (/[\u0000-\u001f\u007f]/.test(trimmed)) return null;
     return trimmed;
 }

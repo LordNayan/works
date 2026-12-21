@@ -36,7 +36,6 @@ async function generateOpenApi(): Promise<void> {
         mkdirSync(dirname(outputPath), { recursive: true });
         writeFileSync(outputPath, JSON.stringify(document, null, 2), 'utf8');
         const pathCount = Object.keys(document.paths ?? {}).length;
-        // eslint-disable-next-line no-console
         console.log(`Wrote OpenAPI spec (${pathCount} paths) to ${outputPath}`);
     } finally {
         await app.close();
@@ -44,7 +43,6 @@ async function generateOpenApi(): Promise<void> {
 }
 
 generateOpenApi().catch((error) => {
-    // eslint-disable-next-line no-console
     console.error('Failed to generate OpenAPI spec:', error);
     process.exit(1);
 });

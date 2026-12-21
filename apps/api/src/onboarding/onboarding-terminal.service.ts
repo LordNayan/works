@@ -159,5 +159,6 @@ export class OnboardingTerminalService {
 function cryptoRandomUuid(): string {
     // Imported lazily so this file is also usable in environments where
     // the @nestjs lifecycle imports it before crypto is hot-loaded.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('node:crypto').randomUUID();
 }

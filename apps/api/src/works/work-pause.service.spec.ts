@@ -1,8 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { WorkPauseService } from './work-pause.service';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 /**
  * Work pause — the service. Pause and Resume are idempotent, Resume releases
  * the runs held while paused, and a failing release never fails the Resume.

@@ -46,7 +46,6 @@ export class UpgradeWorkOrganizationIdToFk1779991007000 implements MigrationInte
         )) as Array<{ cnt: number | string }>;
         const orphanCount = Number(orphans[0]?.cnt ?? 0);
         if (orphanCount > 0) {
-            // eslint-disable-next-line no-console
             console.warn(
                 `[UpgradeWorkOrganizationIdToFk] Nulling out ${orphanCount} orphan works.organizationId value(s) — no matching row in organizations. These were forward-looking UUIDs from before the FK existed.`,
             );

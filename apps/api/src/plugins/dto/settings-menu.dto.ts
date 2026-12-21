@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { PluginCategory, PluginIcon } from '@ever-works/plugin/api';
+import type { PluginCategory } from '@ever-works/plugin/api';
 import { PluginIconDto } from './plugin-response.dto';
 
 /**

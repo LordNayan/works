@@ -723,6 +723,7 @@ export class FleetLinkRegistry {
         const channel = this.allocate(link);
         const requestId = `open-${randomUUID()}`;
         let entry!: ChannelEntry;
+        // eslint-disable-next-line prefer-const -- the handle's `() => entry` is built inside the literal
         entry = {
             channel,
             family: input.family,

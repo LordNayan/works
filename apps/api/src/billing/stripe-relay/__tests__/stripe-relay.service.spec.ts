@@ -46,9 +46,7 @@ jest.mock('@ever-works/agent/utils', () => ({
     isSafeWebhookUrl: jest.fn(() => true),
 }));
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { constructStripeEvent } = require('@ever-works/agent/subscriptions');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { isSafeWebhookUrl } = require('@ever-works/agent/utils');
 
 const WORK_ID = 'work-123';

@@ -21,6 +21,7 @@ type NextFn = (err?: unknown) => void;
  * live in the source. Used to neutralize untrusted slug values before they
  * are embedded in log lines so they cannot forge extra entries.
  */
+// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = new RegExp('[\\u0000-\\u001F\\u007F-\\u009F]+', 'g');
 const PERSONAL_SCOPE_SENTINEL = '@personal';
 

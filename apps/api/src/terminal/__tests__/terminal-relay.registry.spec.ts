@@ -238,7 +238,7 @@ describe('TerminalRelayRegistry', () => {
 
         it('resize follows the same role policy', () => {
             const registry = new TerminalRelayRegistry();
-            const { viewer, worker } = attachTrio(registry);
+            const { worker } = attachTrio(registry);
 
             expect(
                 registry.deliverInbound(RUN, 'driver-1', { kind: 'resize', cols: 120, rows: 40 }),

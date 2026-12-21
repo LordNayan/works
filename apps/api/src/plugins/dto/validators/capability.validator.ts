@@ -17,7 +17,7 @@ import {
  */
 @ValidatorConstraint({ name: 'isValidCapability', async: false })
 export class IsValidCapabilityConstraint implements ValidatorConstraintInterface {
-    validate(capability: unknown, args: ValidationArguments): boolean {
+    validate(capability: unknown, _args: ValidationArguments): boolean {
         return isValidPluginCapability(capability);
     }
 

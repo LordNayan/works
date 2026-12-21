@@ -128,7 +128,6 @@ export class BackfillUploadAndSkillFileOrgScope1788800000000 implements Migratio
                 )`,
         );
 
-        // eslint-disable-next-line no-console
         console.warn(
             `[BackfillUploadAndSkillFileOrgScope] ${child}: ${candidates} row(s) inherit ${parent} scope; ${mismatched} tenant-mismatched row(s) left untouched`,
         );

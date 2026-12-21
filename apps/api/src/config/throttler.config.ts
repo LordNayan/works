@@ -69,21 +69,17 @@ export async function buildThrottlerConfig(): Promise<ThrottlerModuleOptions> {
         // @ts-ignore — peer dep, may not be installed
         const mod = await import('@nest-lab/throttler-storage-redis').catch(() => null);
         if (!mod) {
-            // eslint-disable-next-line no-console
             console.warn(
                 '[throttler] THROTTLER_REDIS_URL is set but @nest-lab/throttler-storage-redis is not installed — falling back to in-memory throttler. Install the package to enable distributed limits.',
             );
             return throttlerConfig;
         }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const ThrottlerStorageRedisService = (mod as any).ThrottlerStorageRedisService;
         return {
             ...throttlerConfig,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             storage: new ThrottlerStorageRedisService(redisUrl) as any,
         };
     } catch (err) {
-        // eslint-disable-next-line no-console
         console.warn(
             `[throttler] failed to initialize Redis storage (${(err as Error).message}); falling back to in-memory throttler.`,
         );

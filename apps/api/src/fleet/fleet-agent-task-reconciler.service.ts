@@ -1597,6 +1597,7 @@ const MAX_MISPLACED_QUESTION_PATH_CHARS = 4096;
 function abbreviateMisplacedQuestionPath(path: string): string {
     if (path.length <= MAX_QUOTED_CHARS) return path;
     // `let`: a mutable accumulator (team convention, review).
+    // eslint-disable-next-line prefer-const
     let kept: string[] = [];
     let units = 1; // the leading ellipsis
     for (const codePoint of Array.from(path).reverse()) {

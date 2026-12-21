@@ -632,7 +632,7 @@ export class DeployController {
         description: 'Get teams from user deployment provider token',
     })
     @ApiResponse({ status: 200, description: 'List of teams' })
-    async getDeploymentTeams(@CurrentUser() auth: AuthenticatedUser) {
+    async getDeploymentTeams(@CurrentUser() _auth: AuthenticatedUser) {
         try {
             return {
                 status: 'success',

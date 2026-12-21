@@ -110,7 +110,6 @@ export class AddAgentScopeTargetIdForDurableSlugCas1780300000000 implements Migr
 
         if (renamedIds.length > 0) {
             // Log only count + ids (no slugs/PII) for ops traceability.
-            // eslint-disable-next-line no-console
             console.warn(
                 `[migration] AddAgentScopeTargetIdForDurableSlugCas renamed ${renamedIds.length} duplicate agent slug(s): IDs=${renamedIds.join(',')}`,
             );

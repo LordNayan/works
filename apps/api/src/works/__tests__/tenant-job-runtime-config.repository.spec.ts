@@ -1,9 +1,5 @@
 import { CredentialVersionService } from '@ever-works/agent/tasks';
-import {
-    TenantCredentialSnapshot,
-    TenantJobRuntimeConfig,
-    TenantJobRuntimeAudit,
-} from '@ever-works/agent/entities';
+import { TenantJobRuntimeConfig, TenantJobRuntimeAudit } from '@ever-works/agent/entities';
 
 /**
  * EW-742 P1 (T13) — coverage for the per-tenant overlay storage tier:

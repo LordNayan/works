@@ -108,15 +108,6 @@ const APPS_APEX = 'apps.e2e.ever.works.test';
 /** `EVER_WORKS_DOMAIN` — the platform's own managed root. */
 const PLATFORM_ROOT = 'e2e.ever.works.test';
 
-/** Every variable this spec drives. Restored after each test. */
-const ENV_KEYS = [
-    'NODE_ENV',
-    'E2E_APP_LAUNCHER_SEED',
-    'EVER_WORKS_APP_LAUNCHER_ENABLED',
-    'EVER_WORKS_DOMAIN',
-    'EVER_WORKS_APPS_DOMAIN',
-] as const;
-
 /** The gate, as an operator in the PR lane sets it (`.github/workflows/e2e.yml`). */
 function openSeedGate(): void {
     process.env.NODE_ENV = 'test';
@@ -778,7 +769,6 @@ describe('APW-11 T33 — POST /api/e2e/app-launcher/seed', () => {
             const load = (): string[] => {
                 let names: string[] = [];
                 jest.isolateModules(() => {
-                    // eslint-disable-next-line @typescript-eslint/no-var-requires
                     const loaded = require('./app-launcher.module') as {
                         AppLauncherModule: object;
                     };

@@ -129,6 +129,7 @@ function sanitizeManifestName(name: string): string {
     return (
         name
             // Remove C0/C1 control characters and DEL
+            // eslint-disable-next-line no-control-regex
             .replace(/[\x00-\x1F\x7F-\x9F]/g, '')
             // Escape HTML special characters to prevent stored XSS
             .replace(/&/g, '&amp;')

@@ -23,7 +23,7 @@ export const TERMS_PRODUCT = 'ever-works';
  * `exports` map — the on-disk `dist/index.json` path is deliberately not
  * importable. This is the one specifier TypeScript and Node both accept.
  */
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 export const corpus = require('@ever-co/legal/index.json') as CorpusIndex;
 
 /**

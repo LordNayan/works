@@ -29,7 +29,7 @@ export class CreateBudgetDto {
     @IsString()
     @Length(1, 128)
     // Security: restrict pluginId to safe identifier chars to prevent CRLF/HTML injection in error messages and alert emails
-    @Matches(/^[a-zA-Z0-9_\-\.@]+$/, {
+    @Matches(/^[a-zA-Z0-9_\-.@]+$/, {
         message: 'pluginId must contain only letters, digits, underscores, hyphens, dots, or @',
     })
     pluginId?: string;

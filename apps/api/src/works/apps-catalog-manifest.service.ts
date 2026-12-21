@@ -96,7 +96,7 @@ export function isPinnedRef(ref: string): boolean {
 export function plainText(value: unknown, max: number): string {
     if (typeof value !== 'string') return '';
     return stripHtmlTags(value)
-        .replace(/[\u0000-\u001f\u007f]/g, ' ')
+        .replace(/[\u0000-\u001f\u007f]/g, ' ') // eslint-disable-line no-control-regex
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, max);

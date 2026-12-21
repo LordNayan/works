@@ -1,7 +1,4 @@
-import type {
-    AgentTaskExecuteDispatcher,
-    AgentTaskExecuteDispatchPayload,
-} from '@ever-works/agent/tasks-domain';
+import type { AgentTaskExecuteDispatcher } from '@ever-works/agent/tasks-domain';
 import { Task, TaskStatus, TaskTransitionService } from '@ever-works/agent/tasks-domain';
 import type { FleetJobRepository, FleetJobService } from '@ever-works/agent/fleet';
 import { NodeDispatcherFactory, NodeJobRuntimePlugin } from '@ever-works/job-runtime-node-plugin';

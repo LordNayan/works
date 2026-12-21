@@ -219,11 +219,6 @@ const RESERVED_SECTION_HEADING = new RegExp(
     `^([\\p{Zs}\\t>]*)(#{1,6})(?=${SPACE}*(?:${RESERVED_SECTION_NAMES})${RESERVED_NAME_LINE_END})`,
     'gimu',
 );
-/** `OWNER ANSWER` underlined with `===` / `---` — the setext spelling of the same heading. */
-const RESERVED_SETEXT_HEADING = new RegExp(
-    `^([\\p{Zs}\\t>]*(?:${RESERVED_SECTION_NAMES})${SPACE}*\\r?\\n[\\p{Zs}\\t>]*)([=\\-]{2,})`,
-    'gimu',
-);
 /** `BEGIN`/`END` naming one of THIS planner's fences, anywhere on a line, whatever dashes surround it. */
 const OWN_FENCE_WORD = new RegExp(
     `\\b(?:BEGIN|END)(?=${SPACE}+(?:TASK${SPACE}+BRIEF|OWNER${SPACE}+MESSAGES|EARLIER${SPACE}+ANSWERS|RUN${SPACE}+CONTEXT|WORK${SPACE}+IN${SPACE}+FLIGHT|REVIEW${SPACE}+FEEDBACK)\\b)`,
@@ -2756,7 +2751,8 @@ const REFUSAL_AGENT_NAME_MAX_CODE_POINTS = 64;
  * None of them is visible, and an override would reverse the rest of the
  * message for every member who reads the run.
  */
-const INVISIBLE_FORMAT_CONTROLS = /[؜​-‏‪-‮⁠-⁤⁦-⁩﻿]/g;
+const INVISIBLE_FORMAT_CONTROLS =
+    /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
 
 /**
  * The owner-chosen Agent name as a push-scope refusal quotes it.

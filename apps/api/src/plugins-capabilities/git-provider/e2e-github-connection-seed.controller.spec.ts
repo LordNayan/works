@@ -16,7 +16,6 @@ import { DataSource } from 'typeorm';
 import * as request from 'supertest';
 import { IS_PUBLIC_KEY } from '../../auth/decorators/public.decorator';
 import { GitProviderService } from './git-provider.service';
-import { GitProviderModule } from './git-provider.module';
 import {
     E2eConnectionSeedEnabledGuard,
     E2eGitHubConnectionSeedController,
@@ -91,13 +90,6 @@ const LANE_LOGIN = 'apw-e2e-user';
 
 /** The origin the lane points the plugin at. */
 const FAKE_ORIGIN = 'http://127.0.0.1:3900';
-
-/** Every variable this spec drives. Restored after each test. */
-const ENV_KEYS = [
-    'NODE_ENV',
-    E2E_CONNECTION_SEED_FAKES_ENV,
-    E2E_CONNECTION_SEED_FAKE_URL_ENV,
-] as const;
 
 /** The gate, as the PR lane arms it (`.github/workflows/e2e.yml`). */
 function armSeedGate(): void {
@@ -561,7 +553,6 @@ describe('APW-13 T63 — POST /api/e2e/github-connection/seed', () => {
             const load = (): string[] => {
                 let names: string[] = [];
                 jest.isolateModules(() => {
-                    // eslint-disable-next-line @typescript-eslint/no-var-requires
                     const loaded = require('./git-provider.module') as {
                         GitProviderModule: object;
                     };

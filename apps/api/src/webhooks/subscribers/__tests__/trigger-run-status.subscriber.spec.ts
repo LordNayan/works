@@ -6,7 +6,6 @@ jest.mock('@ever-works/agent/database', () => ({
 }));
 
 import { Logger } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { WorkGenerationHistoryRepository } from '@ever-works/agent/database';
 import { GenerateStatusType } from '@ever-works/contracts/api';
 import { TriggerRunStatusSubscriber } from '../trigger-run-status.subscriber';

@@ -297,7 +297,6 @@ describe('GitHubAppModule (no second GitHub webhook receiver)', () => {
         // split is really gone.
         jest.isolateModules(() => {
             jest.unmock('../integrations/github-app/github-app.module');
-            // eslint-disable-next-line @typescript-eslint/no-var-requires
             const source = require('node:fs').readFileSync(
                 require('node:path').join(
                     __dirname,

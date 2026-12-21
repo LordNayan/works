@@ -53,9 +53,7 @@ describe('FleetHealthRollupCronService', () => {
             health as unknown as FleetNodeHealthService,
             taskLockService as unknown as DistributedTaskLockService,
         );
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the private logger, as the sibling spec reaches it
         logSpy = jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
         errorSpy = jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
         shouldUseTrigger.mockReturnValue(false);
     });

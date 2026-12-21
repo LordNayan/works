@@ -21,7 +21,7 @@ export class EnablePgvectorExtension1779970000000 implements MigrationInterface 
         }
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
+    public async down(_queryRunner: QueryRunner): Promise<void> {
         // Intentional no-op. Dropping `vector` would invalidate every
         // index that depends on it (across this codebase + any other
         // schema on the same database). Treat the extension as a

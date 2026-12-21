@@ -6,7 +6,7 @@ export class CrmSyncGuard implements CanActivate {
 
     constructor(private readonly configService: CrmConfigService) {}
 
-    canActivate(context: ExecutionContext): boolean {
+    canActivate(_context: ExecutionContext): boolean {
         if (!this.configService.isEnabled) {
             this.logger.warn('CRM integration is disabled - request blocked');
             return false;

@@ -1,4 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const express = require('express') as typeof import('express');
 import type { IncomingMessage } from 'http';
 import { readFileSync } from 'fs';

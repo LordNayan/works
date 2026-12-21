@@ -285,7 +285,6 @@ describe('SessionScopeGuard (EW-664 Phase 12)', () => {
  * pipeline now authorizes correctly.)
  */
 describe('SessionScopeGuard + ScopeOwnershipGuard pipeline (EW-664 regression)', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { ScopeOwnershipGuard } = require('../scope-ownership.guard');
 
     function makeHttpContext(request: { user?: unknown }): ExecutionContext {

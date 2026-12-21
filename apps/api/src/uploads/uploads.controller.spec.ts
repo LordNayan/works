@@ -168,7 +168,6 @@ describe('UploadsController', () => {
 
     describe('public upload routes — bearer-aware scope hydration', () => {
         const bearerUserId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-        const yoMemberId = bearerUserId;
         const fileResult = {
             id: 'a'.repeat(64),
             url: `/api/uploads/${bearerUserId}/${'a'.repeat(64)}.png`,

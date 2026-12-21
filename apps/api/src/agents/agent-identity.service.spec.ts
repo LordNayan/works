@@ -1,7 +1,5 @@
 import { AgentIdentityService } from './agent-identity.service';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 /**
  * AW-23 — the composer behind the identity card.
  *

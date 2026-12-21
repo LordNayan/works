@@ -26,7 +26,6 @@ const sentryMock = {
 // hygiene check in `afterEach` saw no Sentry or PostHog call at all. Each mock is
 // now registered at the path monitoring itself resolves the package to.
 function monitoringDependency(name: string): string {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { dirname } = require('path') as typeof import('path');
     return require.resolve(name, { paths: [dirname(require.resolve('@ever-works/monitoring'))] });
 }

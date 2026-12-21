@@ -51,7 +51,6 @@ export function parseByteSize(value: string): number | null {
 export function resolveInboundEmailBodyLimit(
     requested: string | undefined,
     warn: (message: string) => void = (message) => {
-        // eslint-disable-next-line no-console
         console.warn(message);
     },
 ): number {

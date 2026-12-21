@@ -20,6 +20,7 @@
         "type-check": "tsc -p tsconfig.build.json --noEmit",
         "type-check:clean": "tsc -p tsconfig.build.json --noEmit --incremental false",
         "format": "prettier --write \"**/*.{ts,tsx,jsx,json,css,md}\"",
+        "lint": "eslint .",
         "test": "node --max-old-space-size=12288 node_modules/jest/bin/jest.js --maxWorkers=1",
         "test:watch": "jest --watch",
         "test:cov": "jest --coverage",
@@ -93,6 +94,7 @@
     },
     "devDependencies": {
         "@ever-co/connect-contracts": "1.0.0-rc.8",
+        "@eslint/js": "^10.0.1",
         "@ever-works/aws-s3-plugin": "workspace:*",
         "@ever-works/ever-stats-sink-plugin": "workspace:*",
         "@ever-works/github-storage-plugin": "workspace:*",
@@ -109,6 +111,9 @@
         "@types/multer": "^2.3.0",
         "@types/node": "^26.6.11",
         "@types/supertest": "^7.2.1",
+        "eslint": "^10.16.0",
+        "eslint-config-prettier": "^10.1.9",
+        "eslint-plugin-prettier": "^5.5.7",
         "globals": "^17.15.0",
         "jest": "^30.5.2",
         "source-map-support": "^0.5.21",
@@ -118,6 +123,7 @@
         "ts-node": "^10.9.2",
         "tsconfig-paths": "^4.2.0",
         "typescript": "^5.9.3",
+        "typescript-eslint": "8.74.0",
         "@types/ws": "^8.18.2",
         "ajv": "^8.20.0"
     }

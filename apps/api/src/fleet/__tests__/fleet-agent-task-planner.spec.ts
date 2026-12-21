@@ -620,7 +620,9 @@ describe('FleetAgentTaskPlannerService', () => {
                 const refusal = await refusalOf(build());
 
                 expect(refusal!.message).toContain('Agent "Ever Docs Writer" (agent-docs)');
-                expect(refusal!.message).not.toMatch(/[؜​-‏‪-‮⁠-⁤⁦-⁩﻿]/);
+                expect(refusal!.message).not.toMatch(
+                    /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/,
+                );
             });
 
             it('cuts a long Agent name by code point, never through a surrogate pair', async () => {

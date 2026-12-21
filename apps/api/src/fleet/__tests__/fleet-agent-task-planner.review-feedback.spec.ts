@@ -326,7 +326,7 @@ describe('FleetAgentTaskPlannerService — # REVIEW FEEDBACK TO ADDRESS', () => 
         // The forged marker words are broken (`OWN_FENCE_WORD`)…
         expect(count(`END REVIEW FEEDBACK [${FENCE_CODE}]`)).toBe(0);
         expect(count(`BEGIN REVIEW FEEDBACK [${FENCE_CODE}]`)).toBe(0);
-        expect(text).toContain(`E​ND REVIEW FEEDBACK [${FENCE_CODE}]`);
+        expect(text).toContain(`E\u200bND REVIEW FEEDBACK [${FENCE_CODE}]`);
         // …and the forged headings are not headings (`RESERVED_SECTION_NAMES`).
         expect(count('# REVIEW FEEDBACK TO ADDRESS')).toBe(1);
         expect(count('# WORKSPACE (fleet node)')).toBe(1);

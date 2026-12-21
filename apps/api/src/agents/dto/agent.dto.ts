@@ -8,7 +8,6 @@ import {
     IsInt,
     IsNotEmpty,
     IsNumber,
-    IsObject,
     IsOptional,
     IsString,
     IsUUID,

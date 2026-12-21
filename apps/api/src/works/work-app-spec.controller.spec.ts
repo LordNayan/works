@@ -164,7 +164,6 @@ const WEBSITE_WORK = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const MISSING_WORK = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 const SHA_A = 'a'.repeat(40);
-const SHA_B = 'b'.repeat(40);
 
 const URL = '/api/works/:id/app-spec';
 const VALIDATE_URL = '/api/works/:id/app-spec/validate';

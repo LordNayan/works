@@ -35,28 +35,16 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { createHmac } from 'crypto';
 
-// eslint-disable-next-line import/first
 import { TenantJobRuntimeConfig } from '@ever-works/agent/entities';
-// eslint-disable-next-line import/first
 import { SECRET_STORE_RESOLVER } from '@ever-works/agent/tasks';
-// eslint-disable-next-line import/first
 import type { SecretStoreResolver } from '@ever-works/agent/tasks';
-// eslint-disable-next-line import/first
 import { WorkGenerationHistoryRepository } from '@ever-works/agent/database';
-// eslint-disable-next-line import/first
 import { SentryService } from '@ever-works/monitoring';
-// eslint-disable-next-line import/first
 import { GenerateStatusType } from '@ever-works/contracts/api';
-// eslint-disable-next-line import/first
 import { TriggerWebhookController } from '../trigger-webhook.controller';
-// eslint-disable-next-line import/first
 import { TriggerWebhookEventRouterService } from '../trigger-webhook-event-router.service';
-// eslint-disable-next-line import/first
 import { TriggerRunStatusSubscriber } from '../subscribers/trigger-run-status.subscriber';
-// eslint-disable-next-line import/first
 import { TriggerRunFailureSentryBreadcrumbSubscriber } from '../subscribers/trigger-run-failure-sentry-breadcrumb.subscriber';
-// eslint-disable-next-line import/first
-import { TRIGGER_WEBHOOK_EVENTS } from '../trigger-webhook-events';
 
 const TENANT_ID = '00000000-0000-0000-0000-000000000111';
 const OTHER_TENANT = '00000000-0000-0000-0000-000000000222';

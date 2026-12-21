@@ -21,15 +21,10 @@ jest.mock('@ever-works/agent/tasks', () => ({
     SECRET_STORE_RESOLVER: Symbol.for('SECRET_STORE_RESOLVER_TEST_DEEP'),
 }));
 
-// eslint-disable-next-line import/first
 import { TriggerWebhookController } from '../trigger-webhook.controller';
-// eslint-disable-next-line import/first
 import { TriggerWebhookEventRouterService } from '../trigger-webhook-event-router.service';
-// eslint-disable-next-line import/first
 import type { TenantJobRuntimeConfig } from '@ever-works/agent/entities';
-// eslint-disable-next-line import/first
 import type { SecretStoreResolver } from '@ever-works/agent/tasks';
-// eslint-disable-next-line import/first
 import type { Repository } from 'typeorm';
 
 const TENANT_ID = '00000000-0000-0000-0000-000000000aaa';

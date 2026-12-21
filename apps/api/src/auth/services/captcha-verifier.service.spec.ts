@@ -50,7 +50,7 @@ describe('CaptchaVerifierService (EW-617 G7)', () => {
         process.env.CAPTCHA_PROVIDER = 'turnstile';
         process.env.CAPTCHA_SECRET = 'sec';
         const fakeFetch = jest.fn(
-            async (url: string, init: RequestInit) =>
+            async (_url: string, _init: RequestInit) =>
                 new Response(JSON.stringify({ success: true, hostname: 'ever.works' }), {
                     status: 200,
                 }),

@@ -25,7 +25,7 @@ jest.mock('@ever-works/agent/tasks', () => ({
 }));
 
 import { randomUUID } from 'crypto';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import type { CredentialVersionService } from '@ever-works/agent/tasks';
 import type { TenantJobRuntimeConfig } from '@ever-works/agent/entities';
 import type { AuthenticatedUser } from '../../../auth/types/auth.types';

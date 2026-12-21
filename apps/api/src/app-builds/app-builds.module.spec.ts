@@ -11,7 +11,6 @@
 // stand it in. The real graph's auth wiring is pinned by
 // `app-works-di-reachability.spec.ts`, not here.
 jest.mock('../auth', () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Module } = require('@nestjs/common');
     class AuthModule {}
     Module({})(AuthModule);

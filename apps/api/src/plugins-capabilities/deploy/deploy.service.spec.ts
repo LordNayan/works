@@ -403,7 +403,7 @@ describe('DeployService — plugin-driven dispatch + secrets', () => {
             },
         });
 
-        const result = await service.deploy('work-1', 'user-1', {});
+        await service.deploy('work-1', 'user-1', {});
 
         const { dispatches } = captureCalls(githubPlugin);
         const workflows = dispatches.map((d: any) => d.workflow);
@@ -607,7 +607,7 @@ describe('DeployService — plugin-driven dispatch + secrets', () => {
             plugin: { id: 'legacy' },
         });
 
-        const result = await service.deploy('work-1', 'user-1', {});
+        await service.deploy('work-1', 'user-1', {});
 
         const { dispatches } = captureCalls(githubPlugin);
         expect(dispatches.map((d: any) => d.workflow)).toEqual(['deploy_prod.yaml']);

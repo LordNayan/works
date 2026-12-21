@@ -72,8 +72,6 @@ jest.mock('@ever-works/agent/activity-log', () => ({
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AgentsController } from './agents.controller';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 /**
  * AW-23 — `POST :id/pause` and `POST :id/resume`, the two controls this
  * epic makes honest.

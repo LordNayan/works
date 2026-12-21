@@ -1218,7 +1218,6 @@ describe('AuthService', () => {
             // user-exists branch does a DB write plus an email dispatch — and
             // wall-clock leaks exactly what the identical body hides.
             expect(bcryptSpy).toHaveBeenCalledTimes(1);
-            // eslint-disable-next-line @typescript-eslint/no-require-imports
             const { getBcryptCost } = require('../providers/bcrypt-cost');
             expect(bcryptSpy.mock.calls[0][1]).toBe(getBcryptCost());
             bcryptSpy.mockRestore();
@@ -1348,7 +1347,6 @@ describe('AuthService', () => {
             //
             // Import dynamically inside the test to avoid module-load races
             // with the env var.
-            // eslint-disable-next-line @typescript-eslint/no-require-imports
             const { getBcryptCost } = require('../providers/bcrypt-cost');
             const expectedCost = getBcryptCost();
 

@@ -62,7 +62,6 @@ export class UpgradeWorkKnowledgeDocumentOrganizationIdToFk1779991008000 impleme
         )) as Array<{ cnt: number | string }>;
         const fatalCount = Number(fatalOrphans[0]?.cnt ?? 0);
         if (fatalCount > 0) {
-            // eslint-disable-next-line no-console
             console.warn(
                 `[UpgradeWorkKnowledgeDocumentOrganizationIdToFk] Deleting ${fatalCount} unrecoverable orphan work_knowledge_document(s) — workId IS NULL AND organizationId references no real org. These were forward-looking UUIDs from before the FK existed, and the scope XOR check leaves us no NULL-able fallback.`,
             );
@@ -84,7 +83,6 @@ export class UpgradeWorkKnowledgeDocumentOrganizationIdToFk1779991008000 impleme
         )) as Array<{ cnt: number | string }>;
         const orphanCount = Number(orphans[0]?.cnt ?? 0);
         if (orphanCount > 0) {
-            // eslint-disable-next-line no-console
             console.warn(
                 `[UpgradeWorkKnowledgeDocumentOrganizationIdToFk] Nulling out ${orphanCount} orphan work_knowledge_documents.organizationId value(s) — no matching row in organizations. These were forward-looking UUIDs from before the FK existed.`,
             );

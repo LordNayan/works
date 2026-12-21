@@ -1182,7 +1182,7 @@ export class OrganizationService {
             throw new NotFoundException(`Organization ${organizationId} not found`);
         }
         const { vision, mergePolicy, connectionPolicy, ...rest } = patch;
-        let updatePayload: Partial<Organization> = { ...rest };
+        const updatePayload: Partial<Organization> = { ...rest };
         if (vision !== undefined) {
             updatePayload.vision = this.normalizeVision(vision);
             updatePayload.visionUpdatedAt = new Date();

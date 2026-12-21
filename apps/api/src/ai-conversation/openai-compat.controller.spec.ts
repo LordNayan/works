@@ -20,8 +20,6 @@ import { OpenAiCompatController } from './openai-compat.controller';
 import { OpenAiCompatService } from './openai-compat.service';
 import type { AuthenticatedUser } from '../auth/types/auth.types';
 
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-
 describe('OpenAiCompatController', () => {
     let controller: OpenAiCompatController;
     let service: jest.Mocked<

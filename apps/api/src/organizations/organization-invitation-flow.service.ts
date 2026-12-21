@@ -27,7 +27,6 @@ import type {
     Organization,
     OrganizationInvitation,
     OrganizationInvitationRole,
-    OrganizationMember,
     OrganizationRosterRole,
 } from '@ever-works/agent/entities';
 // Token + interface only. Importing `SeatsService` itself would pull the whole

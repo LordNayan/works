@@ -27,19 +27,13 @@ jest.mock('@src/auth/guards/platform-admin.guard', () => ({ IsPlatformAdminGuard
 // The REAL metadata decorators (not no-ops), so the access-control specs at the
 // bottom can read which routes are public and which guards apply.
 jest.mock('@src/auth/decorators/public.decorator', () => ({
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     Public: () => require('@nestjs/common').SetMetadata('isPublic', true),
 }));
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { StripeRelayController } = require('../stripe-relay.controller');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { StripeRelayAdminController } = require('../stripe-relay-admin.controller');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { StripeRelayDeadLetterNotFoundError } = require('../stripe-relay.service');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { IsPlatformAdminGuard } = require('@src/auth/guards/platform-admin.guard');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const {
     IntegrationForbiddenGuard,
 } = require('../../../auth/integration/integration-forbidden.guard');

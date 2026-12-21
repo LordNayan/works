@@ -73,7 +73,6 @@ import {
     DEFAULT_CATALOG_REPO,
     parseCatalogDocument,
     toCatalogIconDataUri,
-    type CatalogDocument,
     type CatalogIconOmissionReason,
     type CatalogOmission,
     type CatalogOmissionReason,

@@ -352,8 +352,6 @@ export class MailService {
     @OnEvent(MemberInvitedEvent.EVENT_NAME)
     async sendMemberInvitation(data: MemberInvitedEvent): Promise<void> {
         try {
-            const appName = config.branding.appName();
-
             await this.mailerService.sendMail({
                 to: data.invitee.email,
                 subject: `You've been invited to collaborate on ${data.work.name}`,

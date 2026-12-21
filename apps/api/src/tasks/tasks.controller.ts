@@ -43,7 +43,6 @@ import {
     TaskPrStatusService,
     TaskBoardService,
     TaskDeliveryService,
-    type TaskActorType,
     type TaskAuthorType,
     type ListTasksFilter,
     type TaskBoardInput,

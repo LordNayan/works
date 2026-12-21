@@ -34,6 +34,7 @@ export class UpdateProfileDto {
     @IsString()
     @IsOptional()
     @MaxLength(100)
+    // eslint-disable-next-line no-control-regex
     @Matches(/^[^\r\n\x00-\x1F\x7F]*$/, {
         message: 'displayName must not contain newline or control characters',
     })
@@ -53,6 +54,7 @@ export class UpdateProfileDto {
     // CR/LF and C0/DEL control chars. @IsOptional() keeps the null "clear override"
     // path untouched; all legitimate names are unaffected.
     @MaxLength(120)
+    // eslint-disable-next-line no-control-regex
     @Matches(/^[^\r\n\x00-\x1F\x7F]+$/, {
         message: 'committerName must not contain newline or control characters',
     })

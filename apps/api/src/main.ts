@@ -191,7 +191,6 @@ async function bootstrap() {
     if (requestedBodyLimit) {
         const parsed = parseByteSize(requestedBodyLimit);
         if (parsed === null || parsed > MAX_BODY_LIMIT_BYTES) {
-            // eslint-disable-next-line no-console
             console.warn(
                 `[bootstrap] BODY_LIMIT="${requestedBodyLimit}" is invalid or exceeds the ${MAX_BODY_LIMIT_BYTES}-byte cap; falling back to ${DEFAULT_BODY_LIMIT}.`,
             );

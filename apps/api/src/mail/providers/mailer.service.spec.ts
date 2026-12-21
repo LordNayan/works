@@ -31,7 +31,6 @@ describe('MailerService', () => {
     let faker: { sendMail: jest.Mock };
     let resend: { emails: { send: jest.Mock } };
     let logSpy: jest.SpyInstance;
-    let debugSpy: jest.SpyInstance;
     let warnSpy: jest.SpyInstance;
 
     const buildService = (resendClient?: Resend) => {
@@ -41,7 +40,7 @@ describe('MailerService', () => {
             resendClient,
         );
         logSpy = jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
-        debugSpy = jest.spyOn((service as any).logger, 'debug').mockImplementation(() => undefined);
+        jest.spyOn((service as any).logger, 'debug').mockImplementation(() => undefined);
         warnSpy = jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
         return service;
     };

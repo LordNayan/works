@@ -12,7 +12,6 @@ jest.mock('@ever-works/agent/services', () => ({
     ...jest.requireActual('../../../../packages/agent/src/services/playbook-adoption-plan'),
 }));
 jest.mock('../auth/auth.module', () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Module } = require('@nestjs/common');
     class AuthModule {}
     Module({})(AuthModule);

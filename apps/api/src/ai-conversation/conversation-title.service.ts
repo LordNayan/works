@@ -155,6 +155,6 @@ const CHAT_TEMPLATE_MARKER_PATTERN =
 
 function neutralizeConversationField(value: string): string {
     return value
-        .replace(CONVERSATION_FENCE_TOKEN_PATTERN, (token) => `${token[0]}​${token.slice(1)}`)
+        .replace(CONVERSATION_FENCE_TOKEN_PATTERN, (token) => `${token[0]}\u200b${token.slice(1)}`)
         .replace(CHAT_TEMPLATE_MARKER_PATTERN, '');
 }

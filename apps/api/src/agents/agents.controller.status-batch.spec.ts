@@ -73,8 +73,6 @@ import { BadRequestException, InternalServerErrorException } from '@nestjs/commo
 import { AGENT_STATUS_BATCH_MAX } from '@ever-works/contracts';
 import { AgentsController } from './agents.controller';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 const uuid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 
 /**

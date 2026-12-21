@@ -15,8 +15,6 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/types/auth.types';
 import { WorkPauseController } from './work-pause.controller';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 /**
  * Work pause — the controller: editors only, a secret in the note is refused
  * before anything is stored, a fleet run may pause but never resume, and the
