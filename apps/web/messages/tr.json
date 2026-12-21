@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Idea kapsamında yeni bir ajan oluştur",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "Genel Bakış",
+                "tasks": "Görevler",
+                "agents": "Ajanlar"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Sohbeti başlatmadan önce eklerin yüklenmesinin bitmesini bekleyin.",
+                "uploadFailed": "Sohbeti başlatmadan önce yüklenemeyen ekleri kaldırın.",
+                "startInChat": "Sohbette başlat",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "İşlem bekleyen",
+                "all": "Tümü",
+                "pending": "Beklemede",
+                "queued": "Sırada",
+                "building": "Yapılıyor",
+                "failed": "Başarısız",
+                "accepted": "Kabul edildi",
+                "dismissed": "Reddedildi",
+                "done": "Tamamlandı",
+                "doneTooltip": "Works'e dönüşen fikirler. Work'ünü açmak için bir karta tıklayın."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "Bu fikir artık kullanılamıyor."
+                "ideaGone": "Bu fikir artık kullanılamıyor.",
+                "ideaDismissError": "Fikir reddedilemedi."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "Work'i tek seferlik veya zamanlanmış üret",
                     "deploy": "Work'i dağıt",
                     "tasks": "Bu Work için görevler",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "Bu Work'ün depolarındaki açık Pull Request'ler, ajanın incelemesiyle",
                     "builds": "Deponuzdan derlenen container imajları"
                 },
                 "tasks": "Görevler",
@@ -4992,7 +5003,7 @@
                 "pages": "Sayfalar",
                 "articles": "Makaleler",
                 "products": "Ürünler",
-                "pullRequests": "Pull requests",
+                "pullRequests": "Pull Request'ler",
                 "builds": "Derlemeler"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "Kategorileri ve etiketleri işliyor",
                     "sourcesValidation": "Kaynakları doğruluyor",
                     "badgesProcessing": "Kalite rozetlerini işliyor",
+                    "imageCapture": "Görseller yakalanıyor",
                     "markdownGeneration": "Markdown içeriği oluşturuyor",
+                    "prepareContext": "Bağlam hazırlanıyor",
+                    "generateItems": "Öğeler oluşturuluyor",
+                    "collectResults": "Sonuçlar toplanıyor",
+                    "captureScreenshots": "Ekran görüntüleri alınıyor",
+                    "cleanup": "Temizleniyor",
+                    "syncing": "Kaynak depoyla senkronize ediliyor",
                     "processing": "İşleniyor..."
                 },
                 "progress": "İlerleme",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "E-posta Adresleri",
+            "subtitle": "Ajanlar için kiracı tarafından yönetilen gelen ve giden adresler.",
+            "addAddress": "Adres ekle",
+            "empty": "Henüz e-posta adresi yok. Bir Postmark / Resend / Mailgun / Sendgrid / Mailchimp gelen kutusu kaydetmek için <strong>Adres ekle</strong>'ye tıklayın.",
+            "disabledMarker": "(devre dışı)",
+            "notConfirmed": "Onaylanmadı: ajanlar henüz bu adresten gönderim yapamaz",
+            "directions": {
+                "inbound": "Gelen",
+                "outbound": "Giden",
+                "both": "Her ikisi"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "Adres",
+                "direction": "Yön",
+                "provider": "Sağlayıcı",
+                "verified": "Doğrulandı"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "Düzenle",
+                "disable": "Devre dışı bırak",
+                "remove": "Kaldır",
+                "verify": "Doğrulamayı yeniden gönder",
+                "enable": "Etkinleştir",
+                "sendConfirmation": "Onay gönder"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} zaten onaylandı",
+                "confirmationSent": "Onay e-postası {address} adresine gönderildi",
+                "removed": "{address} kaldırıldı"
+            },
+            "removeDialog": {
+                "title": "{address} kaldırılsın mı?",
+                "description": "Atanan ajanlar bu adres üzerinden gönderip almayı bırakır. Mesaj geçmişi de onunla birlikte kaldırılır. Geçmişi korumak için bunun yerine adresi devre dışı bırakın.",
+                "cancel": "İptal",
+                "confirm": "Kaldır"
             }
         },
         "channels": {

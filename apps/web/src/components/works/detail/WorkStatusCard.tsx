@@ -58,7 +58,9 @@ export function WorkStatusCard({ work }: WorkStatusCardProps) {
 
         // Get dynamic step description from pipeline plugin
         const progressPercentage = getStepProgress(generateStatus);
-        const stepText = getStepText(generateStatus, tProgress('steps.processing'));
+        const stepText = getStepText(generateStatus, tProgress('steps.processing'), (key) =>
+            tProgress(`steps.${key}`),
+        );
         const itemsText = getItemsProcessedText(generateStatus, (count) =>
             tProgress('itemsGenerated', { count }),
         );

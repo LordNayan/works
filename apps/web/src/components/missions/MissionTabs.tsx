@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
 import { ROUTES } from '@/lib/constants';
 import { cn } from '@/lib/utils/cn';
@@ -16,12 +17,10 @@ import { cn } from '@/lib/utils/cn';
 const TABS = [
     {
         key: 'overview' as const,
-        label: 'Overview',
         route: (id: string) => ROUTES.DASHBOARD_MISSION(id),
     },
     {
         key: 'tasks' as const,
-        label: 'Tasks',
         route: (id: string) => `${ROUTES.DASHBOARD_MISSION(id)}/tasks`,
     },
     // FU-3 review fix (greptile P2): Agents tab routes to the listing
@@ -33,12 +32,12 @@ const TABS = [
     // page.
     {
         key: 'agents' as const,
-        label: 'Agents',
         route: (id: string) => `${ROUTES.DASHBOARD_MISSION(id)}/agents`,
     },
 ];
 
 export function MissionTabs({ missionId }: { missionId: string }) {
+    const t = useTranslations('dashboard.missionDetail.tabs');
     const pathname = usePathname() ?? '';
     const overviewPath = ROUTES.DASHBOARD_MISSION(missionId);
     const tasksPath = `${overviewPath}/tasks`;
@@ -66,7 +65,7 @@ export function MissionTabs({ missionId }: { missionId: string }) {
                                         : 'border-transparent text-text-secondary dark:text-text-secondary-dark hover:text-text dark:hover:text-text-dark',
                                 )}
                             >
-                                {tab.label}
+                                {t(tab.key)}
                             </Link>
                         </li>
                     );

@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Idea 범위의 새 에이전트 만들기",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "개요",
+                "tasks": "작업",
+                "agents": "에이전트"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "채팅을 시작하기 전에 첨부 파일 업로드가 끝날 때까지 기다려 주세요.",
+                "uploadFailed": "채팅을 시작하기 전에 업로드에 실패한 첨부 파일을 제거하세요.",
+                "startInChat": "채팅에서 시작",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "조치 필요",
+                "all": "전체",
+                "pending": "대기 중",
+                "queued": "대기 중",
+                "building": "빌드 중",
+                "failed": "실패",
+                "accepted": "수락됨",
+                "dismissed": "거절됨",
+                "done": "완료",
+                "doneTooltip": "Works가 된 아이디어입니다. 카드를 클릭하면 해당 Work가 열립니다."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "이 아이디어는 더 이상 사용할 수 없습니다."
+                "ideaGone": "이 아이디어는 더 이상 사용할 수 없습니다.",
+                "ideaDismissError": "아이디어를 무시하지 못했습니다."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "Work를 일회성 또는 예약된 일정으로 생성",
                     "deploy": "Work 배포",
                     "tasks": "이 워크의 작업",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "이 워크의 저장소에 열려 있는 풀 리퀘스트와 에이전트의 리뷰",
                     "builds": "리포지토리에서 빌드된 컨테이너 이미지"
                 },
                 "tasks": "작업",
@@ -4992,7 +5003,7 @@
                 "pages": "페이지",
                 "articles": "문서",
                 "products": "상품",
-                "pullRequests": "Pull requests",
+                "pullRequests": "풀 리퀘스트",
                 "builds": "빌드"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "카테고리 및 태그 처리",
                     "sourcesValidation": "소스 검증",
                     "badgesProcessing": "품질 배지 처리",
+                    "imageCapture": "이미지 캡처",
                     "markdownGeneration": "마크다운 콘텐츠 생성",
+                    "prepareContext": "컨텍스트 준비",
+                    "generateItems": "항목 생성",
+                    "collectResults": "결과 수집",
+                    "captureScreenshots": "스크린샷 캡처",
+                    "cleanup": "정리",
+                    "syncing": "소스 저장소와 동기화",
                     "processing": "처리 중..."
                 },
                 "progress": "진행 상황",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "이메일 주소",
+            "subtitle": "에이전트용으로 테넌트가 관리하는 수신 및 발신 주소입니다.",
+            "addAddress": "주소 추가",
+            "empty": "아직 이메일 주소가 없습니다. <strong>주소 추가</strong>를 클릭해 Postmark / Resend / Mailgun / Sendgrid / Mailchimp 받은편지함을 등록하세요.",
+            "disabledMarker": "(비활성화됨)",
+            "notConfirmed": "확인되지 않음: 에이전트가 아직 이 주소로 보낼 수 없습니다",
+            "directions": {
+                "inbound": "수신",
+                "outbound": "발신",
+                "both": "둘 다"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "주소",
+                "direction": "방향",
+                "provider": "제공자",
+                "verified": "확인됨"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "편집",
+                "disable": "비활성화",
+                "remove": "제거",
+                "verify": "확인 메일 다시 보내기",
+                "enable": "활성화",
+                "sendConfirmation": "확인 메일 보내기"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address}은(는) 이미 확인되었습니다",
+                "confirmationSent": "{address}(으)로 확인 메일을 보냈습니다",
+                "removed": "{address}을(를) 제거했습니다"
+            },
+            "removeDialog": {
+                "title": "{address}을(를) 제거할까요?",
+                "description": "이 주소에 배정된 에이전트는 이 주소로 보내고 받는 것을 멈춥니다. 메시지 기록도 함께 제거됩니다. 기록을 유지하려면 대신 주소를 비활성화하세요.",
+                "cancel": "취소",
+                "confirm": "제거"
             }
         },
         "channels": {

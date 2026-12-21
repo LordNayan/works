@@ -1304,6 +1304,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Create a new Idea-scoped Agent",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -3656,6 +3657,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "Overview",
+                "tasks": "Tasks",
+                "agents": "Agents"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -3852,13 +3858,17 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "submitTitle": "Add Idea",
-                "minLength": "Description must be at least 10 characters."
+                "minLength": "Description must be at least 10 characters.",
+                "uploading": "Wait for attachments to finish uploading before starting the chat.",
+                "uploadFailed": "Remove failed attachments before starting the chat.",
+                "startInChat": "Start in chat"
             },
             "toggles": {
                 "showAccepted": "Show accepted",
                 "showDismissed": "Show dismissed"
             },
             "filters": {
+                "actionable": "Actionable",
                 "all": "All",
                 "pending": "Pending",
                 "queued": "Queued",
@@ -3881,7 +3891,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "This Idea is no longer available."
+                "ideaGone": "This Idea is no longer available.",
+                "ideaDismissError": "Could not dismiss Idea."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -8243,7 +8254,14 @@
                     "categoriesTagsProcessing": "Processing categories and tags",
                     "sourcesValidation": "Validating sources",
                     "badgesProcessing": "Processing quality badges",
+                    "imageCapture": "Capturing images",
                     "markdownGeneration": "Generating markdown content",
+                    "prepareContext": "Preparing context",
+                    "generateItems": "Generating items",
+                    "collectResults": "Collecting results",
+                    "captureScreenshots": "Capturing screenshots",
+                    "cleanup": "Cleaning up",
+                    "syncing": "Syncing with the source repository",
                     "processing": "Processing..."
                 },
                 "progress": "Progress",
@@ -14606,7 +14624,14 @@
             "title": "Email Addresses",
             "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
             "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "empty": "No email addresses yet. Click <strong>Add address</strong> to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "disabledMarker": "(disabled)",
+            "notConfirmed": "Not confirmed: agents cannot send from it yet",
+            "directions": {
+                "inbound": "Inbound",
+                "outbound": "Outbound",
+                "both": "Both"
+            },
             "columns": {
                 "address": "Address",
                 "direction": "Direction",
@@ -14617,7 +14642,20 @@
                 "edit": "Edit",
                 "disable": "Disable",
                 "remove": "Remove",
-                "verify": "Resend verification"
+                "verify": "Resend verification",
+                "enable": "Enable",
+                "sendConfirmation": "Send confirmation"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} is already confirmed",
+                "confirmationSent": "Confirmation email sent to {address}",
+                "removed": "{address} removed"
+            },
+            "removeDialog": {
+                "title": "Remove {address}?",
+                "description": "Agents assigned to it stop sending and receiving through it. Its message history is removed with it. To keep the history, disable the address instead.",
+                "cancel": "Cancel",
+                "confirm": "Remove"
             }
         },
         "channels": {

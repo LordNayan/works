@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Tạo tác nhân mới giới hạn trong Idea",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "Tổng quan",
+                "tasks": "Nhiệm vụ",
+                "agents": "Tác nhân"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Hãy chờ tệp đính kèm tải lên xong trước khi bắt đầu trò chuyện.",
+                "uploadFailed": "Hãy xóa các tệp đính kèm tải lên thất bại trước khi bắt đầu trò chuyện.",
+                "startInChat": "Bắt đầu trong trò chuyện",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "Cần xử lý",
+                "all": "Tất cả",
+                "pending": "Đang chờ",
+                "queued": "Trong hàng đợi",
+                "building": "Đang dựng",
+                "failed": "Thất bại",
+                "accepted": "Đã chấp nhận",
+                "dismissed": "Đã loại bỏ",
+                "done": "Hoàn tất",
+                "doneTooltip": "Các ý tưởng đã trở thành Works. Nhấp vào thẻ để mở Work của nó."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "Ý tưởng này không còn khả dụng."
+                "ideaGone": "Ý tưởng này không còn khả dụng.",
+                "ideaDismissError": "Không thể bỏ qua ý tưởng."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "Tạo Work một lần hoặc theo lịch",
                     "deploy": "Triển khai Work",
                     "tasks": "Nhiệm vụ cho Work này",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "Các pull request đang mở trong các kho của Work này, kèm đánh giá của tác nhân",
                     "builds": "Các container image được dựng từ kho mã của bạn"
                 },
                 "tasks": "Nhiệm vụ",
@@ -4992,7 +5003,7 @@
                 "pages": "Trang",
                 "articles": "Bài viết",
                 "products": "Sản phẩm",
-                "pullRequests": "Pull requests",
+                "pullRequests": "Pull request",
                 "builds": "Bản dựng"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "Xử lý danh mục và thẻ",
                     "sourcesValidation": "Xác thực nguồn",
                     "badgesProcessing": "Xử lý huy hiệu chất lượng",
+                    "imageCapture": "Chụp hình ảnh",
                     "markdownGeneration": "Tạo nội dung markdown",
+                    "prepareContext": "Chuẩn bị ngữ cảnh",
+                    "generateItems": "Tạo mục",
+                    "collectResults": "Thu thập kết quả",
+                    "captureScreenshots": "Chụp ảnh màn hình",
+                    "cleanup": "Dọn dẹp",
+                    "syncing": "Đồng bộ với kho nguồn",
                     "processing": "Đang xử lý..."
                 },
                 "progress": "Tiến độ",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "Địa chỉ email",
+            "subtitle": "Các địa chỉ gửi đến và gửi đi do tenant quản lý cho tác nhân.",
+            "addAddress": "Thêm địa chỉ",
+            "empty": "Chưa có địa chỉ email nào. Nhấp <strong>Thêm địa chỉ</strong> để đăng ký hộp thư Postmark / Resend / Mailgun / Sendgrid / Mailchimp.",
+            "disabledMarker": "(đã tắt)",
+            "notConfirmed": "Chưa xác nhận: tác nhân chưa thể gửi từ địa chỉ này",
+            "directions": {
+                "inbound": "Đến",
+                "outbound": "Đi",
+                "both": "Cả hai"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "Địa chỉ",
+                "direction": "Chiều",
+                "provider": "Nhà cung cấp",
+                "verified": "Đã xác minh"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "Sửa",
+                "disable": "Tắt",
+                "remove": "Xóa",
+                "verify": "Gửi lại xác minh",
+                "enable": "Bật",
+                "sendConfirmation": "Gửi xác nhận"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} đã được xác nhận",
+                "confirmationSent": "Đã gửi email xác nhận đến {address}",
+                "removed": "Đã xóa {address}"
+            },
+            "removeDialog": {
+                "title": "Xóa {address}?",
+                "description": "Các tác nhân được gán sẽ ngừng gửi và nhận qua địa chỉ này. Lịch sử tin nhắn cũng bị xóa theo. Để giữ lịch sử, hãy tắt địa chỉ thay vì xóa.",
+                "cancel": "Hủy",
+                "confirm": "Xóa"
             }
         },
         "channels": {

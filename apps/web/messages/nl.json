@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Nieuwe agent maken die beperkt is tot een Idea",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "Overzicht",
+                "tasks": "Taken",
+                "agents": "Agenten"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Wacht tot de bijlagen zijn geüpload voordat je de chat start.",
+                "uploadFailed": "Verwijder mislukte bijlagen voordat je de chat start.",
+                "startInChat": "Starten in de chat",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "Te behandelen",
+                "all": "Alle",
+                "pending": "In afwachting",
+                "queued": "In wachtrij",
+                "building": "Bouwen",
+                "failed": "Mislukt",
+                "accepted": "Geaccepteerd",
+                "dismissed": "Afgewezen",
+                "done": "Klaar",
+                "doneTooltip": "Ideeën die Works zijn geworden. Klik op een kaart om de bijbehorende Work te openen."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "Dit idee is niet meer beschikbaar."
+                "ideaGone": "Dit idee is niet meer beschikbaar.",
+                "ideaDismissError": "Het idee kon niet worden afgewezen."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "Work genereren — eenmalig of volgens planning",
                     "deploy": "Work uitrollen",
                     "tasks": "Taken voor deze Work",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "Openstaande pull requests in de repositories van deze Work, met de review van de agent",
                     "builds": "Container-images gebouwd vanuit je repository"
                 },
                 "tasks": "Taken",
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "Categorieën en tags verwerken",
                     "sourcesValidation": "Bronnen valideren",
                     "badgesProcessing": "Kwaliteitsbadges verwerken",
+                    "imageCapture": "Afbeeldingen vastleggen",
                     "markdownGeneration": "Markdown-content genereren",
+                    "prepareContext": "Context voorbereiden",
+                    "generateItems": "Items genereren",
+                    "collectResults": "Resultaten verzamelen",
+                    "captureScreenshots": "Screenshots maken",
+                    "cleanup": "Opruimen",
+                    "syncing": "Synchroniseren met de bronrepository",
                     "processing": "Verwerken..."
                 },
                 "progress": "Voortgang",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "E-mailadressen",
+            "subtitle": "Door de tenant beheerde inkomende en uitgaande adressen voor agents.",
+            "addAddress": "Adres toevoegen",
+            "empty": "Nog geen e-mailadressen. Klik op <strong>Adres toevoegen</strong> om een Postmark / Resend / Mailgun / Sendgrid / Mailchimp-inbox te registreren.",
+            "disabledMarker": "(uitgeschakeld)",
+            "notConfirmed": "Niet bevestigd: agents kunnen er nog niet vanaf versturen",
+            "directions": {
+                "inbound": "Inkomend",
+                "outbound": "Uitgaand",
+                "both": "Beide"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "Adres",
+                "direction": "Richting",
+                "provider": "Aanbieder",
+                "verified": "Geverifieerd"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "Bewerken",
+                "disable": "Uitschakelen",
+                "remove": "Verwijderen",
+                "verify": "Verificatie opnieuw versturen",
+                "enable": "Inschakelen",
+                "sendConfirmation": "Bevestiging versturen"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} is al bevestigd",
+                "confirmationSent": "Bevestigingsmail verstuurd naar {address}",
+                "removed": "{address} verwijderd"
+            },
+            "removeDialog": {
+                "title": "{address} verwijderen?",
+                "description": "Agents die eraan zijn toegewezen, versturen en ontvangen er niet meer via. De berichtgeschiedenis wordt mee verwijderd. Schakel het adres liever uit om de geschiedenis te bewaren.",
+                "cancel": "Annuleren",
+                "confirm": "Verwijderen"
             }
         },
         "channels": {

@@ -48,13 +48,16 @@ export const AddItemModal = memo(function AddItemModal({
         (e: React.FormEvent) => {
             e.preventDefault();
 
-            if (
-                !formData.name ||
-                !formData.description ||
-                !formData.source_url ||
-                formData.categories.length === 0
-            ) {
+            const isMissingRequiredField =
+                !formData.name || !formData.description || !formData.source_url;
+            if (isMissingRequiredField) {
                 toast.error(t('errors.requiredFields'));
+                return;
+            }
+
+            const hasNoCategory = formData.categories.length === 0;
+            if (hasNoCategory) {
+                toast.error(t('categoriesRequired'));
                 return;
             }
 

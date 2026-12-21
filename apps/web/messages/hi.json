@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Idea तक सीमित नया एजेंट बनाएँ",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "अवलोकन",
+                "tasks": "टास्क",
+                "agents": "एजेंट"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "चैट शुरू करने से पहले अटैचमेंट का अपलोड पूरा होने तक प्रतीक्षा करें।",
+                "uploadFailed": "चैट शुरू करने से पहले विफल अटैचमेंट हटाएँ।",
+                "startInChat": "चैट में शुरू करें",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "कार्रवाई योग्य",
+                "all": "सभी",
+                "pending": "लंबित",
+                "queued": "कतार में",
+                "building": "बन रहा है",
+                "failed": "विफल",
+                "accepted": "स्वीकृत",
+                "dismissed": "खारिज",
+                "done": "पूर्ण",
+                "doneTooltip": "ऐसे विचार जो Works बन गए। किसी कार्ड पर क्लिक करके उसका Work खोलें।"
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "यह आइडिया अब उपलब्ध नहीं है।"
+                "ideaGone": "यह आइडिया अब उपलब्ध नहीं है।",
+                "ideaDismissError": "आइडिया को खारिज नहीं किया जा सका।"
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "Work उत्पन्न करें, एक बार या निर्धारित समय पर",
                     "deploy": "Work परिनियोजित करें",
                     "tasks": "इस Work के कार्य",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "इस Work के रिपॉज़िटरी में खुले पुल रिक्वेस्ट, एजेंट की समीक्षा के साथ",
                     "builds": "आपकी रिपॉज़िटरी से बनी कंटेनर इमेज"
                 },
                 "tasks": "टास्क",
@@ -4992,7 +5003,7 @@
                 "pages": "पृष्ठ",
                 "articles": "लेख",
                 "products": "उत्पाद",
-                "pullRequests": "Pull requests",
+                "pullRequests": "पुल रिक्वेस्ट",
                 "builds": "बिल्ड"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "श्रेणियाँ और टैग प्रसंस्करण कर रहे हैं",
                     "sourcesValidation": "स्रोतों का सत्यापन कर रहे हैं",
                     "badgesProcessing": "गुणवत्ता बैज प्रसंस्करण कर रहे हैं",
+                    "imageCapture": "इमेज कैप्चर कर रहे हैं",
                     "markdownGeneration": "मार्कडाउन कंटेंट उत्पन्न कर रहे हैं",
+                    "prepareContext": "संदर्भ तैयार कर रहे हैं",
+                    "generateItems": "आइटम जनरेट कर रहे हैं",
+                    "collectResults": "परिणाम एकत्र कर रहे हैं",
+                    "captureScreenshots": "स्क्रीनशॉट ले रहे हैं",
+                    "cleanup": "सफ़ाई कर रहे हैं",
+                    "syncing": "स्रोत रिपॉज़िटरी के साथ सिंक कर रहे हैं",
                     "processing": "प्रसंस्करण..."
                 },
                 "progress": "प्रगति",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "ईमेल पते",
+            "subtitle": "एजेंटों के लिए टेनेंट द्वारा प्रबंधित इनबाउंड और आउटबाउंड पते।",
+            "addAddress": "पता जोड़ें",
+            "empty": "अभी तक कोई ईमेल पता नहीं है। Postmark / Resend / Mailgun / Sendgrid / Mailchimp इनबॉक्स रजिस्टर करने के लिए <strong>पता जोड़ें</strong> पर क्लिक करें।",
+            "disabledMarker": "(अक्षम)",
+            "notConfirmed": "पुष्टि नहीं हुई: एजेंट अभी इससे नहीं भेज सकते",
+            "directions": {
+                "inbound": "इनबाउंड",
+                "outbound": "आउटबाउंड",
+                "both": "दोनों"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "पता",
+                "direction": "दिशा",
+                "provider": "प्रदाता",
+                "verified": "सत्यापित"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "संपादित करें",
+                "disable": "अक्षम करें",
+                "remove": "हटाएँ",
+                "verify": "सत्यापन फिर से भेजें",
+                "enable": "सक्षम करें",
+                "sendConfirmation": "पुष्टि भेजें"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} की पुष्टि पहले ही हो चुकी है",
+                "confirmationSent": "पुष्टि ईमेल {address} पर भेजा गया",
+                "removed": "{address} हटाया गया"
+            },
+            "removeDialog": {
+                "title": "{address} हटाएँ?",
+                "description": "इससे जुड़े एजेंट इसके ज़रिए भेजना और पाना बंद कर देंगे। इसका संदेश इतिहास भी इसके साथ हट जाएगा। इतिहास रखने के लिए, इसके बजाय पता अक्षम करें।",
+                "cancel": "रद्द करें",
+                "confirm": "हटाएँ"
             }
         },
         "channels": {

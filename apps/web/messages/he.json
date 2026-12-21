@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "דחה",
                 "dismissAria": "דחה רעיון זה",
+                "createAgent": "צור סוכן חדש בהיקף Idea",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2303,6 +2304,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "סקירה כללית",
+                "tasks": "משימות",
+                "agents": "סוכנים"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2499,22 +2505,26 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "submitTitle": "הוסף רעיון",
-                "minLength": "Description must be at least 10 characters."
+                "minLength": "Description must be at least 10 characters.",
+                "uploading": "המתינו לסיום העלאת הקבצים המצורפים לפני התחלת הצ'אט.",
+                "uploadFailed": "הסירו קבצים מצורפים שהעלאתם נכשלה לפני התחלת הצ'אט.",
+                "startInChat": "התחל בצ'אט"
             },
             "toggles": {
                 "showAccepted": "Show accepted",
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "דורשות טיפול",
+                "all": "הכול",
+                "pending": "ממתינות",
+                "queued": "בתור",
+                "building": "בבנייה",
+                "failed": "נכשלו",
+                "accepted": "התקבלו",
+                "dismissed": "נדחו",
+                "done": "הושלמו",
+                "doneTooltip": "רעיונות שהפכו ל-Works. לחץ על כרטיס כדי לפתוח את ה-Work שלו."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2528,7 +2538,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "רעיון זה אינו זמין עוד."
+                "ideaGone": "רעיון זה אינו זמין עוד.",
+                "ideaDismissError": "לא ניתן לדחות את הרעיון."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -5058,7 +5069,7 @@
                     "generator": "צור Work, חד-פעמי או על פי לוח זמנים",
                     "deploy": "פרוס Work",
                     "tasks": "משימות עבור Work זה",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "בקשות משיכה פתוחות במאגרים של Work זה, עם הסקירה של הסוכן",
                     "builds": "אימג'ים של קונטיינרים שנבנו מהמאגר שלך"
                 },
                 "tasks": "משימות",
@@ -5066,7 +5077,7 @@
                 "pages": "עמודים",
                 "articles": "מאמרים",
                 "products": "מוצרים",
-                "pullRequests": "Pull requests",
+                "pullRequests": "בקשות משיכה",
                 "builds": "בניות"
             },
             "members": {
@@ -6055,7 +6066,14 @@
                     "categoriesTagsProcessing": "מעבד קטגוריות ותגיות",
                     "sourcesValidation": "מאמת מקורות",
                     "badgesProcessing": "מעבד תגיות איכות",
+                    "imageCapture": "מצלם תמונות",
                     "markdownGeneration": "מייצר תוכן Markdown",
+                    "prepareContext": "מכין הקשר",
+                    "generateItems": "מייצר פריטים",
+                    "collectResults": "אוסף תוצאות",
+                    "captureScreenshots": "מצלם צילומי מסך",
+                    "cleanup": "מנקה",
+                    "syncing": "מסנכרן עם מאגר המקור",
                     "processing": "מעבד..."
                 },
                 "progress": "התקדמות",
@@ -11693,7 +11711,14 @@
             "title": "כתובות דואר אלקטרוני",
             "subtitle": "כתובות נכנסות + יוצאות מנוהלות על ידי הדייר לסוכנים.",
             "addAddress": "הוסף כתובת",
-            "empty": "אין עדיין כתובות דואר אלקטרוני. לחץ הוסף כתובת כדי לרשום תיבת דואר Postmark / Resend / Mailgun / Sendgrid / Mailchimp.",
+            "empty": "אין עדיין כתובות דואר אלקטרוני. לחץ <strong>הוסף כתובת</strong> כדי לרשום תיבת דואר Postmark / Resend / Mailgun / Sendgrid / Mailchimp.",
+            "disabledMarker": "(מושבתת)",
+            "notConfirmed": "לא מאושרת: סוכנים עדיין לא יכולים לשלוח ממנה",
+            "directions": {
+                "inbound": "נכנס",
+                "outbound": "יוצא",
+                "both": "שניהם"
+            },
             "columns": {
                 "address": "כתובת",
                 "direction": "כיוון",
@@ -11704,7 +11729,20 @@
                 "edit": "ערוך",
                 "disable": "השבת",
                 "remove": "הסר",
-                "verify": "שלח אימות מחדש"
+                "verify": "שלח אימות מחדש",
+                "enable": "הפעל",
+                "sendConfirmation": "שלח אישור"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} כבר מאושרת",
+                "confirmationSent": "הודעת אישור נשלחה אל {address}",
+                "removed": "{address} הוסרה"
+            },
+            "removeDialog": {
+                "title": "להסיר את {address}?",
+                "description": "סוכנים המשויכים אליה יפסיקו לשלוח ולקבל דרכה. היסטוריית ההודעות שלה תוסר יחד איתה. כדי לשמור את ההיסטוריה, השבת את הכתובת במקום זאת.",
+                "cancel": "ביטול",
+                "confirm": "הסר"
             }
         },
         "channels": {

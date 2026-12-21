@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('next-intl', () => ({
     useTranslations: () => (key: string) => key,
@@ -33,6 +33,7 @@ vi.mock('./BuildIdeaDialog', () => ({
         open ? <div data-testid="build-idea-dialog">{idea.id}</div> : null,
 }));
 
+import { toast } from 'sonner';
 import { IdeaCard } from './IdeaCard';
 import type { WorkProposal } from '@/lib/api/work-proposals';
 
@@ -352,6 +353,23 @@ describe('IdeaCard (Phase 5 PR M)', () => {
         expect(onDismissed).not.toHaveBeenCalled();
     });
 
+    it('says a failed dismiss through its message, in the page language', async () => {
+        vi.mocked(toast.error).mockClear();
+        dismissProposalMock.mockClear();
+        dismissProposalMock.mockRejectedValueOnce(new Error('boom'));
+        render(<IdeaCard proposal={minimalProposal} />);
+        fireEvent.click(screen.getByLabelText('actions.dismissAria'));
+        await waitFor(() => {
+            expect(toast.error).toHaveBeenCalledWith('toasts.ideaDismissError');
+        });
+    });
+
+    it('names the new agent button through its message', () => {
+        render(<IdeaCard proposal={minimalProposal} />);
+        const link = screen.getByRole('link', { name: 'actions.createAgent' });
+        expect(link).toHaveAttribute('href', '/ideas/prop-1/agents/new');
+    });
+
     describe('Done CTA (Phase 5 PR P)', () => {
         it('shows "View Work" CTA when ACCEPTED + acceptedWorkId is set', () => {
             const accepted = {
@@ -545,7 +563,7 @@ describe('IdeaCard (Phase 5 PR M)', () => {
               <a
                 class="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-md border border-border dark:border-border-dark px-2.5 py-2 text-xs font-medium text-text-secondary dark:text-text-secondary-dark hover:border-primary/40 hover:text-primary dark:hover:text-primary transition-colors"
                 href="/ideas/prop-1/agents/new"
-                title="Create a new Idea-scoped Agent"
+                title="actions.createAgent"
               >
                 <svg
                   aria-hidden="true"

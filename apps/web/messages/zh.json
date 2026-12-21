@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "创建限定于 Idea 的新代理",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "概览",
+                "tasks": "任务",
+                "agents": "代理"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "请等待附件上传完成后再开始聊天。",
+                "uploadFailed": "请先移除上传失败的附件，再开始聊天。",
+                "startInChat": "在聊天中开始",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "待处理",
+                "all": "全部",
+                "pending": "待定",
+                "queued": "排队中",
+                "building": "构建中",
+                "failed": "失败",
+                "accepted": "已接受",
+                "dismissed": "已忽略",
+                "done": "已完成",
+                "doneTooltip": "已成为 Works 的想法。点击卡片打开其 Work。"
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "该创意已不可用。"
+                "ideaGone": "该创意已不可用。",
+                "ideaDismissError": "无法忽略该创意。"
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "生成 Work，一次性或按计划",
                     "deploy": "部署 Work",
                     "tasks": "此 Work 的任务",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "此 Work 各仓库中打开的拉取请求，附带代理的审查",
                     "builds": "从您的仓库构建的容器镜像"
                 },
                 "tasks": "任务",
@@ -4992,7 +5003,7 @@
                 "pages": "页面",
                 "articles": "文章",
                 "products": "商品",
-                "pullRequests": "Pull requests",
+                "pullRequests": "拉取请求",
                 "builds": "构建"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "处理类别和标签",
                     "sourcesValidation": "验证来源",
                     "badgesProcessing": "处理质量徽章",
+                    "imageCapture": "捕获图片",
                     "markdownGeneration": "生成 Markdown 内容",
+                    "prepareContext": "准备上下文",
+                    "generateItems": "生成项目",
+                    "collectResults": "收集结果",
+                    "captureScreenshots": "截取屏幕截图",
+                    "cleanup": "清理",
+                    "syncing": "与源仓库同步",
                     "processing": "处理中..."
                 },
                 "progress": "进度",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "电子邮件地址",
+            "subtitle": "由租户管理、供代理使用的收件和发件地址。",
+            "addAddress": "添加地址",
+            "empty": "还没有电子邮件地址。点击<strong>添加地址</strong>以注册 Postmark / Resend / Mailgun / Sendgrid / Mailchimp 收件箱。",
+            "disabledMarker": "（已停用）",
+            "notConfirmed": "未确认：代理暂时无法从此地址发送",
+            "directions": {
+                "inbound": "收件",
+                "outbound": "发件",
+                "both": "两者"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "地址",
+                "direction": "方向",
+                "provider": "提供商",
+                "verified": "已验证"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "编辑",
+                "disable": "停用",
+                "remove": "移除",
+                "verify": "重新发送验证",
+                "enable": "启用",
+                "sendConfirmation": "发送确认"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} 已确认",
+                "confirmationSent": "确认邮件已发送至 {address}",
+                "removed": "已移除 {address}"
+            },
+            "removeDialog": {
+                "title": "移除 {address}？",
+                "description": "分配给它的代理将停止通过它收发邮件。其消息历史会一并移除。如需保留历史，请改为停用该地址。",
+                "cancel": "取消",
+                "confirm": "移除"
             }
         },
         "channels": {

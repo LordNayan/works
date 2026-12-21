@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,7 +35,15 @@ interface Props {
     apiOrigin: string;
 }
 
+function toggleLabelKey(row: EmailAddress): 'actions.enable' | 'actions.disable' {
+    if (row.disabledAt) {
+        return 'actions.enable';
+    }
+    return 'actions.disable';
+}
+
 export function EmailAddressesSettings({ initialAddresses, apiOrigin }: Props) {
+    const t = useTranslations('notifications-v2.emails');
     const [addresses, setAddresses] = useState(initialAddresses);
     const [wizardOpen, setWizardOpen] = useState(false);
     const [removeTarget, setRemoveTarget] = useState<EmailAddress | null>(null);
@@ -53,9 +62,9 @@ export function EmailAddressesSettings({ initialAddresses, apiOrigin }: Props) {
                 toast.error(result.error);
             } else if (result.data.alreadyVerified) {
                 replace({ ...row, verified: true });
-                toast.success(`${row.address} is already confirmed`);
+                toast.success(t('toasts.alreadyConfirmed', { address: row.address }));
             } else {
-                toast.success(`Confirmation email sent to ${row.address}`);
+                toast.success(t('toasts.confirmationSent', { address: row.address }));
             }
         });
     };
@@ -86,7 +95,7 @@ export function EmailAddressesSettings({ initialAddresses, apiOrigin }: Props) {
                 return;
             }
             setAddresses((rows) => rows.filter((r) => r.id !== row.id));
-            toast.success(`${row.address} removed`);
+            toast.success(t('toasts.removed', { address: row.address }));
         });
     };
 
@@ -94,31 +103,28 @@ export function EmailAddressesSettings({ initialAddresses, apiOrigin }: Props) {
         <div className="space-y-6">
             <header className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-semibold">Email Addresses</h1>
-                    <p className="text-sm text-muted-foreground">
-                        Tenant-managed inbound + outbound addresses for agents.
-                    </p>
+                    <h1 className="text-2xl font-semibold">{t('title')}</h1>
+                    <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
                 </div>
                 <Button type="button" onClick={() => setWizardOpen(true)}>
-                    Add address
+                    {t('addAddress')}
                 </Button>
             </header>
 
             {addresses.length === 0 ? (
                 <div className="rounded-lg border border-dashed p-8 text-center">
                     <p className="text-sm text-muted-foreground">
-                        No email addresses yet. Click <strong>Add address</strong> to register a
-                        Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.
+                        {t.rich('empty', { strong: (chunks) => <strong>{chunks}</strong> })}
                     </p>
                 </div>
             ) : (
                 <table className="w-full text-sm">
                     <thead className="border-b text-left text-muted-foreground">
                         <tr>
-                            <th className="py-2">Address</th>
-                            <th className="py-2">Direction</th>
-                            <th className="py-2">Provider</th>
-                            <th className="py-2">Verified</th>
+                            <th className="py-2">{t('columns.address')}</th>
+                            <th className="py-2">{t('columns.direction')}</th>
+                            <th className="py-2">{t('columns.provider')}</th>
+                            <th className="py-2">{t('columns.verified')}</th>
                             <th className="py-2"></th>
                         </tr>
                     </thead>
@@ -132,18 +138,18 @@ export function EmailAddressesSettings({ initialAddresses, apiOrigin }: Props) {
                                         {a.address}
                                         {a.disabledAt && (
                                             <span className="ml-2 text-xs text-muted-foreground">
-                                                (disabled)
+                                                {t('disabledMarker')}
                                             </span>
                                         )}
                                     </td>
-                                    <td className="py-2 capitalize">{a.direction}</td>
+                                    <td className="py-2">{t(`directions.${a.direction}`)}</td>
                                     <td className="py-2">{a.pluginId}</td>
                                     <td className="py-2">
                                         {a.verified ? (
                                             '✓'
                                         ) : sends ? (
                                             <span className="text-xs text-amber-600">
-                                                Not confirmed: agents cannot send from it yet
+                                                {t('notConfirmed')}
                                             </span>
                                         ) : (
                                             '—'
@@ -158,7 +164,7 @@ export function EmailAddressesSettings({ initialAddresses, apiOrigin }: Props) {
                                                 disabled={busy}
                                                 onClick={() => sendConfirmation(a)}
                                             >
-                                                Send confirmation
+                                                {t('actions.sendConfirmation')}
                                             </Button>
                                         )}
                                         <Button
@@ -168,7 +174,7 @@ export function EmailAddressesSettings({ initialAddresses, apiOrigin }: Props) {
                                             disabled={busy}
                                             onClick={() => toggleDisabled(a)}
                                         >
-                                            {a.disabledAt ? 'Enable' : 'Disable'}
+                                            {t(toggleLabelKey(a))}
                                         </Button>
                                         <Button
                                             type="button"
@@ -177,7 +183,7 @@ export function EmailAddressesSettings({ initialAddresses, apiOrigin }: Props) {
                                             disabled={busy}
                                             onClick={() => setRemoveTarget(a)}
                                         >
-                                            Remove
+                                            {t('actions.remove')}
                                         </Button>
                                     </td>
                                 </tr>
@@ -202,20 +208,16 @@ export function EmailAddressesSettings({ initialAddresses, apiOrigin }: Props) {
                     <DialogClose onClose={() => setRemoveTarget(null)} />
                     <DialogHeader>
                         <DialogTitle className="text-lg font-semibold">
-                            Remove {removeTarget?.address}?
+                            {t('removeDialog.title', { address: removeTarget?.address ?? '' })}
                         </DialogTitle>
-                        <DialogDescription>
-                            Agents assigned to it stop sending and receiving through it. Its message
-                            history is removed with it. To keep the history, disable the address
-                            instead.
-                        </DialogDescription>
+                        <DialogDescription>{t('removeDialog.description')}</DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="secondary" onClick={() => setRemoveTarget(null)}>
-                            Cancel
+                            {t('removeDialog.cancel')}
                         </Button>
                         <Button variant="danger" onClick={confirmRemove} disabled={isPending}>
-                            Remove
+                            {t('removeDialog.confirm')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

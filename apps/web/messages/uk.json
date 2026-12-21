@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Створити нового агента в межах Idea",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "Огляд",
+                "tasks": "Завдання",
+                "agents": "Агенти"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Дочекайтеся завершення завантаження вкладень, перш ніж починати чат.",
+                "uploadFailed": "Видаліть вкладення, які не вдалося завантажити, перш ніж починати чат.",
+                "startInChat": "Почати в чаті",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "Потребують дій",
+                "all": "Усі",
+                "pending": "Очікують",
+                "queued": "У черзі",
+                "building": "Збірка",
+                "failed": "З помилкою",
+                "accepted": "Прийняті",
+                "dismissed": "Відхилені",
+                "done": "Готові",
+                "doneTooltip": "Ідеї, що стали Works. Натисніть на картку, щоб відкрити її Work."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "Ця ідея більше недоступна."
+                "ideaGone": "Ця ідея більше недоступна.",
+                "ideaDismissError": "Не вдалося відхилити ідею."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "Згенерувати Work — разово або за розкладом",
                     "deploy": "Розгорнути Work",
                     "tasks": "Завдання цієї роботи",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "Відкриті пул-реквести в репозиторіях цієї роботи з рев'ю агента",
                     "builds": "Образи контейнерів, зібрані з вашого репозиторію"
                 },
                 "tasks": "Завдання",
@@ -4992,7 +5003,7 @@
                 "pages": "Сторінки",
                 "articles": "Статті",
                 "products": "Товари",
-                "pullRequests": "Pull requests",
+                "pullRequests": "Пул-реквести",
                 "builds": "Збірки"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "Обробка категорій та тегів",
                     "sourcesValidation": "Валідація джерел",
                     "badgesProcessing": "Обробка бейджів якості",
+                    "imageCapture": "Захоплення зображень",
                     "markdownGeneration": "Генерація markdown контенту",
+                    "prepareContext": "Підготовка контексту",
+                    "generateItems": "Генерація елементів",
+                    "collectResults": "Збір результатів",
+                    "captureScreenshots": "Створення знімків екрана",
+                    "cleanup": "Очищення",
+                    "syncing": "Синхронізація з вихідним репозиторієм",
                     "processing": "Обробка..."
                 },
                 "progress": "Прогрес",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "Адреси електронної пошти",
+            "subtitle": "Вхідні та вихідні адреси для агентів, якими керує орендар.",
+            "addAddress": "Додати адресу",
+            "empty": "Адрес електронної пошти ще немає. Натисніть <strong>Додати адресу</strong>, щоб зареєструвати скриньку Postmark / Resend / Mailgun / Sendgrid / Mailchimp.",
+            "disabledMarker": "(вимкнено)",
+            "notConfirmed": "Не підтверджено: агенти ще не можуть надсилати з неї",
+            "directions": {
+                "inbound": "Вхідна",
+                "outbound": "Вихідна",
+                "both": "Обидва"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "Адреса",
+                "direction": "Напрямок",
+                "provider": "Провайдер",
+                "verified": "Підтверджено"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "Редагувати",
+                "disable": "Вимкнути",
+                "remove": "Видалити",
+                "verify": "Надіслати підтвердження ще раз",
+                "enable": "Увімкнути",
+                "sendConfirmation": "Надіслати підтвердження"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} уже підтверджено",
+                "confirmationSent": "Лист із підтвердженням надіслано на {address}",
+                "removed": "{address} видалено"
+            },
+            "removeDialog": {
+                "title": "Видалити {address}?",
+                "description": "Призначені агенти перестануть надсилати й отримувати через неї. Історія повідомлень видаляється разом із нею. Щоб зберегти історію, краще вимкніть адресу.",
+                "cancel": "Скасувати",
+                "confirm": "Видалити"
             }
         },
         "channels": {

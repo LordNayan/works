@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "สร้างเอเจนต์ใหม่ที่จำกัดอยู่ใน Idea",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "ภาพรวม",
+                "tasks": "งาน",
+                "agents": "เอเจนต์"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "รอให้อัปโหลดไฟล์แนบเสร็จก่อนเริ่มแชต",
+                "uploadFailed": "นำไฟล์แนบที่อัปโหลดไม่สำเร็จออกก่อนเริ่มแชต",
+                "startInChat": "เริ่มในแชต",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "ต้องดำเนินการ",
+                "all": "ทั้งหมด",
+                "pending": "รอดำเนินการ",
+                "queued": "อยู่ในคิว",
+                "building": "กำลังสร้าง",
+                "failed": "ล้มเหลว",
+                "accepted": "ยอมรับแล้ว",
+                "dismissed": "ปฏิเสธแล้ว",
+                "done": "เสร็จแล้ว",
+                "doneTooltip": "ไอเดียที่กลายเป็น Works แล้ว คลิกการ์ดเพื่อเปิด Work ของไอเดียนั้น"
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "ไอเดียนี้ไม่พร้อมใช้งานอีกต่อไป"
+                "ideaGone": "ไอเดียนี้ไม่พร้อมใช้งานอีกต่อไป",
+                "ideaDismissError": "ไม่สามารถปัดตกไอเดียได้"
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "สร้าง Work ครั้งเดียวหรือตามตารางเวลา",
                     "deploy": "ปรับใช้ Work",
                     "tasks": "งานสำหรับ Work นี้",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "พูลรีเควสต์ที่เปิดอยู่ในรีโพสิทอรีของ Work นี้ พร้อมการรีวิวของเอเจนต์",
                     "builds": "อิมเมจคอนเทนเนอร์ที่บิลด์จากรีโพสิทอรีของคุณ"
                 },
                 "tasks": "งาน",
@@ -4992,7 +5003,7 @@
                 "pages": "หน้า",
                 "articles": "บทความ",
                 "products": "สินค้า",
-                "pullRequests": "Pull requests",
+                "pullRequests": "พูลรีเควสต์",
                 "builds": "บิลด์"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "กำลังประมวลผลหมวดหมู่และแท็ก",
                     "sourcesValidation": "กำลังตรวจสอบแหล่งที่มา",
                     "badgesProcessing": "กำลังประมวลผลเครื่องหมายคุณภาพ",
+                    "imageCapture": "กำลังจับภาพ",
                     "markdownGeneration": "กำลังสร้างเนื้อหา Markdown",
+                    "prepareContext": "กำลังเตรียมบริบท",
+                    "generateItems": "กำลังสร้างรายการ",
+                    "collectResults": "กำลังรวบรวมผลลัพธ์",
+                    "captureScreenshots": "กำลังจับภาพหน้าจอ",
+                    "cleanup": "กำลังเก็บกวาด",
+                    "syncing": "กำลังซิงค์กับรีโพสิทอรีต้นทาง",
                     "processing": "กำลังประมวลผล..."
                 },
                 "progress": "ความคืบหน้า",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "ที่อยู่อีเมล",
+            "subtitle": "ที่อยู่ขาเข้าและขาออกสำหรับเอเจนต์ที่ผู้เช่าจัดการเอง",
+            "addAddress": "เพิ่มที่อยู่",
+            "empty": "ยังไม่มีที่อยู่อีเมล คลิก <strong>เพิ่มที่อยู่</strong> เพื่อลงทะเบียนกล่องจดหมาย Postmark / Resend / Mailgun / Sendgrid / Mailchimp",
+            "disabledMarker": "(ปิดใช้งาน)",
+            "notConfirmed": "ยังไม่ยืนยัน: เอเจนต์ยังส่งจากที่อยู่นี้ไม่ได้",
+            "directions": {
+                "inbound": "ขาเข้า",
+                "outbound": "ขาออก",
+                "both": "ทั้งสองทาง"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "ที่อยู่",
+                "direction": "ทิศทาง",
+                "provider": "ผู้ให้บริการ",
+                "verified": "ยืนยันแล้ว"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "แก้ไข",
+                "disable": "ปิดใช้งาน",
+                "remove": "ลบ",
+                "verify": "ส่งการยืนยันอีกครั้ง",
+                "enable": "เปิดใช้งาน",
+                "sendConfirmation": "ส่งการยืนยัน"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} ได้รับการยืนยันแล้ว",
+                "confirmationSent": "ส่งอีเมลยืนยันไปที่ {address} แล้ว",
+                "removed": "ลบ {address} แล้ว"
+            },
+            "removeDialog": {
+                "title": "ลบ {address} ใช่ไหม",
+                "description": "เอเจนต์ที่ได้รับมอบหมายจะหยุดส่งและรับผ่านที่อยู่นี้ ประวัติข้อความจะถูกลบไปด้วย หากต้องการเก็บประวัติไว้ ให้ปิดใช้งานที่อยู่แทน",
+                "cancel": "ยกเลิก",
+                "confirm": "ลบ"
             }
         },
         "channels": {

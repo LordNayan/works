@@ -130,14 +130,14 @@ export function IdeasPageClient({
             (a) => (a.kind === 'file' || a.kind === 'folder-file') && a.uploading,
         );
         if (uploadsInProgress) {
-            toast.error('Wait for attachments to finish uploading before starting the chat.');
+            toast.error(t('quickAdd.uploading'));
             return;
         }
         const failedUploads = attachments.some(
             (a) => (a.kind === 'file' || a.kind === 'folder-file') && a.error,
         );
         if (failedUploads) {
-            toast.error('Remove failed attachments before starting the chat.');
+            toast.error(t('quickAdd.uploadFailed'));
             return;
         }
         // The quick-add composer no longer creates an Idea inline.
@@ -244,7 +244,7 @@ export function IdeasPageClient({
                     submitting={isCreating}
                     placeholderExamples={IDEA_PLACEHOLDERS}
                     ariaLabel={t('quickAdd.label')}
-                    submitTitle="Start in chat"
+                    submitTitle={t('quickAdd.startInChat')}
                     testId="ideas-quick-add"
                     onAttachmentsChange={setAttachments}
                 />
@@ -296,7 +296,7 @@ export function IdeasPageClient({
                     <Select value={statusFilter} onValueChange={setStatusFilter} size="xs">
                         {STATUS_FILTER_ORDER.map((status) => (
                             <option key={status} value={status}>
-                                {status === 'actionable' ? 'Actionable' : t(`filters.${status}`)}
+                                {t(`filters.${status}`)}
                             </option>
                         ))}
                     </Select>

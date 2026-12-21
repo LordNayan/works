@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Отхвърляне",
                 "dismissAria": "Отхвърлете тази идея",
+                "createAgent": "Създаване на нов агент, ограничен до Idea",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2303,6 +2304,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "Преглед",
+                "tasks": "Задачи",
+                "agents": "Агенти"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2499,22 +2505,26 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "submitTitle": "Добави идея",
-                "minLength": "Description must be at least 10 characters."
+                "minLength": "Description must be at least 10 characters.",
+                "uploading": "Изчакайте прикачените файлове да се качат, преди да започнете чата.",
+                "uploadFailed": "Премахнете прикачените файлове, които не успяха да се качат, преди да започнете чата.",
+                "startInChat": "Започни в чата"
             },
             "toggles": {
                 "showAccepted": "Show accepted",
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "За действие",
+                "all": "Всички",
+                "pending": "Чакащи",
+                "queued": "В опашка",
+                "building": "Изгражда се",
+                "failed": "Неуспешни",
+                "accepted": "Приети",
+                "dismissed": "Отхвърлени",
+                "done": "Готови",
+                "doneTooltip": "Идеи, станали Works. Щракни върху карта, за да отвориш нейния Work."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2528,7 +2538,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "Тази идея вече не е налична."
+                "ideaGone": "Тази идея вече не е налична.",
+                "ideaDismissError": "Идеята не можа да бъде отхвърлена."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -5058,7 +5069,7 @@
                     "generator": "Генериране на Work — еднократно или по график",
                     "deploy": "Разгръщане на Work",
                     "tasks": "Задачи за тази работа",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "Отворени заявки за сливане в хранилищата на тази работа, с прегледа на агента",
                     "builds": "Контейнерни образи, изградени от вашето хранилище"
                 },
                 "tasks": "Задачи",
@@ -5066,7 +5077,7 @@
                 "pages": "Страници",
                 "articles": "Статии",
                 "products": "Продукти",
-                "pullRequests": "Pull requests",
+                "pullRequests": "Заявки за сливане",
                 "builds": "Билдове"
             },
             "members": {
@@ -6055,7 +6066,14 @@
                     "categoriesTagsProcessing": "Обработка на категории и етикети",
                     "sourcesValidation": "Валидиране на източници",
                     "badgesProcessing": "Обработка на значки за качество",
+                    "imageCapture": "Заснемане на изображения",
                     "markdownGeneration": "Генериране на markdown съдържание",
+                    "prepareContext": "Подготовка на контекста",
+                    "generateItems": "Генериране на елементи",
+                    "collectResults": "Събиране на резултатите",
+                    "captureScreenshots": "Заснемане на екранни снимки",
+                    "cleanup": "Почистване",
+                    "syncing": "Синхронизиране с изходното хранилище",
                     "processing": "Обработка..."
                 },
                 "progress": "Напредък",
@@ -11636,7 +11654,14 @@
             "title": "Имейл адреси",
             "subtitle": "Адреси за входяща и изходяща поща, управлявани от клиента, за агенти.",
             "addAddress": "Добави адрес",
-            "empty": "Все още няма имейл адреси. Натисни Добави адрес, за да регистрираш Postmark / Resend / Mailgun / Sendgrid / Mailchimp поща.",
+            "empty": "Все още няма имейл адреси. Натисни <strong>Добави адрес</strong>, за да регистрираш Postmark / Resend / Mailgun / Sendgrid / Mailchimp поща.",
+            "disabledMarker": "(деактивиран)",
+            "notConfirmed": "Непотвърден: агентите още не могат да изпращат от него",
+            "directions": {
+                "inbound": "Входящ",
+                "outbound": "Изходящ",
+                "both": "И двете"
+            },
             "columns": {
                 "address": "Адрес",
                 "direction": "Посока",
@@ -11647,7 +11672,20 @@
                 "edit": "Редактирай",
                 "disable": "Деактивирай",
                 "remove": "Премахни",
-                "verify": "Изпрати отново потвърждение"
+                "verify": "Изпрати отново потвърждение",
+                "enable": "Активирай",
+                "sendConfirmation": "Изпрати потвърждение"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} вече е потвърден",
+                "confirmationSent": "Имейл за потвърждение е изпратен до {address}",
+                "removed": "{address} е премахнат"
+            },
+            "removeDialog": {
+                "title": "Да се премахне ли {address}?",
+                "description": "Агентите, свързани с него, спират да изпращат и получават през него. Историята на съобщенията му се премахва заедно с него. За да запазиш историята, деактивирай адреса вместо това.",
+                "cancel": "Отказ",
+                "confirm": "Премахни"
             }
         },
         "channels": {

@@ -96,6 +96,12 @@ describe('IdeasPageClient (Phase 5 PR N)', () => {
         expect(screen.getByText('filters.failed')).toBeTruthy();
     });
 
+    it('names the Actionable status through its message, like the other statuses', () => {
+        render(<IdeasPageClient initialIdeas={[]} filters={{ status: 'actionable' }} />);
+        expect(screen.getByText('filters.actionable')).toBeTruthy();
+        expect(screen.queryByText('Actionable')).toBeNull();
+    });
+
     it('quick-add submit disabled until description >= 10 chars', () => {
         const { container } = render(<IdeasPageClient initialIdeas={[]} />);
         const textarea = container.querySelector(
@@ -134,6 +140,15 @@ describe('IdeasPageClient (Phase 5 PR N)', () => {
         );
         expect(createIdeaMock).not.toHaveBeenCalled();
         expect(screen.getByText('Idea old')).toBeTruthy();
+    });
+
+    it('titles the quick-add submit through its message', () => {
+        const { container } = render(<IdeasPageClient initialIdeas={[]} />);
+        const addBtn = container.querySelector(
+            'button[data-testid="ideas-quick-add-submit"]',
+        ) as HTMLButtonElement;
+        expect(addBtn).toHaveAttribute('title', 'quickAdd.startInChat');
+        expect(addBtn).toHaveAttribute('aria-label', 'quickAdd.startInChat');
     });
 
     it('renders a load error instead of masking it as an empty state', () => {

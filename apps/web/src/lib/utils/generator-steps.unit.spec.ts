@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createTranslator } from 'next-intl';
 import type { GenerateStatus } from '@/lib/api/types-only';
 import { localeMessages } from '@/lib/__tests__/locale-messages';
-import { getItemsProcessedText } from './generator-steps';
+import { getItemsProcessedText, getStepText } from './generator-steps';
 
 function progressTranslator(locale: string) {
     return createTranslator({
@@ -41,5 +41,48 @@ describe('getItemsProcessedText', () => {
         expect(itemsText('en', 0)).toBeUndefined();
         expect(itemsText('en', undefined)).toBeUndefined();
         expect(getItemsProcessedText(undefined, () => 'unused')).toBeUndefined();
+    });
+});
+
+function stepText(locale: string, status: Partial<GenerateStatus> | undefined) {
+    const t = progressTranslator(locale);
+    return getStepText(status as GenerateStatus | undefined, t('steps.processing'), (key) =>
+        t(`steps.${key}`),
+    );
+}
+
+describe('getStepText', () => {
+    it('names a pipeline step in the language of the page', () => {
+        const status = { step: 'Executing: Generate Items', stepName: 'Generate Items' };
+        expect(stepText('de', status)).toBe('Elemente generieren');
+        expect(stepText('fr', status)).toBe('Génération des éléments');
+        expect(stepText('en', status)).toBe('Generating items');
+    });
+
+    it('names the standard pipeline steps', () => {
+        expect(stepText('de', { step: 'Executing: Web Search', stepName: 'Web Search' })).toBe(
+            'Im Web suchen',
+        );
+        expect(stepText('ja', { step: 'x', stepName: 'Markdown Generation' })).toBe(
+            'Markdown コンテンツを生成',
+        );
+    });
+
+    it('names a step the API reports by its id', () => {
+        expect(stepText('de', { step: 'syncing' })).toBe(
+            'Mit dem Quell-Repository synchronisieren',
+        );
+    });
+
+    it("keeps the API's text for a step it does not know", () => {
+        expect(stepText('de', { step: 'Executing: Setup Codex', stepName: 'Setup Codex' })).toBe(
+            'Setup Codex',
+        );
+        expect(stepText('de', { step: '12 items generated' })).toBe('12 items generated');
+    });
+
+    it('says the generic text before the first step', () => {
+        expect(stepText('de', undefined)).toBe('Verarbeiten…');
+        expect(stepText('de', { stepName: 'Generate Items' })).toBe('Verarbeiten…');
     });
 });

@@ -94,7 +94,7 @@ export function IdeaCard({ proposal, onDismissed, matchedWorkId = null }: IdeaCa
                 await dismissProposalAction(proposal.id);
                 onDismissed?.(proposal.id);
             } catch {
-                toast.error('Could not dismiss Idea.');
+                toast.error(tPage('toasts.ideaDismissError'));
             }
         });
     };
@@ -293,7 +293,7 @@ export function IdeaCard({ proposal, onDismissed, matchedWorkId = null }: IdeaCa
                 <Link
                     href={`/ideas/${proposal.id}/agents/new`}
                     className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-md border border-border dark:border-border-dark px-2.5 py-2 text-xs font-medium text-text-secondary dark:text-text-secondary-dark hover:border-primary/40 hover:text-primary dark:hover:text-primary transition-colors"
-                    title="Create a new Idea-scoped Agent"
+                    title={t('actions.createAgent')}
                 >
                     <Bot className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>

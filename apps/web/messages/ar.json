@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "تجاهل",
                 "dismissAria": "تجاهل هذه الفكرة",
+                "createAgent": "إنشاء وكيل جديد مرتبط بـ Idea",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2303,6 +2304,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "نظرة عامة",
+                "tasks": "المهام",
+                "agents": "الوكلاء"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2499,22 +2505,26 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "submitTitle": "إضافة فكرة",
-                "minLength": "Description must be at least 10 characters."
+                "minLength": "Description must be at least 10 characters.",
+                "uploading": "انتظر حتى يكتمل رفع المرفقات قبل بدء المحادثة.",
+                "uploadFailed": "أزل المرفقات التي فشل رفعها قبل بدء المحادثة.",
+                "startInChat": "ابدأ في المحادثة"
             },
             "toggles": {
                 "showAccepted": "Show accepted",
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "تتطلب إجراءً",
+                "all": "الكل",
+                "pending": "قيد الانتظار",
+                "queued": "في قائمة الانتظار",
+                "building": "قيد البناء",
+                "failed": "فشلت",
+                "accepted": "مقبولة",
+                "dismissed": "مرفوضة",
+                "done": "منجزة",
+                "doneTooltip": "أفكار أصبحت Works. انقر على بطاقة لفتح الـ Work الخاص بها."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2528,7 +2538,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "لم تعد هذه الفكرة متاحة."
+                "ideaGone": "لم تعد هذه الفكرة متاحة.",
+                "ideaDismissError": "تعذّر تجاهل الفكرة."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -5058,7 +5069,7 @@
                     "generator": "توليد الـWork مرة واحدة أو وفق جدول",
                     "deploy": "نشر الـWork",
                     "tasks": "مهام هذا العمل",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "طلبات السحب المفتوحة في مستودعات هذا العمل، مع مراجعة الوكيل",
                     "builds": "صور حاويات مبنية من مستودعك"
                 },
                 "tasks": "المهام",
@@ -5066,7 +5077,7 @@
                 "pages": "الصفحات",
                 "articles": "المقالات",
                 "products": "المنتجات",
-                "pullRequests": "Pull requests",
+                "pullRequests": "طلبات السحب",
                 "builds": "عمليات البناء"
             },
             "members": {
@@ -6055,7 +6066,14 @@
                     "categoriesTagsProcessing": "معالجة الفئات والوسوم",
                     "sourcesValidation": "التحقق من المصادر",
                     "badgesProcessing": "معالجة شارات الجودة",
+                    "imageCapture": "التقاط الصور",
                     "markdownGeneration": "توليد محتوى ماركداون",
+                    "prepareContext": "تحضير السياق",
+                    "generateItems": "توليد العناصر",
+                    "collectResults": "جمع النتائج",
+                    "captureScreenshots": "التقاط لقطات الشاشة",
+                    "cleanup": "التنظيف",
+                    "syncing": "المزامنة مع المستودع المصدر",
                     "processing": "معالجة..."
                 },
                 "progress": "التقدم",
@@ -11693,7 +11711,14 @@
             "title": "عناوين البريد الإلكتروني",
             "subtitle": "عناوين واردة + صادرة تديرها مساحة العمل للوكلاء.",
             "addAddress": "إضافة عنوان",
-            "empty": "لا توجد عناوين بريد إلكتروني بعد. انقر على إضافة عنوان لتسجيل صندوق بريد Postmark / Resend / Mailgun / Sendgrid / Mailchimp.",
+            "empty": "لا توجد عناوين بريد إلكتروني بعد. انقر على <strong>إضافة عنوان</strong> لتسجيل صندوق بريد Postmark / Resend / Mailgun / Sendgrid / Mailchimp.",
+            "disabledMarker": "(معطّل)",
+            "notConfirmed": "غير مؤكد: لا يمكن للوكلاء الإرسال منه بعد",
+            "directions": {
+                "inbound": "وارد",
+                "outbound": "صادر",
+                "both": "كلاهما"
+            },
             "columns": {
                 "address": "العنوان",
                 "direction": "الاتجاه",
@@ -11704,7 +11729,20 @@
                 "edit": "تعديل",
                 "disable": "تعطيل",
                 "remove": "إزالة",
-                "verify": "إعادة إرسال التحقق"
+                "verify": "إعادة إرسال التحقق",
+                "enable": "تفعيل",
+                "sendConfirmation": "إرسال التأكيد"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} مؤكد بالفعل",
+                "confirmationSent": "تم إرسال رسالة التأكيد إلى {address}",
+                "removed": "تمت إزالة {address}"
+            },
+            "removeDialog": {
+                "title": "إزالة {address}؟",
+                "description": "يتوقف الوكلاء المعيّنون له عن الإرسال والاستقبال من خلاله. ويُحذف سجل رسائله معه. للاحتفاظ بالسجل، عطّل العنوان بدلاً من ذلك.",
+                "cancel": "إلغاء",
+                "confirm": "إزالة"
             }
         },
         "channels": {

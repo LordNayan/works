@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Utwórz nowego agenta ograniczonego do Idea",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "Przegląd",
+                "tasks": "Zadania",
+                "agents": "Agenci"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Poczekaj, aż załączniki zostaną przesłane, zanim rozpoczniesz czat.",
+                "uploadFailed": "Usuń nieprzesłane załączniki przed rozpoczęciem czatu.",
+                "startInChat": "Rozpocznij na czacie",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "Do obsłużenia",
+                "all": "Wszystkie",
+                "pending": "Oczekujące",
+                "queued": "W kolejce",
+                "building": "Budowanie",
+                "failed": "Nieudane",
+                "accepted": "Zaakceptowane",
+                "dismissed": "Odrzucone",
+                "done": "Gotowe",
+                "doneTooltip": "Pomysły, które stały się Works. Kliknij kartę, aby otworzyć jej Work."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "Ten pomysł nie jest już dostępny."
+                "ideaGone": "Ten pomysł nie jest już dostępny.",
+                "ideaDismissError": "Nie udało się odrzucić pomysłu."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "Wygeneruj Work — jednorazowo lub według harmonogramu",
                     "deploy": "Wdróż Work",
                     "tasks": "Zadania dla tego Work",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "Otwarte Pull Requesty w repozytoriach tego Work, z recenzją agenta",
                     "builds": "Obrazy kontenerów zbudowane z Twojego repozytorium"
                 },
                 "tasks": "Zadania",
@@ -4992,7 +5003,7 @@
                 "pages": "Strony",
                 "articles": "Artykuły",
                 "products": "Produkty",
-                "pullRequests": "Pull requests",
+                "pullRequests": "Pull Requesty",
                 "builds": "Kompilacje"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "Przetwarzanie kategorii i tagów",
                     "sourcesValidation": "Walidacja źródeł",
                     "badgesProcessing": "Przetwarzanie odznak jakości",
+                    "imageCapture": "Przechwytywanie obrazów",
                     "markdownGeneration": "Generowanie treści markdown",
+                    "prepareContext": "Przygotowywanie kontekstu",
+                    "generateItems": "Generowanie elementów",
+                    "collectResults": "Zbieranie wyników",
+                    "captureScreenshots": "Wykonywanie zrzutów ekranu",
+                    "cleanup": "Porządkowanie",
+                    "syncing": "Synchronizacja z repozytorium źródłowym",
                     "processing": "Przetwarzanie..."
                 },
                 "progress": "Postęp",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "Adresy e-mail",
+            "subtitle": "Zarządzane przez dzierżawcę adresy przychodzące i wychodzące dla agentów.",
+            "addAddress": "Dodaj adres",
+            "empty": "Brak adresów e-mail. Kliknij <strong>Dodaj adres</strong>, aby zarejestrować skrzynkę Postmark / Resend / Mailgun / Sendgrid / Mailchimp.",
+            "disabledMarker": "(wyłączony)",
+            "notConfirmed": "Niepotwierdzony: agenci nie mogą jeszcze z niego wysyłać",
+            "directions": {
+                "inbound": "Przychodzący",
+                "outbound": "Wychodzący",
+                "both": "Oba"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "Adres",
+                "direction": "Kierunek",
+                "provider": "Dostawca",
+                "verified": "Zweryfikowany"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "Edytuj",
+                "disable": "Wyłącz",
+                "remove": "Usuń",
+                "verify": "Wyślij ponownie weryfikację",
+                "enable": "Włącz",
+                "sendConfirmation": "Wyślij potwierdzenie"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} jest już potwierdzony",
+                "confirmationSent": "Wysłano e-mail z potwierdzeniem na {address}",
+                "removed": "Usunięto {address}"
+            },
+            "removeDialog": {
+                "title": "Usunąć {address}?",
+                "description": "Przypisani agenci przestaną przez niego wysyłać i odbierać wiadomości. Jego historia wiadomości zostanie usunięta razem z nim. Aby zachować historię, wyłącz zamiast tego adres.",
+                "cancel": "Anuluj",
+                "confirm": "Usuń"
             }
         },
         "channels": {

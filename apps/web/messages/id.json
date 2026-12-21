@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Buat agen baru yang terbatas pada Idea",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "Ringkasan",
+                "tasks": "Tugas",
+                "agents": "Agen"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Tunggu hingga lampiran selesai diunggah sebelum memulai obrolan.",
+                "uploadFailed": "Hapus lampiran yang gagal diunggah sebelum memulai obrolan.",
+                "startInChat": "Mulai di obrolan",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "Perlu tindakan",
+                "all": "Semua",
+                "pending": "Tertunda",
+                "queued": "Antre",
+                "building": "Membangun",
+                "failed": "Gagal",
+                "accepted": "Diterima",
+                "dismissed": "Ditolak",
+                "done": "Selesai",
+                "doneTooltip": "Ide yang sudah menjadi Works. Klik kartu untuk membuka Work-nya."
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "Ide ini sudah tidak tersedia lagi."
+                "ideaGone": "Ide ini sudah tidak tersedia lagi.",
+                "ideaDismissError": "Tidak dapat menolak ide."
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "Buat Work, sekali atau terjadwal",
                     "deploy": "Deploy Work",
                     "tasks": "Tugas untuk Work ini",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "Pull Request terbuka di repositori Work ini, dengan tinjauan agen",
                     "builds": "Image kontainer yang di-build dari repositori Anda"
                 },
                 "tasks": "Tugas",
@@ -4992,7 +5003,7 @@
                 "pages": "Halaman",
                 "articles": "Artikel",
                 "products": "Produk",
-                "pullRequests": "Pull requests",
+                "pullRequests": "Pull Request",
                 "builds": "Build"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "Memproses kategori dan tag",
                     "sourcesValidation": "Memvalidasi sumber",
                     "badgesProcessing": "Memproses lencana kualitas",
+                    "imageCapture": "Mengambil gambar",
                     "markdownGeneration": "Menghasilkan konten markdown",
+                    "prepareContext": "Menyiapkan konteks",
+                    "generateItems": "Menghasilkan item",
+                    "collectResults": "Mengumpulkan hasil",
+                    "captureScreenshots": "Mengambil tangkapan layar",
+                    "cleanup": "Membersihkan",
+                    "syncing": "Menyinkronkan dengan repositori sumber",
                     "processing": "Memproses..."
                 },
                 "progress": "Kemajuan",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "Alamat Email",
+            "subtitle": "Alamat masuk dan keluar yang dikelola tenant untuk agen.",
+            "addAddress": "Tambah alamat",
+            "empty": "Belum ada alamat email. Klik <strong>Tambah alamat</strong> untuk mendaftarkan kotak masuk Postmark / Resend / Mailgun / Sendgrid / Mailchimp.",
+            "disabledMarker": "(nonaktif)",
+            "notConfirmed": "Belum dikonfirmasi: agen belum dapat mengirim dari alamat ini",
+            "directions": {
+                "inbound": "Masuk",
+                "outbound": "Keluar",
+                "both": "Keduanya"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "Alamat",
+                "direction": "Arah",
+                "provider": "Penyedia",
+                "verified": "Terverifikasi"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "Ubah",
+                "disable": "Nonaktifkan",
+                "remove": "Hapus",
+                "verify": "Kirim ulang verifikasi",
+                "enable": "Aktifkan",
+                "sendConfirmation": "Kirim konfirmasi"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} sudah dikonfirmasi",
+                "confirmationSent": "Email konfirmasi dikirim ke {address}",
+                "removed": "{address} dihapus"
+            },
+            "removeDialog": {
+                "title": "Hapus {address}?",
+                "description": "Agen yang ditugaskan ke alamat ini berhenti mengirim dan menerima melaluinya. Riwayat pesannya ikut dihapus. Untuk menyimpan riwayat, nonaktifkan alamat ini saja.",
+                "cancel": "Batal",
+                "confirm": "Hapus"
             }
         },
         "channels": {

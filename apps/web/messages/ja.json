@@ -812,6 +812,7 @@
                 "viewWork": "View Work",
                 "dismiss": "Dismiss",
                 "dismissAria": "Dismiss this idea",
+                "createAgent": "Idea にスコープされた新しいエージェントを作成",
                 "refresh": "Suggest more"
             },
             "researching": {
@@ -2272,6 +2273,11 @@
                 }
             },
             "backToMissions": "Back to Missions",
+            "tabs": {
+                "overview": "概要",
+                "tasks": "タスク",
+                "agents": "エージェント"
+            },
             "badges": {
                 "scheduled": "Scheduled",
                 "oneShot": "One-shot",
@@ -2468,6 +2474,9 @@
                 "placeholder": "Describe an Idea — e.g. \"A curated list of the best AI coding agents released this year\"",
                 "submit": "Add",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "チャットを開始する前に、添付ファイルのアップロードが完了するまでお待ちください。",
+                "uploadFailed": "チャットを開始する前に、アップロードに失敗した添付ファイルを削除してください。",
+                "startInChat": "チャットで開始",
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -2475,15 +2484,16 @@
                 "showDismissed": "Show dismissed"
             },
             "filters": {
-                "all": "All",
-                "pending": "Pending",
-                "queued": "Queued",
-                "building": "Building",
-                "failed": "Failed",
-                "accepted": "Accepted",
-                "dismissed": "Dismissed",
-                "done": "Done",
-                "doneTooltip": "Ideas that became Works. Click a card to open its Work."
+                "actionable": "対応が必要",
+                "all": "すべて",
+                "pending": "保留中",
+                "queued": "待機中",
+                "building": "ビルド中",
+                "failed": "失敗",
+                "accepted": "承認済み",
+                "dismissed": "却下",
+                "done": "完了",
+                "doneTooltip": "Works になったアイデア。カードをクリックするとその Work が開きます。"
             },
             "gears": {
                 "menuLabel": "Settings",
@@ -2497,7 +2507,8 @@
                 "ideaCreateError": "Couldn't add idea. Please try again.",
                 "ideaQueued": "Build queued",
                 "ideaQueueError": "Couldn't queue build. Please try again.",
-                "ideaGone": "このアイデアは利用できなくなりました。"
+                "ideaGone": "このアイデアは利用できなくなりました。",
+                "ideaDismissError": "アイデアを却下できませんでした。"
             },
             "empty": {
                 "title": "No Ideas match these filters.",
@@ -4984,7 +4995,7 @@
                     "generator": "Work を 1 回またはスケジュールで生成",
                     "deploy": "Work をデプロイ",
                     "tasks": "このワークのタスク",
-                    "pullRequests": "Open pull requests across this Work's repositories, with the agent's review",
+                    "pullRequests": "このワークのリポジトリで開いているプルリクエストと、エージェントのレビュー",
                     "builds": "リポジトリからビルドされたコンテナイメージ"
                 },
                 "tasks": "タスク",
@@ -4992,7 +5003,7 @@
                 "pages": "ページ",
                 "articles": "記事",
                 "products": "商品",
-                "pullRequests": "Pull requests",
+                "pullRequests": "プルリクエスト",
                 "builds": "ビルド"
             },
             "members": {
@@ -5981,7 +5992,14 @@
                     "categoriesTagsProcessing": "カテゴリとタグを処理",
                     "sourcesValidation": "ソースを検証",
                     "badgesProcessing": "品質バッジを処理",
+                    "imageCapture": "画像をキャプチャ",
                     "markdownGeneration": "Markdown コンテンツを生成",
+                    "prepareContext": "コンテキストを準備",
+                    "generateItems": "アイテムを生成",
+                    "collectResults": "結果を収集",
+                    "captureScreenshots": "スクリーンショットを撮影",
+                    "cleanup": "クリーンアップ",
+                    "syncing": "ソースリポジトリと同期",
                     "processing": "処理中..."
                 },
                 "progress": "進捗",
@@ -11634,21 +11652,41 @@
     },
     "notifications-v2": {
         "emails": {
-            "title": "Email Addresses",
-            "subtitle": "Tenant-managed inbound + outbound addresses for agents.",
-            "addAddress": "Add address",
-            "empty": "No email addresses yet. Click Add address to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox.",
+            "title": "メールアドレス",
+            "subtitle": "エージェント用にテナントが管理する受信・送信アドレス。",
+            "addAddress": "アドレスを追加",
+            "empty": "メールアドレスはまだありません。<strong>アドレスを追加</strong>をクリックして、Postmark / Resend / Mailgun / Sendgrid / Mailchimp の受信箱を登録してください。",
+            "disabledMarker": "(無効)",
+            "notConfirmed": "未確認：エージェントはまだこのアドレスから送信できません",
+            "directions": {
+                "inbound": "受信",
+                "outbound": "送信",
+                "both": "両方"
+            },
             "columns": {
-                "address": "Address",
-                "direction": "Direction",
-                "provider": "Provider",
-                "verified": "Verified"
+                "address": "アドレス",
+                "direction": "方向",
+                "provider": "プロバイダー",
+                "verified": "確認済み"
             },
             "actions": {
-                "edit": "Edit",
-                "disable": "Disable",
-                "remove": "Remove",
-                "verify": "Resend verification"
+                "edit": "編集",
+                "disable": "無効にする",
+                "remove": "削除",
+                "verify": "確認メールを再送信",
+                "enable": "有効にする",
+                "sendConfirmation": "確認メールを送信"
+            },
+            "toasts": {
+                "alreadyConfirmed": "{address} はすでに確認済みです",
+                "confirmationSent": "確認メールを {address} に送信しました",
+                "removed": "{address} を削除しました"
+            },
+            "removeDialog": {
+                "title": "{address} を削除しますか？",
+                "description": "割り当てられたエージェントは、このアドレスでの送受信を停止します。メッセージ履歴も一緒に削除されます。履歴を残すには、代わりにアドレスを無効にしてください。",
+                "cancel": "キャンセル",
+                "confirm": "削除"
             }
         },
         "channels": {
