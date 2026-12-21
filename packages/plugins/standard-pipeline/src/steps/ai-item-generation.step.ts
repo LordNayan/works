@@ -2,7 +2,7 @@ import type { StepExecutionContext, MutableItemData, FacadeOptions } from '@ever
 import type { MutableGenerationContext, StandardPipelineMetrics } from '../context/index.js';
 import { BasePipelineStep } from '../base-pipeline-step.js';
 import { slugifyText } from '../utils/text.utils.js';
-import { getErrorStack } from '../utils/error.utils.js';
+import { getErrorStack, sanitizeErrorForUser } from '../utils/error.utils.js';
 import { appendCustomPrompt } from '../utils/prompt.utils.js';
 import { PROMPT_KEYS } from '../prompt-keys.js';
 import { z } from 'zod';
@@ -286,10 +286,12 @@ export class AiItemGenerationStep extends BasePipelineStep {
 				this.addWarning(context, 'AI did not generate any items for this topic.');
 			}
 		} catch (error) {
+			const errorMessage = this.formatError(error);
 			logger.error(
-				`[${workSlug}] Error generating initial items with AI for topic ${topicName}: ${this.formatError(error)}`,
+				`[${workSlug}] Error generating initial items with AI for topic ${topicName}: ${errorMessage}`,
 				getErrorStack(error)
 			);
+			this.addWarning(context, `AI item generation failed: ${sanitizeErrorForUser(errorMessage)}`);
 		}
 
 		logger.log(`[${workSlug}] AI-First Item Generation - Complete. Validated ${allGeneratedItems.length} items.`);

@@ -258,6 +258,39 @@ describe('AiItemGenerationStep', () => {
 			expect(result.initialAiItems).toEqual([]);
 		});
 
+		it('should add a warning when AI generation fails', async () => {
+			mockExecContext.aiFacade.askJson = vi
+				.fn()
+				.mockResolvedValueOnce({
+					result: { can_proceed: true },
+					usage: null,
+					cost: null
+				})
+				.mockRejectedValueOnce(new Error('No ai-provider provider configured or available'));
+
+			const result = await step.run(mockContext, mockExecContext);
+
+			expect(result.warnings).toContain(
+				'AI item generation failed: No ai-provider provider configured or available'
+			);
+		});
+
+		it('should keep internal hosts out of the AI generation warning', async () => {
+			mockExecContext.aiFacade.askJson = vi
+				.fn()
+				.mockResolvedValueOnce({
+					result: { can_proceed: true },
+					usage: null,
+					cost: null
+				})
+				.mockRejectedValueOnce(new Error('Request to http://10.0.0.5:11434/v1 failed with 503: upstream down'));
+
+			const result = await step.run(mockContext, mockExecContext);
+
+			expect(result.warnings).toContain('AI item generation failed: HTTP 503 Service Unavailable');
+			expect(result.warnings.join(' ')).not.toContain('10.0.0.5');
+		});
+
 		it('should keep an item whose source URL, brand and logo are null', async () => {
 			mockExecContext.aiFacade.askJson = vi
 				.fn()
