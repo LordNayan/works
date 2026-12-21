@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import type { Agent } from '../entities/agent.entity';
+import { AgentIdleBehavior, type Agent } from '../entities/agent.entity';
 import { AgentRepository } from '../database/repositories/agent.repository';
 import { AgentRunRepository } from '../database/repositories/agent-run.repository';
 import { AgentRunLogRepository } from '../database/repositories/agent-run-log.repository';
@@ -33,6 +33,8 @@ import {
 import { AgentToolService, type AgentToolDescriptor } from './agent-tool.service';
 // Safety rails (AW-24) — the leaf port, so this file gains no runtime graph.
 import { SAFETY_GATE, type SafetyGate } from '../safety/safety-gate.port';
+// A leaf (contracts only): which tools an observe-only heartbeat keeps.
+import { classifyAction } from '../safety/action-category';
 import {
     AGENT_AI_DISPATCH_FACADE,
     type AgentAiDispatchFacade,
@@ -510,10 +512,16 @@ export class AgentRunService {
             context.runId,
         );
 
+        // 2b. agents/spec.md §5.2: an idle scheduled heartbeat of an
+        // `observe` Agent only reads: its prompt says so and its write tools
+        // are withheld in the tool loop.
+        const observeOnly = await this.isObserveOnlyHeartbeat(context, agent);
+
         // 3. Assemble the system + user messages per the 11-segment recipe.
         const prompt = this.assembler.assemble({
             agent,
             kind: context.kind,
+            observeOnly,
             immediateInput: context.immediateInput ?? undefined,
             conversationContext: context.conversationContext,
             skills: skillsForPrompt,
@@ -813,7 +821,7 @@ export class AgentRunService {
             };
         }
 
-        const dispatchResult = await this.runToolLoop(context, agent, prompt);
+        const dispatchResult = await this.runToolLoop(context, agent, prompt, observeOnly);
         if (dispatchResult.interrupted) {
             // Run steering (Wave 4 M5) — a human asked the agent to stop. The
             // run is COMPLETED (it did real work up to here and its workspace
@@ -943,9 +951,14 @@ export class AgentRunService {
      * server must never outlive its run, whether the run completed, errored,
      * was cancelled, was interrupted, or never got its tools at all.
      */
-    private async runToolLoop(context: AgentRunContext, agent: Agent, prompt: AssembledPrompt) {
+    private async runToolLoop(
+        context: AgentRunContext,
+        agent: Agent,
+        prompt: AssembledPrompt,
+        observeOnly = false,
+    ) {
         try {
-            return await this.runToolLoopInner(context, agent, prompt);
+            return await this.runToolLoopInner(context, agent, prompt, observeOnly);
         } finally {
             await this.releaseRunTools(context.runId);
         }
@@ -973,6 +986,7 @@ export class AgentRunService {
         context: AgentRunContext,
         agent: Agent,
         prompt: AssembledPrompt,
+        observeOnly = false,
     ): Promise<{
         errored: boolean;
         /**
@@ -1010,7 +1024,7 @@ export class AgentRunService {
         const appWorkTask = this.toolService
             ? await this.classifyAppWorkRun(context, agent, ownerChatTurn)
             : false;
-        const baseDescriptors: AgentToolDescriptor[] = this.toolService
+        const resolvedDescriptors: AgentToolDescriptor[] = this.toolService
             ? await this.resolveToolsForRun(
                   agent,
                   context.runId,
@@ -1022,6 +1036,10 @@ export class AgentRunService {
                   appWorkTask,
               )
             : [];
+        let baseDescriptors = resolvedDescriptors;
+        if (observeOnly) {
+            baseDescriptors = this.keepObserveTools(resolvedDescriptors, context.runId);
+        }
         // Virtual transitionTask descriptor — only exposed on `task`
         // kind runs. It captures the model's transition intent rather
         // than doing the transition itself (that runs through
@@ -2564,6 +2582,58 @@ export class AgentRunService {
                 .catch(() => undefined);
         }
         return this.applyDelegationScope(tools, runId, delegationScope);
+    }
+
+    /**
+     * agents/spec.md §5.2: is this the idle tick of an `observe` Agent? A
+     * scheduled heartbeat (not Run now, which records `manual`) of an Agent
+     * with no open Task assigned. Every other run, and every run of a
+     * `propose` or `noop` Agent, is unchanged and reads nothing extra.
+     *
+     * Never throws: when the run or the Tasks cannot be read, the heartbeat
+     * runs as it did before the setting was honoured.
+     */
+    private async isObserveOnlyHeartbeat(context: AgentRunContext, agent: Agent): Promise<boolean> {
+        if (context.kind !== 'heartbeat') return false;
+        if (agent.idleBehavior !== AgentIdleBehavior.OBSERVE) return false;
+        try {
+            const run = await this.runs.findById(context.runId);
+            if (run?.triggerKind !== 'heartbeat') return false;
+            const hasWork = await this.agents.hasOpenAssignedTasks(agent.id);
+            return !hasWork;
+        } catch (err) {
+            this.logger.warn(
+                `Run ${context.runId}: idle state of Agent ${agent.id} could not be read, running the heartbeat with its usual tools: ${
+                    err instanceof Error ? err.message : String(err)
+                }`,
+            );
+            return false;
+        }
+    }
+
+    /**
+     * An observe-only heartbeat keeps the tools that read what is already in
+     * the workspace (`read.internal`, the set the tool-grant fail-closed path
+     * keeps) and nothing that creates, comments, edits, messages, publishes
+     * or reaches outside. Applied after the grant matrix and the delegation
+     * scope, so it can only shrink what the run was already allowed.
+     */
+    private keepObserveTools(tools: AgentToolDescriptor[], runId: string): AgentToolDescriptor[] {
+        const kept = tools.filter(
+            (tool) => classifyAction(tool.name, { toolName: tool.name }) === 'read.internal',
+        );
+        const keptNames = new Set(kept.map((tool) => tool.name));
+        const withheld = tools.filter((tool) => !keptNames.has(tool.name)).map((tool) => tool.name);
+        void this.runLogs
+            ?.append({
+                runId,
+                level: 'INFO',
+                step: 'tools',
+                message: `Idle heartbeat in observe mode: ${withheld.length} tool(s) withheld, only reading tools offered.`,
+                metadata: { idleBehavior: AgentIdleBehavior.OBSERVE, withheld },
+            })
+            .catch(() => undefined);
+        return kept;
     }
 
     /**

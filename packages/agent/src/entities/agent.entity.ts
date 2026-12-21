@@ -198,7 +198,14 @@ export interface AgentScorecardMetric {
  *
  * - `propose`  — ask the AI for the next action (default; delivers visible work).
  * - `noop`     — exit cheaply without an AI call.
- * - `observe`  — read scope state + emit an activity row; no AI call.
+ * - `observe`  — read scope state + emit an activity row; nothing written.
+ *
+ * An idle tick is a scheduled heartbeat with no open Task assigned to the
+ * Agent (`AgentRepository.hasOpenAssignedTasks`). The dispatcher skips the
+ * idle tick of a `noop` Agent before any run exists. The idle tick of an
+ * `observe` Agent runs with only its reading tools and a read-only prompt
+ * (`AgentRunService`). Run now, a heartbeat with assigned work, and Task or
+ * chat runs behave as `propose` whatever the value.
  */
 export enum AgentIdleBehavior {
     PROPOSE = 'propose',

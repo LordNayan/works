@@ -68,6 +68,12 @@ const TOTAL_SYSTEM_TOKEN_TARGET = 12_000;
 
 const HEARTBEAT_USER_PROMPT = "What's the next action you should take? Choose ONE.";
 
+const HEARTBEAT_OBSERVE_PROMPT =
+    'Nothing is assigned to you, and your idle behavior is observe, so this heartbeat is read-only. ' +
+    'Read the current state with the tools you have, then reply with one short note on what you saw. ' +
+    'Do not create a Task, comment, edit your files or change anything else this tick: ' +
+    'only reading tools are available.';
+
 const TASK_PREAMBLE = `You are working on a specific Task assigned to you. The Task body
 follows. Your output should advance the Task — make progress, ask a
 clarifying question in the Task chat, transition the Task status,
@@ -125,6 +131,11 @@ export interface AssembleInput {
     recentRuns?: Array<{ at: string; status: string; summary?: string | null }>;
     /** When caller used askJson() — appended as a segment-11 reminder. */
     outputSchemaName?: string;
+    /**
+     * An idle heartbeat of an Agent whose `idleBehavior` is `observe`: the
+     * user message asks for a read and a note instead of the next action.
+     */
+    observeOnly?: boolean;
 }
 
 export interface AssemblyTruncation {
@@ -371,6 +382,7 @@ export class PromptAssemblerService {
     private buildUserMessage(input: AssembleInput): string {
         switch (input.kind) {
             case 'heartbeat':
+                if (input.observeOnly) return HEARTBEAT_OBSERVE_PROMPT;
                 return HEARTBEAT_USER_PROMPT;
             case 'task':
             case 'chat': {

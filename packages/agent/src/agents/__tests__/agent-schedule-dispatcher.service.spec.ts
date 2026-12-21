@@ -276,6 +276,145 @@ describe('AgentScheduleDispatcherService', () => {
         );
     });
 
+    describe('idle behavior (agents/spec.md §5.2)', () => {
+        beforeEach(() => {
+            agentRepo.hasOpenAssignedTasks = jest.fn().mockResolvedValue(false);
+            agentRepo.skipDueHeartbeat = jest.fn().mockResolvedValue(true);
+        });
+
+        it('noop with nothing assigned skips the tick: no claim, no run, no enqueue', async () => {
+            const agent = makeAgent({ idleBehavior: AgentIdleBehavior.NOOP });
+            agentRepo.findDueForHeartbeat.mockResolvedValueOnce([agent]);
+
+            const summary = await svc.dispatchDue(trigger);
+
+            expect(summary.dispatched).toBe(0);
+            expect(summary.skipped).toBe(1);
+            expect(summary.entries[0]).toEqual(
+                expect.objectContaining({ outcome: 'skipped', message: 'idle-noop' }),
+            );
+            expect(agentRepo.hasOpenAssignedTasks).toHaveBeenCalledWith('a1');
+            expect(agentRepo.tryClaimForRun).not.toHaveBeenCalled();
+            expect(runRepo.createQueued).not.toHaveBeenCalled();
+            expect(trigger.enqueue).not.toHaveBeenCalled();
+        });
+
+        it('noop with nothing assigned moves the heartbeat to its next slot, nothing else', async () => {
+            const agent = makeAgent({ idleBehavior: AgentIdleBehavior.NOOP });
+            agentRepo.findDueForHeartbeat.mockResolvedValueOnce([agent]);
+            const before = Date.now();
+
+            await svc.dispatchDue(trigger);
+
+            expect(agentRepo.skipDueHeartbeat).toHaveBeenCalledTimes(1);
+            const [agentId, dueAt, nextSlot] = agentRepo.skipDueHeartbeat.mock.calls[0];
+            expect(agentId).toBe('a1');
+            expect(dueAt).toEqual(agent.nextHeartbeatAt);
+            // `*/5 * * * *`: the next fire after now, so the Schedules page
+            // never shows an overdue heartbeat for an idle Agent.
+            expect(nextSlot).toBeInstanceOf(Date);
+            expect(nextSlot.getTime()).toBeGreaterThan(before);
+            expect(nextSlot.getTime()).toBeLessThanOrEqual(before + 5 * 60_000);
+            // The last run stays the last heartbeat that ran: no release,
+            // no error count, no stuck recovery.
+            expect(agentRepo.releaseAfterRun).not.toHaveBeenCalled();
+            expect(agentRepo.updateById).not.toHaveBeenCalled();
+        });
+
+        it('noop with nothing assigned reports a lost skip as already claimed', async () => {
+            const agent = makeAgent({ idleBehavior: AgentIdleBehavior.NOOP });
+            agentRepo.findDueForHeartbeat.mockResolvedValueOnce([agent]);
+            agentRepo.skipDueHeartbeat.mockResolvedValueOnce(false);
+
+            const summary = await svc.dispatchDue(trigger);
+
+            expect(summary.skipped).toBe(1);
+            expect(summary.entries[0].message).toBe('already claimed');
+            expect(agentRepo.skipDueHeartbeat).toHaveBeenCalledTimes(1);
+            expect(agentRepo.tryClaimForRun).not.toHaveBeenCalled();
+            expect(trigger.enqueue).not.toHaveBeenCalled();
+        });
+
+        it('noop with an open Task assigned still runs its heartbeat as before', async () => {
+            const agent = makeAgent({ idleBehavior: AgentIdleBehavior.NOOP });
+            agentRepo.findDueForHeartbeat.mockResolvedValueOnce([agent]);
+            agentRepo.hasOpenAssignedTasks.mockResolvedValueOnce(true);
+            agentRepo.tryClaimForRun.mockResolvedValueOnce(agent.nextHeartbeatAt);
+
+            const summary = await svc.dispatchDue(trigger);
+
+            expect(summary.dispatched).toBe(1);
+            expect(agentRepo.skipDueHeartbeat).not.toHaveBeenCalled();
+            expect(runRepo.createQueued).toHaveBeenCalledWith(
+                expect.objectContaining({ agentId: 'a1', triggerKind: 'heartbeat' }),
+            );
+            expect(trigger.enqueue).toHaveBeenCalledTimes(1);
+        });
+
+        it('noop with nothing assigned runs the tick when its cadence has no next time', async () => {
+            // Skipping would set no next heartbeat and leave the Agent
+            // active with nothing scheduled; the tick runs so the worker
+            // pauses it with the schedule as its reason.
+            const agent = makeAgent({
+                idleBehavior: AgentIdleBehavior.NOOP,
+                heartbeatCadence: 'not a cron',
+            });
+            agentRepo.findDueForHeartbeat.mockResolvedValueOnce([agent]);
+            agentRepo.tryClaimForRun.mockResolvedValueOnce(agent.nextHeartbeatAt);
+
+            const summary = await svc.dispatchDue(trigger);
+
+            expect(summary.dispatched).toBe(1);
+            expect(agentRepo.skipDueHeartbeat).not.toHaveBeenCalled();
+            expect(trigger.enqueue).toHaveBeenCalledTimes(1);
+        });
+
+        it('noop runs its heartbeat when its Tasks cannot be read', async () => {
+            const agent = makeAgent({ idleBehavior: AgentIdleBehavior.NOOP });
+            agentRepo.findDueForHeartbeat.mockResolvedValueOnce([agent]);
+            agentRepo.hasOpenAssignedTasks.mockRejectedValueOnce(new Error('DB down'));
+            agentRepo.tryClaimForRun.mockResolvedValueOnce(agent.nextHeartbeatAt);
+
+            const summary = await svc.dispatchDue(trigger);
+
+            expect(summary.dispatched).toBe(1);
+            expect(agentRepo.skipDueHeartbeat).not.toHaveBeenCalled();
+        });
+
+        it.each([AgentIdleBehavior.PROPOSE, AgentIdleBehavior.OBSERVE])(
+            '%s with nothing assigned dispatches the heartbeat without reading Tasks',
+            async (idleBehavior) => {
+                const agent = makeAgent({ idleBehavior });
+                agentRepo.findDueForHeartbeat.mockResolvedValueOnce([agent]);
+                agentRepo.tryClaimForRun.mockResolvedValueOnce(agent.nextHeartbeatAt);
+
+                const summary = await svc.dispatchDue(trigger);
+
+                expect(summary.dispatched).toBe(1);
+                expect(agentRepo.hasOpenAssignedTasks).not.toHaveBeenCalled();
+                expect(agentRepo.skipDueHeartbeat).not.toHaveBeenCalled();
+                expect(trigger.enqueue).toHaveBeenCalledTimes(1);
+            },
+        );
+
+        it('Run now on a noop Agent with nothing assigned still dispatches', async () => {
+            const agent = makeAgent({ idleBehavior: AgentIdleBehavior.NOOP });
+            agentRepo.findById = jest.fn().mockResolvedValue(agent);
+            agentRepo.tryClaimForManualRun = jest.fn().mockResolvedValue({
+                priorNextHeartbeatAt: agent.nextHeartbeatAt,
+                priorStatus: AgentStatus.ACTIVE,
+            });
+
+            const result = await svc.dispatchOne(trigger, 'a1');
+
+            expect(result).toEqual({ outcome: 'dispatched', runId: 'run-1' });
+            expect(agentRepo.hasOpenAssignedTasks).not.toHaveBeenCalled();
+            expect(runRepo.createQueued).toHaveBeenCalledWith(
+                expect.objectContaining({ triggerKind: 'manual' }),
+            );
+        });
+    });
+
     it('honors the dispatcher-enabled feature flag (env override)', async () => {
         const oldEnv = process.env.AGENTS_DISPATCHER_ENABLED;
         process.env.AGENTS_DISPATCHER_ENABLED = 'false';

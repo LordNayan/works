@@ -106,6 +106,23 @@ describe('PromptAssemblerService', () => {
             expect(out.systemMessage).toContain('Each tick: scan recent activity');
             expect(out.systemMessage).not.toContain('You are working on a specific Task');
         });
+
+        it('an observe-only heartbeat asks for a read and a note, not the next action', () => {
+            const out = svc.assemble({ agent: makeAgent(), kind: 'heartbeat', observeOnly: true });
+            expect(out.userMessage).toMatch(/this heartbeat is read-only/);
+            expect(out.userMessage).toMatch(/Do not create a Task, comment, edit your files/);
+            expect(out.userMessage).not.toMatch(/What's the next action/);
+        });
+
+        it('an observe-only heartbeat keeps the same system message', () => {
+            const plain = svc.assemble({ agent: makeAgent(), kind: 'heartbeat' });
+            const observe = svc.assemble({
+                agent: makeAgent(),
+                kind: 'heartbeat',
+                observeOnly: true,
+            });
+            expect(observe.systemMessage).toBe(plain.systemMessage);
+        });
     });
 
     describe('task kind', () => {
