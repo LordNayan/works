@@ -12,6 +12,7 @@ jest.mock('@ever-works/agent/ever-works-providers', () => ({
 jest.mock('@ever-works/agent/entities', () => ({
     Work: class {},
 }));
+jest.mock('./deploy.service', () => ({ DeployService: class {} }));
 
 import {
     BadRequestException,
@@ -21,6 +22,7 @@ import {
     ServiceUnavailableException,
 } from '@nestjs/common';
 import { ManagedSubdomainService } from './managed-subdomain.service';
+import type { DeployService } from './deploy.service';
 import type { WorkRepository } from '@ever-works/agent/database';
 import {
     DnsRecordConflictError,
@@ -197,6 +199,98 @@ describe('ManagedSubdomainService', () => {
             expect(result.fqdn).toBe('my-site.ever.works');
             // No provider means we can't probe; recordOk stays false.
             expect(result.recordOk).toBe(false);
+        });
+
+        describe('a Cloudflare Workers Work: the address is the one its deploy publishes', () => {
+            let deployService: { describeCloudflareHostname: jest.Mock };
+
+            const cloudflareWork = (overrides: Record<string, unknown> = {}) =>
+                buildWork({
+                    deployProvider: 'cloudflare',
+                    managedSubdomain: 'crm',
+                    userId: 'owner-1',
+                    website: null,
+                    ...overrides,
+                });
+
+            beforeEach(() => {
+                deployService = { describeCloudflareHostname: jest.fn().mockResolvedValue(null) };
+                service = new ManagedSubdomainService(
+                    workRepository as unknown as WorkRepository,
+                    dnsService as unknown as EverWorksDnsService,
+                    deployService as unknown as DeployService,
+                );
+            });
+
+            it('on the member’s own account it is the member’s zone, live once the deploy verifier saw it on the Worker', async () => {
+                workRepository.findById.mockResolvedValue(
+                    cloudflareWork({ website: 'https://crm.acme.dev' }),
+                );
+                deployService.describeCloudflareHostname.mockResolvedValue('crm.acme.dev');
+
+                const result = await service.getState('work-1');
+
+                expect(deployService.describeCloudflareHostname).toHaveBeenCalledWith(
+                    '11111111-1111-1111-1111-111111111111',
+                    'owner-1',
+                );
+                expect(result).toEqual({
+                    subdomain: 'crm',
+                    fqdn: 'crm.acme.dev',
+                    url: 'https://crm.acme.dev',
+                    recordOk: true,
+                    editable: true,
+                });
+                // The platform zone holds no record of the member's zone.
+                expect(provider.recordExists).not.toHaveBeenCalled();
+            });
+
+            it('on the member’s own account it is not live before the verifier saw that hostname', async () => {
+                workRepository.findById.mockResolvedValue(cloudflareWork());
+                deployService.describeCloudflareHostname.mockResolvedValue('crm.acme.dev');
+
+                const result = await service.getState('work-1');
+
+                expect(result).toMatchObject({ fqdn: 'crm.acme.dev', recordOk: false });
+                expect(provider.recordExists).not.toHaveBeenCalled();
+            });
+
+            it('on the platform account it is the platform zone, probed as before', async () => {
+                zone.add('crm.ever.works');
+                workRepository.findById.mockResolvedValue(cloudflareWork());
+                deployService.describeCloudflareHostname.mockResolvedValue('crm.ever.works');
+
+                const result = await service.getState('work-1');
+
+                expect(provider.recordExists).toHaveBeenCalledWith('crm.ever.works');
+                expect(result).toMatchObject({ fqdn: 'crm.ever.works', recordOk: true });
+            });
+
+            it('keeps the platform address when the deploy cannot tell its hostname', async () => {
+                workRepository.findById.mockResolvedValue(cloudflareWork());
+
+                const result = await service.getState('work-1');
+
+                expect(result).toMatchObject({
+                    fqdn: 'crm.ever.works',
+                    url: 'https://crm.ever.works',
+                });
+                expect(provider.recordExists).toHaveBeenCalledWith('crm.ever.works');
+            });
+
+            it('asks nothing for another provider, or before a label is allocated', async () => {
+                workRepository.findById.mockResolvedValue(
+                    buildWork({ deployProvider: 'ever-works', managedSubdomain: 'my-site' }),
+                );
+                expect((await service.getState('work-1')).fqdn).toBe('my-site.ever.works');
+
+                workRepository.findById.mockResolvedValue(
+                    cloudflareWork({ managedSubdomain: null }),
+                );
+                expect((await service.getState('work-1')).fqdn).toBeNull();
+
+                expect(deployService.describeCloudflareHostname).not.toHaveBeenCalled();
+            });
         });
     });
 

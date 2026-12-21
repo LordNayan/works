@@ -5,6 +5,7 @@ import {
     InternalServerErrorException,
     Logger,
     NotFoundException,
+    Optional,
     ServiceUnavailableException,
 } from '@nestjs/common';
 import { WorkRepository } from '@ever-works/agent/database';
@@ -15,6 +16,7 @@ import {
     type CloudflareDnsProvider,
 } from '@ever-works/agent/ever-works-providers';
 import type { Work } from '@ever-works/agent/entities';
+import { DeployService } from './deploy.service';
 
 /**
  * EW-739 — service backing the managed-subdomain API.
@@ -34,11 +36,18 @@ import type { Work } from '@ever-works/agent/entities';
 export interface SubdomainState {
     /** Leftmost label persisted on `work.managedSubdomain`. */
     readonly subdomain: string | null;
-    /** `${subdomain}.${rootDomain}`. */
+    /**
+     * `${subdomain}.${rootDomain}`. For a Cloudflare Workers Work, the hostname
+     * its deploy publishes: `<subdomain>.<zone>` of the account it deploys with.
+     */
     readonly fqdn: string | null;
     /** `https://${fqdn}`. */
     readonly url: string | null;
-    /** `true` iff the DNS provider has a record for `fqdn`. */
+    /**
+     * `true` iff the DNS provider has a record for `fqdn`. Outside the
+     * platform's zone, iff the deployment verifier stored `url` as the Work's
+     * website (it does once the hostname is attached to the Worker).
+     */
     readonly recordOk: boolean;
     /**
      * `true` iff the caller can re-allocate via `PUT`. Gated on
@@ -58,6 +67,8 @@ export class ManagedSubdomainService {
     constructor(
         private readonly workRepository: WorkRepository,
         private readonly dnsService: EverWorksDnsService,
+        // Tells the hostname a Cloudflare Workers deploy publishes; without it the platform root applies.
+        @Optional() private readonly deployService?: DeployService,
     ) {}
 
     /**
@@ -71,11 +82,15 @@ export class ManagedSubdomainService {
         const provider = this.dnsService.getProvider();
         const rootDomain = provider?.rootDomain() ?? this.fallbackRootDomain();
         const subdomain = (work.managedSubdomain ?? '').trim().toLowerCase() || null;
-        const fqdn = subdomain ? `${subdomain}.${rootDomain}` : null;
+        const fqdn = subdomain ? await this.publishedFqdn(work, subdomain, rootDomain) : null;
         const url = fqdn ? `https://${fqdn}` : null;
+        const onPlatformZone = fqdn !== null && this.isUnderRootDomain(fqdn, rootDomain);
 
         let recordOk = false;
-        if (subdomain && fqdn && provider) {
+        if (fqdn && !onPlatformZone) {
+            // Published on the member's own Cloudflare zone, which the platform's DNS provider cannot read.
+            recordOk = work.website === url;
+        } else if (onPlatformZone && provider) {
             try {
                 // With the zone wildcard (`EVER_WORKS_DNS_WILDCARD`) a Work has no record of its own: the
                 // wildcard answers its name, so there is nothing to probe. Not for a Cloudflare Workers Work:
@@ -375,6 +390,28 @@ export class ManagedSubdomainService {
 
     private isCloudflare(work: Work): boolean {
         return (work.deployProvider ?? '').trim().toLowerCase() === 'cloudflare';
+    }
+
+    /**
+     * The managed hostname of the Work. A Cloudflare Workers Work is published
+     * at `<label>.<zone>` of the account its deploy uses: on the member's own
+     * account, their zone rather than the platform's root domain.
+     */
+    private async publishedFqdn(
+        work: Work,
+        subdomain: string,
+        rootDomain: string,
+    ): Promise<string> {
+        const platformFqdn = `${subdomain}.${rootDomain}`;
+        if (!this.isCloudflare(work) || !this.deployService) {
+            return platformFqdn;
+        }
+        const published = await this.deployService.describeCloudflareHostname(work.id, work.userId);
+        return published ?? platformFqdn;
+    }
+
+    private isUnderRootDomain(fqdn: string, rootDomain: string): boolean {
+        return fqdn.toLowerCase().endsWith(`.${rootDomain.toLowerCase()}`);
     }
 
     /**

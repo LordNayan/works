@@ -41,6 +41,23 @@ export function SubdomainManagement({ work }: SubdomainManagementProps) {
     return <SubdomainManagementContent key={work.id} work={work} />;
 }
 
+/**
+ * The zone after the label, read from the address the API answers: a
+ * Cloudflare Workers Work on the member's own account lives under their zone,
+ * not the platform's. Null before a label is allocated.
+ */
+function hostSuffixOf(state: SubdomainState | null): string | null {
+    const fqdn = state?.fqdn;
+    const subdomain = state?.subdomain;
+    if (!fqdn || !subdomain) {
+        return null;
+    }
+    if (!fqdn.startsWith(`${subdomain}.`)) {
+        return null;
+    }
+    return fqdn.slice(subdomain.length);
+}
+
 function SubdomainManagementContent({ work }: SubdomainManagementProps) {
     const t = useTranslations('dashboard.workDetail.deploy.subdomain');
     const router = useRouter();
@@ -84,6 +101,7 @@ function SubdomainManagementContent({ work }: SubdomainManagementProps) {
 
     const isLoading = state === null;
     const hasLoadError = loadError !== null;
+    const hostSuffix = hostSuffixOf(state) ?? t('helperSuffix');
 
     const handleSave = () => {
         const next = value.trim().toLowerCase();
@@ -210,7 +228,7 @@ function SubdomainManagementContent({ work }: SubdomainManagementProps) {
                                                 className="font-mono"
                                             />
                                             <span className="shrink-0 font-mono text-sm text-text-secondary dark:text-text-secondary-dark">
-                                                {t('helperSuffix')}
+                                                {hostSuffix}
                                             </span>
                                         </div>
                                         <Button

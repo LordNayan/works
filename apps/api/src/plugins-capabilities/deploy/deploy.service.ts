@@ -710,6 +710,48 @@ export class DeployService {
     }
 
     /**
+     * The hostname a Cloudflare Workers deploy of this Work publishes it at,
+     * `<label>.<zone>`: the `CLOUDFLARE_HOSTNAME` the plugin gives that deploy,
+     * resolved as {@link describeDeploy} resolves it, with no side effect. On
+     * the member's own account the zone is theirs, not the platform's.
+     *
+     * `null` for another provider, before a label is allocated (the deploy
+     * allocates it), or when the deploy context cannot be resolved (no
+     * credential, a context the deploy would refuse).
+     */
+    async describeCloudflareHostname(workId: string, userId: string): Promise<string | null> {
+        try {
+            const { plugin, token, work, settings, settingSources } =
+                await this.deployFacade.getPluginAndTokenAndSettings({ userId, workId });
+            const isCloudflare = work.deployProvider === CLOUDFLARE_DEPLOY_PROVIDER_ID;
+            const hasLabel = Boolean(work.managedSubdomain?.trim());
+            if (!isCloudflare || !hasLabel) {
+                return null;
+            }
+            if (!plugin.getDeploymentSecrets) {
+                return null;
+            }
+            const context = this.resolveDeploymentContext(
+                work,
+                plugin.id,
+                work.getRepoOwner('website'),
+                settings ?? {},
+                token,
+                work.user as User,
+                settingSources,
+            );
+            const secrets = await plugin.getDeploymentSecrets(context.settings);
+            const hostname = secrets.CLOUDFLARE_HOSTNAME?.trim().toLowerCase();
+            return hostname || null;
+        } catch (cause) {
+            this.logger.debug(
+                `No Cloudflare hostname for work ${workId}: ${(cause as Error).message}`,
+            );
+            return null;
+        }
+    }
+
+    /**
      * Batch deploy multiple works
      */
     async deployBatch(
