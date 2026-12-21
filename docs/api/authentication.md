@@ -7,7 +7,7 @@ sidebar_position: 2
 
 # Authentication
 
-The Ever Works API uses **JWT (JSON Web Token) Bearer authentication**. All endpoints are protected by default — only endpoints explicitly marked as public can be accessed without a token.
+The Ever Works API uses **Bearer authentication** with a session token or an [API key](#api-keys). All endpoints are protected by default — only endpoints explicitly marked as public can be accessed without one.
 
 ## Registration
 
@@ -23,7 +23,7 @@ curl -X POST http://localhost:3100/api/auth/register \
   }'
 ```
 
-Returns access and refresh tokens on success.
+Returns the same body as [Login](#login), so the new account is signed in. Signing in again later needs a confirmed email address, unless the server runs with `REQUIRE_EMAIL_VERIFICATION=false`: until then, login answers `403` with `Email not verified`.
 
 ## Login
 
@@ -42,46 +42,53 @@ curl -X POST http://localhost:3100/api/auth/login \
 
 ```json
 {
-	"accessToken": "eyJhbG...",
-	"refreshToken": "eyJhbG..."
+	"access_token": "<session-token>",
+	"user": {
+		"id": "9f9d72e0-0961-418f-8ae1-a70e9a36f15f",
+		"email": "user@example.com",
+		"username": "myuser"
+	}
 }
 ```
 
-Use the `accessToken` in subsequent requests:
+Use the `access_token` in subsequent requests:
 
 ```
-Authorization: Bearer eyJhbG...
+Authorization: Bearer <session-token>
 ```
 
-## Token Refresh
+The token is a random string that names a session on the server. It carries no data of its own, and a client cannot read anything from it.
 
-Access tokens expire based on the `JWT_ACCESS_TOKEN_EXPIRATION` setting (default: 7 days). Use the refresh token to get a new access token:
+## Session Length
 
-```bash
-curl -X POST http://localhost:3100/api/auth/refresh \
-  -H "Content-Type: application/json" \
-  -d '{"refreshToken": "eyJhbG..."}'
-```
-
-Refresh tokens expire based on `JWT_REFRESH_TOKEN_EXPIRATION_DAYS` (default: 14 days).
+A session lasts 7 days. There is no refresh token: when the session ends, requests answer `401` and the person signs in again. For scripts and integrations, use an API key.
 
 ## Logout
 
-Invalidate a specific refresh token:
+End the current session:
 
 ```bash
 curl -X POST http://localhost:3100/api/auth/logout \
-  -H "Authorization: Bearer <access-token>" \
-  -H "Content-Type: application/json" \
-  -d '{"refreshToken": "eyJhbG..."}'
+  -H "Authorization: Bearer <session-token>"
 ```
 
-Invalidate all refresh tokens (logout from all devices):
+End every session of the account (logout from all devices):
 
 ```bash
 curl -X POST http://localhost:3100/api/auth/logout-all \
-  -H "Authorization: Bearer <access-token>"
+  -H "Authorization: Bearer <session-token>"
 ```
+
+## API Keys
+
+A personal API key starts with `ew_live_` and works in place of a session token, in `Authorization: Bearer` or in an `x-api-key` header. An account holds at most 10 keys that have not expired.
+
+| Method   | Endpoint                        | Auth           | Description                                                                   |
+| -------- | ------------------------------- | -------------- | ----------------------------------------------------------------------------- |
+| `POST`   | `/api/auth/api-keys`            | Session only   | Create a key (`name`, optional `expiresAt`). The secret is returned only once |
+| `GET`    | `/api/auth/api-keys`            | Session or key | List your keys, without their secrets                                         |
+| `POST`   | `/api/auth/api-keys/:id/rotate` | Session only   | Replace the secret; the old one works until `graceHours` ends                 |
+| `DELETE` | `/api/auth/api-keys/:id`        | Session or key | Revoke a key                                                                  |
 
 ## AI-Relay Token Exchange
 
@@ -124,7 +131,7 @@ Send the token as `Authorization: Bearer ew_rly_…`. It expires on its own; a r
 
 | Method | Endpoint                  | Description                     |
 | ------ | ------------------------- | ------------------------------- |
-| `GET`  | `/api/auth/profile`       | Get profile from JWT payload    |
+| `GET`  | `/api/auth/profile`       | Get the profile of the caller   |
 | `GET`  | `/api/auth/profile/fresh` | Get fresh profile from database |
 | `PUT`  | `/api/auth/profile`       | Update profile information      |
 
@@ -142,12 +149,22 @@ Send the token as `Authorization: Bearer ew_rly_…`. It expires on its own; a r
 | Method | Endpoint                         | Auth     | Description                            |
 | ------ | -------------------------------- | -------- | -------------------------------------- |
 | `POST` | `/api/auth/send-verification`    | Required | Send verification email                |
+| `POST` | `/api/auth/resend-verification`  | Public   | Ask for a new verification email       |
 | `POST` | `/api/auth/verify-email`         | Public   | Verify email with token                |
 | `GET`  | `/api/auth/validate-email-token` | Public   | Check if a verification token is valid |
 
+## Magic Link
+
+The sign-in page offers it only when the server runs with `MAGIC_LINK_ENABLED=true`. The link works for 15 minutes.
+
+| Method | Endpoint                      | Auth   | Description                             |
+| ------ | ----------------------------- | ------ | --------------------------------------- |
+| `POST` | `/api/auth/magic-link`        | Public | Send a sign-in link by email            |
+| `POST` | `/api/auth/magic-link/redeem` | Public | Exchange the link's token for a session |
+
 ## OAuth
 
-The API supports OAuth authentication with GitHub and Google. OAuth endpoints are mounted at `/api/oauth/`.
+The API supports OAuth authentication with GitHub, Google, Facebook and LinkedIn. A provider is on when both its client ID and its client secret are set. `GET /api/auth/providers` lists the ones that are. OAuth endpoints are mounted at `/api/oauth/`.
 
 ### Get OAuth URL
 
@@ -155,28 +172,31 @@ Generate an authorization URL to redirect the user:
 
 ```bash
 # GitHub
-curl "http://localhost:3100/api/oauth/github/url?callbackUrl=http://localhost:3000/auth/callback"
+curl "http://localhost:3100/api/oauth/github/url"
 
 # Google
-curl "http://localhost:3100/api/oauth/google/url?callbackUrl=http://localhost:3000/auth/callback"
+curl "http://localhost:3100/api/oauth/google/url"
 ```
 
 **Response:**
 
 ```json
 {
-	"url": "https://github.com/login/oauth/authorize?client_id=..."
+	"url": "https://github.com/login/oauth/authorize?client_id=...",
+	"state": "..."
 }
 ```
 
+The provider sends the person back to the web app, at the callback URL configured for that provider. The `state` must come back unchanged, or the callback answers `400`.
+
 ### OAuth Callbacks
 
-| Method | Endpoint                     | Description                            |
-| ------ | ---------------------------- | -------------------------------------- |
-| `GET`  | `/api/oauth/github`          | Initiate GitHub OAuth flow             |
-| `GET`  | `/api/oauth/github/callback` | GitHub OAuth callback — returns tokens |
-| `GET`  | `/api/oauth/google`          | Initiate Google OAuth flow             |
-| `GET`  | `/api/oauth/google/callback` | Google OAuth callback — returns tokens |
+| Method | Endpoint                          | Description                                                    |
+| ------ | --------------------------------- | -------------------------------------------------------------- |
+| `GET`  | `/api/oauth/:providerId/url`      | Address to send the person to, and its `state`                 |
+| `GET`  | `/api/oauth/:providerId/callback` | Exchanges `code` and `state` for a session, same body as login |
+
+`:providerId` is `github`, `google`, `facebook` or `linkedin`.
 
 ### Plugin OAuth Connections
 
@@ -184,14 +204,19 @@ Plugins that require OAuth (e.g., GitHub for repository access) use a separate p
 
 ## Configuration
 
-JWT settings are configured via environment variables:
+Authentication is configured via environment variables:
 
-| Variable                            | Default | Description                                         |
-| ----------------------------------- | ------- | --------------------------------------------------- |
-| `JWT_SECRET`                        | —       | **Required.** Secret key for signing tokens         |
-| `JWT_ACCESS_TOKEN_EXPIRATION`       | `7d`    | Access token TTL (e.g., `15m`, `1h`, `7d`, `never`) |
-| `JWT_REFRESH_TOKEN_EXPIRATION_DAYS` | `14`    | Refresh token TTL in days (or `never`)              |
-| `GH_CLIENT_ID`                      | —       | GitHub OAuth client ID                              |
-| `GH_CLIENT_SECRET`                  | —       | GitHub OAuth client secret                          |
-| `GOOGLE_CLIENT_ID`                  | —       | Google OAuth client ID                              |
-| `GOOGLE_CLIENT_SECRET`              | —       | Google OAuth client secret                          |
+| Variable                                       | Default | Description                                                                           |
+| ---------------------------------------------- | ------- | ------------------------------------------------------------------------------------- |
+| `AUTH_SECRET`                                  | —       | **Required.** At least 32 characters; the API stops without it                        |
+| `REQUIRE_EMAIL_VERIFICATION`                   | `true`  | `false` lets people sign in before they confirm their address                         |
+| `MAGIC_LINK_ENABLED`                           | `false` | `true` offers sign-in by email link                                                   |
+| `GH_CLIENT_ID`, `GH_CLIENT_SECRET`             | —       | GitHub OAuth app                                                                      |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`     | —       | Google OAuth app                                                                      |
+| `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` | —       | Facebook OAuth app                                                                    |
+| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | —       | LinkedIn OAuth app                                                                    |
+| `AI_RELAY_TOKEN_EXCHANGE_ENABLED`              | `false` | `true` turns on the relay token exchange above                                        |
+| `AI_RELAY_TOKEN_SECRET`                        | —       | Its own signing secret, at least 32 characters; without it the exchange answers `503` |
+| `AI_RELAY_TOKEN_TTL_SECONDS`                   | `600`   | Life of a relay token, kept between 60 and 3600                                       |
+
+`JWT_SECRET` and the other `JWT_*` settings of earlier versions are no longer read.

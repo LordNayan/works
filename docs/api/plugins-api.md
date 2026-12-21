@@ -27,7 +27,7 @@ apps/api/src/plugins/
 
 ## Plugin Listing
 
-All endpoints require JWT authentication.
+All endpoints require [authentication](./authentication.md).
 
 ### GET `/api/plugins`
 

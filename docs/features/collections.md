@@ -51,7 +51,7 @@ The collection **ID** is generated automatically from the name by slugifying it.
 
 ## API
 
-All collection endpoints require JWT authentication.
+All collection endpoints require [authentication](../api/authentication.md).
 
 ### Create a Collection
 

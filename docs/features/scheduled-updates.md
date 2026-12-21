@@ -76,7 +76,7 @@ Each override must reference an installed and enabled plugin. Set `providerOverr
 
 ## API
 
-All endpoints require JWT authentication.
+All endpoints require [authentication](../api/authentication.md).
 
 ### Get Schedule
 

@@ -38,7 +38,7 @@ packages/agent/src/notifications/
 
 ## REST Endpoints
 
-All endpoints require JWT authentication.
+All endpoints require [authentication](./authentication.md).
 
 ### GET `/api/notifications`
 

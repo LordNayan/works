@@ -9,7 +9,7 @@ sidebar_position: 4
 
 The AI Conversation API provides a stateless, streaming chat endpoint for interacting with the platform's AI. It can be scoped to a specific work for context-aware responses.
 
-All endpoints require JWT authentication.
+All endpoints require [authentication](./authentication.md).
 
 :::caution `POST /api/ai-conversations/chat/stream` is not present in the current API
 
@@ -238,7 +238,7 @@ In practice: if you want a hand-picked title to stick on a young thread, re-send
 ## How to call the chat API from your own client
 
 1. Configure an AI provider first — **Settings → Plugins → AI Providers** (`/settings/plugins`, which opens on `/settings/plugins/ai-provider`). Without one, every completion answers `422 provider_unavailable`.
-2. Get a token: sign in for a JWT (see [Authentication](./authentication.md)), or mint a long-lived key under **Settings → API Keys** (`/settings/api-keys`, see [API Keys](../features/api-keys.md)).
+2. Get a token: sign in for a session token, which lasts 7 days (see [Authentication](./authentication.md)), or mint a long-lived key under **Settings → API Keys** (`/settings/api-keys`, see [API Keys](../features/api-keys.md)).
 3. Point your OpenAI-compatible SDK at `<api-base>/v1` — for local development, `http://localhost:3100/api/v1` — and pass the token as the API key.
 4. Add `x-work-id: <work-id>` when the answer should use one Work's AI settings and Knowledge Base. Copy the id from the Work's dashboard URL (`/works/:id`).
 5. Send `"model": "auto"` unless you want to pin a specific model, and set `"stream": true` when you want tokens as they arrive.
@@ -322,7 +322,7 @@ On the live endpoint the equivalents are one `chat.completion.chunk` frame per t
 - [Platform Chat](../features/platform-chat.md) — the chat rail, the confirmation gate, Canvas, and the Slack and MCP entry points
 - [Knowledge Base](../features/knowledge-base.md) — the documents `@kb:` mentions resolve against
 - [API Keys](../features/api-keys.md) — long-lived keys for programmatic and MCP access
-- [Authentication](./authentication.md) — obtaining and refreshing a JWT
+- [Authentication](./authentication.md) — signing in and session length
 - [Error Handling](./error-handling.md) — the platform-wide error envelope
 - [Plugins API](./plugins-api.md) — enabling and configuring AI provider plugins
 - [Tasks API](./tasks.md) — per-Task chat, a separate conversation surface

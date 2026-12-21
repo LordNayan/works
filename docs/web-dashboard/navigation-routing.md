@@ -103,7 +103,7 @@ The default locale is configurable via `NEXT_PUBLIC_DEFAULT_LOCALE` environment 
 
 **File**: `src/lib/auth/middleware.ts`
 
-The `getAuthFromRequest()` function reads the JWT access token from cookies and decodes it:
+The `getAuthFromRequest()` function reads the session token from the cookie:
 
 ```typescript
 export async function getAuthFromRequest(): Promise<{
@@ -111,21 +111,11 @@ export async function getAuthFromRequest(): Promise<{
 	user?: JwtPayload;
 	isExpired: boolean;
 	token?: string;
+	isOpaqueToken: boolean;
 }>;
 ```
 
-The JWT payload (`JwtPayload`) extends `AuthUser` with token metadata:
-
-| Field | Type | Description |
-| --------------- | --------- | ------------------------------------- | ---------- |
-| `sub` | `string` | User ID |
-| `email` | `string` | User email |
-| `provider` | `string` | Auth provider |
-| `username` | `string` | Display name |
-| `emailVerified` | `boolean` | Email verification status |
-| `isActive` | `boolean` | Account active status |
-| `avatar` | `string   | null` | Avatar URL |
-| `iat`, `exp` | `number` | Token issue and expiration timestamps |
+The token is opaque (`isOpaqueToken` is `true`): it holds no name and no expiry date, and only the API can tell whose it is. `user` is filled only for a cookie of an earlier version that still holds a JWT.
 
 ### Dashboard Auth Guard
 
@@ -140,7 +130,7 @@ if (!user) {
 }
 ```
 
-`getAuthFromCookie()` (from `src/lib/auth/index.ts`) calls `getAuthFromRequest()` and returns `null` if the user is not authenticated or if the token is expired.
+`getAuthFromCookie()` (from `src/lib/auth/index.ts`) calls `getAuthFromRequest()`, asks the API for the profile of that session, and returns `null` if the user is not authenticated or if the session has ended.
 
 ### Login Page Auth Check
 

@@ -95,7 +95,7 @@ export class WorkService {
 
 The `SentryInterceptor` in `packages/monitoring/src/interceptors/sentry.interceptor.ts` automatically instruments every HTTP request:
 
-1. Sets user context from JWT-authenticated `request.user`
+1. Sets user context from the authenticated `request.user`
 2. Attaches sanitized request metadata (method, URL, headers, body)
 3. Captures exceptions with endpoint tags and status codes
 4. Strips sensitive fields: `authorization`, `cookie`, `password`, `token`, `secret`

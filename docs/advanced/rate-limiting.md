@@ -14,9 +14,15 @@ The Ever Works platform uses the NestJS Throttler module to protect API endpoint
 ```
                     Incoming Request
                           |
-                    +-----v------+
-                    | ThrottlerGuard |  (APP_GUARD - applied globally)
-                    +-----+------+
+                 +--------v---------+
+                 | AuthSessionGuard |  (APP_GUARD, runs first)
+                 +--------+---------+
+                          |
+                    scope guards
+                          |
+             +------------v------------+
+             | UserAwareThrottlerGuard |  (APP_GUARD, runs last)
+             +------------+------------+
                           |
               +-----------+-----------+
               |           |           |
@@ -72,7 +78,7 @@ The module is registered globally in `ApiModule`:
 	providers: [
 		{
 			provide: APP_GUARD,
-			useClass: ThrottlerGuard
+			useClass: UserAwareThrottlerGuard
 		}
 	]
 })
@@ -211,7 +217,7 @@ ThrottlerModule.forRoot({
 
 ### Rate limits not applying to certain routes
 
-Check if the route uses the `@Public()` decorator -- this skips the JWT guard but NOT the throttler. Throttling still applies. If throttling is explicitly skipped, check for `@SkipThrottle()`.
+Check if the route uses the `@Public()` decorator -- this skips authentication but NOT the throttler. Throttling still applies. If throttling is explicitly skipped, check for `@SkipThrottle()`.
 
 ### Multiple instances counting separately
 

@@ -79,7 +79,7 @@ export class AppModule {}
 The `SentryInterceptor` automatically creates a transaction span for every HTTP request:
 
 - Tags each transaction with `{method} {url}` format
-- Attaches user context from JWT authentication
+- Attaches the signed-in user
 - Sanitizes sensitive headers (`authorization`, `cookie`) and body fields (`password`, `token`, `secret`)
 - Records error metadata including status codes and request bodies
 

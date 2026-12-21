@@ -19,10 +19,11 @@ Incoming Request
   --> CORS Middleware
   --> Express body-parser (10MB limit)
   --> Global Guards
-      ├── JwtAuthGuard (authentication)
-      └── ThrottlerGuard (rate limiting)
+      ├── AuthSessionGuard (authentication)
+      ├── Scope guards (Organization and Tenant)
+      └── UserAwareThrottlerGuard (rate limiting)
   --> Route-specific Guards
-      └── CrmSyncGuard, LocalAuthGuard, etc.
+      └── CrmSyncGuard, SessionOnlyGuard, etc.
   --> Global Interceptors
       ├── LoggingInterceptor
       ├── SentryInterceptor
@@ -35,57 +36,52 @@ Incoming Request
 
 ## Global Guards
 
-Global guards are registered in `ApiModule` using the `APP_GUARD` token:
+Global guards are registered in `ApiModule` using the `APP_GUARD` token, and run in this order:
 
 ```typescript
 @Module({
 	providers: [
-		{ provide: APP_GUARD, useClass: JwtAuthGuard },
-		{ provide: APP_GUARD, useClass: ThrottlerGuard }
+		{ provide: APP_GUARD, useClass: AuthSessionGuard },
+		// SessionScopeGuard, FleetRunOrgPinGuard, IntegrationPrincipalGuard, ScopeOwnershipGuard
+		{ provide: APP_GUARD, useClass: UserAwareThrottlerGuard }
 	]
 })
 export class ApiModule {}
 ```
 
-### JwtAuthGuard
+### AuthSessionGuard
 
-**Source:** `apps/api/src/auth/guards/jwt-auth.guard.ts`
+**Source:** `apps/api/src/auth/guards/auth-session.guard.ts`
 
-The primary authentication guard, applied globally to all routes. It extends Passport's `AuthGuard('jwt')` and adds support for the `@Public()` decorator.
+The primary authentication guard, applied globally to all routes. It supports the `@Public()` decorator.
 
 ```typescript
 @Injectable()
-export class JwtAuthGuard extends AuthGuard('jwt') {
-	constructor(private reflector: Reflector) {
-		super();
-	}
-
-	canActivate(context: ExecutionContext) {
-		const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-			context.getHandler(),
-			context.getClass()
-		]);
-		if (isPublic) {
-			return true;
-		}
-		return super.canActivate(context);
+export class AuthSessionGuard {
+	async canActivate(context: ExecutionContext): Promise<boolean> {
+		// 1. Routes marked @Public() pass
+		// 2. A machine credential (ew_live_, ew_run_, ew_int_) is checked against its own store
+		// 3. A relay token (ew_rly_) is checked by its signature
+		// 4. On @DelegatedRead / @DelegatedWrite routes, an Ever ID access token is verified
+		// 5. Anything else is a session: bearer token or session cookie, looked up in the database
 	}
 }
 ```
 
 **Behavior:**
 
-| Scenario                                    | Result                                       |
-| ------------------------------------------- | -------------------------------------------- |
-| Valid JWT in `Authorization: Bearer` header | Request proceeds; `request.user` populated   |
-| Missing or invalid JWT                      | `401 Unauthorized`                           |
-| Route decorated with `@Public()`            | Guard skipped; request proceeds without auth |
+| Scenario                                                            | Result                                       |
+| ------------------------------------------------------------------- | -------------------------------------------- |
+| Valid session token in `Authorization: Bearer`, or a session cookie | Request proceeds; `request.user` populated   |
+| Valid API key in `Authorization: Bearer` or `x-api-key`             | Request proceeds as the owner of the key     |
+| Missing or invalid credential                                       | `401 Unauthorized`                           |
+| Route decorated with `@Public()`                                    | Guard skipped; request proceeds without auth |
 
 **Key Feature:** The guard checks both the handler method and the controller class for the `IS_PUBLIC_KEY` metadata using `getAllAndOverride`, meaning `@Public()` can be applied at either level.
 
-### ThrottlerGuard
+### UserAwareThrottlerGuard
 
-The global rate limiter from `@nestjs/throttler`, configured with three tiers:
+The global rate limiter, built on `@nestjs/throttler`, configured with three tiers:
 
 | Tier     | Time Window | Max Requests |
 | -------- | ----------- | ------------ |
@@ -97,23 +93,14 @@ When any tier limit is exceeded, the guard returns `429 Too Many Requests`.
 
 ## Route-Specific Guards
 
-### LocalAuthGuard
+### SessionOnlyGuard
 
-**Source:** `apps/api/src/auth/guards/local-auth.guard.ts`
+**Source:** `apps/api/src/auth/guards/session-only.guard.ts`
 
-Used on the login endpoint to authenticate with username/password credentials via Passport's local strategy.
-
-```typescript
-@Injectable()
-export class LocalAuthGuard extends AuthGuard('local') {}
-```
-
-Applied only to the login route:
+Refuses API keys on routes that only a signed-in person may use, such as linking an account.
 
 ```typescript
-@UseGuards(LocalAuthGuard)
-@Post('login')
-async login(@Request() req) { ... }
+@UseGuards(SessionOnlyGuard)
 ```
 
 ### CrmSyncGuard
@@ -244,7 +231,7 @@ MonitoringModule.forRoot({
 
 **Source:** `apps/api/src/auth/decorators/public.decorator.ts`
 
-Marks a route or controller as publicly accessible, bypassing JWT authentication.
+Marks a route or controller as publicly accessible, bypassing authentication.
 
 ```typescript
 export const IS_PUBLIC_KEY = 'isPublic';
@@ -283,7 +270,7 @@ async deploy(@CurrentUser() auth: AuthenticatedUser) {
 }
 ```
 
-The returned `AuthenticatedUser` object contains at minimum `userId` and other JWT claims.
+The returned `AuthenticatedUser` object contains at minimum `userId`, `email`, `username`, `emailVerified` and `isActive`.
 
 ### @CrmSync()
 
@@ -347,30 +334,30 @@ app.use(urlencoded({ limit: '10mb', extended: true }));
 
 ```typescript
 @Controller('api/twenty-crm/companies')
-@UseGuards(JwtAuthGuard)
+@UseGuards(CrmSyncGuard)
 export class CompaniesController { ... }
 ```
 
 ### Method-Level Guard
 
 ```typescript
-@UseGuards(LocalAuthGuard)
-@Post('login')
-async login() { ... }
+@UseGuards(SessionOnlyGuard)
+@Get('export')
+async export() { ... }
 ```
 
 ### Global Guard (all routes)
 
 ```typescript
-{ provide: APP_GUARD, useClass: JwtAuthGuard }
+{ provide: APP_GUARD, useClass: AuthSessionGuard }
 ```
 
 ## Source Files
 
 | File                                                                    | Purpose                               |
 | ----------------------------------------------------------------------- | ------------------------------------- |
-| `apps/api/src/auth/guards/jwt-auth.guard.ts`                            | JWT authentication guard              |
-| `apps/api/src/auth/guards/local-auth.guard.ts`                          | Username/password auth guard          |
+| `apps/api/src/auth/guards/auth-session.guard.ts`                        | Global authentication guard           |
+| `apps/api/src/auth/guards/session-only.guard.ts`                        | Refuses API keys on chosen routes     |
 | `apps/api/src/auth/decorators/public.decorator.ts`                      | `@Public()` decorator                 |
 | `apps/api/src/auth/decorators/user.decorator.ts`                        | `@CurrentUser()` decorator            |
 | `apps/api/src/logging.interceptor.ts`                                   | HTTP logging interceptor              |

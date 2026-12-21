@@ -148,7 +148,7 @@ on Organization routes.
 
 ## REST API
 
-All routes live under `/api/organizations` (JWT-authenticated except
+All routes live under `/api/organizations` (authenticated except
 where noted). Verified against `organizations.controller.ts`.
 
 | Method  | Path                                          | Description                                                                              |

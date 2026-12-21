@@ -245,7 +245,7 @@ flowchart TD
 | **DigitalOcean** | `DIGITALOCEAN_ACCESS_TOKEN`                                                                                                                                           |
 | **TLS**          | `INGRESS_API_CERT`, `INGRESS_API_CERT_KEY`, `INGRESS_WEBAPP_CERT`, `INGRESS_WEBAPP_CERT_KEY`                                                                          |
 | **Database**     | `DATABASE_TYPE`, `DATABASE_URL`, `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_NAME`, `DATABASE_SSL_MODE`, `DATABASE_CA_CERT` |
-| **Auth**         | `JWT_SECRET`, `AUTH_SECRET`, `GH_CLIENT_ID`, `GH_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                           |
+| **Auth**         | `AUTH_SECRET`, `GH_CLIENT_ID`, `GH_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                                         |
 | **Plugins**      | `PLUGIN_OPENROUTER_API_KEY`, `PLUGIN_GITHUB_CLIENT_ID`, `PLUGIN_TAVILY_API_KEY`, etc.                                                                                 |
 | **Mail**         | `MAILER_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `RESEND_APIKEY`                                                                            |
 | **Trigger.dev**  | `TRIGGER_ENABLED`, `TRIGGER_SECRET_KEY`, `TRIGGER_INTERNAL_SECRET`                                                                                                    |

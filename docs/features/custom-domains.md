@@ -222,7 +222,7 @@ If what you want is a different `*.ever.works` label rather than your own domain
 
 ## API
 
-`GET` requires view permission on the work; add, remove and verify require edit permission. All endpoints accept JWT or API key authentication, and all of them refuse a work that has never been deployed.
+`GET` requires view permission on the work; add, remove and verify require edit permission. All endpoints accept a session token or an API key, and all of them refuse a work that has never been deployed.
 
 ### List Domains
 

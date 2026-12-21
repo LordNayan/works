@@ -168,7 +168,7 @@ const prefix = crmTenantService.getTenantEndpointPrefix(context);
 
 ### CompaniesController
 
-Route: `api/twenty-crm/companies` (JWT-protected)
+Route: `api/twenty-crm/companies` (authenticated)
 
 | Method        | Route              | Description                |
 | ------------- | ------------------ | -------------------------- |

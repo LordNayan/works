@@ -136,7 +136,7 @@ The deployment workflow injects a comprehensive set of environment variables int
 | Category            | Key Variables                                                                                                      |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | **Application**     | `WEB_URL`, `ALLOWED_ORIGINS`                                                                                       |
-| **Auth**            | `JWT_SECRET`, `GH_CLIENT_ID`, `GH_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                       |
+| **Auth**            | `AUTH_SECRET`, `GH_CLIENT_ID`, `GH_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                      |
 | **OAuth Callbacks** | `GH_CALLBACK_URL`, `GOOGLE_CALLBACK_URL`                                                                           |
 | **Database**        | `DATABASE_TYPE`, `DATABASE_URL`, `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_SSL_MODE`, `DATABASE_CA_CERT`         |
 | **Trigger.dev**     | `TRIGGER_ENABLED`, `TRIGGER_SECRET_KEY`, `TRIGGER_INTERNAL_SECRET`                                                 |

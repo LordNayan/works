@@ -9,7 +9,7 @@ sidebar_position: 5
 
 The Deployment API handles deploying work websites to hosting providers. The API is provider-agnostic — it uses the active deployment plugin (e.g., Vercel) configured through the [plugin system](/plugin-system).
 
-All endpoints require JWT authentication.
+All endpoints require [authentication](./authentication.md).
 
 ## Endpoints
 

@@ -19,16 +19,16 @@ The Ever Works platform relies heavily on NestJS dependency injection (DI) to ma
     AuthModule      WorksModule    MonitoringModule
          |                |                  |
     AuthService      WorkRepo      AnalyticsService
-    JwtStrategy      MemberRepo         SentryService
-    OAuthService     ...                 ...
+    SocialAuth       MemberRepo         SentryService
+    ApiKeyService    ...                 ...
          |
     UserRepository  <--- Injected from DatabaseModule
     RefreshTokenRepo
     OAuthTokenRepo
 
     Global Providers (APP_GUARD, APP_INTERCEPTOR):
-      - JwtAuthGuard
-      - ThrottlerGuard
+      - AuthSessionGuard
+      - UserAwareThrottlerGuard
       - LoggingInterceptor
       - SentryInterceptor
       - PostHogInterceptor
@@ -42,15 +42,7 @@ Most services are registered as simple class providers in their module:
 
 ```typescript
 @Module({
-	providers: [
-		AuthService,
-		LocalStrategy,
-		JwtStrategy,
-		GithubAuthStrategy,
-		GoogleAuthStrategy,
-		TokenCleanupService,
-		OAuthUrlService
-	],
+	providers: [AuthService, ApiKeyService, SocialAuthService],
 	exports: [AuthService]
 })
 export class AuthModule {}
@@ -66,11 +58,11 @@ Guards and interceptors registered with `APP_GUARD` and `APP_INTERCEPTOR` tokens
 	providers: [
 		{
 			provide: APP_GUARD,
-			useClass: JwtAuthGuard // Auth on every route
+			useClass: AuthSessionGuard // Auth on every route
 		},
 		{
 			provide: APP_GUARD,
-			useClass: ThrottlerGuard // Rate limit on every route
+			useClass: UserAwareThrottlerGuard // Rate limit on every route
 		},
 		{
 			provide: APP_INTERCEPTOR,
@@ -144,7 +136,7 @@ export const IS_PUBLIC_KEY = 'isPublic';
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 ```
 
-Used in the `JwtAuthGuard` to check if a route is public:
+Used in the `AuthSessionGuard` to check if a route is public:
 
 ```typescript
 canActivate(context: ExecutionContext) {
@@ -153,7 +145,7 @@ canActivate(context: ExecutionContext) {
         [context.getHandler(), context.getClass()],
     );
     if (isPublic) return true;
-    return super.canActivate(context);
+    // ...then an API key, then a session
 }
 ```
 
@@ -300,7 +292,7 @@ Test that guards properly protect routes:
 ```typescript
 const module = await Test.createTestingModule({
 	controllers: [AuthController],
-	providers: [AuthService, { provide: APP_GUARD, useClass: JwtAuthGuard }]
+	providers: [AuthService, { provide: APP_GUARD, useClass: AuthSessionGuard }]
 }).compile();
 ```
 

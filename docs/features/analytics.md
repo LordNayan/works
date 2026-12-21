@@ -77,14 +77,14 @@ When no id is given, the usual resolution chain applies: an explicit override, t
 
     ```bash
     curl -X POST http://localhost:3100/api/me/goals/<goal-id>/evaluate-now \
-      -H "Authorization: Bearer <jwt-token>"
+      -H "Authorization: Bearer <session-token>"
     ```
 
 6. **Read the samples back** to confirm real numbers are landing:
 
     ```bash
     curl http://localhost:3100/api/me/goals/<goal-id>/samples \
-      -H "Authorization: Bearer <jwt-token>"
+      -H "Authorization: Bearer <session-token>"
     ```
 
 :::warning A wrong provider id fails at evaluation, not at creation

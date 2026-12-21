@@ -301,7 +301,7 @@ async create(dto: CreateNotificationDto): Promise<Notification> {
 
 **Source:** `apps/api/src/notifications/notifications.controller.ts`
 
-All endpoints require JWT authentication and are under `/api/notifications`.
+All endpoints require [authentication](./authentication.md) and are under `/api/notifications`.
 
 | Method | Endpoint                          | Description                     |
 | ------ | --------------------------------- | ------------------------------- |

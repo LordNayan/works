@@ -20,8 +20,9 @@ The Ever Works API processes every HTTP request through a multi-stage pipeline. 
     +-----+------+  CORS
           |
     +-----v------+
-    |   Guards    |  1. ThrottlerGuard  (rate limiting)
-    |             |  2. JwtAuthGuard    (authentication)
+    |   Guards    |  1. AuthSessionGuard         (authentication)
+    |             |  2. Scope guards             (Organization and Tenant)
+    |             |  3. UserAwareThrottlerGuard  (rate limiting)
     +-----+------+
           |
     +-----v------+
@@ -84,45 +85,35 @@ app.enableCors({
 
 Guards determine whether a request should proceed. They run **in registration order**:
 
-### 1. ThrottlerGuard
+### 1. AuthSessionGuard
+
+Finds out who is calling, from a session or an API key, unless the route is `@Public()`:
+
+```typescript
+{
+    provide: APP_GUARD,
+    useClass: AuthSessionGuard,          // Runs first
+},
+```
+
+If authentication fails, a `401 Unauthorized` response is returned.
+
+### 2. Scope guards
+
+`SessionScopeGuard`, `FleetRunOrgPinGuard`, `IntegrationPrincipalGuard` and `ScopeOwnershipGuard` run next. They pick the Organization and Tenant of the request and refuse a caller who does not belong there.
+
+### 3. UserAwareThrottlerGuard
 
 Checks rate limits across all three tiers (short, medium, long):
 
 ```typescript
 {
     provide: APP_GUARD,
-    useClass: ThrottlerGuard,   // Runs first
+    useClass: UserAwareThrottlerGuard,   // Runs last
 },
 ```
 
-If the rate limit is exceeded, the guard returns a `429 Too Many Requests` response. The request never reaches the auth guard.
-
-### 2. JwtAuthGuard
-
-Validates the JWT token (unless the route is `@Public()`):
-
-```typescript
-{
-    provide: APP_GUARD,
-    useClass: JwtAuthGuard,     // Runs second
-},
-```
-
-```typescript
-@Injectable()
-export class JwtAuthGuard extends AuthGuard('jwt') {
-	canActivate(context: ExecutionContext) {
-		const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-			context.getHandler(),
-			context.getClass()
-		]);
-		if (isPublic) return true;
-		return super.canActivate(context);
-	}
-}
-```
-
-If authentication fails, a `401 Unauthorized` response is returned.
+If the rate limit is exceeded, the guard returns a `429 Too Many Requests` response.
 
 ## Interceptors (Before Handler)
 
@@ -242,7 +233,7 @@ If an error escapes all interceptors, NestJS built-in exception filters convert 
 
 ```
 1. Express Middleware:  body-parser -> helmet -> CORS
-2. Guards (in order):  ThrottlerGuard -> JwtAuthGuard
+2. Guards (in order):  AuthSessionGuard -> scope guards -> UserAwareThrottlerGuard
 3. Interceptors (before): LoggingInterceptor -> SentryInterceptor -> PostHogInterceptor
 4. Pipes:              ValidationPipe
 5. Handler:            Controller method
@@ -303,7 +294,7 @@ Check that `Content-Type: application/json` header is set. The body parser only 
 
 ### Guard order issues
 
-`APP_GUARD` providers run in the order they are registered in the `providers` array. If `JwtAuthGuard` should run before `ThrottlerGuard`, swap their order.
+`APP_GUARD` providers run in the order they are registered in the `providers` array. `AuthSessionGuard` comes first so that the rate limiter knows who is calling.
 
 ### Interceptor not firing
 

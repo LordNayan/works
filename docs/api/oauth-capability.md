@@ -62,13 +62,13 @@ sequenceDiagram
 
 ## API Endpoints
 
-All endpoints are under `/api/oauth` and require JWT authentication.
+All endpoints are under `/api/oauth` and require [authentication](./authentication.md).
 
 ### List Providers
 
 ```
 GET /api/oauth/providers
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Returns all available OAuth providers and configuration status.
@@ -86,7 +86,7 @@ Returns all available OAuth providers and configuration status.
 
 ```
 GET /api/oauth/:providerId/connection
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Checks if the current user has a valid OAuth connection.
@@ -109,7 +109,7 @@ Checks if the current user has a valid OAuth connection.
 
 ```
 GET /api/oauth/:providerId/connect/url?callbackUrl=...&forceConsent=true
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Generates the OAuth authorization URL for the specified provider. The CSRF
@@ -137,7 +137,7 @@ response body so a proxying web tier can mirror it into its own cookie.
 
 ```
 GET /api/oauth/:providerId/callback/plugins?code=AUTH_CODE&state=STATE
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Processes the OAuth callback after user authorization.
@@ -167,7 +167,7 @@ Processes the OAuth callback after user authorization.
 
 ```
 GET /api/oauth/:providerId/user
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Returns the authenticated user's profile from the OAuth provider.
@@ -176,7 +176,7 @@ Returns the authenticated user's profile from the OAuth provider.
 
 ```
 DELETE /api/oauth/:providerId
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Revokes the OAuth token and removes the stored credentials. Returns `204 No Content`.

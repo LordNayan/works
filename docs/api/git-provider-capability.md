@@ -33,13 +33,13 @@ export class GitProviderModule {}
 
 ## API Endpoints
 
-All endpoints are under `/api/git-providers` and require JWT authentication.
+All endpoints are under `/api/git-providers` and require [authentication](./authentication.md).
 
 ### List Available Providers
 
 ```
 GET /api/git-providers
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Returns all available Git providers and overall configuration status.
@@ -57,7 +57,7 @@ Returns all available Git providers and overall configuration status.
 
 ```
 GET /api/git-providers/:providerId/connection
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Checks if the current user has a valid connection to the specified Git provider. Returns connection details including authentication method.
@@ -92,7 +92,7 @@ Checks if the current user has a valid connection to the specified Git provider.
 
 ```
 GET /api/git-providers/:providerId/organizations
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Lists organizations the authenticated user belongs to.
@@ -116,7 +116,7 @@ Lists organizations the authenticated user belongs to.
 
 ```
 GET /api/git-providers/:providerId/repositories?page=1&perPage=30
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Lists repositories accessible to the authenticated user with pagination support.
@@ -152,7 +152,7 @@ Lists repositories accessible to the authenticated user with pagination support.
 
 ```
 GET /api/git-providers/:providerId/user
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Returns the authenticated user's profile from the Git provider.

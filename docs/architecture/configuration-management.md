@@ -70,26 +70,6 @@ export const config = {
 		}
 	}
 };
-
-export const jwtConstants = {
-	accessTokenExpiration: (): any => {
-		const expiration = process.env.JWT_ACCESS_TOKEN_EXPIRATION;
-		return expiration === 'never' ? undefined : expiration || '7d';
-	},
-	refreshTokenExpiration: () => {
-		const days = process.env.JWT_REFRESH_TOKEN_EXPIRATION_DAYS;
-		return days === 'never' ? -1 : parseInt(days || '14', 10);
-	},
-	isTokenExpirationDisabled: () => {
-		return process.env.JWT_DISABLE_EXPIRATION === 'true';
-	}
-};
-
-export const authConstants = {
-	bcryptSaltRounds: 10,
-	refreshTokenLength: 32,
-	refreshTokenCleanupDays: 30
-};
 ```
 
 ### Agent Package Config
@@ -224,12 +204,11 @@ TypeOrmModule.forRootAsync({
 
 ### Authentication
 
-| Variable                            | Default  | Description                           |
-| ----------------------------------- | -------- | ------------------------------------- |
-| `JWT_SECRET`                        | fallback | JWT signing secret                    |
-| `JWT_ACCESS_TOKEN_EXPIRATION`       | `7d`     | Access token TTL (`never` to disable) |
-| `JWT_REFRESH_TOKEN_EXPIRATION_DAYS` | `14`     | Refresh token TTL in days             |
-| `JWT_DISABLE_EXPIRATION`            | `false`  | Disable all token expiration          |
+| Variable                     | Default  | Description                                                   |
+| ---------------------------- | -------- | ------------------------------------------------------------- |
+| `AUTH_SECRET`                | required | At least 32 characters                                        |
+| `REQUIRE_EMAIL_VERIFICATION` | `true`   | `false` lets people sign in before they confirm their address |
+| `MAGIC_LINK_ENABLED`         | `false`  | `true` offers sign-in by email link                           |
 
 ### Database
 
@@ -301,7 +280,7 @@ Use `.env` files (never committed to git):
 
 ```bash
 # .env
-JWT_SECRET=my-dev-secret
+AUTH_SECRET=my-dev-secret-of-32-characters-or-more
 GH_CLIENT_SECRET=github-dev-secret
 DATABASE_PASSWORD=local-db-password
 ```
@@ -313,7 +292,7 @@ Use platform-native secrets:
 ```bash
 # Kubernetes
 kubectl create secret generic api-secrets \
-    --from-literal=JWT_SECRET=$JWT_SECRET \
+    --from-literal=AUTH_SECRET=$AUTH_SECRET \
     --from-literal=DATABASE_PASSWORD=$DB_PASSWORD
 
 # Docker Compose
@@ -324,7 +303,7 @@ services:
 
 ## Best Practices
 
-1. **Never hardcode secrets** -- Always use environment variables. The JWT default fallback is only for development.
+1. **Never hardcode secrets** -- Always use environment variables. The API has no default for `AUTH_SECRET` and stops without it.
 
 2. **Use typed accessors** -- Prefer `config.database.getType()` over raw `process.env.DATABASE_TYPE` for type safety and default values.
 
@@ -344,9 +323,9 @@ Ensure `configDotenv()` is called before `NestFactory.create()`. The `.env` file
 
 Check that `DATABASE_TYPE` matches one of the supported values: `better-sqlite3`, `sqlite`, `postgres`, `mysql`, `mariadb`.
 
-### JWT secret warning
+### The API stops at start
 
-If you see "using default secret" in logs, `JWT_SECRET` is not set. This is acceptable in development but must be set in production.
+`AUTH_SECRET environment variable is required` means the secret is missing. `AUTH_SECRET must be at least 32 characters` means it is too short. `openssl rand -base64 48` makes a good one.
 
 ## Related Documentation
 

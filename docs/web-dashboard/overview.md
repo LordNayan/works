@@ -79,7 +79,7 @@ matcher: '/((?!api|trpc|_next|_vercel|.*\\..*).*)'
 
 The dashboard communicates with the NestJS backend via server-side API calls. The API URL is resolved from the `API_URL` environment variable (defaults to `http://localhost:3100`) and automatically appends `/api` if not already present.
 
-API client utilities live in `lib/api/` and use cookies-based authentication. The auth cookie is encrypted using `COOKIE_SECRET` and carries the JWT token issued by the backend.
+API client utilities live in `lib/api/` and use cookies-based authentication. The auth cookie is encrypted using `COOKIE_SECRET` and carries the session token issued by the backend.
 
 ## Internationalization
 

@@ -97,8 +97,7 @@ All form-based actions use Zod for input validation. On validation failure, they
 
 Authentication state is stored in HTTP-only cookies:
 
-- `access_token` - Short-lived JWT for API authentication.
-- `refresh_token` - Long-lived token for session renewal.
+- `everworks_auth_token` - The session token, encrypted with `COOKIE_SECRET`, or `AUTH_SECRET` when that is empty. In production its name starts with `__Host-`.
 - `oauth_state` - Temporary cookie for CSRF protection during OAuth flows.
 
 The OAuth callback route sets the auth cookies with `httpOnly`, `secure`, and `sameSite: 'lax'` flags.

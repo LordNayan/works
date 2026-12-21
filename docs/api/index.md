@@ -54,11 +54,11 @@ same artifact the MCP server image bundles.
 ## Authentication
 
 All API endpoints require authentication unless explicitly marked as public. The default
-credential is **JWT Bearer authentication**; non-interactive clients can present an
+credential is the **session token** a sign-in returns; non-interactive clients can present an
 [API key](#api-keys) instead, in the same `Authorization` header or in `x-api-key`.
 
 ```
-Authorization: Bearer <your-jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Obtain a token by calling `POST /api/auth/login` or `POST /api/auth/register`.
@@ -124,7 +124,7 @@ The same thing over the API, authenticated with a session token:
 
 ```bash
 curl -X POST http://localhost:3100/api/auth/api-keys \
-  -H "Authorization: Bearer <jwt-token>" \
+  -H "Authorization: Bearer <session-token>" \
   -H "Content-Type: application/json" \
   -d '{"name": "CI Pipeline", "expiresAt": "2027-01-01T00:00:00Z"}'
 ```
@@ -150,7 +150,7 @@ All tiers apply simultaneously. If any tier's limit is exceeded, the API returns
 | **Health**                 | `/api`                       | Health check                                       | `GET /api` returns API status                                                           |
 | **Auth**                   | `/api/auth`                  | Registration, login, email verification            | [Authentication](/api/authentication)                                                   |
 | **API Keys**               | `/api/auth/api-keys`         | Create, list, and revoke `ew_live_` API keys       | [API Keys](/features/api-keys)                                                          |
-| **OAuth**                  | `/api/oauth`                 | OAuth flows (GitHub, Google), plugin connections   | [Authentication](/api/authentication), [Other Modules](/api/other-modules#plugin-oauth) |
+| **OAuth**                  | `/api/oauth`                 | Sign-in with four providers, plugin connections    | [Authentication](/api/authentication), [Other Modules](/api/other-modules#plugin-oauth) |
 | **Works**                  | `/api/works`                 | Work CRUD, items, categories, generation, import   | [Works](/api/works)                                                                     |
 | **Deploy**                 | `/api/deploy`                | Provider-agnostic deployment                       | [Deployment](/api/deployment)                                                           |
 | **AI Conversation**        | `/api/ai-conversations`      | Streaming AI chat                                  | [AI Conversation](/api/ai-conversation)                                                 |
@@ -282,7 +282,7 @@ Common status codes:
 
 ## Related
 
-- [Authentication](/api/authentication) — registration, login, refresh, and OAuth
+- [Authentication](/api/authentication) — registration, login, sessions, and OAuth
 - [API Keys](/features/api-keys) — the full lifecycle reference for `ew_live_` keys
 - [AI Conversation API](/api/ai-conversation) — the platform-native streaming chat endpoint
 - [Error Handling](/api/error-handling) — the shared exception envelope and status mapping

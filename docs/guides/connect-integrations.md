@@ -148,14 +148,14 @@ The same three actions exist on the API:
 
 ```bash
 curl https://api.ever.works/api/github-app/installations \
-  -H "Authorization: Bearer <jwt-token>"
+  -H "Authorization: Bearer <session-token>"
 
 curl -X POST https://api.ever.works/api/github-app/installations/<installationId>/sync \
-  -H "Authorization: Bearer <jwt-token>"
+  -H "Authorization: Bearer <session-token>"
 
 curl -X POST \
   https://api.ever.works/api/github-app/installations/<installationId>/repositories/<repositoryId>/onboard \
-  -H "Authorization: Bearer <jwt-token>"
+  -H "Authorization: Bearer <session-token>"
 ```
 
 Self-hosting? You register your own GitHub App and wire it through environment variables:
@@ -280,14 +280,14 @@ The same operations on the API:
 ```bash
 # add a channel
 curl -X POST https://api.ever.works/api/notification-channels \
-  -H "Authorization: Bearer <jwt-token>" \
+  -H "Authorization: Bearer <session-token>" \
   -H "Content-Type: application/json" \
   -d '{ "pluginId": "slack-channel", "name": "Ops alerts",
         "targetConfig": { "webhookUrl": "https://hooks.slack.com/services/…" } }'
 
 # test it
 curl -X POST https://api.ever.works/api/notification-channels/<id>/test \
-  -H "Authorization: Bearer <jwt-token>"
+  -H "Authorization: Bearer <session-token>"
 ```
 
 `GET /api/notification-channels` lists them, `PATCH /api/notification-channels/:id` renames or disables one, and `DELETE /api/notification-channels/:id` removes it. Limits worth knowing: the name is capped at 120 characters, `targetConfig` at **16 KB** serialized, creates at 20 per minute and updates at 30 per minute.

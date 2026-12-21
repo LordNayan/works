@@ -49,7 +49,7 @@ Process all unhandled community PRs for a work on demand.
 
 | Method | Endpoint                               | Auth |
 | ------ | -------------------------------------- | ---- |
-| `POST` | `/api/works/:id/process-community-prs` | JWT  |
+| `POST` | `/api/works/:id/process-community-prs` | Yes  |
 
 **Path parameters:**
 

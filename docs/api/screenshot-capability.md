@@ -17,7 +17,7 @@ Source: `apps/api/src/plugins-capabilities/screenshot/`
 ScreenshotModule
   ├── ScreenshotController       -- REST API endpoints
   ├── ScreenshotFacadeService    -- Plugin resolution (from @ever-works/agent)
-  └── AuthModule                 -- JWT authentication
+  └── AuthModule                 -- authentication
 ```
 
 The controller delegates all screenshot operations to the `ScreenshotFacadeService` from the agent package, which resolves the active screenshot plugin and routes requests accordingly.
@@ -32,17 +32,17 @@ The controller delegates all screenshot operations to the `ScreenshotFacadeServi
 export class ScreenshotModule {}
 ```
 
-The module imports `FacadesModule` to access the `ScreenshotFacadeService` and `AuthModule` for JWT authentication. No additional providers are needed since the facade handles plugin resolution.
+The module imports `FacadesModule` to access the `ScreenshotFacadeService` and `AuthModule` for authentication. No additional providers are needed since the facade handles plugin resolution.
 
 ## API Endpoints
 
-All endpoints are under the `/api/screenshot` prefix and require JWT authentication.
+All endpoints are under the `/api/screenshot` prefix and require [authentication](./authentication.md).
 
 ### Check Availability
 
 ```
 GET /api/screenshot/check-availability
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Returns whether any screenshot provider is configured and lists available providers.
@@ -61,7 +61,7 @@ Returns whether any screenshot provider is configured and lists available provid
 
 ```
 POST /api/screenshot/capture
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 Content-Type: application/json
 ```
 
@@ -120,7 +120,7 @@ Captures a screenshot of the specified URL and returns the result.
 
 ```
 POST /api/screenshot/get-url
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 Content-Type: application/json
 ```
 

@@ -130,7 +130,7 @@ The button calls `POST /api/templates/custom` with `kind: "work"`:
 
 ```bash
 curl -X POST http://localhost:3100/api/templates/custom \
-  -H "Authorization: Bearer <jwt-token>" \
+  -H "Authorization: Bearer <session-token>" \
   -H "Content-Type: application/json" \
   -d '{
     "kind": "work",
@@ -319,7 +319,7 @@ you are looking at and re-reads the catalog:
 
 ```bash
 curl -X POST http://localhost:3100/api/templates/refresh \
-  -H "Authorization: Bearer <jwt-token>" \
+  -H "Authorization: Bearer <session-token>" \
   -H "Content-Type: application/json" \
   -d '{ "kind": "work" }'
 ```

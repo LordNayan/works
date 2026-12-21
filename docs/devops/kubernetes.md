@@ -97,11 +97,21 @@ spec:
                             secretKeyRef:
                                 name: api-secrets
                                 key: DATABASE_URL
-                      - name: JWT_SECRET
+                      - name: AUTH_SECRET
                         valueFrom:
                             secretKeyRef:
                                 name: api-secrets
-                                key: JWT_SECRET
+                                key: AUTH_SECRET
+                      - name: PLATFORM_ENCRYPTION_KEY
+                        valueFrom:
+                            secretKeyRef:
+                                name: api-secrets
+                                key: PLATFORM_ENCRYPTION_KEY
+                      - name: PLUGIN_SECRET_ENCRYPTION_KEY
+                        valueFrom:
+                            secretKeyRef:
+                                name: api-secrets
+                                key: PLUGIN_SECRET_ENCRYPTION_KEY
                       - name: SENTRY_DSN
                         valueFrom:
                             secretKeyRef:
@@ -175,7 +185,9 @@ metadata:
     namespace: ever-works
 type: Opaque
 stringData:
-    JWT_SECRET: 'your-production-jwt-secret'
+    AUTH_SECRET: 'at-least-32-characters-of-random-text'
+    PLATFORM_ENCRYPTION_KEY: '64-hex-characters'
+    PLUGIN_SECRET_ENCRYPTION_KEY: 'another-64-hex-characters'
     DATABASE_URL: 'postgresql://user:password@db-host:5432/ever_works?sslmode=require'
     GH_CLIENT_SECRET: 'github-oauth-secret'
     GOOGLE_CLIENT_SECRET: 'google-oauth-secret'
@@ -197,7 +209,9 @@ Create secrets from the command line (preferred over YAML for production):
 ```bash
 kubectl create secret generic api-secrets \
     --namespace ever-works \
-    --from-literal=JWT_SECRET="$(openssl rand -base64 32)" \
+    --from-literal=AUTH_SECRET="$(openssl rand -base64 48)" \
+    --from-literal=PLATFORM_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+    --from-literal=PLUGIN_SECRET_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
     --from-literal=DATABASE_URL="postgresql://..." \
     --from-literal=GH_CLIENT_SECRET="..."
 ```

@@ -30,7 +30,7 @@ apps/api/src/plugins-capabilities/
     dto/screenshot.dto.ts             # Capture options DTO
 ```
 
-All endpoints require JWT authentication.
+All endpoints require [authentication](./authentication.md).
 
 ## Deploy Capability
 

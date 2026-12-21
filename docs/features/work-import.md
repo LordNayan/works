@@ -267,7 +267,7 @@ The import system supports repositories from:
 
 ## API Reference
 
-All endpoints require JWT authentication.
+All endpoints require [authentication](../api/authentication.md).
 
 ### Analyze a Repository
 

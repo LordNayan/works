@@ -43,14 +43,13 @@ provider id passed via `providerOverride`.
 
 ## API Endpoints
 
-All endpoints are under the `/api/search` prefix and require JWT
-authentication via the global `AuthSessionGuard`.
+All endpoints are under the `/api/search` prefix and require [authentication](./authentication.md) via the global `AuthSessionGuard`.
 
 ### Check Availability
 
 ```
 GET /api/search/check-availability
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Returns whether the user has at least one fully-configured search
@@ -98,7 +97,7 @@ different call-to-action prompts.
 
 ```
 POST /api/search/
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 Content-Type: application/json
 ```
 

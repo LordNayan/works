@@ -7,7 +7,7 @@ sidebar_position: 6
 
 # Plugin API Reference
 
-All plugin endpoints require JWT authentication. The base path is `/api/`.
+All plugin endpoints require [authentication](../api/authentication.md). The base path is `/api/`.
 
 ## Plugin Listing
 

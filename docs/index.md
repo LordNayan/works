@@ -25,7 +25,7 @@ Prefer to run everything yourself? [Getting Started](./getting-started.md) and [
 
 | Component                | Technology                      | Description                                                                                                       |
 | ------------------------ | ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **API**                  | NestJS 11                       | REST API with JWT auth, work management, AI conversations, deployment                                             |
+| **API**                  | NestJS 11                       | REST API with session and API key auth, work management, AI conversations, deployment                             |
 | **Web Dashboard**        | Next.js 16                      | Admin interface for managing works and content                                                                    |
 | **MCP Server**           | NestJS + MCP SDK                | Exposes the API to AI clients as MCP tools, over `stdio` or streamable HTTP (`apps/mcp`)                          |
 | **CLI**                  | Commander.js + esbuild          | Standalone command-line tool for work operations                                                                  |

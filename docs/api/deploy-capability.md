@@ -34,7 +34,7 @@ The module imports several dependencies:
         PluginsModule,           // Plugin registry
         WebsiteGeneratorModule,  // Website update service
         WorkModule,         // Ownership service
-        AuthModule,              // JWT authentication
+        AuthModule,              // authentication
     ],
     controllers: [DeployController],
     providers: [DeployService, DeploymentVerifierService],
@@ -44,7 +44,7 @@ The module imports several dependencies:
 
 ## API Endpoints
 
-All endpoints require JWT authentication and use the `/api/deploy` prefix.
+All endpoints require [authentication](./authentication.md) and use the `/api/deploy` prefix.
 
 ### List Providers
 

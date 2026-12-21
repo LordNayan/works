@@ -80,7 +80,7 @@ Four headers ride with it:
 
     ```bash
     curl -X POST http://localhost:3100/api/webhooks \
-      -H "Authorization: Bearer <jwt-token>" \
+      -H "Authorization: Bearer <session-token>" \
       -H "Content-Type: application/json" \
       -d '{"url": "https://hooks.example.com/ever-works"}'
     ```
@@ -93,7 +93,7 @@ Four headers ride with it:
 
     ```bash
     curl -X POST http://localhost:3100/api/webhooks/<subscription-id>/test \
-      -H "Authorization: Bearer <jwt-token>"
+      -H "Authorization: Bearer <session-token>"
     ```
 
     The response reports `outcome`, the HTTP `status` your endpoint returned, and `ok`. The attempt is also recorded in the deliveries log.
@@ -102,7 +102,7 @@ Four headers ride with it:
 
     ```bash
     curl http://localhost:3100/api/webhooks/deliveries \
-      -H "Authorization: Bearer <jwt-token>"
+      -H "Authorization: Bearer <session-token>"
     ```
 
 ## Verifying the signature
@@ -173,7 +173,7 @@ Every attempt is recorded with its `event`, `status`, `attempts`, `lastResponseS
 
 ```bash
 curl -X POST http://localhost:3100/api/webhooks/deliveries/<delivery-id>/redeliver \
-  -H "Authorization: Bearer <jwt-token>"
+  -H "Authorization: Bearer <session-token>"
 ```
 
 The replay reuses the **original** payload, so your receiver sees exactly what it would have seen the first time. It is recorded as a new delivery row, and the response carries the new `deliveryId` plus the `runId` when one exists.

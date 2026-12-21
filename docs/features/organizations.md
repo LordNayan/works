@@ -270,7 +270,7 @@ Self-hosted installs have a platform-admin flag for cross-user operations such a
 
 ## API reference
 
-Everything is JWT-authenticated unless marked public.
+Everything needs a session token or an API key unless marked public.
 
 | Method   | Path                                          | What it does                                                              |
 | -------- | --------------------------------------------- | ------------------------------------------------------------------------- |

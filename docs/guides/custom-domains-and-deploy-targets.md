@@ -324,7 +324,7 @@ Being precise about the edges saves you an afternoon:
 
 ## API reference
 
-Every endpoint requires JWT or API-key authentication. Per-Work endpoints require view rights to read and edit rights to change.
+Every endpoint requires a session token or an API key. Per-Work endpoints require view rights to read and edit rights to change.
 
 | Method   | Endpoint                                       | Purpose                                                            |
 | -------- | ---------------------------------------------- | ------------------------------------------------------------------ |

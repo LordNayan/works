@@ -189,7 +189,7 @@ The `.env.compose` file provides all application configuration. Key variable gro
 
 | Group           | Examples                                                     |
 | --------------- | ------------------------------------------------------------ |
-| **Auth**        | `JWT_SECRET`, `JWT_EXPIRATION_TIME`, `AUTH_SECRET`           |
+| **Auth**        | `AUTH_SECRET`                                                |
 | **OAuth**       | `GH_CLIENT_ID`, `GH_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, etc. |
 | **Database**    | `DATABASE_TYPE`, `DATABASE_PATH`, `DATABASE_URL`             |
 | **Trigger.dev** | `TRIGGER_ENABLED`, `TRIGGER_SECRET_KEY`, `TRIGGER_API_URL`   |

@@ -52,14 +52,13 @@ userId)`. Errors propagate unwrapped — there is no
 
 ## API Endpoints
 
-All endpoints are under `/api/device-auth` and require JWT
-authentication via the global `AuthSessionGuard`.
+All endpoints are under `/api/device-auth` and require [authentication](./authentication.md) via the global `AuthSessionGuard`.
 
 ### Get Status
 
 ```
 GET /api/device-auth/:pluginId/status
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Returns the user-scoped device-auth status for a plugin. Safe to call
@@ -97,7 +96,7 @@ When the plugin has no in-flight session, `pending` is `false`,
 
 ```
 POST /api/device-auth/:pluginId/start
-Authorization: Bearer <jwt-token>
+Authorization: Bearer <session-token>
 ```
 
 Starts a fresh device-auth flow for the user. The response is the same

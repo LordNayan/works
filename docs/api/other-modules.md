@@ -51,7 +51,7 @@ curl -X POST http://localhost:3100/api/screenshot/capture \
 
 ## Git Provider API
 
-The Git Provider API provides access to connected git providers (e.g., GitHub) for repository management. All endpoints require JWT authentication.
+The Git Provider API provides access to connected git providers (e.g., GitHub) for repository management. All endpoints require [authentication](./authentication.md).
 
 ### Endpoints
 
@@ -65,7 +65,7 @@ The Git Provider API provides access to connected git providers (e.g., GitHub) f
 
 ## Plugin OAuth
 
-Plugins that require OAuth connections (e.g., GitHub for repository access) use provider-agnostic OAuth endpoints. All endpoints require JWT authentication.
+Plugins that require OAuth connections (e.g., GitHub for repository access) use provider-agnostic OAuth endpoints. All endpoints require [authentication](./authentication.md).
 
 ### Endpoints
 

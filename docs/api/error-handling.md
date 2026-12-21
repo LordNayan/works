@@ -117,7 +117,7 @@ throw new HttpException('Failed to communicate with Twenty CRM', HttpStatus.SERV
 
 ### UnauthorizedException (401)
 
-Thrown automatically by the `JwtAuthGuard` when no valid JWT is provided, or by Passport when credentials are invalid.
+Thrown automatically by the `AuthSessionGuard` when no valid session token or API key is provided, and by the login route when the email address or password is wrong.
 
 ### ForbiddenException (403)
 

@@ -256,7 +256,7 @@ sequenceDiagram
     AuthService->>EventBus: emit("user.created", UserCreatedEvent)
     EventBus->>MailService: @OnEvent("user.created")
     MailService->>MailService: Send signup confirmation email
-    AuthService-->>Client: Return JWT tokens
+    AuthService-->>Client: Return session token
 ```
 
 ### Work Generation Completed Flow

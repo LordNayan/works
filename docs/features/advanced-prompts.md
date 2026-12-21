@@ -27,7 +27,7 @@ All prompt fields are optional. Set a field to `null` or omit it to use only the
 
 ## API
 
-All endpoints require JWT authentication.
+All endpoints require [authentication](../api/authentication.md).
 
 ### Get Advanced Prompts
 

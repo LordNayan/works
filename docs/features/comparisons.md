@@ -155,7 +155,7 @@ This is separate from the [Advanced Prompts](./advanced-prompts.md) that customi
 
 ## API
 
-All endpoints require JWT authentication. Base path: `/api/works/:id/comparisons`.
+All endpoints require [authentication](../api/authentication.md). Base path: `/api/works/:id/comparisons`.
 
 | Method   | Endpoint                                     | Description                             |
 | -------- | -------------------------------------------- | --------------------------------------- |

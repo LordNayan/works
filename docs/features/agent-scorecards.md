@@ -110,7 +110,7 @@ Scorecards are written through the Agent's normal update endpoint.
 
 ```bash
 curl -X PATCH http://localhost:3100/api/agents/<agent-id> \
-  -H "Authorization: Bearer <jwt-token>" \
+  -H "Authorization: Bearer <session-token>" \
   -H "Content-Type: application/json" \
   -d '{
     "scorecard": [

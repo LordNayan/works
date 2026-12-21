@@ -9,7 +9,7 @@ sidebar_position: 15
 
 ## Overview
 
-The Ever Works API is a NestJS 11 REST API that uses a flat route prefix (`api/`) with domain-based controller grouping. All routes are documented via OpenAPI/Swagger with Scalar API Reference. The API enforces authentication globally via `JwtAuthGuard`, applies rate limiting through tiered throttling, uses a global `ValidationPipe` for DTO validation, and registers interceptors for logging, Sentry error tracking, and PostHog analytics. This page documents the API's structural conventions, route organization, middleware stack, and approach to compatibility.
+The Ever Works API is a NestJS 11 REST API that uses a flat route prefix (`api/`) with domain-based controller grouping. All routes are documented via OpenAPI/Swagger with Scalar API Reference. The API enforces authentication globally via `AuthSessionGuard`, applies rate limiting through tiered throttling, uses a global `ValidationPipe` for DTO validation, and registers interceptors for logging, Sentry error tracking, and PostHog analytics. This page documents the API's structural conventions, route organization, middleware stack, and approach to compatibility.
 
 ## Architecture
 
@@ -21,8 +21,9 @@ flowchart TD
     D --> E[Body Parser 10MB limit]
 
     E --> F[NestJS Pipeline]
-    F --> G[ThrottlerGuard - Rate Limiting]
-    G --> H[JwtAuthGuard - Authentication]
+    F --> G[AuthSessionGuard - Authentication]
+    G --> G2[Scope and ownership guards]
+    G2 --> H[UserAwareThrottlerGuard - Rate Limiting]
     H --> I[ValidationPipe - DTO Validation]
     I --> J[LoggingInterceptor]
     J --> K[SentryInterceptor]
@@ -127,8 +128,9 @@ Registered in `ApiModule` via `APP_GUARD` and `APP_INTERCEPTOR` tokens:
 ```typescript
 @Module({
 	providers: [
-		{ provide: APP_GUARD, useClass: JwtAuthGuard }, // Authentication
-		{ provide: APP_GUARD, useClass: ThrottlerGuard }, // Rate limiting
+		{ provide: APP_GUARD, useClass: AuthSessionGuard }, // Authentication
+		// ...the scope and ownership guards run here, in this order
+		{ provide: APP_GUARD, useClass: UserAwareThrottlerGuard }, // Rate limiting
 		{ provide: APP_INTERCEPTOR, useClass: LoggingInterceptor }, // Debug logging
 		{ provide: APP_INTERCEPTOR, useClass: SentryInterceptor }, // Error tracking
 		{ provide: APP_INTERCEPTOR, useClass: PostHogInterceptor } // Analytics
@@ -149,17 +151,17 @@ Controllers use a flat `api/` prefix pattern with domain-specific sub-paths:
 | --------------------------- | --------------------------- | ---------------- | -------- |
 | `APIController`             | `/`, `/api/health`          | Health           | Public   |
 | `AuthController`            | `api/auth`                  | Auth             | Mixed    |
-| `ApiKeysController`         | `api/auth/api-keys`         | API Keys         | JWT      |
-| `WorksController`           | `api`                       | Works            | JWT      |
-| `MembersController`         | `api/works/:workId/members` | Members          | JWT      |
-| `AiConversationController`  | `api/ai-conversations`      | AI Conversations | JWT      |
-| `PluginsController`         | `api`                       | Plugins          | JWT      |
-| `DeployController`          | `api/deploy`                | Deploy           | JWT      |
-| `GitProviderController`     | `api/git-providers`         | Git Providers    | JWT      |
-| `ScreenshotController`      | `api/screenshot`            | Screenshot       | JWT      |
+| `ApiKeysController`         | `api/auth/api-keys`         | API Keys         | Yes      |
+| `WorksController`           | `api`                       | Works            | Yes      |
+| `MembersController`         | `api/works/:workId/members` | Members          | Yes      |
+| `AiConversationController`  | `api/ai-conversations`      | AI Conversations | Yes      |
+| `PluginsController`         | `api`                       | Plugins          | Yes      |
+| `DeployController`          | `api/deploy`                | Deploy           | Yes      |
+| `GitProviderController`     | `api/git-providers`         | Git Providers    | Yes      |
+| `ScreenshotController`      | `api/screenshot`            | Screenshot       | Yes      |
 | `OAuthController`           | `api/oauth`                 | OAuth            | Mixed    |
-| `SubscriptionsController`   | `api/subscriptions`         | Subscriptions    | JWT      |
-| `NotificationsController`   | `api/notifications`         | Notifications    | JWT      |
+| `SubscriptionsController`   | `api/subscriptions`         | Subscriptions    | Yes      |
+| `NotificationsController`   | `api/notifications`         | Notifications    | Yes      |
 | `TriggerInternalController` | `internal/trigger`          | --               | Internal |
 
 ### Rate Limiting (Throttler)
@@ -210,8 +212,7 @@ export class LoggingInterceptor implements NestInterceptor {
 | ----------------- | ---------------------------- | ----------------------- |
 | `PORT`            | API server port              | `3100`                  |
 | `ALLOWED_ORIGINS` | Comma-separated CORS origins | `http://localhost:3000` |
-| `JWT_SECRET`      | JWT signing secret           | --                      |
-| `JWT_EXPIRATION`  | Token expiration             | `7d`                    |
+| `AUTH_SECRET`     | Auth secret, 32+ characters  | -- (required)           |
 | `SENTRY_DSN`      | Sentry error tracking DSN    | --                      |
 | `POSTHOG_API_KEY` | PostHog analytics key        | --                      |
 | `NODE_ENV`        | Environment identifier       | `development`           |
@@ -232,7 +233,6 @@ export class LoggingInterceptor implements NestInterceptor {
 @ApiTags('Works')
 @ApiBearerAuth('JWT-auth')
 @Controller('api')
-@UseGuards(JwtAuthGuard)
 export class WorksController {
 	@Get('works')
 	@ApiOperation({ summary: 'List works' })
@@ -280,13 +280,13 @@ export class TriggerInternalController {
 }
 ```
 
-### Dual Authentication (JWT + API Key)
+### Dual Authentication (Session + API Key)
 
-All `api/*` routes automatically support both authentication methods via the `JwtAuthGuard`. No controller-level changes are needed:
+All `api/*` routes automatically support both authentication methods via the `AuthSessionGuard`. No controller-level changes are needed:
 
 ```bash
-# JWT authentication
-curl -H "Authorization: Bearer eyJhbGciOi..." https://api.example.com/api/works
+# Session token
+curl -H "Authorization: Bearer <session-token>" https://api.example.com/api/works
 
 # API key authentication
 curl -H "x-api-key: ew_live_abc123..." https://api.example.com/api/works

@@ -102,7 +102,7 @@ The **Work Web Template** is a production-ready, full-stack work website that yo
 | **Frontend Framework**  | Next.js 16 (admin dashboard)                      | Next.js 15 (public website + admin)  |
 | **Database ORM**        | TypeORM                                           | Drizzle ORM                          |
 | **Database Support**    | SQLite, PostgreSQL, MySQL                         | PostgreSQL (via Supabase or direct)  |
-| **Authentication**      | JWT + OAuth (NestJS Guards)                       | NextAuth.js v5 + Supabase Auth       |
+| **Authentication**      | Sessions, API keys and OAuth (NestJS Guards)      | NextAuth.js v5 + Supabase Auth       |
 | **Payment Integration** | Not included (delegated to Template)              | Stripe, LemonSqueezy, Polar          |
 | **AI Features**         | 11 AI providers, 14 pipeline plugins, 102 plugins | None (consumes AI-generated content) |
 | **Content Management**  | Generates content via AI pipelines                | Reads content from Git-based CMS     |

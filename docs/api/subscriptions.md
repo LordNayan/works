@@ -44,7 +44,7 @@ Each plan is stored as a `SubscriptionPlan` entity with fields: `code`, `display
 
 ## REST Endpoints
 
-All endpoints require JWT authentication (`@UseGuards(JwtAuthGuard)`).
+All endpoints require [authentication](./authentication.md).
 
 ### GET `/api/subscriptions/plan`
 

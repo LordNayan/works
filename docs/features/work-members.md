@@ -47,7 +47,7 @@ Invitations are direct — the invited user becomes a member as soon as the API 
 
 ## API
 
-All endpoints require JWT authentication. Base path: `/api/works/:workId/members`
+All endpoints require [authentication](../api/authentication.md). Base path: `/api/works/:workId/members`
 
 ### List Members
 
@@ -172,4 +172,4 @@ The work creator (Owner) cannot leave their own work. Only invited members can u
 ## Related
 
 - [Works API](/api/works) — Full endpoint reference including member management
-- [Authentication](/api/authentication) — User accounts and JWT authentication
+- [Authentication](/api/authentication) — User accounts and sign-in

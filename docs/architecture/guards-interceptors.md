@@ -9,17 +9,17 @@ sidebar_position: 16
 
 ## Overview
 
-The Ever Works API uses NestJS guards, strategies, and custom decorators to handle authentication and authorization. The system supports dual authentication: JWT tokens (from user login) and API keys (for programmatic access). Public routes are marked with the `@Public()` decorator to bypass authentication entirely. The guard layer sits in front of all controllers, examining each request before it reaches the handler.
+The Ever Works API uses NestJS guards and custom decorators to handle authentication and authorization. One global guard accepts two kinds of caller: a person with a session, and a program with an API key.
 
 ## Architecture
 
 ```mermaid
 sequenceDiagram
     participant Client
-    participant Guard as JwtAuthGuard
+    participant Guard as AuthSessionGuard
     participant Reflector
     participant ApiKeyService
-    participant Passport as Passport JWT Strategy
+    participant Provider as AuthProvider
     participant Controller
 
     Client->>Guard: HTTP Request
@@ -35,9 +35,9 @@ sequenceDiagram
             Guard->>Guard: Build AuthenticatedUser
             Guard-->>Controller: Allow (API key auth)
         else No API key
-            Guard->>Passport: JWT validation
-            Passport-->>Guard: AuthenticatedUser
-            Guard-->>Controller: Allow (JWT auth)
+            Guard->>Provider: authenticate(headers)
+            Provider-->>Guard: AuthenticatedUser from the session
+            Guard-->>Controller: Allow (session auth)
         end
     end
     Controller->>Controller: @CurrentUser() extracts user
@@ -45,67 +45,44 @@ sequenceDiagram
 
 ## Source Files
 
-| File                                               | Purpose                                                   |
-| -------------------------------------------------- | --------------------------------------------------------- |
-| `apps/api/src/auth/guards/jwt-auth.guard.ts`       | Main authentication guard with dual JWT + API key support |
-| `apps/api/src/auth/guards/local-auth.guard.ts`     | Username/password authentication guard for login          |
-| `apps/api/src/auth/strategies/jwt.strategy.ts`     | Passport JWT strategy for token validation                |
-| `apps/api/src/auth/strategies/local.strategy.ts`   | Passport local strategy for login                         |
-| `apps/api/src/auth/strategies/github.strategy.ts`  | OAuth GitHub strategy                                     |
-| `apps/api/src/auth/strategies/google.strategy.ts`  | OAuth Google strategy                                     |
-| `apps/api/src/auth/decorators/public.decorator.ts` | `@Public()` decorator to skip auth                        |
-| `apps/api/src/auth/decorators/user.decorator.ts`   | `@CurrentUser()` parameter decorator                      |
+| File                                                   | Purpose                                                    |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| `apps/api/src/auth/guards/auth-session.guard.ts`       | Main authentication guard: sessions and API keys           |
+| `apps/api/src/auth/guards/session-only.guard.ts`       | Refuses API keys on routes only a signed-in person may use |
+| `apps/api/src/auth/providers/auth-provider.service.ts` | Creates, reads and ends sessions                           |
+| `apps/api/src/auth/services/api-key.service.ts`        | Creates and checks API keys                                |
+| `apps/api/src/auth/services/social-auth.service.ts`    | OAuth sign-in (GitHub, Google, Facebook, LinkedIn)         |
+| `apps/api/src/auth/decorators/public.decorator.ts`     | `@Public()` decorator to skip auth                         |
+| `apps/api/src/auth/decorators/user.decorator.ts`       | `@CurrentUser()` parameter decorator                       |
 
 ## Key Classes
 
-### JwtAuthGuard
+### AuthSessionGuard
 
-The primary guard applied globally. It checks three things in order:
+The primary guard applied globally. It checks these in order:
 
 1. Is the route marked `@Public()`? If so, allow.
-2. Does the request carry an API key (`ew_live_` prefix)? If so, validate it.
-3. Fall through to Passport JWT validation.
+2. Does the request carry a machine credential, such as an API key (`ew_live_` prefix)? If so, validate it. A wrong key answers `401` and never falls back to a cookie.
+3. Is the bearer a relay token (`ew_rly_` prefix)? If so, check its signature.
+4. On a route marked `@DelegatedRead` or `@DelegatedWrite`, is the bearer an Ever ID access token? If so, verify it.
+5. Otherwise look up the session, from the bearer token or a session cookie.
 
 ```typescript
 @Injectable()
-export class JwtAuthGuard extends AuthGuard('jwt') {
-	constructor(
-		private reflector: Reflector,
-		private moduleRef: ModuleRef
-	) {
-		super();
-	}
-
+export class AuthSessionGuard {
 	async canActivate(context: ExecutionContext): Promise<boolean> {
-		// 1. Check @Public() metadata
-		const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-			context.getHandler(),
-			context.getClass()
-		]);
-		if (isPublic) return true;
-
-		// 2. Try API key authentication
-		const request = context.switchToHttp().getRequest();
-		const apiKey = this.extractApiKey(request);
-		if (apiKey) {
-			const keyRecord = await this.apiKeyService.validateKey(apiKey);
-			if (!keyRecord) {
-				throw new UnauthorizedException('Invalid or expired API key');
-			}
-			// Build user object and attach to request
-			request.user = authenticatedUser;
-			return true;
-		}
-
-		// 3. Fall through to Passport JWT
-		return super.canActivate(context) as Promise<boolean>;
+		// 1. Routes marked @Public() pass
+		// 2. A machine credential (ew_live_, ew_run_, ew_int_) is checked against its own store
+		// 3. A relay token (ew_rly_) is checked by its signature
+		// 4. On @DelegatedRead / @DelegatedWrite routes, an Ever ID access token is verified
+		// 5. Anything else is a session: bearer token or session cookie, looked up in the database
 	}
 }
 ```
 
 ### API Key Extraction
 
-API keys are accepted via two headers:
+API keys are accepted via two headers. Simplified:
 
 ```typescript
 private extractApiKey(request: any): string | null {
@@ -144,60 +121,37 @@ export const CurrentUser = createParamDecorator((data: unknown, ctx: ExecutionCo
 });
 ```
 
-### JWT Strategy
+### Sessions
 
-Configures Passport to validate JWT tokens from the `Authorization: Bearer <token>` header:
-
-```typescript
-@Injectable()
-export class JwtStrategy extends PassportStrategy(Strategy) {
-	constructor() {
-		super({
-			jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-			ignoreExpiration: jwtConstants.isTokenExpirationDisabled(),
-			secretOrKey: jwtConstants.secret()
-		});
-	}
-
-	async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
-		return {
-			userId: payload.sub,
-			email: payload.email,
-			username: payload.username,
-			provider: payload.provider,
-			emailVerified: payload.emailVerified,
-			isActive: payload.isActive,
-			avatar: payload.avatar
-		};
-	}
-}
-```
+A session token is a random string, not a JWT. `AuthProviderService.authenticate()` hashes it, finds the row in the `session` table, checks its expiry date and that the account is active, and returns the `AuthenticatedUser`. A session lasts 7 days.
 
 ## Configuration
 
 ### Global Guard Registration
 
-The `JwtAuthGuard` is registered globally in the API module so all routes require authentication by default:
+The `AuthSessionGuard` is the first global guard in the API module, so all routes require authentication by default:
 
 ```typescript
 @Module({
 	providers: [
 		{
 			provide: APP_GUARD,
-			useClass: JwtAuthGuard
+			useClass: AuthSessionGuard
 		}
 	]
 })
-export class AuthModule {}
+export class ApiModule {}
 ```
 
-### JWT Configuration
+### Authentication Settings
 
-| Environment Variable     | Purpose                                     |
-| ------------------------ | ------------------------------------------- |
-| `JWT_SECRET`             | Secret key for signing JWT tokens           |
-| `JWT_EXPIRATION`         | Token expiration time (e.g., `7d`)          |
-| `JWT_DISABLE_EXPIRATION` | Disable token expiration (development only) |
+| Environment Variable         | Purpose                                                       |
+| ---------------------------- | ------------------------------------------------------------- |
+| `AUTH_SECRET`                | Required, at least 32 characters                              |
+| `REQUIRE_EMAIL_VERIFICATION` | `false` lets people sign in before they confirm their address |
+| `BCRYPT_COST`                | Cost of password hashing, 12 by default                       |
+
+The length of a session is not a setting.
 
 ## Code Examples
 
@@ -215,7 +169,6 @@ healthCheck() {
 ### Protected Route with User Context
 
 ```typescript
-@UseGuards(JwtAuthGuard)
 @Get('api/works')
 @ApiBearerAuth()
 async getWorks(@CurrentUser() user: AuthenticatedUser) {
@@ -223,9 +176,9 @@ async getWorks(@CurrentUser() user: AuthenticatedUser) {
 }
 ```
 
-### Route Accepting Both JWT and API Key
+### Route Accepting Both Sessions and API Keys
 
-No special configuration needed -- the `JwtAuthGuard` handles both automatically:
+No special configuration needed -- the `AuthSessionGuard` handles both automatically:
 
 ```typescript
 @Post('api/works/:slug/generate')
@@ -234,7 +187,7 @@ async generate(
     @Param('slug') slug: string,
     @CurrentUser() user: AuthenticatedUser,
 ) {
-    // Works with both JWT token and API key (ew_live_...)
+    // Works with both a session token and an API key (ew_live_...)
     return this.generationService.generate(slug, user.userId);
 }
 ```
@@ -245,12 +198,12 @@ async generate(
 
 2. **Use `@CurrentUser()`** -- never access `request.user` directly in controllers. The decorator provides type safety.
 
-3. **Lazy-load services in guards** -- the `JwtAuthGuard` uses `ModuleRef.get()` to lazily resolve `ApiKeyService` and `UserRepository`, avoiding circular dependency issues.
+3. **Lazy-load services in guards** -- the `AuthSessionGuard` uses `ModuleRef.get()` to lazily resolve `ApiKeyService` and `UserRepository`, avoiding circular dependency issues.
 
-4. **API key prefix convention** -- all API keys use the `ew_live_` prefix to distinguish them from JWT tokens in the `Authorization` header.
+4. **API key prefix convention** -- all API keys use the `ew_live_` prefix to distinguish them from session tokens in the `Authorization` header.
 
 5. **Check user active status** -- after API key validation, always verify `user.isActive` before allowing access.
 
 6. **Use Swagger decorators** -- pair `@ApiBearerAuth()` with auth-required routes so the OpenAPI docs show the lock icon.
 
-7. **OAuth strategies are additive** -- GitHub and Google strategies handle OAuth flows for login/registration but the JWT guard handles all subsequent requests.
+7. **OAuth only opens the session** -- the OAuth providers handle login and registration, and the `AuthSessionGuard` handles all subsequent requests.

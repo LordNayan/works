@@ -25,7 +25,7 @@ packages/agent/src/entities/
 ├── work-generation-history.entity.ts # Generation run tracking
 ├── work-schedule.entity.ts          # Scheduled update configuration
 ├── api-key.entity.ts                     # API key management
-├── refresh-token.entity.ts              # JWT refresh token rotation
+├── refresh-token.entity.ts              # Refresh tokens of earlier versions (unused)
 ├── oauth-token.entity.ts                # OAuth provider tokens
 ├── subscription-plan.entity.ts          # Subscription plan definitions
 ├── user-subscription.entity.ts          # User-plan associations
@@ -240,7 +240,7 @@ API key management with hashed storage and prefix-based lookup.
 
 ### RefreshToken
 
-JWT refresh token with family-based rotation and revocation tracking.
+Refresh tokens of earlier versions. The table still exists, but nothing writes to it: signing in creates a row in `session` instead.
 
 | Column              | Type                   | Description                         |
 | ------------------- | ---------------------- | ----------------------------------- |

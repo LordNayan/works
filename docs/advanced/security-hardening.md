@@ -27,11 +27,11 @@ The Ever Works platform implements multiple layers of security, from HTTP header
     +-----+------+
           |
     +-----v------+
-    | ThrottlerGuard |  Rate limiting (see rate-limiting.md)
+    | AuthSessionGuard |  Authentication (unless @Public())
     +-----+------+
           |
     +-----v------+
-    | JwtAuthGuard |  Authentication (unless @Public())
+    | UserAwareThrottlerGuard |  Rate limiting (see rate-limiting.md)
     +-----+------+
           |
     +-----v------+
@@ -153,63 +153,17 @@ export class RegisterDto {
 
 ## Authentication Security
 
-### JWT Guard (Global)
+### Global Guard
 
-The `JwtAuthGuard` is registered as `APP_GUARD`, meaning every route requires authentication unless explicitly marked `@Public()`:
-
-```typescript
-@Injectable()
-export class JwtAuthGuard extends AuthGuard('jwt') {
-	constructor(private reflector: Reflector) {
-		super();
-	}
-
-	canActivate(context: ExecutionContext) {
-		const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-			context.getHandler(),
-			context.getClass()
-		]);
-		if (isPublic) return true;
-		return super.canActivate(context);
-	}
-}
-```
+The `AuthSessionGuard` is registered as `APP_GUARD`, meaning every route requires a session or an API key unless explicitly marked `@Public()`. See [Guards & Interceptors](../architecture/guards-interceptors.md).
 
 ### Password Security
 
-Passwords are hashed with bcrypt at 10 salt rounds:
+Passwords are hashed with bcrypt at cost 12 by default. `BCRYPT_COST` changes it; values below 10 are raised to 10.
 
-```typescript
-const hashedPassword = await bcrypt.hash(password, authConstants.bcryptSaltRounds);
-```
+### Sessions
 
-### Refresh Token Rotation
-
-The platform implements refresh token rotation with family tracking to detect token reuse:
-
-```typescript
-// Token reuse detection (security: compromised token detection)
-if (tokenData.revoked) {
-	// Revoke ALL tokens in the family
-	await this.refreshTokenRepository.revokeTokenFamily(tokenData.family, 'Token reuse detected');
-	throw new UnauthorizedException('Token reuse detected');
-}
-```
-
-### JWT Payload
-
-The JWT includes essential claims with issuer and audience validation:
-
-```typescript
-const payload: JwtPayload = {
-	sub: user.id,
-	email: user.email,
-	provider: user.registrationProvider,
-	iat: Math.floor(Date.now() / 1000),
-	iss: 'ever-works-api',
-	aud: 'ever-works-users'
-};
-```
+A session token is random and opaque. A session ends after 7 days, on logout, or on logout from all devices. There are no refresh tokens.
 
 ## Payload Size Limits
 
@@ -246,25 +200,26 @@ private sanitizeBody(body: any): any {
 
 ```
 [x] ALLOWED_ORIGINS set to specific production domains
-[x] JWT_SECRET set to a strong, unique secret (not the default)
+[x] AUTH_SECRET set to a strong, unique secret (32+ characters)
 [x] SENTRY_DSN auth events filtered via beforeSend
-[x] DATABASE_AUTOMIGRATE=false (use migrations)
+[x] DATABASE_AUTOMIGRATE=false with RUN_MIGRATIONS=true only on a database whose tables the migrations made
+[x] DATABASE_AUTOMIGRATE=true kept on a database it created (the migrations stop on tables that already exist)
 [x] HTTPS enforced at load balancer / reverse proxy
 [x] Rate limiting configured (see rate-limiting.md)
 [x] Body size limits applied (10MB)
 [x] Helmet enabled with strict CSP
-[x] bcrypt salt rounds >= 10
-[x] Token rotation with family-based reuse detection
+[x] bcrypt cost 12 by default (BCRYPT_COST; never below 10)
+[x] PLUGIN_SECRET_ENCRYPTION_KEY and PLATFORM_ENCRYPTION_KEY set
 [x] Sensitive fields stripped from error reports
 ```
 
 ## Best Practices
 
-1. **Default to closed** -- The `JwtAuthGuard` as `APP_GUARD` means all new routes require auth unless you opt out with `@Public()`.
+1. **Default to closed** -- The `AuthSessionGuard` as `APP_GUARD` means all new routes require auth unless you opt out with `@Public()`.
 
 2. **Validate everything** -- Every DTO should use `class-validator` decorators. The `forbidNonWhitelisted` setting catches extra properties.
 
-3. **Rotate JWT secrets** -- Change `JWT_SECRET` periodically. Use a secret manager, not hardcoded values.
+3. **Rotate secrets** -- A new `AUTH_SECRET` signs people out of the browser unless the web has its own `COOKIE_SECRET`. Shared-view, terminal and port-tunnel tokens signed with it stop working when those features have no secret of their own, and each site deployed to a member's own cluster is rebuilt once at its next deploy. Keep the old `*_ENCRYPTION_KEY` values: without them, saved secrets cannot be read. Use a secret manager, not hardcoded values.
 
 4. **Never log secrets** -- The sanitization patterns in `SentryInterceptor` show how to strip sensitive data before external transmission.
 
@@ -278,7 +233,7 @@ Check that the request origin is listed in `ALLOWED_ORIGINS`. The `credentials: 
 
 ### 401 on new endpoints
 
-New routes require authentication by default. Add `@Public()` if the route should be accessible without a JWT.
+New routes require authentication by default. Add `@Public()` if the route should be accessible without signing in.
 
 ### Password reset tokens expiring immediately
 

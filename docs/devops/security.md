@@ -7,47 +7,29 @@ sidebar_position: 7
 
 # Security Configuration
 
-Ever Works implements multiple security layers including JWT authentication, OAuth integration, rate limiting, CORS protection, and role-based access control. The security infrastructure lives primarily in `apps/api/src/auth/` with supporting entities in `packages/agent/src/entities/`.
+Ever Works implements multiple security layers including session and API key authentication, OAuth integration, rate limiting, CORS protection, and role-based access control. The security infrastructure lives primarily in `apps/api/src/auth/` with supporting entities in `packages/agent/src/entities/`.
 
 ## Authentication
 
-### JWT Authentication
+### Sessions
 
-The platform uses JSON Web Tokens (JWT) for API authentication. The implementation is built on Passport.js with the `passport-jwt` strategy.
+A person signs in with an email address and a password, with an OAuth provider, or with a link sent by email. The API creates a session and returns a random token. The session keeps the IP address and browser of the sign-in. A session ends after 7 days, on logout, or when the account is disabled.
 
-#### JWT Strategy
+Session tokens are not JSON Web Tokens, and there are no refresh tokens. See [Authentication](../api/authentication.md) for the routes.
 
-```typescript
-@Injectable()
-export class JwtStrategy extends PassportStrategy(Strategy) {
-	constructor() {
-		super({
-			jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-			ignoreExpiration: false,
-			secretOrKey: jwtConstants.secret
-		});
-	}
-}
-```
+### Global Guard
 
-Tokens are extracted from the `Authorization: Bearer <token>` header and validated against the `JWT_SECRET` environment variable.
-
-#### JWT Guard
-
-The `JwtAuthGuard` is applied globally and protects all routes by default:
+`AuthSessionGuard` (`apps/api/src/auth/guards/auth-session.guard.ts`) is applied globally and protects all routes by default:
 
 ```typescript
 @Injectable()
-export class JwtAuthGuard extends AuthGuard('jwt') {
-	canActivate(context: ExecutionContext) {
-		const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-			context.getHandler(),
-			context.getClass()
-		]);
-		if (isPublic) {
-			return true;
-		}
-		return super.canActivate(context);
+export class AuthSessionGuard {
+	async canActivate(context: ExecutionContext): Promise<boolean> {
+		// 1. Routes marked @Public() pass
+		// 2. A machine credential (ew_live_, ew_run_, ew_int_) is checked against its own store
+		// 3. A relay token (ew_rly_) is checked by its signature
+		// 4. On @DelegatedRead / @DelegatedWrite routes, an Ever ID access token is verified
+		// 5. Anything else is a session: bearer token or session cookie, looked up in the database
 	}
 }
 ```
@@ -69,44 +51,15 @@ Usage:
 healthCheck() { return { status: 'ok' }; }
 ```
 
-### Token Lifecycle
+### API Keys
 
-#### Access Tokens
-
-- Short-lived JWT tokens.
-- Expiration configured via `JWT_EXPIRATION_TIME` (e.g., `3600s`).
-- Contain user ID, email, and username in the payload.
-
-#### Refresh Tokens
-
-The `RefreshToken` entity supports secure token rotation:
-
-| Field                    | Purpose                              |
-| ------------------------ | ------------------------------------ |
-| `token`                  | Unique token string (indexed)        |
-| `family`                 | Groups tokens for rotation detection |
-| `revoked`                | Whether the token has been revoked   |
-| `revokedReason`          | Why the token was revoked            |
-| `userAgent`, `ipAddress` | Device fingerprinting                |
-| `expiresAt`              | Token expiration (indexed)           |
-
-**Token rotation flow**:
-
-1. Client sends a refresh token.
-2. Server validates the token, checks it is not revoked, and verifies expiry.
-3. The old token is revoked.
-4. A new access + refresh token pair is issued in the same family.
-5. If a revoked token is reused, the entire family is revoked (potential token theft detected).
+Scripts use an API key instead of a session. A personal key starts with `ew_live_`, is stored as a hash, and can have an expiry date.
 
 ### Password Security
 
-Passwords are hashed using bcrypt with configurable salt rounds:
+Passwords are hashed using bcrypt. The cost is 12 by default and can be raised with `BCRYPT_COST`; values below 10 are raised to 10. A password stored with a lower cost is hashed again at the next sign-in.
 
-```typescript
-const hashedPassword = await bcrypt.hash(password, authConstants.bcryptSaltRounds);
-```
-
-Validation uses `bcrypt.compare()` to verify passwords without exposing the hash.
+After 5 wrong passwords in a row an account is locked for 15 minutes. `LOGIN_LOCKOUT_THRESHOLD` and `LOGIN_LOCKOUT_DURATION_MS` change both values.
 
 ### Email Verification
 
@@ -130,10 +83,12 @@ The password reset flow:
 
 ### Supported Providers
 
-| Provider   | Environment Variables                                             |
-| ---------- | ----------------------------------------------------------------- |
-| **GitHub** | `GH_CLIENT_ID`, `GH_CLIENT_SECRET`, `GH_CALLBACK_URL`             |
-| **Google** | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` |
+| Provider     | Environment Variables                                                   |
+| ------------ | ----------------------------------------------------------------------- |
+| **GitHub**   | `GH_CLIENT_ID`, `GH_CLIENT_SECRET`, `GH_CALLBACK_URL`                   |
+| **Google**   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`       |
+| **Facebook** | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, `FACEBOOK_CALLBACK_URL` |
+| **LinkedIn** | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_CALLBACK_URL` |
 
 ### OAuth Flow
 
@@ -142,7 +97,7 @@ The password reset flow:
 3. The `AuthService` exchanges the code for access and refresh tokens.
 4. Tokens are stored in the `OAuthToken` entity per provider per user.
 5. If the user does not exist, a new account is created with `registrationProvider` set to the OAuth provider name.
-6. JWT access + refresh tokens are issued for the session.
+6. The API creates a session and returns its token.
 
 ### OAuth Token Storage
 
@@ -240,14 +195,14 @@ All `/auth` endpoints are excluded from Sentry error and performance tracking to
 
 ### Production Environment Variables
 
-| Variable              | Purpose                                    |
-| --------------------- | ------------------------------------------ |
-| `JWT_SECRET`          | Signing key for JWT tokens                 |
-| `JWT_EXPIRATION_TIME` | Token lifetime (e.g., `3600s`)             |
-| `AUTH_SECRET`         | General auth secret (used by Next.js Auth) |
-| `ALLOWED_ORIGINS`     | CORS whitelist                             |
-| `DATABASE_SSL_MODE`   | Require TLS for database connections       |
-| `DATABASE_CA_CERT`    | Certificate authority for database TLS     |
+| Variable                       | Purpose                                                        |
+| ------------------------------ | -------------------------------------------------------------- |
+| `AUTH_SECRET`                  | Auth secret of the API and the web app, at least 32 characters |
+| `PLUGIN_SECRET_ENCRYPTION_KEY` | Encrypts saved plugin keys, 64 hex characters                  |
+| `PLATFORM_ENCRYPTION_KEY`      | Encrypts webhook and deployment secrets, 64 hex characters     |
+| `ALLOWED_ORIGINS`              | CORS whitelist                                                 |
+| `DATABASE_SSL_MODE`            | Require TLS for database connections                           |
+| `DATABASE_CA_CERT`             | Certificate authority for database TLS                         |
 
 ### Docker Security
 

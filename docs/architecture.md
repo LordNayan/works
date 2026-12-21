@@ -43,7 +43,7 @@ The NestJS API (`apps/api/`) is composed of the following modules, registered in
 
 | Module                    | Description                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **AuthModule**            | JWT authentication, OAuth (GitHub, Google), registration, email verification                                       |
+| **AuthModule**            | Sessions, API keys, OAuth (GitHub, Google, Facebook, LinkedIn), registration, email verification                   |
 | **WorksModule**           | Work CRUD, AI generation, items, categories, tags, collections, import, scheduled updates, community PR processing |
 | **AiConversationModule**  | Stateless streaming AI chat (NDJSON)                                                                               |
 | **ScreenshotModule**      | Provider-agnostic screenshot capture                                                                               |
@@ -57,8 +57,8 @@ The NestJS API (`apps/api/`) is composed of the following modules, registered in
 
 Global guards and interceptors:
 
-- **JwtAuthGuard** — Protects all routes by default (opt out with `@Public()`)
-- **ThrottlerGuard** — Rate limiting (3 tiers)
+- **AuthSessionGuard** — Protects all routes by default (opt out with `@Public()`)
+- **UserAwareThrottlerGuard** — Rate limiting (3 tiers)
 - **LoggingInterceptor**, **SentryInterceptor**, **PostHogInterceptor**
 
 ## @packages/agent
@@ -110,7 +110,7 @@ flowchart TD
 
 ## Security
 
-- All API routes are protected by JWT authentication by default
+- All API routes are protected by session or API key authentication by default
 - Public endpoints are explicitly marked with `@Public()`
 - Rate limiting is applied globally with three tiers (see [API Reference](/api))
 - Helmet middleware for HTTP security headers

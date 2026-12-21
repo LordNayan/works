@@ -194,7 +194,7 @@ This guard ensures scheduled runs always have the context needed to regenerate c
 
 | Component        | File/Location                                                       | Notes                                                                 |
 | ---------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| API endpoints    | `apps/api/src/works/works.controller.ts` (`/schedule` routes)       | All authenticated via JWT guard.                                      |
+| API endpoints    | `apps/api/src/works/works.controller.ts` (`/schedule` routes)       | All authenticated.                                                    |
 | Schedule service | `packages/agent/src/services/work-schedule.service.ts`              | Contains validation, DTO mapping, and work syncing.                   |
 | Dispatcher       | `packages/agent/src/services/work-schedule-dispatcher.service.ts`   | Handles batching and locking.                                         |
 | Trigger task     | `packages/tasks/src/tasks/trigger/work-schedule-dispatcher.task.ts` | Cron-based dispatcher runner.                                         |

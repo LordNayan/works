@@ -272,7 +272,7 @@ export async function someAction(params: SomeInput) {
 
 ### Authentication
 
-Every action that requires authentication calls `getSession()` to retrieve the current user's session from cookies. The session contains the JWT access token used to authenticate requests to the NestJS backend API.
+Every action that requires authentication calls `getAuthFromCookie()` to get the current user. It reads the session token from the cookie and asks the NestJS backend API who it belongs to.
 
 ### Input Validation with Zod
 
