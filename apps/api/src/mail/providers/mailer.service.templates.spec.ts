@@ -230,6 +230,36 @@ describe('MailerService template packaging (no mocks)', () => {
             // And nothing was left unsubstituted.
             expect(sent.html).not.toContain('{{');
         });
+
+        it('leaves out the password-changed details it does not know, such as location and device', async () => {
+            const service = buildService();
+
+            await service.sendMail({
+                to: 'ada@test.example',
+                subject: 'Your Ever Works password has been changed',
+                template: 'password-changed',
+                context: {
+                    appName: 'Ever Works',
+                    companyOwner: 'Ever Co. LTD',
+                    currentYear: 2026,
+                    firstName: 'Ada',
+                    changedAt: 'Dec 21, 2026, 7:30 AM',
+                    ipAddress: '203.0.113.7',
+                    location: '',
+                    device: '',
+                    browser: '',
+                    secureAccountUrl: 'https://app.ever.works/forgot-password',
+                },
+            });
+
+            const sent = resend.emails.send.mock.calls[0][0];
+            expect(sent.html).toContain('Dec 21, 2026, 7:30 AM');
+            expect(sent.html).toContain('203.0.113.7');
+            expect(sent.html).toContain('https://app.ever.works/forgot-password');
+            expect(sent.html).not.toContain('Location:');
+            expect(sent.html).not.toContain('Device:');
+            expect(sent.html).not.toContain('Browser:');
+        });
     });
 
     describe('degraded case: a template that genuinely does not exist', () => {

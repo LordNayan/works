@@ -33,6 +33,7 @@ import {
     UserConfirmedEvent,
     UserForgotPasswordEvent,
     UserMagicLinkRequestedEvent,
+    UserPasswordChangedEvent,
 } from '../../events';
 import { ForgotPasswordDto, ResendVerificationDto } from '../dto/email-verification.dto';
 import { RequestMagicLinkDto } from '../dto/magic-link.dto';
@@ -656,6 +657,39 @@ export class AuthService {
         return {
             message: 'If the email is registered, a magic link has been sent',
         };
+    }
+
+    /**
+     * Tells the person their password changed: when, from which address, and a
+     * link to reset it if it was not them. There is no location or device
+     * lookup, so the email leaves those lines out. A failure here never fails
+     * the password change itself.
+     */
+    async notifyPasswordChanged(userId: string, ipAddress: string | null): Promise<void> {
+        try {
+            const user = await this.userRepository.findById(userId);
+            if (!user) {
+                return;
+            }
+            const secureAccountUrl = `${this.webAppUrl}/forgot-password`;
+            this.eventEmitter.emit(
+                UserPasswordChangedEvent.EVENT_NAME,
+                new UserPasswordChangedEvent(
+                    user,
+                    new Date(),
+                    ipAddress ?? undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    secureAccountUrl,
+                ),
+            );
+        } catch (error) {
+            this.logger.error(
+                `Failed to send the password-changed notice to user ${userId}`,
+                error,
+            );
+        }
     }
 
     /**

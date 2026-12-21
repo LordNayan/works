@@ -86,9 +86,9 @@ export class UserPasswordChangedEvent extends BaseUserEvent {
     constructor(
         public user: User,
         public changedAt: Date,
-        public ipAddress: string,
-        public location: string,
-        public device: string,
+        public ipAddress?: string,
+        public location?: string,
+        public device?: string,
         public browser?: string,
         public secureAccountUrl?: string,
     ) {

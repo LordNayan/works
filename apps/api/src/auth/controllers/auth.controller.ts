@@ -598,6 +598,7 @@ export class AuthController {
             updatePasswordDto.newPassword,
             toHeaders(req.headers || {}),
         );
+        await this.authService.notifyPasswordChanged(req.user.userId, trustedClientIp(req));
         return { message: 'Password updated successfully' };
     }
 
@@ -716,11 +717,12 @@ export class AuthController {
     })
     @ApiResponse({ status: 200, description: 'Password reset successfully' })
     @ApiResponse({ status: 400, description: 'Invalid or expired token' })
-    async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
+    async resetPassword(@Body() resetPasswordDto: ResetPasswordDto, @Request() req) {
         const user = await this.authService.getUserByPasswordResetToken(resetPasswordDto.token);
         await this.authProvider.setPassword(user.id, resetPasswordDto.newPassword);
         await this.authService.consumePasswordResetToken(resetPasswordDto.token);
         await this.authProvider.signOutAll(user.id);
+        await this.authService.notifyPasswordChanged(user.id, trustedClientIp(req));
         return { message: 'Password reset successfully' };
     }
 

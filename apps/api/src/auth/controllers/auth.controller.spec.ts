@@ -70,6 +70,7 @@ describe('AuthController', () => {
             | 'forgotPassword'
             | 'getUserByPasswordResetToken'
             | 'consumePasswordResetToken'
+            | 'notifyPasswordChanged'
             | 'validateEmailVerificationToken'
             | 'validatePasswordResetToken'
             | 'requestMagicLink'
@@ -115,6 +116,7 @@ describe('AuthController', () => {
             forgotPassword: jest.fn(),
             getUserByPasswordResetToken: jest.fn(),
             consumePasswordResetToken: jest.fn().mockResolvedValue(undefined),
+            notifyPasswordChanged: jest.fn().mockResolvedValue(undefined),
             validateEmailVerificationToken: jest.fn(),
             validatePasswordResetToken: jest.fn(),
             requestMagicLink: jest.fn(),
@@ -950,7 +952,11 @@ describe('AuthController', () => {
 
     describe('updatePassword (POST /api/auth/update-password)', () => {
         it('forwards (currentPassword, newPassword, headers) to provider.changePassword', async () => {
-            const req: any = { headers: { authorization: 'Bearer x' } };
+            const req: any = {
+                headers: { authorization: 'Bearer x' },
+                user: { userId: 'u1' },
+                ip: '203.0.113.7',
+            };
             const result = await controller.updatePassword(req, {
                 currentPassword: 'old',
                 newPassword: 'new',
@@ -962,6 +968,7 @@ describe('AuthController', () => {
                 expect.any(Headers),
             );
             expect(result).toEqual({ message: 'Password updated successfully' });
+            expect(authService.notifyPasswordChanged).toHaveBeenCalledWith('u1', '203.0.113.7');
         });
 
         it('propagates provider errors (wrong current password)', async () => {
@@ -976,6 +983,7 @@ describe('AuthController', () => {
                     } as any,
                 ),
             ).rejects.toThrow('Bad current password');
+            expect(authService.notifyPasswordChanged).not.toHaveBeenCalled();
         });
     });
 
@@ -1121,10 +1129,13 @@ describe('AuthController', () => {
                 order.push('signOutAll');
             });
 
-            const result = await controller.resetPassword({
-                token: 'reset-tok',
-                newPassword: 'newpw',
-            } as any);
+            const result = await controller.resetPassword(
+                {
+                    token: 'reset-tok',
+                    newPassword: 'newpw',
+                } as any,
+                { ip: '203.0.113.7' },
+            );
 
             expect(order).toEqual(['resolve', 'setPassword', 'consume', 'signOutAll']);
             expect(authService.getUserByPasswordResetToken).toHaveBeenCalledWith('reset-tok');
@@ -1132,6 +1143,7 @@ describe('AuthController', () => {
             expect(authService.consumePasswordResetToken).toHaveBeenCalledWith('reset-tok');
             expect(authProvider.signOutAll).toHaveBeenCalledWith('u1');
             expect(result).toEqual({ message: 'Password reset successfully' });
+            expect(authService.notifyPasswordChanged).toHaveBeenCalledWith('u1', '203.0.113.7');
         });
 
         it('aborts when token resolution rejects (token invalid)', async () => {
@@ -1140,7 +1152,7 @@ describe('AuthController', () => {
             );
 
             await expect(
-                controller.resetPassword({ token: 'bad', newPassword: 'pw' } as any),
+                controller.resetPassword({ token: 'bad', newPassword: 'pw' } as any, {}),
             ).rejects.toThrow('Invalid or expired token');
 
             expect(authProvider.setPassword).not.toHaveBeenCalled();
@@ -1153,11 +1165,12 @@ describe('AuthController', () => {
             authProvider.setPassword.mockRejectedValue(new Error('Weak password'));
 
             await expect(
-                controller.resetPassword({ token: 't', newPassword: 'pw' } as any),
+                controller.resetPassword({ token: 't', newPassword: 'pw' } as any, {}),
             ).rejects.toThrow('Weak password');
 
             expect(authService.consumePasswordResetToken).not.toHaveBeenCalled();
             expect(authProvider.signOutAll).not.toHaveBeenCalled();
+            expect(authService.notifyPasswordChanged).not.toHaveBeenCalled();
         });
     });
 

@@ -34,6 +34,7 @@ import {
     UserConfirmedEvent,
     UserForgotPasswordEvent,
     UserMagicLinkRequestedEvent,
+    UserPasswordChangedEvent,
 } from '../../events';
 
 describe('AuthService', () => {
@@ -1752,6 +1753,38 @@ describe('AuthService', () => {
                 email: 'a@b.co',
                 expiresAt: expiry,
             });
+        });
+    });
+
+    describe('notifyPasswordChanged', () => {
+        it('emits the password-changed event with the time, the address and a reset link', async () => {
+            const user = { id: 'u-1', email: 'ada@test.example' };
+            userRepo.findById.mockResolvedValue(user as any);
+
+            await service.notifyPasswordChanged('u-1', '203.0.113.7');
+
+            expect(emitter.emit).toHaveBeenCalledTimes(1);
+            const [eventName, event] = emitter.emit.mock.calls[0] as [
+                string,
+                UserPasswordChangedEvent,
+            ];
+            expect(eventName).toBe(UserPasswordChangedEvent.EVENT_NAME);
+            expect(event.user).toBe(user);
+            expect(event.changedAt).toBeInstanceOf(Date);
+            expect(event.ipAddress).toBe('203.0.113.7');
+            expect(event.location).toBeUndefined();
+            expect(event.device).toBeUndefined();
+            expect(event.secureAccountUrl).toMatch(/\/forgot-password$/);
+        });
+
+        it('sends nothing when the user is gone, and never throws', async () => {
+            userRepo.findById.mockResolvedValue(null);
+            await expect(service.notifyPasswordChanged('u-1', null)).resolves.toBeUndefined();
+
+            userRepo.findById.mockRejectedValue(new Error('db down'));
+            await expect(service.notifyPasswordChanged('u-1', null)).resolves.toBeUndefined();
+
+            expect(emitter.emit).not.toHaveBeenCalled();
         });
     });
 
