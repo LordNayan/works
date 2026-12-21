@@ -338,11 +338,11 @@ export class TemplateCatalogService implements OnModuleInit {
         input: {
             kind: TemplateKind;
             templateId: string;
-            name?: string;
-            description?: string;
-            framework?: string;
+            name?: string | null;
+            description?: string | null;
+            framework?: string | null;
             previewImageUrl?: string | null;
-            branch?: string;
+            branch?: string | null;
             betaBranch?: string | null;
         },
         userId: string,
@@ -360,7 +360,7 @@ export class TemplateCatalogService implements OnModuleInit {
         }
 
         const resolvedBranch =
-            input.branch === undefined ? template.branch : input.branch.trim() || template.branch;
+            input.branch === undefined ? template.branch : input.branch?.trim() || template.branch;
         const syncBranches =
             input.branch === undefined
                 ? template.syncBranches
@@ -371,13 +371,15 @@ export class TemplateCatalogService implements OnModuleInit {
                     );
 
         const updated = await this.templateRepository.updateById(template.id, {
-            name: input.name === undefined ? template.name : input.name.trim() || template.name,
+            name: input.name === undefined ? template.name : input.name?.trim() || template.name,
             description:
                 input.description === undefined
                     ? template.description
-                    : input.description.trim() || null,
+                    : input.description?.trim() || null,
             framework:
-                input.framework === undefined ? template.framework : input.framework.trim() || null,
+                input.framework === undefined
+                    ? template.framework
+                    : input.framework?.trim() || null,
             previewImageUrl:
                 input.previewImageUrl === undefined
                     ? template.previewImageUrl

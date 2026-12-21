@@ -21,7 +21,10 @@ jest.mock('@src/auth', () => ({
     CurrentUser: () => () => {},
 }));
 
+import { ValidationPipe } from '@nestjs/common';
 import { TemplateCatalogController } from './template-catalog.controller';
+import { UpdateCustomTemplateDto } from './dto/list-templates.dto';
+import type { AuthenticatedUser } from '@src/auth/types/auth.types';
 
 describe('TemplateCatalogController', () => {
     let controller: TemplateCatalogController;
@@ -94,6 +97,37 @@ describe('TemplateCatalogController', () => {
                 name: 'New Name',
             },
         });
+    });
+
+    it('lets null fields of an update through request validation to the service', async () => {
+        // The options of the global pipe in main.ts.
+        const pipe = new ValidationPipe({
+            whitelist: true,
+            transform: true,
+            forbidNonWhitelisted: true,
+        });
+        const body = await pipe.transform(
+            { kind: 'website', name: null, description: null, framework: null, branch: null },
+            { type: 'body', metatype: UpdateCustomTemplateDto },
+        );
+        templateCatalogService.updateCustomTemplateForUser.mockResolvedValue({
+            id: 'custom-1',
+            name: 'Old Name',
+        });
+        const auth = { userId: 'user-1' } as AuthenticatedUser;
+
+        await controller.updateCustomTemplate(auth, 'custom-1', body);
+
+        expect(templateCatalogService.updateCustomTemplateForUser).toHaveBeenCalledWith(
+            expect.objectContaining({
+                templateId: 'custom-1',
+                name: null,
+                description: null,
+                framework: null,
+                branch: null,
+            }),
+            'user-1',
+        );
     });
 
     it('forwards custom template archive requests to the service', async () => {

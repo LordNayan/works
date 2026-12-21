@@ -238,6 +238,30 @@ describe('TemplateCatalogService', () => {
                 }),
             );
         });
+
+        it.each([
+            { field: 'name', input: { name: null }, expected: { name: 'Old Name' } },
+            { field: 'description', input: { description: null }, expected: { description: null } },
+            { field: 'framework', input: { framework: null }, expected: { framework: null } },
+            {
+                field: 'branch',
+                input: { branch: null },
+                expected: { branch: 'main', syncBranches: ['main', 'release'] },
+            },
+        ])(
+            'treats a null $field like an empty one instead of failing',
+            async ({ input, expected }) => {
+                await service.updateCustomTemplateForUser(
+                    { kind: 'website', templateId: 'custom-1', ...input },
+                    'user-1',
+                );
+
+                expect(templateRepository.updateById).toHaveBeenCalledWith(
+                    'custom-1',
+                    expect.objectContaining(expected),
+                );
+            },
+        );
     });
 
     it('rejects archiving a custom template that is still assigned to works', async () => {
