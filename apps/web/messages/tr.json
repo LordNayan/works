@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "{work} üzerinde bir değişiklik başlatılsın mı?",
+                "titleUnnamed": "Bu değişiklik başlatılsın mı?",
+                "body": "{agent} bunun üzerinde çalışacak. Bir ajan çalıştırması başlayacak; çalıştırmalar çalışma alanınıza faturalandırılır.",
+                "bodyNoAgent": "Bir ajan bunun üzerinde çalışacak. Bir ajan çalıştırması başlayacak; çalıştırmalar çalışma alanınıza faturalandırılır.",
+                "start": "Başlat",
+                "cancel": "İptal"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "Mesaj gönderilemedi"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "Dosya ekle",
+                "remove": "Eki kaldır",
                 "preview": "{name} ön izlemesi",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "Dosya 25 MB sınırından büyük",
+                "failed": "Yükleme başarısız"
             },
             "dictation": {
                 "provider": "Ses sağlayıcısı",
@@ -10213,23 +10213,39 @@
                 "context": "{value} bağlam"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "Başlatılıyor…",
+                "cancelled": "İptal edildi",
+                "started": "{slug}, {work} üzerinde başlatıldı.",
+                "startedUnnamed": "{slug} başlatıldı.",
+                "awaitingOwner": "App Work'ün sahibine iletildi; ne zaman başlayacağına o karar verir.",
+                "refused": "Değişiklik başlatılamadı.",
+                "openTask": "Görevi aç",
+                "stepRun": "Çalıştırma",
+                "stepPullRequest": "Pull Request",
+                "stepBuild": "Derleme",
+                "stepDeployment": "Dağıtım",
+                "stepLive": "Yayında",
+                "stateDone": "{step}: tamamlandı",
+                "stateActive": "{step}: sürüyor",
+                "stateFailed": "{step}: başarısız",
+                "statePending": "{step}: başlamadı",
+                "pollingStopped": "Güncellemeler artık denetlenmiyor. Durumunu görmek için görevi açın."
+            },
+            "sendFailure": {
+                "rateLimited": "Gönderilmedi: hız sınırının izin verdiğinden daha hızlı gönderiyorsunuz. Hiçbir şey kaybolmadı.",
+                "providerUnavailable": "Gönderilmedi: model sağlayıcısı şu anda kullanılamıyor.",
+                "offline": "Gönderilmedi: çevrimdışısınız.",
+                "network": "Gönderilmedi: mesaj ulaşmadan bağlantı koptu.",
+                "secretDetected": "Gönderilmedi: bu mesaj bir kimlik bilgisi içeriyor gibi görünüyor. Bunun yerine bağlantının ayarlarında saklayın.",
+                "tooLong": "Gönderilmedi: bu mesaj çok uzun ({size} / {max}).",
+                "capacityLimited": "Gönderilmedi: şu anda çok fazla ajan çalıştırması sürüyor. Biri bittiğinde yeniden deneyin.",
+                "forbidden": "Gönderilmedi: bu sohbete artık erişiminiz yok.",
+                "attachInstead": "Dosya olarak ekle",
+                "retry": "Yeniden dene",
+                "discard": "Vazgeç",
+                "sending": "Gönderiliyor…",
+                "budgetRefused": "{agent} yanıt vermedi: ajanın bu dönemki harcama limitine ulaşıldı.",
+                "openCaps": "Limitleri aç"
             },
             "panel": {
                 "assistant": "Ever SI",

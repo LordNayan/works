@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "Почати зміну в {work}?",
+                "titleUnnamed": "Почати цю зміну?",
+                "body": "Над нею працюватиме {agent}. Запуститься виконання агента; виконання оплачуються з вашого робочого простору.",
+                "bodyNoAgent": "Над нею працюватиме агент. Запуститься виконання агента; виконання оплачуються з вашого робочого простору.",
+                "start": "Почати",
+                "cancel": "Скасувати"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "Не вдалося надіслати повідомлення"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "Прикріпити файли",
+                "remove": "Видалити вкладення",
                 "preview": "Попередній перегляд {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "Файл перевищує ліміт 25 МБ",
+                "failed": "Не вдалося завантажити"
             },
             "dictation": {
                 "provider": "Голосовий провайдер",
@@ -10213,23 +10213,39 @@
                 "context": "контекст {value}"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "Запуск…",
+                "cancelled": "Скасовано",
+                "started": "Запущено {slug} у {work}.",
+                "startedUnnamed": "Запущено {slug}.",
+                "awaitingOwner": "Передано власнику App Work, який вирішує, коли почати.",
+                "refused": "Не вдалося запустити зміну.",
+                "openTask": "Відкрити завдання",
+                "stepRun": "Виконання",
+                "stepPullRequest": "Пул-реквест",
+                "stepBuild": "Збірка",
+                "stepDeployment": "Розгортання",
+                "stepLive": "В ефірі",
+                "stateDone": "{step}: готово",
+                "stateActive": "{step}: виконується",
+                "stateFailed": "{step}: помилка",
+                "statePending": "{step}: не розпочато",
+                "pollingStopped": "Перевірку оновлень зупинено. Відкрийте завдання, щоб побачити, на якому воно етапі."
+            },
+            "sendFailure": {
+                "rateLimited": "Не надіслано: ви надсилаєте швидше, ніж дозволяє ліміт. Нічого не втрачено.",
+                "providerUnavailable": "Не надіслано: провайдер моделі зараз недоступний.",
+                "offline": "Не надіслано: ви не в мережі.",
+                "network": "Не надіслано: з’єднання обірвалося до того, як повідомлення дійшло.",
+                "secretDetected": "Не надіслано: схоже, це повідомлення містить облікові дані. Збережіть їх у налаштуваннях підключення.",
+                "tooLong": "Не надіслано: повідомлення задовге ({size} з {max}).",
+                "capacityLimited": "Не надіслано: зараз виконується забагато запусків агентів. Повторіть, коли один із них завершиться.",
+                "forbidden": "Не надіслано: у вас більше немає доступу до цієї розмови.",
+                "attachInstead": "Прикріпити як файл",
+                "retry": "Повторити",
+                "discard": "Відхилити",
+                "sending": "Надсилання…",
+                "budgetRefused": "{agent} не відповів: досягнуто ліміту витрат агента за цей період.",
+                "openCaps": "Відкрити ліміти"
             },
             "panel": {
                 "assistant": "Ever SI",

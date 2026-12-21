@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "{work} で変更を開始しますか？",
+                "titleUnnamed": "この変更を開始しますか？",
+                "body": "{agent} が対応します。エージェントの実行が始まります。実行の費用はワークスペースに請求されます。",
+                "bodyNoAgent": "エージェントが対応します。エージェントの実行が始まります。実行の費用はワークスペースに請求されます。",
+                "start": "開始",
+                "cancel": "キャンセル"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "メッセージの送信ができません"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "ファイルを添付",
+                "remove": "添付ファイルを削除",
                 "preview": "{name} をプレビュー",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "ファイルが 25 MB の上限を超えています",
+                "failed": "アップロードに失敗しました"
             },
             "dictation": {
                 "provider": "音声プロバイダー",
@@ -10213,23 +10213,39 @@
                 "context": "コンテキスト {value}"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "開始中…",
+                "cancelled": "キャンセル済み",
+                "started": "{work} で {slug} を開始しました。",
+                "startedUnnamed": "{slug} を開始しました。",
+                "awaitingOwner": "App Work のオーナーに提出しました。開始のタイミングはオーナーが決めます。",
+                "refused": "変更を開始できませんでした。",
+                "openTask": "タスクを開く",
+                "stepRun": "実行",
+                "stepPullRequest": "プルリクエスト",
+                "stepBuild": "ビルド",
+                "stepDeployment": "デプロイ",
+                "stepLive": "公開中",
+                "stateDone": "{step}: 完了",
+                "stateActive": "{step}: 進行中",
+                "stateFailed": "{step}: 失敗",
+                "statePending": "{step}: 未開始",
+                "pollingStopped": "更新の確認を停止しました。状況はタスクを開いて確認してください。"
+            },
+            "sendFailure": {
+                "rateLimited": "送信されませんでした: レート制限を超える速さで送信しています。失われたものはありません。",
+                "providerUnavailable": "送信されませんでした: モデルプロバイダーは現在利用できません。",
+                "offline": "送信されませんでした: オフラインです。",
+                "network": "送信されませんでした: メッセージが届く前に接続が切れました。",
+                "secretDetected": "送信されませんでした: このメッセージには認証情報が含まれているようです。接続の設定に保存してください。",
+                "tooLong": "送信されませんでした: メッセージが長すぎます ({size}/{max})。",
+                "capacityLimited": "送信されませんでした: 実行中のエージェントが多すぎます。いずれかが終わってから再試行してください。",
+                "forbidden": "送信されませんでした: この会話へのアクセス権がなくなりました。",
+                "attachInstead": "ファイルとして添付",
+                "retry": "再試行",
+                "discard": "破棄",
+                "sending": "送信中…",
+                "budgetRefused": "{agent} は返信しませんでした: この期間のエージェントの支出上限に達しました。",
+                "openCaps": "上限を開く"
             },
             "panel": {
                 "assistant": "Ever SI",

@@ -8914,12 +8914,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "להתחיל שינוי ב-{work}?",
+                "titleUnnamed": "להתחיל את השינוי הזה?",
+                "body": "{agent} יעבוד על זה. תתחיל הרצת סוכן; הרצות מחויבות לסביבת העבודה שלך.",
+                "bodyNoAgent": "סוכן יעבוד על זה. תתחיל הרצת סוכן; הרצות מחויבות לסביבת העבודה שלך.",
+                "start": "התחל",
+                "cancel": "ביטול"
             }
         },
         "newPage": {
@@ -10260,11 +10260,11 @@
                 "unableToSend": "לא ניתן לשלוח הודעה"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "צרף קבצים",
+                "remove": "הסר קובץ מצורף",
                 "preview": "תצוגה מקדימה של {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "הקובץ גדול ממגבלת 25 MB",
+                "failed": "ההעלאה נכשלה"
             },
             "dictation": {
                 "provider": "ספק קולי",
@@ -10286,23 +10286,39 @@
                 "context": "הקשר {value}"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "מתחיל…",
+                "cancelled": "בוטל",
+                "started": "{slug} התחיל ב-{work}.",
+                "startedUnnamed": "{slug} התחיל.",
+                "awaitingOwner": "הוגש לבעלים של עבודת App, שמחליט מתי היא מתחילה.",
+                "refused": "לא ניתן היה להתחיל את השינוי.",
+                "openTask": "פתח את המשימה",
+                "stepRun": "הרצה",
+                "stepPullRequest": "בקשת משיכה",
+                "stepBuild": "בנייה",
+                "stepDeployment": "פריסה",
+                "stepLive": "פעיל",
+                "stateDone": "{step}: הושלם",
+                "stateActive": "{step}: בתהליך",
+                "stateFailed": "{step}: נכשל",
+                "statePending": "{step}: לא התחיל",
+                "pollingStopped": "הפסקנו לבדוק עדכונים. פתח את המשימה כדי לראות איפה היא עומדת."
+            },
+            "sendFailure": {
+                "rateLimited": "לא נשלח: אתה שולח מהר יותר ממה שמגבלת הקצב מאפשרת. שום דבר לא אבד.",
+                "providerUnavailable": "לא נשלח: ספק המודל אינו זמין כרגע.",
+                "offline": "לא נשלח: אתה במצב לא מקוון.",
+                "network": "לא נשלח: החיבור נותק לפני שההודעה הגיעה.",
+                "secretDetected": "לא נשלח: נראה שההודעה מכילה פרטי גישה. שמור אותם בהגדרות החיבור במקום זאת.",
+                "tooLong": "לא נשלח: ההודעה ארוכה מדי ({size} מתוך {max}).",
+                "capacityLimited": "לא נשלח: יותר מדי הרצות סוכנים פועלות כרגע. נסה שוב כשאחת מהן תסתיים.",
+                "forbidden": "לא נשלח: אין לך עוד גישה לשיחה הזו.",
+                "attachInstead": "צרף כקובץ",
+                "retry": "נסה שוב",
+                "discard": "מחק",
+                "sending": "שולח…",
+                "budgetRefused": "{agent} לא ענה: מגבלת ההוצאה של הסוכן לתקופה זו מוצתה.",
+                "openCaps": "פתח את המגבלות"
             },
             "panel": {
                 "assistant": "Ever SI",

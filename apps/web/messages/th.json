@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "เริ่มการเปลี่ยนแปลงใน {work} ไหม",
+                "titleUnnamed": "เริ่มการเปลี่ยนแปลงนี้ไหม",
+                "body": "{agent} จะดำเนินการ การรันเอเจนต์จะเริ่มขึ้น และการรันจะถูกเรียกเก็บเงินจากเวิร์กสเปซของคุณ",
+                "bodyNoAgent": "เอเจนต์จะดำเนินการ การรันเอเจนต์จะเริ่มขึ้น และการรันจะถูกเรียกเก็บเงินจากเวิร์กสเปซของคุณ",
+                "start": "เริ่ม",
+                "cancel": "ยกเลิก"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "ไม่สามารถส่งข้อความได้"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "แนบไฟล์",
+                "remove": "นำไฟล์แนบออก",
                 "preview": "ดูตัวอย่าง {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "ไฟล์มีขนาดเกินขีดจำกัด 25 MB",
+                "failed": "อัปโหลดไม่สำเร็จ"
             },
             "dictation": {
                 "provider": "ผู้ให้บริการเสียง",
@@ -10213,23 +10213,39 @@
                 "context": "บริบท {value}"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "กำลังเริ่ม…",
+                "cancelled": "ถูกยกเลิก",
+                "started": "เริ่ม {slug} ใน {work} แล้ว",
+                "startedUnnamed": "เริ่ม {slug} แล้ว",
+                "awaitingOwner": "ส่งถึงเจ้าของ App Work แล้ว ซึ่งจะเป็นผู้ตัดสินใจว่าจะเริ่มเมื่อใด",
+                "refused": "ไม่สามารถเริ่มการเปลี่ยนแปลงได้",
+                "openTask": "เปิดงาน",
+                "stepRun": "การรัน",
+                "stepPullRequest": "พูลรีเควสต์",
+                "stepBuild": "บิลด์",
+                "stepDeployment": "การเผยแพร่",
+                "stepLive": "ออนไลน์",
+                "stateDone": "{step}: เสร็จแล้ว",
+                "stateActive": "{step}: กำลังดำเนินการ",
+                "stateFailed": "{step}: ล้มเหลว",
+                "statePending": "{step}: ยังไม่เริ่ม",
+                "pollingStopped": "หยุดตรวจสอบการอัปเดตแล้ว เปิดงานเพื่อดูความคืบหน้า"
+            },
+            "sendFailure": {
+                "rateLimited": "ไม่ได้ส่ง: คุณส่งเร็วกว่าที่ขีดจำกัดอัตราอนุญาต ไม่มีสิ่งใดสูญหาย",
+                "providerUnavailable": "ไม่ได้ส่ง: ผู้ให้บริการโมเดลไม่พร้อมใช้งานในขณะนี้",
+                "offline": "ไม่ได้ส่ง: คุณออฟไลน์อยู่",
+                "network": "ไม่ได้ส่ง: การเชื่อมต่อขาดก่อนที่ข้อความจะไปถึง",
+                "secretDetected": "ไม่ได้ส่ง: ข้อความนี้ดูเหมือนจะมีข้อมูลรับรอง โปรดเก็บไว้ในการตั้งค่าของการเชื่อมต่อแทน",
+                "tooLong": "ไม่ได้ส่ง: ข้อความนี้ยาวเกินไป ({size} จาก {max})",
+                "capacityLimited": "ไม่ได้ส่ง: มีการรันเอเจนต์มากเกินไปในขณะนี้ ลองอีกครั้งเมื่อมีรายการใดเสร็จสิ้น",
+                "forbidden": "ไม่ได้ส่ง: คุณไม่มีสิทธิ์เข้าถึงบทสนทนานี้อีกต่อไป",
+                "attachInstead": "แนบเป็นไฟล์",
+                "retry": "ลองอีกครั้ง",
+                "discard": "ทิ้ง",
+                "sending": "กำลังส่ง…",
+                "budgetRefused": "{agent} ไม่ได้ตอบกลับ: ถึงเพดานค่าใช้จ่ายของเอเจนต์สำหรับช่วงเวลานี้แล้ว",
+                "openCaps": "เปิดเพดาน"
             },
             "panel": {
                 "assistant": "Ever SI",

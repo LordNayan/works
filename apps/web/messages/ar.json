@@ -8914,12 +8914,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "بدء تغيير على {work}؟",
+                "titleUnnamed": "بدء هذا التغيير؟",
+                "body": "سيعمل {agent} عليه. سيبدأ تشغيل وكيل؛ وتُحتسب التشغيلات على مساحة عملك.",
+                "bodyNoAgent": "سيعمل وكيل عليه. سيبدأ تشغيل وكيل؛ وتُحتسب التشغيلات على مساحة عملك.",
+                "start": "بدء",
+                "cancel": "إلغاء"
             }
         },
         "newPage": {
@@ -10260,11 +10260,11 @@
                 "unableToSend": "تعذر إرسال الرسالة"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "إرفاق ملفات",
+                "remove": "إزالة المرفق",
                 "preview": "معاينة {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "حجم الملف أكبر من حد 25 ميغابايت",
+                "failed": "فشل الرفع"
             },
             "dictation": {
                 "provider": "مزوّد الصوت",
@@ -10286,23 +10286,39 @@
                 "context": "سياق {value}"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "جارٍ البدء…",
+                "cancelled": "ملغى",
+                "started": "بدأ {slug} على {work}.",
+                "startedUnnamed": "بدأ {slug}.",
+                "awaitingOwner": "قُدّم إلى مالك عمل App، وهو من يقرر متى يبدأ.",
+                "refused": "تعذّر بدء التغيير.",
+                "openTask": "فتح المهمة",
+                "stepRun": "التشغيل",
+                "stepPullRequest": "طلب السحب",
+                "stepBuild": "البناء",
+                "stepDeployment": "النشر",
+                "stepLive": "مباشر",
+                "stateDone": "{step}: اكتمل",
+                "stateActive": "{step}: قيد التنفيذ",
+                "stateFailed": "{step}: فشل",
+                "statePending": "{step}: لم يبدأ",
+                "pollingStopped": "توقف التحقق من التحديثات. افتح المهمة لمعرفة حالتها."
+            },
+            "sendFailure": {
+                "rateLimited": "لم يُرسل: أنت ترسل أسرع مما يسمح به حد المعدل. لم يُفقد شيء.",
+                "providerUnavailable": "لم يُرسل: مزوّد النموذج غير متاح الآن.",
+                "offline": "لم يُرسل: أنت غير متصل.",
+                "network": "لم يُرسل: انقطع الاتصال قبل وصول الرسالة.",
+                "secretDetected": "لم يُرسل: يبدو أن هذه الرسالة تحتوي على بيانات اعتماد. احفظها في إعدادات الاتصال بدلًا من ذلك.",
+                "tooLong": "لم يُرسل: هذه الرسالة طويلة جدًا ({size} من {max}).",
+                "capacityLimited": "لم يُرسل: هناك عدد كبير جدًا من تشغيلات الوكلاء قيد التنفيذ الآن. أعد المحاولة عندما ينتهي أحدها.",
+                "forbidden": "لم يُرسل: لم تعد لديك صلاحية الوصول إلى هذه المحادثة.",
+                "attachInstead": "إرفاق كملف",
+                "retry": "إعادة المحاولة",
+                "discard": "تجاهل",
+                "sending": "جارٍ الإرسال…",
+                "budgetRefused": "لم يرد {agent}: تم بلوغ حد إنفاق الوكيل لهذه الفترة.",
+                "openCaps": "فتح الحدود"
             },
             "panel": {
                 "assistant": "Ever SI",

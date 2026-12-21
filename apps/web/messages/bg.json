@@ -8914,12 +8914,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "Да се стартира ли промяна в {work}?",
+                "titleUnnamed": "Да се стартира ли тази промяна?",
+                "body": "{agent} ще работи по нея. Ще започне изпълнение на агент; изпълненията се таксуват към вашето работно пространство.",
+                "bodyNoAgent": "Агент ще работи по нея. Ще започне изпълнение на агент; изпълненията се таксуват към вашето работно пространство.",
+                "start": "Стартирай",
+                "cancel": "Отказ"
             }
         },
         "newPage": {
@@ -10260,11 +10260,11 @@
                 "unableToSend": "Не може да се изпрати съобщение"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "Прикачи файлове",
+                "remove": "Премахни прикачения файл",
                 "preview": "Преглед на {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "Файлът е по-голям от лимита от 25 MB",
+                "failed": "Неуспешно качване"
             },
             "dictation": {
                 "provider": "Гласов доставчик",
@@ -10286,23 +10286,39 @@
                 "context": "{value} контекст"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "Стартира се…",
+                "cancelled": "Отменено",
+                "started": "{slug} е стартирано в {work}.",
+                "startedUnnamed": "{slug} е стартирано.",
+                "awaitingOwner": "Подадено до собственика на App Работата, който решава кога да започне.",
+                "refused": "Промяната не можа да бъде стартирана.",
+                "openTask": "Отворете задачата",
+                "stepRun": "Изпълнение",
+                "stepPullRequest": "Заявка за сливане",
+                "stepBuild": "Билд",
+                "stepDeployment": "Деплой",
+                "stepLive": "На живо",
+                "stateDone": "{step}: готово",
+                "stateActive": "{step}: в процес",
+                "stateFailed": "{step}: неуспешно",
+                "statePending": "{step}: не е започнато",
+                "pollingStopped": "Проверката за обновления спря. Отворете задачата, за да видите докъде е стигнала."
+            },
+            "sendFailure": {
+                "rateLimited": "Не е изпратено: изпращате по-бързо, отколкото позволява лимитът. Нищо не е загубено.",
+                "providerUnavailable": "Не е изпратено: доставчикът на модела в момента не е достъпен.",
+                "offline": "Не е изпратено: нямате връзка с мрежата.",
+                "network": "Не е изпратено: връзката прекъсна, преди съобщението да пристигне.",
+                "secretDetected": "Не е изпратено: това съобщение изглежда съдържа идентификационни данни. Запазете ги в настройките на връзката.",
+                "tooLong": "Не е изпратено: съобщението е твърде дълго ({size} от {max}).",
+                "capacityLimited": "Не е изпратено: в момента се изпълняват твърде много агенти. Опитайте отново, когато някой приключи.",
+                "forbidden": "Не е изпратено: вече нямате достъп до този разговор.",
+                "attachInstead": "Прикачи като файл",
+                "retry": "Опитай отново",
+                "discard": "Отхвърли",
+                "sending": "Изпращане…",
+                "budgetRefused": "{agent} не отговори: лимитът на разходите на агента за този период е достигнат.",
+                "openCaps": "Отвори лимитите"
             },
             "panel": {
                 "assistant": "Ever SI",

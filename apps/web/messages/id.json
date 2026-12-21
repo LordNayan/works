@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "Mulai perubahan di {work}?",
+                "titleUnnamed": "Mulai perubahan ini?",
+                "body": "{agent} akan mengerjakannya. Sebuah eksekusi agen akan dimulai; eksekusi ditagihkan ke ruang kerja Anda.",
+                "bodyNoAgent": "Seorang agen akan mengerjakannya. Sebuah eksekusi agen akan dimulai; eksekusi ditagihkan ke ruang kerja Anda.",
+                "start": "Mulai",
+                "cancel": "Batal"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "Tidak dapat mengirim pesan"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "Lampirkan file",
+                "remove": "Hapus lampiran",
                 "preview": "Pratinjau {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "File melebihi batas 25 MB",
+                "failed": "Gagal mengunggah"
             },
             "dictation": {
                 "provider": "Penyedia suara",
@@ -10213,23 +10213,39 @@
                 "context": "konteks {value}"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
+                "starting": "Memulai…",
+                "cancelled": "Dibatalkan",
+                "started": "{slug} dimulai di {work}.",
+                "startedUnnamed": "{slug} dimulai.",
+                "awaitingOwner": "Diajukan ke pemilik Karya App, yang memutuskan kapan dimulai.",
+                "refused": "Perubahan tidak dapat dimulai.",
+                "openTask": "Buka tugas",
+                "stepRun": "Eksekusi",
+                "stepPullRequest": "Pull Request",
                 "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "stepDeployment": "Penerapan",
+                "stepLive": "Aktif",
+                "stateDone": "{step}: selesai",
+                "stateActive": "{step}: berjalan",
+                "stateFailed": "{step}: gagal",
+                "statePending": "{step}: belum dimulai",
+                "pollingStopped": "Pemeriksaan pembaruan dihentikan. Buka tugas untuk melihat statusnya."
+            },
+            "sendFailure": {
+                "rateLimited": "Tidak terkirim: Anda mengirim lebih cepat dari batas laju yang diizinkan. Tidak ada yang hilang.",
+                "providerUnavailable": "Tidak terkirim: penyedia model sedang tidak tersedia.",
+                "offline": "Tidak terkirim: Anda sedang offline.",
+                "network": "Tidak terkirim: koneksi terputus sebelum pesan sampai.",
+                "secretDetected": "Tidak terkirim: pesan ini tampaknya berisi kredensial. Simpan di pengaturan koneksi.",
+                "tooLong": "Tidak terkirim: pesan ini terlalu panjang ({size} dari {max}).",
+                "capacityLimited": "Tidak terkirim: terlalu banyak eksekusi agen yang sedang berjalan. Coba lagi saat salah satunya selesai.",
+                "forbidden": "Tidak terkirim: Anda tidak lagi memiliki akses ke percakapan ini.",
+                "attachInstead": "Lampirkan sebagai file",
+                "retry": "Coba lagi",
+                "discard": "Buang",
+                "sending": "Mengirim…",
+                "budgetRefused": "{agent} tidak membalas: batas pengeluaran agen untuk periode ini tercapai.",
+                "openCaps": "Buka batas"
             },
             "panel": {
                 "assistant": "Ever SI",

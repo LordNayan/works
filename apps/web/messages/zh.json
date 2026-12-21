@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "要在 {work} 上开始变更吗？",
+                "titleUnnamed": "要开始此变更吗？",
+                "body": "{agent} 将处理此变更。将启动一次代理运行；运行费用计入你的工作区。",
+                "bodyNoAgent": "一个代理将处理此变更。将启动一次代理运行；运行费用计入你的工作区。",
+                "start": "开始",
+                "cancel": "取消"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "无法发送消息"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "附加文件",
+                "remove": "移除附件",
                 "preview": "预览 {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "文件超过 25 MB 上限",
+                "failed": "上传失败"
             },
             "dictation": {
                 "provider": "语音提供程序",
@@ -10213,23 +10213,39 @@
                 "context": "{value} 上下文"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "正在启动…",
+                "cancelled": "已取消",
+                "started": "已在 {work} 上启动 {slug}。",
+                "startedUnnamed": "已启动 {slug}。",
+                "awaitingOwner": "已提交给 App Work 的所有者，由其决定何时开始。",
+                "refused": "无法启动此变更。",
+                "openTask": "打开任务",
+                "stepRun": "运行",
+                "stepPullRequest": "拉取请求",
+                "stepBuild": "构建",
+                "stepDeployment": "部署",
+                "stepLive": "已上线",
+                "stateDone": "{step}：已完成",
+                "stateActive": "{step}：进行中",
+                "stateFailed": "{step}：失败",
+                "statePending": "{step}：未开始",
+                "pollingStopped": "已停止检查更新。打开任务查看进展。"
+            },
+            "sendFailure": {
+                "rateLimited": "未发送：你的发送速度超过了速率限制。没有丢失任何内容。",
+                "providerUnavailable": "未发送：模型提供商当前不可用。",
+                "offline": "未发送：你处于离线状态。",
+                "network": "未发送：消息送达前连接已断开。",
+                "secretDetected": "未发送：此消息似乎包含凭据。请改为将其保存在连接的设置中。",
+                "tooLong": "未发送：此消息过长（{size}/{max}）。",
+                "capacityLimited": "未发送：当前进行中的代理运行过多。请在其中一个完成后重试。",
+                "forbidden": "未发送：你已无权访问此对话。",
+                "attachInstead": "作为文件附加",
+                "retry": "重试",
+                "discard": "放弃",
+                "sending": "正在发送…",
+                "budgetRefused": "{agent} 未回复：已达到该代理本期的支出上限。",
+                "openCaps": "打开上限"
             },
             "panel": {
                 "assistant": "Ever SI",

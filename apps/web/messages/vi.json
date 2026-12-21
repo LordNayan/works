@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "Bắt đầu một thay đổi trên {work}?",
+                "titleUnnamed": "Bắt đầu thay đổi này?",
+                "body": "{agent} sẽ xử lý. Một lượt chạy tác nhân sẽ bắt đầu; các lượt chạy được tính phí vào không gian làm việc của bạn.",
+                "bodyNoAgent": "Một tác nhân sẽ xử lý. Một lượt chạy tác nhân sẽ bắt đầu; các lượt chạy được tính phí vào không gian làm việc của bạn.",
+                "start": "Bắt đầu",
+                "cancel": "Hủy"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "Không thể gửi tin nhắn"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "Đính kèm tệp",
+                "remove": "Xóa tệp đính kèm",
                 "preview": "Xem trước {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "Tệp lớn hơn giới hạn 25 MB",
+                "failed": "Tải lên thất bại"
             },
             "dictation": {
                 "provider": "Nhà cung cấp giọng nói",
@@ -10213,23 +10213,39 @@
                 "context": "ngữ cảnh {value}"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
+                "starting": "Đang bắt đầu…",
+                "cancelled": "Đã hủy",
+                "started": "Đã bắt đầu {slug} trên {work}.",
+                "startedUnnamed": "Đã bắt đầu {slug}.",
+                "awaitingOwner": "Đã gửi cho chủ sở hữu App Work, người quyết định khi nào bắt đầu.",
+                "refused": "Không thể bắt đầu thay đổi.",
+                "openTask": "Mở Task",
+                "stepRun": "Lượt chạy",
                 "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "stepBuild": "Bản dựng",
+                "stepDeployment": "Triển khai",
+                "stepLive": "Đang hoạt động",
+                "stateDone": "{step}: xong",
+                "stateActive": "{step}: đang chạy",
+                "stateFailed": "{step}: thất bại",
+                "statePending": "{step}: chưa bắt đầu",
+                "pollingStopped": "Đã ngừng kiểm tra cập nhật. Mở Task để xem tiến độ."
+            },
+            "sendFailure": {
+                "rateLimited": "Chưa gửi: bạn đang gửi nhanh hơn giới hạn tốc độ cho phép. Không có gì bị mất.",
+                "providerUnavailable": "Chưa gửi: nhà cung cấp mô hình hiện không khả dụng.",
+                "offline": "Chưa gửi: bạn đang ngoại tuyến.",
+                "network": "Chưa gửi: kết nối bị ngắt trước khi tin nhắn đến nơi.",
+                "secretDetected": "Chưa gửi: tin nhắn này có vẻ chứa thông tin xác thực. Hãy lưu nó trong cài đặt của kết nối.",
+                "tooLong": "Chưa gửi: tin nhắn này quá dài ({size} trên {max}).",
+                "capacityLimited": "Chưa gửi: hiện có quá nhiều lượt chạy tác nhân. Hãy thử lại khi một lượt kết thúc.",
+                "forbidden": "Chưa gửi: bạn không còn quyền truy cập cuộc trò chuyện này.",
+                "attachInstead": "Đính kèm dưới dạng tệp",
+                "retry": "Thử lại",
+                "discard": "Bỏ",
+                "sending": "Đang gửi…",
+                "budgetRefused": "{agent} không trả lời: đã đạt hạn mức chi tiêu của tác nhân cho kỳ này.",
+                "openCaps": "Mở hạn mức"
             },
             "panel": {
                 "assistant": "Ever SI",

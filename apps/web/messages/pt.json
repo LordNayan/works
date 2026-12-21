@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "Iniciar uma mudança em {work}?",
+                "titleUnnamed": "Iniciar esta mudança?",
+                "body": "{agent} vai trabalhar nisso. Uma execução de agente vai começar; as execuções são cobradas do seu espaço de trabalho.",
+                "bodyNoAgent": "Um agente vai trabalhar nisso. Uma execução de agente vai começar; as execuções são cobradas do seu espaço de trabalho.",
+                "start": "Iniciar",
+                "cancel": "Cancelar"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "Não foi possível enviar a mensagem"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "Anexar arquivos",
+                "remove": "Remover anexo",
                 "preview": "Pré-visualizar {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "O arquivo é maior que o limite de 25 MB",
+                "failed": "Falha no carregamento"
             },
             "dictation": {
                 "provider": "Fornecedor de voz",
@@ -10213,23 +10213,39 @@
                 "context": "contexto de {value}"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
+                "starting": "Iniciando…",
+                "cancelled": "Cancelado",
+                "started": "{slug} iniciado em {work}.",
+                "startedUnnamed": "{slug} iniciado.",
+                "awaitingOwner": "Enviado ao proprietário do App Work, que decide quando começa.",
+                "refused": "Não foi possível iniciar a mudança.",
+                "openTask": "Abrir a tarefa",
+                "stepRun": "Execução",
+                "stepPullRequest": "Pull Request",
                 "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "stepDeployment": "Implantação",
+                "stepLive": "Ativo",
+                "stateDone": "{step}: concluído",
+                "stateActive": "{step}: em andamento",
+                "stateFailed": "{step}: falhou",
+                "statePending": "{step}: não iniciado",
+                "pollingStopped": "Paramos de verificar atualizações. Abra a tarefa para ver em que pé está."
+            },
+            "sendFailure": {
+                "rateLimited": "Não enviada: você está enviando mais rápido do que o limite de taxa permite. Nada foi perdido.",
+                "providerUnavailable": "Não enviada: o provedor do modelo está indisponível no momento.",
+                "offline": "Não enviada: você está offline.",
+                "network": "Não enviada: a conexão caiu antes de a mensagem chegar.",
+                "secretDetected": "Não enviada: esta mensagem parece conter uma credencial. Guarde-a nas configurações da conexão.",
+                "tooLong": "Não enviada: esta mensagem é longa demais ({size} de {max}).",
+                "capacityLimited": "Não enviada: há execuções de agentes demais em andamento. Tente novamente quando uma terminar.",
+                "forbidden": "Não enviada: você não tem mais acesso a esta conversa.",
+                "attachInstead": "Anexar como arquivo",
+                "retry": "Tentar novamente",
+                "discard": "Descartar",
+                "sending": "Enviando…",
+                "budgetRefused": "{agent} não respondeu: o limite de gastos do agente para este período foi atingido.",
+                "openCaps": "Abrir limites"
             },
             "panel": {
                 "assistant": "Ever SI",

@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "{work} पर बदलाव शुरू करें?",
+                "titleUnnamed": "यह बदलाव शुरू करें?",
+                "body": "{agent} इस पर काम करेगा। एक एजेंट रन शुरू होगा; रन का बिल आपके वर्कस्पेस को जाता है।",
+                "bodyNoAgent": "एक एजेंट इस पर काम करेगा। एक एजेंट रन शुरू होगा; रन का बिल आपके वर्कस्पेस को जाता है।",
+                "start": "शुरू करें",
+                "cancel": "रद्द करें"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "संदेश भेजने में असमर्थ"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "फ़ाइलें अटैच करें",
+                "remove": "अटैचमेंट हटाएँ",
                 "preview": "{name} का पूर्वावलोकन करें",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "फ़ाइल 25 MB की सीमा से बड़ी है",
+                "failed": "अपलोड विफल"
             },
             "dictation": {
                 "provider": "वॉइस प्रदाता",
@@ -10213,23 +10213,39 @@
                 "context": "{value} संदर्भ"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "शुरू हो रहा है…",
+                "cancelled": "रद्द",
+                "started": "{work} पर {slug} शुरू हुआ।",
+                "startedUnnamed": "{slug} शुरू हुआ।",
+                "awaitingOwner": "App कार्य के मालिक को भेजा गया, जो तय करते हैं कि यह कब शुरू होगा।",
+                "refused": "बदलाव शुरू नहीं हो सका।",
+                "openTask": "टास्क खोलें",
+                "stepRun": "रन",
+                "stepPullRequest": "पुल रिक्वेस्ट",
+                "stepBuild": "बिल्ड",
+                "stepDeployment": "तैनाती",
+                "stepLive": "लाइव",
+                "stateDone": "{step}: पूरा",
+                "stateActive": "{step}: जारी",
+                "stateFailed": "{step}: विफल",
+                "statePending": "{step}: शुरू नहीं हुआ",
+                "pollingStopped": "अपडेट की जाँच बंद हो गई। स्थिति देखने के लिए टास्क खोलें।"
+            },
+            "sendFailure": {
+                "rateLimited": "नहीं भेजा गया: आप दर सीमा से तेज़ भेज रहे हैं। कुछ भी नहीं खोया।",
+                "providerUnavailable": "नहीं भेजा गया: मॉडल प्रदाता अभी उपलब्ध नहीं है।",
+                "offline": "नहीं भेजा गया: आप ऑफ़लाइन हैं।",
+                "network": "नहीं भेजा गया: संदेश पहुँचने से पहले कनेक्शन टूट गया।",
+                "secretDetected": "नहीं भेजा गया: लगता है इस संदेश में कोई क्रेडेंशियल है। इसे कनेक्शन की सेटिंग्स में सहेजें।",
+                "tooLong": "नहीं भेजा गया: यह संदेश बहुत लंबा है ({max} में से {size})।",
+                "capacityLimited": "नहीं भेजा गया: अभी बहुत सारे एजेंट रन चल रहे हैं। किसी एक के पूरा होने पर फिर कोशिश करें।",
+                "forbidden": "नहीं भेजा गया: अब आपके पास इस बातचीत की पहुँच नहीं है।",
+                "attachInstead": "फ़ाइल के रूप में अटैच करें",
+                "retry": "पुनः प्रयास",
+                "discard": "छोड़ें",
+                "sending": "भेजा जा रहा है…",
+                "budgetRefused": "{agent} ने जवाब नहीं दिया: इस अवधि के लिए एजेंट की खर्च सीमा पूरी हो गई।",
+                "openCaps": "सीमाएँ खोलें"
             },
             "panel": {
                 "assistant": "Ever SI",

@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "Een wijziging starten op {work}?",
+                "titleUnnamed": "Deze wijziging starten?",
+                "body": "{agent} gaat ermee aan de slag. Er start een agentrun; runs worden aan je workspace gefactureerd.",
+                "bodyNoAgent": "Een agent gaat ermee aan de slag. Er start een agentrun; runs worden aan je workspace gefactureerd.",
+                "start": "Starten",
+                "cancel": "Annuleren"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "Bericht niet kunnen verzenden"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "Bestanden bijvoegen",
+                "remove": "Bijlage verwijderen",
                 "preview": "Voorbeeld van {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "Het bestand is groter dan de limiet van 25 MB",
+                "failed": "Uploaden mislukt"
             },
             "dictation": {
                 "provider": "Spraakprovider",
@@ -10213,23 +10213,39 @@
                 "context": "{value} context"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
+                "starting": "Starten…",
+                "cancelled": "Geannuleerd",
+                "started": "{slug} gestart op {work}.",
+                "startedUnnamed": "{slug} gestart.",
+                "awaitingOwner": "Ingediend bij de eigenaar van de App Work, die beslist wanneer het start.",
+                "refused": "De wijziging kon niet worden gestart.",
+                "openTask": "Open de taak",
+                "stepRun": "Uitvoering",
                 "stepPullRequest": "Pull request",
                 "stepBuild": "Build",
-                "stepDeployment": "Deployment",
+                "stepDeployment": "Implementatie",
                 "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "stateDone": "{step}: klaar",
+                "stateActive": "{step}: bezig",
+                "stateFailed": "{step}: mislukt",
+                "statePending": "{step}: niet gestart",
+                "pollingStopped": "We controleren niet meer op updates. Open de taak om te zien hoe het ervoor staat."
+            },
+            "sendFailure": {
+                "rateLimited": "Niet verzonden: je verstuurt sneller dan de snelheidslimiet toestaat. Er is niets verloren gegaan.",
+                "providerUnavailable": "Niet verzonden: de modelprovider is nu niet beschikbaar.",
+                "offline": "Niet verzonden: je bent offline.",
+                "network": "Niet verzonden: de verbinding viel weg voordat het bericht aankwam.",
+                "secretDetected": "Niet verzonden: dit bericht lijkt inloggegevens te bevatten. Sla die op in de instellingen van de verbinding.",
+                "tooLong": "Niet verzonden: dit bericht is te lang ({size} van {max}).",
+                "capacityLimited": "Niet verzonden: er lopen nu te veel agentruns. Probeer het opnieuw zodra er een klaar is.",
+                "forbidden": "Niet verzonden: je hebt geen toegang meer tot dit gesprek.",
+                "attachInstead": "Als bestand bijvoegen",
+                "retry": "Opnieuw",
+                "discard": "Verwerpen",
+                "sending": "Verzenden…",
+                "budgetRefused": "{agent} heeft niet geantwoord: de uitgavenlimiet van de agent voor deze periode is bereikt.",
+                "openCaps": "Limieten openen"
             },
             "panel": {
                 "assistant": "Ever SI",

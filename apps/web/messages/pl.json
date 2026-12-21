@@ -8840,12 +8840,12 @@
                 }
             },
             "requestChange": {
-                "title": "Start a change on {work}?",
-                "titleUnnamed": "Start this change?",
-                "body": "{agent} will work on it. An agent run will start; runs are billed to your workspace.",
-                "bodyNoAgent": "An agent will work on it. An agent run will start; runs are billed to your workspace.",
-                "start": "Start",
-                "cancel": "Cancel"
+                "title": "Rozpocząć zmianę w {work}?",
+                "titleUnnamed": "Rozpocząć tę zmianę?",
+                "body": "Zajmie się tym {agent}. Rozpocznie się uruchomienie agenta; uruchomienia są rozliczane w twoim obszarze roboczym.",
+                "bodyNoAgent": "Zajmie się tym agent. Rozpocznie się uruchomienie agenta; uruchomienia są rozliczane w twoim obszarze roboczym.",
+                "start": "Rozpocznij",
+                "cancel": "Anuluj"
             }
         },
         "newPage": {
@@ -10187,11 +10187,11 @@
                 "unableToSend": "Nie można wysłać wiadomości"
             },
             "attachments": {
-                "attach": "Attach files",
-                "remove": "Remove attachment",
+                "attach": "Załącz pliki",
+                "remove": "Usuń załącznik",
                 "preview": "Podgląd {name}",
-                "tooLarge": "File is larger than the 25 MB limit",
-                "failed": "Upload failed"
+                "tooLarge": "Plik przekracza limit 25 MB",
+                "failed": "Przesyłanie nie powiodło się"
             },
             "dictation": {
                 "provider": "Dostawca głosu",
@@ -10213,23 +10213,39 @@
                 "context": "kontekst {value}"
             },
             "changeCard": {
-                "starting": "Starting…",
-                "cancelled": "Cancelled",
-                "started": "Started {slug} on {work}.",
-                "startedUnnamed": "Started {slug}.",
-                "awaitingOwner": "Filed for the App Work's owner, who decides when it starts.",
-                "refused": "The change could not be started.",
-                "openTask": "Open the Task",
-                "stepRun": "Run",
-                "stepPullRequest": "Pull request",
-                "stepBuild": "Build",
-                "stepDeployment": "Deployment",
-                "stepLive": "Live",
-                "stateDone": "{step}: done",
-                "stateActive": "{step}: in progress",
-                "stateFailed": "{step}: failed",
-                "statePending": "{step}: not started",
-                "pollingStopped": "Stopped checking for updates. Open the Task to see where it stands."
+                "starting": "Uruchamianie…",
+                "cancelled": "Anulowano",
+                "started": "Uruchomiono {slug} w {work}.",
+                "startedUnnamed": "Uruchomiono {slug}.",
+                "awaitingOwner": "Przekazano właścicielowi App Work, który decyduje, kiedy zacząć.",
+                "refused": "Nie udało się uruchomić zmiany.",
+                "openTask": "Otwórz zadanie",
+                "stepRun": "Uruchomienie",
+                "stepPullRequest": "Pull Request",
+                "stepBuild": "Kompilacja",
+                "stepDeployment": "Wdrożenie",
+                "stepLive": "Na żywo",
+                "stateDone": "{step}: gotowe",
+                "stateActive": "{step}: w toku",
+                "stateFailed": "{step}: niepowodzenie",
+                "statePending": "{step}: nie rozpoczęto",
+                "pollingStopped": "Przestaliśmy sprawdzać aktualizacje. Otwórz zadanie, aby zobaczyć, na jakim jest etapie."
+            },
+            "sendFailure": {
+                "rateLimited": "Nie wysłano: wysyłasz szybciej, niż pozwala limit. Nic nie zostało utracone.",
+                "providerUnavailable": "Nie wysłano: dostawca modelu jest teraz niedostępny.",
+                "offline": "Nie wysłano: jesteś offline.",
+                "network": "Nie wysłano: połączenie zostało przerwane, zanim wiadomość dotarła.",
+                "secretDetected": "Nie wysłano: ta wiadomość wygląda, jakby zawierała dane uwierzytelniające. Zapisz je w ustawieniach połączenia.",
+                "tooLong": "Nie wysłano: ta wiadomość jest za długa ({size} z {max}).",
+                "capacityLimited": "Nie wysłano: trwa teraz zbyt wiele uruchomień agentów. Spróbuj ponownie, gdy któreś się zakończy.",
+                "forbidden": "Nie wysłano: nie masz już dostępu do tej rozmowy.",
+                "attachInstead": "Załącz jako plik",
+                "retry": "Ponów",
+                "discard": "Odrzuć",
+                "sending": "Wysyłanie…",
+                "budgetRefused": "{agent} nie odpowiedział: osiągnięto limit wydatków agenta na ten okres.",
+                "openCaps": "Otwórz limity"
             },
             "panel": {
                 "assistant": "Ever SI",
