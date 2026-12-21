@@ -117,7 +117,7 @@ Once you have an app with a runtime payload (or a checkout it can find):
 
 1. **Launch the app** and press **Continue** past **Welcome**.
 2. On **How do you want to run Ever Works?**, choose **Run Ever Works on this machine**. The badge on the card tells you what the shell resolved: **Bundled runtime**, **From source checkout**, or a red **Unavailable**.
-3. Clear the **Prerequisite check**. Node.js 22+ and pnpm are blocking only on a source checkout; Docker is always optional and only gates the docker-compose database option.
+3. Clear the **Prerequisite check**. Node.js and pnpm are blocking only on a source checkout, where the check asks for Node.js 26 or later and lets 22 to 25 through with a warning; Docker is always optional and only gates the docker-compose database option.
 4. On **Choose your job runtime**, pick a runtime and fill its fields. **BullMQ** is the recommended default for an all-in-one install.
 5. Choose the database on the same step — **Embedded SQLite** for zero dependencies, local Postgres via docker-compose, or an external connection URL.
 6. Press **Write configuration**, then **Start services**. Watch **API (127.0.0.1:3100)** and **Web (localhost:3000)** move from `starting` to `healthy` (another port when one of those was taken).

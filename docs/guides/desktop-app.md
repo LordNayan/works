@@ -30,11 +30,11 @@ The choice is made in the wizard's **mode** step and stored in the desktop confi
 
 Before the wizard offers anything, the shell resolves _where the API and web services would come from_. It tries three things in order and reports the first that answers:
 
-| Layout        | What it is                                                                                                                                                                                  | Toolchain on your machine                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `bundled`     | The runtime payload shipped inside the installer at `resources/app-bundle` — built API, Next.js standalone server and their production dependencies, described by a `bundle-manifest.json`. | **None.** Both services run on Electron's own Node.js, so no checkout, no Node.js, no pnpm.                |
-| `repo`        | A monorepo checkout: an explicit `EVER_WORKS_REPO_ROOT`, or the development checkout two levels above the app path (recognised by its `pnpm-workspace.yaml`).                               | **Node.js 22+ and pnpm on `PATH`** — the wizard's prerequisite step makes both blocking.                   |
-| `unavailable` | Neither of the above.                                                                                                                                                                       | Local-stack mode is disabled and the wizard says why, instead of spawning a command that will never exist. |
+| Layout        | What it is                                                                                                                                                                                  | Toolchain on your machine                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `bundled`     | The runtime payload shipped inside the installer at `resources/app-bundle` — built API, Next.js standalone server and their production dependencies, described by a `bundle-manifest.json`. | **None.** Both services run on Electron's own Node.js, so no checkout, no Node.js, no pnpm.                        |
+| `repo`        | A monorepo checkout: an explicit `EVER_WORKS_REPO_ROOT`, or the development checkout two levels above the app path (recognised by its `pnpm-workspace.yaml`).                               | **Node.js 26+ (22 to 25 with a warning) and pnpm on `PATH`** — the wizard's prerequisite step makes both blocking. |
+| `unavailable` | Neither of the above.                                                                                                                                                                       | Local-stack mode is disabled and the wizard says why, instead of spawning a command that will never exist.         |
 
 The mode card tells you which one you got: a green **Bundled runtime** badge (with the bundle version), an amber **From source checkout** badge (with the resolved repo path), or a red **Unavailable** badge.
 
@@ -79,11 +79,11 @@ flowchart TD
 2. **Pick the mode.** On **How do you want to run Ever Works?**, choose **Run Ever Works on this machine**. Check the badge on the card — **Bundled runtime** means nothing else is needed; **From source checkout** means step 3's toolchain checks are real.
 3. **Clear the prerequisite check.** The **Prerequisite check** step probes three tools and prints each one's version:
 
-    | Tool        | Required?                                                       | Why                                                 |
-    | ----------- | --------------------------------------------------------------- | --------------------------------------------------- |
-    | Node.js 22+ | Only on a source checkout — informational on a bundled install. | Runs the API and web services from the checkout.    |
-    | pnpm        | Only on a source checkout — informational on a bundled install. | Same.                                               |
-    | Docker      | Never — optional.                                               | Gates the docker-compose database option in step 4. |
+    | Tool        | Required?                                                                                            | Why                                                 |
+    | ----------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+    | Node.js 26+ | Only on a source checkout — informational on a bundled install. 22 to 25 still pass, with a warning. | Runs the API and web services from the checkout.    |
+    | pnpm        | Only on a source checkout — informational on a bundled install.                                      | Same.                                               |
+    | Docker      | Never — optional.                                                                                    | Gates the docker-compose database option in step 4. |
 
     On a bundled install both toolchain rows read _"not needed — this install runs the bundled platform runtime"_. Fix anything red, press **Re-check**, then **Continue**.
 
@@ -235,16 +235,16 @@ Code-signing certificates never live in the repository: the workflow maps reposi
 
 ## Troubleshooting
 
-| What you see                                                               | What it means                                                                                                                                                |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The local-stack card is greyed out with **Unavailable**                    | No bundled payload and no checkout. Install a build that bundles the runtime, set `EVER_WORKS_REPO_ROOT` to a checkout, or use client mode.                  |
-| **Node.js**/**pnpm** block the prerequisite step                           | You are on a source checkout, which needs Node.js 22+ and pnpm on `PATH`. A bundled install downgrades both to informational.                                |
-| **Local Postgres via docker-compose infra** is greyed out                  | Docker was not detected. Install Docker and press **Re-check**, or choose SQLite / external Postgres.                                                        |
-| `Docker is not available — cannot provision docker-compose infrastructure` | The compose checkbox was ticked with no Docker. Untick it, or install Docker.                                                                                |
-| **Test connection** returns **Failed** with an HTTP status                 | The API URL is wrong or the instance is unhealthy. Try `<apiUrl>/api/health` in a browser; if the web app is not on `app.<domain>`, set the API URL by hand. |
-| **Test connection** returns **Failed** with a transport error              | DNS, TLS or the network — the message names the exact URL it could not reach.                                                                                |
-| The URL is refused before any probe runs                                   | It carries credentials or uses a non-HTTP scheme. Both are rejected rather than silently rewritten.                                                          |
-| A service badge sits on `starting`, then `crashed`                         | Read the log pane on the **Boot services** step; it streams both processes' output. Common cause: the database or Redis named in the env file is not up.     |
+| What you see                                                               | What it means                                                                                                                                                            |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The local-stack card is greyed out with **Unavailable**                    | No bundled payload and no checkout. Install a build that bundles the runtime, set `EVER_WORKS_REPO_ROOT` to a checkout, or use client mode.                              |
+| **Node.js**/**pnpm** block the prerequisite step                           | You are on a source checkout, which needs Node.js 22 or later (26 is what the platform supports) and pnpm on `PATH`. A bundled install downgrades both to informational. |
+| **Local Postgres via docker-compose infra** is greyed out                  | Docker was not detected. Install Docker and press **Re-check**, or choose SQLite / external Postgres.                                                                    |
+| `Docker is not available — cannot provision docker-compose infrastructure` | The compose checkbox was ticked with no Docker. Untick it, or install Docker.                                                                                            |
+| **Test connection** returns **Failed** with an HTTP status                 | The API URL is wrong or the instance is unhealthy. Try `<apiUrl>/api/health` in a browser; if the web app is not on `app.<domain>`, set the API URL by hand.             |
+| **Test connection** returns **Failed** with a transport error              | DNS, TLS or the network — the message names the exact URL it could not reach.                                                                                            |
+| The URL is refused before any probe runs                                   | It carries credentials or uses a non-HTTP scheme. Both are rejected rather than silently rewritten.                                                                      |
+| A service badge sits on `starting`, then `crashed`                         | Read the log pane on the **Boot services** step; it streams both processes' output. Common cause: the database or Redis named in the env file is not up.                 |
 
 ## Related
 

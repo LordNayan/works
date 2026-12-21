@@ -96,6 +96,8 @@ export interface PrereqCheckResult {
 	version?: string;
 	ok: boolean;
 	message?: string;
+	/** A passing prerequisite that still needs the person's attention (an older Node.js). */
+	warning?: string;
 }
 
 export interface RuntimeFieldDescriptor {

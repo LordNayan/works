@@ -17,7 +17,7 @@ import {
 
 function prereqs(nodeOk: boolean, dockerOk = false): PrereqCheckResult[] {
 	return [
-		{ id: 'node', label: 'Node.js >= 22', required: true, found: nodeOk, ok: nodeOk },
+		{ id: 'node', label: 'Node.js >= 26', required: true, found: nodeOk, ok: nodeOk },
 		{ id: 'pnpm', label: 'pnpm', required: true, found: true, ok: true },
 		{ id: 'docker', label: 'Docker (optional)', required: false, found: dockerOk, ok: dockerOk }
 	];

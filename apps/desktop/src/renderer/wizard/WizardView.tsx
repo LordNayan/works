@@ -332,6 +332,7 @@ export function WizardView({ bridge, onCompleted }: WizardViewProps) {
 								</span>
 								<span>{result.label}</span>
 								<span className="muted">{result.version ?? result.message}</span>
+								{result.warning && <span className="muted">{result.warning}</span>}
 							</div>
 						))}
 						<div className="actions">

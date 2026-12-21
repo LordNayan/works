@@ -5,7 +5,13 @@ export interface CommandRunner {
 	run(command: string, args: string[]): Promise<{ code: number | null; stdout: string; stderr: string }>;
 }
 
-/** Node.js major version the platform requires (root package.json engines). */
+/** Node.js major version the platform supports (root package.json engines). */
+export const SUPPORTED_NODE_MAJOR = 26;
+
+/**
+ * The oldest Node.js major the wizard lets through. A source checkout passed
+ * on it before the platform moved to 26, so it still passes, with a warning.
+ */
 export const MIN_NODE_MAJOR = 22;
 
 /** Extract the first semver-looking token from tool output (`v22.11.0`, `Docker version 27.4.0, build ...`). */
@@ -48,8 +54,43 @@ export interface PrereqCheckOptions {
 	requireHostToolchain?: boolean;
 }
 
+function nodeMessage(
+	node: { found: boolean; version?: string },
+	nodeFound: boolean,
+	requireHostToolchain: boolean,
+	bundledNote: string
+): string | undefined {
+	if (!requireHostToolchain) {
+		return bundledNote;
+	}
+	if (!node.found) {
+		return 'Node.js was not found on PATH';
+	}
+	if (!nodeFound) {
+		return `Node.js ${node.version ?? '?'} found but >= ${MIN_NODE_MAJOR} is required (the platform supports ${SUPPORTED_NODE_MAJOR} or later)`;
+	}
+	return undefined;
+}
+
+function nodeWarning(node: { found: boolean; version?: string }, requireHostToolchain: boolean): string | undefined {
+	const supported = nodeVersionSatisfies(node.version, SUPPORTED_NODE_MAJOR);
+	if (!requireHostToolchain) {
+		return undefined;
+	}
+	if (!node.found) {
+		return undefined;
+	}
+	if (supported) {
+		return undefined;
+	}
+	if (!nodeVersionSatisfies(node.version)) {
+		return undefined;
+	}
+	return `The platform supports Node.js ${SUPPORTED_NODE_MAJOR} or later: ${node.version} may fail to start it.`;
+}
+
 /**
- * Check the wizard prerequisites: Node.js >= 22 and pnpm are required to run
+ * Check the wizard prerequisites: Node.js (26 or later, 22 to 25 with a warning) and pnpm are required to run
  * the platform from a source checkout; Docker is optional and only gates the
  * docker-compose infra choice. With a bundled runtime payload the toolchain
  * checks are reported but not required — see {@link PrereqCheckOptions}.
@@ -71,22 +112,21 @@ export async function checkPrerequisites(
 	const nodeOk = requireHostToolchain ? nodeFound : true;
 	const pnpmOk = requireHostToolchain ? pnpm.found : true;
 	const bundledNote = 'not needed — this install runs the bundled platform runtime';
+	let nodeLabel = `Node.js >= ${SUPPORTED_NODE_MAJOR}`;
+	if (!requireHostToolchain) {
+		nodeLabel = `${nodeLabel} (optional)`;
+	}
 
 	return [
 		{
 			id: 'node',
-			label: requireHostToolchain ? `Node.js >= ${MIN_NODE_MAJOR}` : `Node.js >= ${MIN_NODE_MAJOR} (optional)`,
+			label: nodeLabel,
 			required: requireHostToolchain,
 			found: node.found,
 			version: node.version,
 			ok: nodeOk,
-			message: !requireHostToolchain
-				? bundledNote
-				: node.found
-					? nodeFound
-						? undefined
-						: `Node.js ${node.version ?? '?'} found but >= ${MIN_NODE_MAJOR} is required`
-					: 'Node.js was not found on PATH'
+			message: nodeMessage(node, nodeFound, requireHostToolchain, bundledNote),
+			warning: nodeWarning(node, requireHostToolchain)
 		},
 		{
 			id: 'pnpm',

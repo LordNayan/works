@@ -19,7 +19,7 @@ import {
     sendEmailAddressVerificationAction,
 } from '@/app/actions/email-addresses';
 import type { EmailAddress, EmailAddressDirection } from '@/lib/api/email-addresses';
-import { EMAIL_PROVIDERS, providersFor } from './email-providers';
+import { EMAIL_PROVIDERS, providersFor, receivingProvidersNote } from './email-providers';
 
 /**
  * EW-650 spec §2.1 / EW-P4-3 — the add-address wizard that replaces the old
@@ -205,8 +205,7 @@ export function AddEmailAddressWizard({ open, onClose, onCreated, apiOrigin }: P
                             ))}
                             {receives && (
                                 <p className="text-xs text-muted-foreground">
-                                    Only Postmark and Mailgun can receive mail. The provider plugin
-                                    must be enabled with its API key under Settings → Plugins.
+                                    {receivingProvidersNote(direction)}
                                 </p>
                             )}
                         </fieldset>

@@ -1,6 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CommandRunner } from './prereq-check';
-import { checkPrerequisites, nodeVersionSatisfies, parseVersion, requiredPrereqsOk } from './prereq-check';
+import {
+	SUPPORTED_NODE_MAJOR,
+	checkPrerequisites,
+	nodeVersionSatisfies,
+	parseVersion,
+	requiredPrereqsOk
+} from './prereq-check';
 
 function runnerWith(results: Record<string, { code: number; stdout: string } | Error>): CommandRunner {
 	return {
@@ -110,5 +118,60 @@ describe('checkPrerequisites', () => {
 		const node = results.find((result) => result.id === 'node');
 		expect(node?.found).toBe(false);
 		expect(requiredPrereqsOk(results)).toBe(false);
+	});
+});
+
+/**
+ * The check asked for Node.js >= 22 while the root package.json engines say
+ * >= 26. It now names 26, and a 22 to 25 install still passes, with a warning.
+ */
+describe('checkPrerequisites — the Node.js version the platform supports', () => {
+	function nodeRow(version: string, options?: { requireHostToolchain?: boolean }) {
+		return checkPrerequisites(
+			runnerWith({
+				node: { code: 0, stdout: version },
+				pnpm: { code: 0, stdout: '10.33.3' },
+				docker: { code: 0, stdout: 'Docker version 27.4.0' }
+			}),
+			options
+		).then((results) => results.find((result) => result.id === 'node'));
+	}
+
+	it('names the root engines version', async () => {
+		const rootEngines = JSON.parse(readFileSync(resolve(__dirname, '../../../../package.json'), 'utf8')).engines
+			.node as string;
+
+		expect(rootEngines).toBe(`>=${SUPPORTED_NODE_MAJOR}`);
+		expect((await nodeRow('v26.1.0'))?.label).toBe('Node.js >= 26');
+	});
+
+	it('passes a supported version without a warning', async () => {
+		const node = await nodeRow('v26.1.0');
+
+		expect(node?.ok).toBe(true);
+		expect(node?.warning).toBeUndefined();
+	});
+
+	it('still passes Node.js 22, and warns that 26 is what the platform supports', async () => {
+		const node = await nodeRow('v22.11.0');
+
+		expect(node?.ok).toBe(true);
+		expect(node?.warning).toContain('26');
+		expect(node?.warning).toContain('22.11.0');
+	});
+
+	it('names both the floor and the supported version when Node.js is too old', async () => {
+		const node = await nodeRow('v20.9.0');
+
+		expect(node?.ok).toBe(false);
+		expect(node?.message).toContain('22');
+		expect(node?.message).toContain('26');
+		expect(node?.warning).toBeUndefined();
+	});
+
+	it('does not warn when the bundled runtime is used', async () => {
+		const node = await nodeRow('v22.11.0', { requireHostToolchain: false });
+
+		expect(node?.warning).toBeUndefined();
 	});
 });
