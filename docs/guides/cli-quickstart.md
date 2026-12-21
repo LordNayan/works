@@ -7,14 +7,16 @@ description: Install ever-works-cli, sign in, and drive Works, plugins and the K
 
 # CLI Quickstart
 
-The **Ever Works CLI** is a published npm package (`ever-works-cli`, `0.1.5` at the time of writing) that installs one binary — `ever-works` — and talks to the same REST API the dashboard uses, signed in as you. It ships four command groups, wired in `apps/cli/src/main.ts`:
+The **Ever Works CLI** is a published npm package (`ever-works-cli`, `0.1.5` at the time of writing) that installs one binary — `ever-works` — and talks to the same REST API the dashboard uses, signed in as you. It ships six command groups, wired in `apps/cli/src/main.ts`:
 
-| Group     | Command                | What it covers                                                        |
-| --------- | ---------------------- | --------------------------------------------------------------------- |
-| `auth`    | `ever-works auth …`    | Browser (OAuth) or manual login, session status, logout               |
-| `work`    | `ever-works work …`    | Create, generate, update, deploy, delete a Work; submit/remove items  |
-| `plugins` | `ever-works plugins …` | Enable, configure and (in dynamic mode) install plugins for your user |
-| `kb`      | `ever-works kb …`      | List, read, upload and lock Knowledge Base documents on a Work        |
+| Group        | Command                                   | What it covers                                                                                |
+| ------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `auth`       | `ever-works auth …`                       | Browser (OAuth) or manual login, session status, logout                                       |
+| `work`       | `ever-works work …`                       | Create, generate, update, deploy, delete a Work; submit/remove items                          |
+| `plugins`    | `ever-works plugins …`                    | Enable, configure and (in dynamic mode) install plugins for your user                         |
+| `kb`         | `ever-works kb …`                         | List, read, upload and lock Knowledge Base documents on a Work                                |
+| `fleet`      | `ever-works fleet …`                      | Your computers: status, nodes, sessions, commands, checkouts, logs, services, Docker and more |
+| `completion` | `ever-works completion <bash\|zsh\|fish>` | Shell completion for every command above                                                      |
 
 Two things to know before you start, because they shape everything below:
 
@@ -56,7 +58,7 @@ Or run it without installing:
 npx ever-works-cli work list
 ```
 
-`ever-works --version` prints the package version. `ever-works` with no arguments prints the top-level help and exits 0; `ever-works work` with no subcommand prints the `work` group's own menu (create, list, generate, update, submit-item, remove-item, regenerate-markdown, update-website, deploy, delete, status, plugins, register).
+`ever-works --version` prints the package version. `ever-works` with no arguments prints the top-level help on stderr and exits 1 (`ever-works --help` prints it on stdout and exits 0); `ever-works work` with no subcommand prints the `work` group's own menu (create, list, generate, update, submit-item, remove-item, regenerate-markdown, update-website, deploy, delete, status, plugins, register).
 
 ## 2. Sign in
 
@@ -376,7 +378,7 @@ ever-works kb get "$WORK" brand/voice --json | jq -r '.tags[]'
 | `1`  | Validation error, file not found, server 4xx/5xx, or an expired session                        |
 | `2`  | `work register` only: missing GitHub token, unsafe `--api-url`, or a non-HTTPS `--webhook-url` |
 
-API failures are printed by a shared handler that shows the server's message; a `401` adds _"Authentication failed. Please login again"_ and a `404` on a Work adds _"Work not found"_. Any `401` on a request exits `1` immediately — re-run `ever-works auth login`.
+API failures are printed by a shared handler that shows the server's message, and a `404` on a Work adds _"Work not found"_. A `401` on any request prints `Authentication failed. Please login again with "ever-works auth login".` and exits `1` at once — re-run `ever-works auth login`.
 
 ## What the CLI cannot do yet
 

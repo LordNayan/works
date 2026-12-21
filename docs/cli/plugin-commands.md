@@ -9,7 +9,26 @@ sidebar_position: 6
 
 The CLI provides two levels of plugin management: global user-level plugin configuration (`plugins`) and work-scoped plugin overrides (`work plugins`). Both commands present interactive, searchable interfaces for browsing, enabling, and configuring plugins.
 
+Under `plugins` sit two more sets of non-interactive subcommands: the distribution subcommands (`catalog`, `install`, `uninstall`, `install-status`) and the `agent-plugins` group. See [Known Issue](#known-issue-the-non-interactive-subcommands-fail) before scripting them.
+
 **Source:** `apps/cli/src/commands/plugins/` and `apps/cli/src/commands/work/plugins.ts`
+
+## Command Tree
+
+| Command                                        | Arguments and options                                                             | Interactive |
+| ---------------------------------------------- | --------------------------------------------------------------------------------- | ----------- |
+| `ever-works plugins`                           | `-c, --category <category>`                                                       | Yes         |
+| `ever-works plugins catalog`                   | none                                                                              | No          |
+| `ever-works plugins install <pluginId>`        | `--version <semver>`, `--integrity <sha512>`, `--source <source>` (default `npm`) | No          |
+| `ever-works plugins uninstall <pluginId>`      | none                                                                              | No          |
+| `ever-works plugins install-status <pluginId>` | none                                                                              | No          |
+| `ever-works plugins agent-plugins list`        | `-s, --search <text>`                                                             | No          |
+| `ever-works plugins agent-plugins findings`    | none                                                                              | No          |
+| `ever-works plugins agent-plugins catalog`     | `-s, --search <text>`                                                             | No          |
+| `ever-works plugins agent-plugins descriptor`  | `-o, --output <dir>`, `-u, --url <url>`                                           | No          |
+| `ever-works work plugins`                      | none                                                                              | Yes         |
+
+Every command requires stored credentials; without them it prints `Not authenticated. Please run "ever-works auth login" first.` and exits with code `1`.
 
 ## Global Plugin Management
 
@@ -27,12 +46,12 @@ ever-works plugins [options]
 
 ```mermaid
 graph TD
-    A[ever-works plugins] --> B[Load all plugins]
+    A[ever-works plugins] --> B[Load plugins]
     B --> C[Search/browse plugins by category]
     C --> D{Select plugin}
     D --> E[View plugin details]
     E --> F{Choose action}
-    F -->|Enable| G[Prompt required settings]
+    F -->|Enable| G[Prompt missing required settings]
     F -->|Disable| H[Confirm disable]
     F -->|Configure| I[Prompt all settings]
     G --> J[Auto-enable for works?]
@@ -41,7 +60,9 @@ graph TD
     I --> K
 ```
 
-The plugin list is grouped by category and supports type-ahead search. Each plugin shows its status (enabled/disabled/system), category, and description.
+The plugin list (`Search plugins:`) is grouped by category and supports type-ahead search. Each row shows a filled dot when the plugin is enabled and an empty one when it is not, then its name and its description (or its ID when it has none). Typing filters on that text, the category name and the plugin ID; the filtered rows also show the category. `Exit` leaves the command.
+
+After each action the CLI reloads the list, without the `--category` filter, and shows the same plugin again; `Back` returns to the list.
 
 ### Plugin Detail View
 
@@ -61,10 +82,10 @@ When a plugin is selected, the CLI displays:
 
 Enabling a plugin follows this sequence:
 
-1. **Check required settings** -- Uses `getRequiredFields()` and `validateRequiredSettings()` from `@ever-works/plugin/api` to determine if mandatory fields are missing.
-2. **Prompt missing settings** -- If required fields are missing, `PluginSettingsPromptService` collects them before enabling.
-3. **Auto-enable for works** -- Optionally enables the plugin for all existing works.
-4. **API call** -- Sends settings and secret settings to `apiService.enablePlugin()`.
+1. **Check required settings**: uses `getRequiredFields()` and `validateRequiredSettings()` from `@ever-works/plugin/api` to determine if mandatory fields are missing from the stored settings.
+2. **Prompt missing settings**: if required fields are missing, `PluginSettingsPromptService` collects them before enabling.
+3. **Auto-enable for works**: asks `Auto-enable for all works?` (default No) and sets `autoEnableForWorks: true` when the answer is yes.
+4. **API call**: sends settings and secret settings to `apiService.enablePlugin()`.
 
 ```typescript
 // Enable data structure
@@ -75,11 +96,11 @@ Enabling a plugin follows this sequence:
 }
 ```
 
-System plugins cannot be enabled or disabled -- they are always active.
+System plugins cannot be enabled or disabled: the CLI does not offer either action for them.
 
 ### Disable Flow
 
-Disabling prompts for confirmation before calling `apiService.disablePlugin()`. System plugins do not show the disable option.
+Disabling prompts for confirmation (`Disable "<name>"?`, default No) before calling `apiService.disablePlugin()`. System plugins do not show the disable option.
 
 ### Configure Settings
 
@@ -89,9 +110,41 @@ The settings flow:
 2. Splits settings into regular and secret using `splitSettingsBySecret()`.
 3. Prompts for each visible field using `PluginSettingsPromptService`.
 4. Validates required fields and constraints.
-5. Saves with confirmation.
+5. Asks `Save settings?` (default Yes) and saves with `apiService.updatePluginSettings()`.
 
-Settings can only be configured when the plugin is enabled.
+Settings can only be configured when the plugin is enabled, and only when the plugin has fields visible at the `global` or `user` scope.
+
+## Distribution Subcommands
+
+These four subcommands talk to the dynamic plugin distribution endpoints. They only find plugins to install when the platform runs with `PLUGIN_DISTRIBUTION_MODE=dynamic`; see [Plugins](../features/plugins.md).
+
+| Command                             | API call                                    | What it prints                                                                                                                                                 |
+| ----------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugins catalog`                   | `GET /api/plugins/catalog`                  | One row per plugin: ID, install state, source, installed version and description. A degraded catalog is flagged; an empty one prints a hint about dynamic mode |
+| `plugins install <pluginId>`        | `POST /api/plugins/:pluginId/install`       | The install row after the install                                                                                                                              |
+| `plugins uninstall <pluginId>`      | `DELETE /api/plugins/:pluginId/install`     | The install row after the removal                                                                                                                              |
+| `plugins install-status <pluginId>` | `GET /api/plugins/:pluginId/install-status` | The install row, and the install error when there is one                                                                                                       |
+
+`install` sends `version` and `integrity` only when they are given, and `source` always (`npm` unless `--source github-packages` is passed). The help text gives `latest` as the version used without `--version`. Any failure prints the API's message and exits with code `1`.
+
+## Agent Plugins Subcommands
+
+`plugins agent-plugins` inspects packages in the Agent Plugins format (skills and MCP servers); see [Agent Plugins](../features/agent-plugins.md).
+
+| Command                                          | API call                                       | What it does                                                                                                                    |
+| ------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `agent-plugins list [-s <text>]`                 | `GET /api/agent-plugins?search=<text>`         | Lists installed packages with their version, skills, MCP servers and finding counts, then rejected and shadowed package folders |
+| `agent-plugins findings`                         | `GET /api/agent-plugins/findings`              | Lists every validation finding: severity, package, subject, message and code                                                    |
+| `agent-plugins catalog [-s <text>]`              | `GET /api/agent-plugins/catalog?search=<text>` | Lists the skills the packages contribute, with the package each comes from                                                      |
+| `agent-plugins descriptor [-o <dir>] [-u <url>]` | `GET /api/agent-plugins/descriptor?url=<url>`  | Writes the Ever Works MCP server as a package folder, `./ever-works-mcp` unless `--output` is given                             |
+
+When the deployment reports the feature as off, `list` and `findings` print `Agent Plugins support is disabled on this deployment.` with a hint to set `FEATURE_AGENT_PLUGINS=true` (and `AGENT_PLUGINS_DIR` when packages are not in `/app/agent-plugins`).
+
+`descriptor` writes the files the API returns as a folder, not an archive, and refuses any file name that would land outside the output folder. `--url` asks for a descriptor that points at a self-hosted MCP endpoint.
+
+## Known Issue: the Non-Interactive Subcommands Fail
+
+In this version of the CLI, all eight subcommands above (`catalog`, `install`, `uninstall`, `install-status` and the four `agent-plugins` ones) stop before sending their request. They call `get`, `post` or `delete` directly on the CLI's API service, which has no such methods, so each prints `An error occurred:` followed by an `is not a function` error and exits with code `1`. The API endpoints in the tables above are not affected and can be called directly.
 
 ## Settings Prompt Service
 
@@ -101,24 +154,26 @@ The `PluginSettingsPromptService` handles all interactive settings input. It ext
 
 ### Field Type Handling
 
-| Schema Type           | Widget         | Prompt Style                                                |
-| --------------------- | -------------- | ----------------------------------------------------------- |
-| `string` + `x-secret` | --             | Password input (masked)                                     |
-| `string`              | `model-select` | Fetches models from API, presents as list with context size |
-| `string` + `enum`     | --             | Select list from enum values                                |
-| `boolean`             | --             | Yes/No confirmation                                         |
-| `number`              | --             | Numeric input with `minimum`/`maximum` validation           |
-| `string` (default)    | --             | Text input                                                  |
+The checks run in this order; the first match decides the prompt.
+
+| Schema Type           | Widget         | Prompt Style                                                                               |
+| --------------------- | -------------- | ------------------------------------------------------------------------------------------ |
+| `string` + `x-secret` | none           | Password input (masked). When a value is already stored, leaving it empty keeps that value |
+| `string`              | `model-select` | Fetches models from API, presents as list with context size                                |
+| `string` + `enum`     | none           | Select list from enum values                                                               |
+| `boolean`             | none           | Yes/No confirmation                                                                        |
+| `number`              | none           | Numeric input with `minimum`/`maximum` validation                                          |
+| `string` (default)    | none           | Text input                                                                                 |
 
 ### Model Selection
 
 When a field uses the `model-select` widget, the prompt service:
 
 1. Calls `apiService.listPluginModels(pluginId)` to fetch available models.
-2. Caches the result per plugin ID for the session.
+2. Caches the result per plugin ID for the rest of that settings prompt.
 3. Displays models sorted alphabetically with context window size (e.g. `128K ctx`, `1.0M ctx`).
 4. Adds the current value if it is not in the fetched list (marked as `(current)`).
-5. Offers a "Enter custom model ID" option for unlisted models.
+5. Offers an "Enter custom model ID" option for unlisted models.
 
 ```mermaid
 graph TD
@@ -132,7 +187,7 @@ graph TD
     G --> F
 ```
 
-If the API call fails, the prompt falls back to a plain text input.
+If the API call fails or returns no models, the prompt warns and falls back to a plain text input.
 
 ### Conditional Fields
 
@@ -156,7 +211,7 @@ After collecting all fields, two validations run:
 | `validateRequiredSettings()`    | `@ever-works/plugin/api` | Lists missing fields, offers retry    |
 | `validateSettingsConstraints()` | `@ever-works/plugin/api` | Lists constraint errors, offers retry |
 
-Settings are sanitized with `sanitizeSettingsForSave()` before returning.
+Declining the retry cancels the prompt, and nothing is saved. Settings are sanitized with `sanitizeSettingsForSave()` before returning.
 
 ## Work Plugin Management
 
@@ -186,6 +241,8 @@ graph TD
     K --> L
 ```
 
+The plugin list (`Select a plugin to manage:`) shows a filled dot for plugins enabled on the work, the active capabilities in brackets, and the category. The detail view shows the ID, the category, whether the plugin is enabled for you (`User`) and for the work (`Work`), and its active capabilities.
+
 ### Capability Providers Display
 
 Before the plugin list, the command shows the current active provider for each capability:
@@ -200,16 +257,16 @@ Before the plugin list, the command shows the current active provider for each c
 
 ### Work Plugin Actions
 
-| Action                  | Description                                                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Enable for work         | Enables the plugin at work scope. If the plugin has multiple capabilities, prompts for which one to activate.  |
-| Disable for work        | Disables the plugin at work scope with confirmation.                                                           |
-| Set active capability   | Shown when a plugin provides more than one capability. Switches which capability is active.                    |
-| Configure work settings | Prompts for work-scoped settings. Uses user-level settings as fallback defaults (shown as `Inherited: value`). |
+| Action                  | Description                                                                                                                                                     |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enable for work         | Enables the plugin at work scope. If the plugin has multiple capabilities, prompts for which one to activate. Not offered for system plugins.                   |
+| Disable for work        | Disables the plugin at work scope with confirmation. Not offered for system plugins.                                                                            |
+| Set active capability   | Shown when a plugin provides more than one capability. Switches which capability is active.                                                                     |
+| Configure work settings | Prompts for work-scoped settings. Shown when the plugin has fields visible at the `global` or `work` scope, and usable once the plugin is enabled for the work. |
 
 ### Settings Inheritance
 
-Work settings inherit from user-level settings. The prompt shows inherited values and allows overriding:
+Work settings inherit from user-level settings. The command loads your user-level plugin (`getPlugin()`) and passes its settings as the fallback:
 
 ```typescript
 const promptService = new PluginSettingsPromptService();
@@ -224,17 +281,19 @@ const result = await promptService.promptSettings({
 });
 ```
 
-When `scope` is `'work'` and an inherited value exists, the prompt displays:
+When `scope` is `'work'` and an inherited value exists, the prompt displays it (secret values as `••••`):
 
 ```
   Inherited: gpt-6-astra
 ```
 
-Leaving a field blank preserves the inherited value.
+Each prompt offers the work value, else the inherited value, else the schema default, as its default answer. Pressing Enter on an empty line accepts that default, so an inherited value is then saved as a work value. To clear a text field and inherit again, press Backspace on the empty line to drop the default, then Enter: the empty answer is sent as `null`, the value that clears a work override. An empty secret keeps the stored work secret.
+
+A required field counts as set when it has an inherited value. The command asks `Save work settings?` (default Yes) before saving.
 
 ### Permission Check
 
-Both plugin commands require the `editor` role or higher. The `canEdit()` function validates the user's role:
+`work plugins` requires the `editor` role or higher on the selected work (`owner`, `manager` or `editor`). The `canEdit()` function validates the user's role:
 
 ```typescript
 if (!canEdit(role)) {
@@ -244,31 +303,35 @@ if (!canEdit(role)) {
 }
 ```
 
+`ever-works plugins` has no role check: it changes the signed-in user's own plugin settings.
+
 ## API Methods Used
 
-| Method                                            | Command        | Description                                       |
-| ------------------------------------------------- | -------------- | ------------------------------------------------- |
-| `getPlugins(options?)`                            | `plugins`      | List all plugins, optionally filtered by category |
-| `getPlugin(pluginId)`                             | `plugins`      | Get full plugin details with settings             |
-| `enablePlugin(pluginId, data)`                    | `plugins`      | Enable a plugin with optional settings            |
-| `disablePlugin(pluginId)`                         | `plugins`      | Disable a plugin                                  |
-| `updatePluginSettings(pluginId, data)`            | `plugins`      | Save plugin settings                              |
-| `listPluginModels(pluginId)`                      | `plugins`      | Fetch available AI models for a plugin            |
-| `getWorkPlugins(workId)`                          | `work plugins` | List plugins for a specific work                  |
-| `enableWorkPlugin(dirId, pluginId, data)`         | `work plugins` | Enable a plugin at work scope                     |
-| `disableWorkPlugin(dirId, pluginId)`              | `work plugins` | Disable a plugin at work scope                    |
-| `setWorkPluginCapability(dirId, pluginId, cap)`   | `work plugins` | Set the active capability for a plugin            |
-| `updateWorkPluginSettings(dirId, pluginId, data)` | `work plugins` | Save work-level plugin settings                   |
+| Method                                             | Command                   | Endpoint                                               |
+| -------------------------------------------------- | ------------------------- | ------------------------------------------------------ |
+| `getPlugins(options?)`                             | `plugins`                 | `GET /api/plugins?category=<category>`                 |
+| `getPlugin(pluginId)`                              | `plugins`, `work plugins` | `GET /api/plugins/:pluginId`                           |
+| `enablePlugin(pluginId, data)`                     | `plugins`                 | `POST /api/plugins/:pluginId/enable`                   |
+| `disablePlugin(pluginId)`                          | `plugins`                 | `POST /api/plugins/:pluginId/disable`                  |
+| `updatePluginSettings(pluginId, data)`             | `plugins`                 | `PATCH /api/plugins/:pluginId/settings`                |
+| `listPluginModels(pluginId)`                       | `plugins`, `work plugins` | `GET /api/plugins/:pluginId/models`                    |
+| `getWorkPlugins(workId)`                           | `work plugins`            | `GET /api/works/:workId/plugins`                       |
+| `enableWorkPlugin(workId, pluginId, data)`         | `work plugins`            | `POST /api/works/:workId/plugins/:pluginId/enable`     |
+| `disableWorkPlugin(workId, pluginId)`              | `work plugins`            | `POST /api/works/:workId/plugins/:pluginId/disable`    |
+| `setWorkPluginCapability(workId, pluginId, cap)`   | `work plugins`            | `POST /api/works/:workId/plugins/:pluginId/capability` |
+| `updateWorkPluginSettings(workId, pluginId, data)` | `work plugins`            | `PATCH /api/works/:workId/plugins/:pluginId/settings`  |
+
+The endpoints are described in [Plugins API Endpoints](../api/plugins-api.md).
 
 ## Utility Functions
 
 The CLI plugin commands rely on shared utilities from `@ever-works/plugin/api`:
 
-| Function                                                           | Purpose                                                                                           |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `getVisibleProperties(schema, scopes)`                             | Returns schema properties visible at the given scopes, filtering out hidden and admin-only fields |
-| `getRequiredFields(schema, scopes)`                                | Returns field names that are required at the given scopes                                         |
-| `validateRequiredSettings(regular, secret, schema, scopes, scope)` | Returns list of missing required field names                                                      |
-| `splitSettingsBySecret(settings, schema, scopes)`                  | Splits a flat settings object into `{ regular, secret }` based on `x-secret` markers              |
-| `sanitizeSettingsForSave(settings, scope)`                         | Removes undefined values and scope-irrelevant fields                                              |
-| `validateSettingsConstraints(merged, props)`                       | Validates `minimum`, `maximum`, `pattern`, and other JSON Schema constraints                      |
+| Function                                                           | Purpose                                                                                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `getVisibleProperties(schema, scopes)`                             | Returns schema properties visible at the given scopes: drops hidden fields and fields whose `scope` (default `global`) is not listed |
+| `getRequiredFields(schema, scopes)`                                | Returns field names that are required at the given scopes                                                                            |
+| `validateRequiredSettings(regular, secret, schema, scopes, scope)` | Returns the missing required fields and unmet required groups; at work scope an inherited value counts as set                        |
+| `splitSettingsBySecret(settings, schema, scopes)`                  | Splits a flat settings object into `{ regular, secret }` based on `x-secret` markers                                                 |
+| `sanitizeSettingsForSave(settings, scope)`                         | Drops masked `••••` placeholders, turns `undefined` into `null`, and at work scope turns an empty string into `null`                 |
+| `validateSettingsConstraints(merged, props)`                       | Checks `minimum` and `maximum` on numbers, and `minLength`, `maxLength` and `pattern` on strings                                     |
