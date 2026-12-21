@@ -146,7 +146,7 @@
             "success": {
                 "title": "Reset instructions sent — if the account exists",
                 "message": "If an account exists for {email}, we have sent password reset instructions there. Nothing arrives if the address is not registered, so double-check it for typos.",
-                "checkSpam": "Nếu bạn không thấy email, hãy kiểm tra công việc spam."
+                "checkSpam": "Nếu bạn không thấy email, hãy kiểm tra thư mục spam."
             },
             "errors": {
                 "failed": "Không thể gửi email đặt lại. Vui lòng thử lại."
@@ -8865,7 +8865,7 @@
                     "title": "Định Dạng Kho Hỗ Trợ",
                     "dataRepo": {
                         "title": "Kho Dữ Liệu",
-                        "description": "Các kho có .works/works.yml và cấu trúc công việc data/"
+                        "description": "Các kho có .works/works.yml và cấu trúc thư mục data/"
                     },
                     "awesomeReadme": {
                         "title": "Danh Sách Awesome",

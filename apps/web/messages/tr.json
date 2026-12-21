@@ -2702,7 +2702,7 @@
                 "quickTips": {
                     "title": "Hızlı İpuçları",
                     "tip1": "Panodaki 'İş Oluştur' düğmesine tıklayarak ilk işinizi oluşturun.",
-                    "tip2": "İşizi ilgili öğelerle otomatik olarak doldurmak için AI üretecisini kullanın.",
+                    "tip2": "İşinizi ilgili öğelerle otomatik olarak doldurmak için AI üretecisini kullanın.",
                     "tip3": "İşlerinizi depolar olarak senkronize etmek ve dağıtmak için GitHub hesabınızı bağlayın.",
                     "tip4": "Bu Yardım ve Kaynaklar panelini yeniden açmak için istediğiniz zaman ? tuşuna basın."
                 },
@@ -5196,7 +5196,7 @@
             "statusCard": {
                 "notStarted": {
                     "title": "Oluşturma Başlatılmadı",
-                    "description": "İşizi içerikle doldurmak için öğe oluşturmaya başlayın.",
+                    "description": "İşinizi içerikle doldurmak için öğe oluşturmaya başlayın.",
                     "action": "Work'i Başlat"
                 },
                 "generating": {
@@ -5534,7 +5534,7 @@
                 "title": "İş Öğeleri",
                 "subtitle": "İşinizdeki öğeleri yönetin ve düzenleyin",
                 "noItemsTitle": "Henüz Öğeler Yok",
-                "noItemsDescription": "İşınızda henüz öğe yok. İşizi içerikle doldurmak için öğe oluşturun.",
+                "noItemsDescription": "İşinizde henüz öğe yok. İşinizi içerikle doldurmak için öğe oluşturun.",
                 "generateItems": "Öğe Oluştur",
                 "searchPlaceholder": "Öğe ara...",
                 "allCategories": "Tüm Kategoriler",
@@ -8653,7 +8653,7 @@
         },
         "workCreation": {
             "title": "Yeni İş Oluştur",
-            "subtitle": "İşizi nasıl oluşturmak istediğinizi seçin",
+            "subtitle": "İşinizi nasıl oluşturmak istediğinizi seçin",
             "backToOptions": "Seçeneklere dön",
             "sidebar": {
                 "selectedProvider": "Git Sağlayıcısı",
@@ -9015,7 +9015,7 @@
                     "providerNotConfigured": "{provider} yapılandırılmamış. İçe aktarmadan önce Ayarlar → Eklentiler'e gidin."
                 },
                 "success": {
-                    "started": "İçe aktarma başladı! İşunuza yönlendiriliyor...",
+                    "started": "İçe aktarma başladı! İşinize yönlendiriliyor...",
                     "linked": "İş başarıyla bağlandı"
                 },
                 "slugConflict": {

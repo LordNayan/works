@@ -340,7 +340,7 @@
                 },
                 "feature3": {
                     "title": "Git-ondersteund",
-                    "description": "Elke werk is een GitHub-repository die jij bezit en beheert."
+                    "description": "Elk werk is een GitHub-repository die jij bezit en beheert."
                 }
             },
             "work": {
@@ -2709,7 +2709,7 @@
                 "shortcuts": {
                     "title": "Toetsenbord-snelkoppelingen",
                     "search": "Werken doorzoeken",
-                    "newWork": "Nieuwe werk maken",
+                    "newWork": "Nieuw werk maken",
                     "help": "Help openen",
                     "hint": "Gebruik Cmd op Mac of Ctrl op Windows/Linux"
                 },
@@ -3214,7 +3214,7 @@
                     "title": "Standaardpipeline",
                     "description": "Kies welke pipeline standaard wordt gebruikt bij het genereren van werk-items.",
                     "autoLabel": "Automatisch",
-                    "autoDescription": "Gebruik de door het systeem opgeloste pipeline voor elke werk",
+                    "autoDescription": "Gebruik de door het systeem opgeloste pipeline voor elk werk",
                     "enforceLabel": "Deze standaard afdwingen",
                     "enforceDescription": "Selecteer altijd deze pipeline vooraf, zelfs als een werk zijn eigen pipeline heeft geconfigureerd. Je kunt pipelines nog steeds handmatig wisselen in het formulier.",
                     "saveFailed": "Kon standaardpipeline niet opslaan"
@@ -8652,7 +8652,7 @@
             "submitTitle": "Create"
         },
         "workCreation": {
-            "title": "Nieuwe werk aanmaken",
+            "title": "Nieuw werk aanmaken",
             "subtitle": "Kies hoe je je werk wilt aanmaken",
             "backToOptions": "Terug naar opties",
             "sidebar": {
@@ -9776,7 +9776,7 @@
         "sidebar": {
             "menu": "Menu",
             "aiChat": "Ever SI",
-            "newWork": "Nieuwe werk",
+            "newWork": "Nieuw werk",
             "new": "Nieuw",
             "create": "Maken",
             "createMore": "Meer…",
@@ -11235,7 +11235,7 @@
             "dashboard": "Dashboard",
             "activity": "Activiteitenlogboek",
             "works": "Werken",
-            "newWork": "Nieuwe werk",
+            "newWork": "Nieuw werk",
             "work": "Werk",
             "overview": "Overzicht",
             "items": "Items",
