@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import ora from 'ora';
 import { requireAuth } from '../auth';
-import { getApiService } from '../../services/api.service';
+import { pluginApi } from './plugin-api';
 import { handleCliError } from '../../utils/error';
 
 /**
@@ -15,7 +15,7 @@ import { handleCliError } from '../../utils/error';
  *   ever-works plugins uninstall <id>
  *   ever-works plugins install-status <id>
  *
- * The commands rely on the existing CLI auth + apiService wrappers
+ * The commands rely on the existing CLI auth + HTTP client
  * so they pick up the same JWT the rest of the CLI uses. Failures
  * forward through `handleCliError` which surfaces the API's
  * HttpException message (409 / 424 / 502 / 504 from the installer)
@@ -25,21 +25,6 @@ import { handleCliError } from '../../utils/error';
  * top-level command in apps/cli/src/commands/plugins/index.ts via
  * `.addCommand(buildDynamicSubcommands())`.
  */
-
-interface RawApiService {
-    get(path: string): Promise<unknown>;
-    post(path: string, body?: unknown): Promise<unknown>;
-    delete(path: string): Promise<unknown>;
-}
-
-function api(): RawApiService {
-    const svc = getApiService();
-    // The CLI's ApiService is a thin axios wrapper. We type-cast to the
-    // raw verb signature so this command file doesn't need a typed
-    // surface added to ApiService for every new endpoint — the existing
-    // pattern across CLI commands.
-    return svc as unknown as RawApiService;
-}
 
 function formatInstallRow(row: Record<string, unknown> | null | undefined): string {
     if (!row || typeof row !== 'object') return chalk.gray('(unknown)');
@@ -65,7 +50,7 @@ function buildCatalogCommand(): Command {
             try {
                 await requireAuth();
                 const spinner = ora('Fetching catalog…').start();
-                const response = (await api().get('/plugins/catalog')) as {
+                const response = (await pluginApi().get('/plugins/catalog')) as {
                     entries?: Array<Record<string, unknown>>;
                     degraded?: boolean;
                     degradedReason?: string;
@@ -126,7 +111,10 @@ function buildInstallCommand(): Command {
                     if (options.version) body.version = options.version;
                     if (options.integrity) body.integrity = options.integrity;
                     if (options.source) body.source = options.source;
-                    const result = (await api().post(`/plugins/${pluginId}/install`, body)) as {
+                    const result = (await pluginApi().post(
+                        `/plugins/${pluginId}/install`,
+                        body,
+                    )) as {
                         install?: Record<string, unknown>;
                     };
                     spinner.succeed(`Installed ${pluginId}`);
@@ -147,7 +135,7 @@ function buildUninstallCommand(): Command {
             try {
                 await requireAuth();
                 const spinner = ora(`Uninstalling ${pluginId}…`).start();
-                const result = (await api().delete(`/plugins/${pluginId}/install`)) as Record<
+                const result = (await pluginApi().delete(`/plugins/${pluginId}/install`)) as Record<
                     string,
                     unknown
                 >;
@@ -167,10 +155,9 @@ function buildInstallStatusCommand(): Command {
         .action(async (pluginId: string) => {
             try {
                 await requireAuth();
-                const row = (await api().get(`/plugins/${pluginId}/install-status`)) as Record<
-                    string,
-                    unknown
-                >;
+                const row = (await pluginApi().get(
+                    `/plugins/${pluginId}/install-status`,
+                )) as Record<string, unknown>;
                 console.log(`${chalk.cyan(pluginId)}  ${formatInstallRow(row)}`);
                 if (row.installError) {
                     console.log(chalk.red(`  error: ${row.installError}`));

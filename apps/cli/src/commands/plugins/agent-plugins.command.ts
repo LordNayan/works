@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import ora from 'ora';
 import { requireAuth } from '../auth';
-import { getApiService } from '../../services/api.service';
+import { pluginApi } from './plugin-api';
 import { handleCliError } from '../../utils/error';
 
 /**
@@ -22,17 +22,6 @@ import { handleCliError } from '../../utils/error';
  * "the flag is on and you have no packages" look identical in a bare list,
  * and an operator who has just switched it on needs to tell them apart.
  */
-
-interface RawApiService {
-    get(path: string): Promise<unknown>;
-}
-
-function api(): RawApiService {
-    // The CLI's ApiService is a thin axios wrapper; casting to the raw verb
-    // signature is the established pattern here, so a new endpoint does not
-    // require a typed method on ApiService.
-    return getApiService() as unknown as RawApiService;
-}
 
 interface PackageRow {
     name?: string;
@@ -75,7 +64,7 @@ function buildListCommand(): Command {
                 await requireAuth();
                 const spinner = ora('Reading package directories…').start();
                 const query = options.search ? `?search=${encodeURIComponent(options.search)}` : '';
-                const response = (await api().get(`/agent-plugins${query}`)) as ListResponse;
+                const response = (await pluginApi().get(`/agent-plugins${query}`)) as ListResponse;
                 spinner.stop();
 
                 if (reportedDisabled(response.enabled)) {
@@ -153,7 +142,7 @@ function buildFindingsCommand(): Command {
             try {
                 await requireAuth();
                 const spinner = ora('Collecting findings…').start();
-                const response = (await api().get('/agent-plugins/findings')) as {
+                const response = (await pluginApi().get('/agent-plugins/findings')) as {
                     enabled?: boolean;
                     findings?: Array<{
                         package?: string;
@@ -207,7 +196,7 @@ function buildCatalogCommand(): Command {
                 await requireAuth();
                 const spinner = ora('Building catalog entries…').start();
                 const query = options.search ? `?search=${encodeURIComponent(options.search)}` : '';
-                const response = (await api().get(`/agent-plugins/catalog${query}`)) as {
+                const response = (await pluginApi().get(`/agent-plugins/catalog${query}`)) as {
                     entries?: Array<{
                         slug?: string;
                         description?: string;
@@ -253,7 +242,7 @@ function buildDescriptorCommand(): Command {
                 await requireAuth();
                 const spinner = ora('Building descriptor…').start();
                 const query = options.url ? `?url=${encodeURIComponent(options.url)}` : '';
-                const response = (await api().get(`/agent-plugins/descriptor${query}`)) as {
+                const response = (await pluginApi().get(`/agent-plugins/descriptor${query}`)) as {
                     files?: Record<string, string>;
                 };
                 spinner.stop();
