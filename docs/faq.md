@@ -92,7 +92,7 @@ EVER_WORKS_API_KEY=ew_live_... pnpm --filter=ever-works-mcp start:stdio
 
 Agent endpoints are **not** on the MCP whitelist today — drive Agents from the dashboard, the in-app chat or the REST API. Setup: [MCP Server](./features/mcp-server.md) and [MCP Server Setup](./guides/mcp-server-setup.md).
 
-**From a terminal (CLI).** `ever-works-cli` has four command groups — `auth`, `work`, `plugins` and `kb`:
+**From a terminal (CLI).** `ever-works-cli` has six command groups: `auth`, `work`, `plugins`, `kb`, `fleet` and `completion`.
 
 ```bash
 npm install -g ever-works-cli

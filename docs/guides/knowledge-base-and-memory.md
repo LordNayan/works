@@ -83,7 +83,7 @@ curl -X POST http://localhost:3100/api/works/$WORK_ID/kb/uploads \
   -F "targetClass=brand" \
   -F "autoClassify=true"
 
-ever works kb upload $WORK_ID ./brand-guide.pdf --class brand --title "Brand guide v3"
+ever-works kb upload $WORK_ID ./brand-guide.pdf --class brand --title "Brand guide v3"
 ```
 
 Uploads are capped at `KB_UPLOAD_MAX_BYTES`, 200 MB by default. The server computes a SHA-256 and deduplicates against originals already in the Work, so re-uploading the same bytes does not create a second row.
@@ -353,18 +353,14 @@ There is no `kb.unlock` tool (unlocking is a person's decision (works-security l
 ### CLI
 
 ```bash
-ever works kb list $WORK_ID --class brand --limit 50
-ever works kb get $WORK_ID brand/voice --json | jq '.tags'
-ever works kb upload $WORK_ID ./calls/2026-09-01.mp3 --class research
-ever works kb lock $WORK_ID legal/disclaimer --mode full
-ever works kb unlock $WORK_ID legal/disclaimer
+ever-works kb list $WORK_ID --class brand --limit 50
+ever-works kb get $WORK_ID brand/voice --json | jq '.tags'
+ever-works kb upload $WORK_ID ./calls/2026-09-01.mp3 --class research
+ever-works kb lock $WORK_ID legal/disclaimer --mode full
+ever-works kb unlock $WORK_ID legal/disclaimer
 ```
 
-:::note One rough edge on `kb lock`
-
-The API accepts exactly two lock modes, `full` and `additions-only`. The CLI's own validator accepts `full` and `content`, so `ever works kb lock … --mode full` is the combination that works end to end today. For an `additions-only` lock, use the workbench toggle, the `kb.lock` MCP tool, or `POST /api/works/:id/kb/documents/:docId/lock` directly.
-
-:::
+`ever-works kb lock --mode` takes the two modes the API accepts, `full` and `additions-only`; the workbench toggle and the `kb.lock` MCP tool set the same two.
 
 The CLI deliberately ships no `create` or `update` — Markdown bodies are miserable to pass as flags. Use the workbench, the MCP tools, or `kb upload` for file-driven creation. Full argument reference: [KB over MCP & CLI](../kb/mcp-cli-reference.md).
 

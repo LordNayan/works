@@ -72,7 +72,7 @@ Commands:
   help [command]      display help for command
 ```
 
-Running `ever-works` with no arguments prints the same help on stderr and exits `1`; `ever-works --help` prints it on stdout and exits `0`. Running `ever-works work` with no subcommand prints that group's own menu of thirteen commands and exits `0`; the other groups (`auth`, `plugins agent-plugins`, `fleet` and its families, `kb`) print their help and exit `1`. Every group accepts `--help`, and so does every subcommand: `ever-works kb upload --help`.
+Running `ever-works` with no arguments prints the same help on stdout and exits `0`, like `ever-works --help`. Running `ever-works work` with no subcommand prints that group's own menu of thirteen commands and exits `0`; the other groups (`auth`, `plugins agent-plugins`, `fleet` and its families, `kb`) print their help and exit `1`. Every group accepts `--help`, and so does every subcommand: `ever-works kb upload --help`.
 
 ## Command groups
 
@@ -129,7 +129,7 @@ Most `work` and `plugins` commands are **interactive**: they prompt with a searc
 | `ever-works plugins agent-plugins catalog`     | `-s, --search <text>`                                                                           | Shows the skills these packages contribute to the catalog      |
 | `ever-works plugins agent-plugins descriptor`  | `-o, --output <dir>`, `-u, --url <url>`                                                         | Writes the Ever Works MCP server as an Agent Plugins package   |
 
-The distribution subcommands only find plugins to install when the platform runs in dynamic plugin mode (`PLUGIN_DISTRIBUTION_MODE=dynamic`). In this version, those four subcommands and the four `agent-plugins` ones stop with an `is not a function` error before sending their request, and exit `1`; call the API endpoints directly for now. See [Known Issue](./plugin-commands.md#known-issue-the-non-interactive-subcommands-fail).
+The distribution subcommands only find plugins to install when the platform runs in dynamic plugin mode (`PLUGIN_DISTRIBUTION_MODE=dynamic`).
 
 ### `kb`
 
@@ -138,7 +138,7 @@ The distribution subcommands only find plugins to install when the platform runs
 | `ever-works kb list <workId>`              | `--class <class>`, `--tag <tag>`, `--q <query>`, `--limit <n>` (default `20`), `--offset <n>` (default `0`) | Lists Knowledge Base documents, with blended search    |
 | `ever-works kb get <workId> <idOrPath>`    | `--json`                                                                                                    | Prints a document as rendered markdown, or the raw DTO |
 | `ever-works kb upload <workId> <filePath>` | `--title <title>`, `--class <class>`                                                                        | Uploads a local file into the Work's Knowledge Base    |
-| `ever-works kb lock <workId> <idOrPath>`   | `--mode <full\|content>` (required)                                                                         | Locks a document, fully or content-only                |
+| `ever-works kb lock <workId> <idOrPath>`   | `--mode <full\|additions-only>` (required)                                                                  | Locks a document, fully or for additions only          |
 | `ever-works kb unlock <workId> <idOrPath>` | none                                                                                                        | Removes the lock                                       |
 
 `<idOrPath>` accepts either the document UUID or its path, for example `runbooks/deploy.md`.

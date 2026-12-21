@@ -301,15 +301,15 @@ Neither touches the write path: sessions still open, save and close, so turning 
 
 The per-Work Knowledge Base — the substrate Memory aggregates — is available over the [MCP server](./mcp-server.md) and the CLI, so an external session or a script can read and write it under the same access controls.
 
-| Operation      | MCP tool    | CLI                                                                |
-| -------------- | ----------- | ------------------------------------------------------------------ |
-| List documents | `kb.list`   | `ever works kb list <workId> [--class --tag --q --limit --offset]` |
-| Read one       | `kb.get`    | `ever works kb get <workId> <idOrPath> [--json]`                   |
-| Create         | `kb.create` | —                                                                  |
-| Update         | `kb.update` | —                                                                  |
-| Upload a file  | —           | `ever works kb upload <workId> <filePath> [--title --class]`       |
-| Lock           | `kb.lock`   | `ever works kb lock <workId> <idOrPath> --mode <full\|content>`    |
-| Unlock         | —           | `ever works kb unlock <workId> <idOrPath>`                         |
+| Operation      | MCP tool    | CLI                                                                    |
+| -------------- | ----------- | ---------------------------------------------------------------------- |
+| List documents | `kb.list`   | `ever-works kb list <workId> [--class --tag --q --limit --offset]`     |
+| Read one       | `kb.get`    | `ever-works kb get <workId> <idOrPath> [--json]`                       |
+| Create         | `kb.create` | —                                                                      |
+| Update         | `kb.update` | —                                                                      |
+| Upload a file  | —           | `ever-works kb upload <workId> <filePath> [--title --class]`           |
+| Lock           | `kb.lock`   | `ever-works kb lock <workId> <idOrPath> --mode <full\|additions-only>` |
+| Unlock         | —           | `ever-works kb unlock <workId> <idOrPath>`                             |
 
 The org-wide surfaces — the aggregation, the review queue, consolidation and Files — are REST-only today. Full argument reference: [KB over MCP & CLI](../kb/mcp-cli-reference.md).
 

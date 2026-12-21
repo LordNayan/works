@@ -12,7 +12,7 @@ machine-friendly surfaces:
 - **MCP tools** under the `kb.*` namespace, served by the Ever Works
   MCP server (`apps/mcp`). External Claude / GPT / Gemini agents call
   these directly.
-- **CLI subcommands** under `ever works kb`, served by the public CLI
+- **CLI subcommands** under `ever-works kb`, served by the public CLI
   (`apps/cli`). Operators script these from shells and CI.
 
 Both surfaces are thin wrappers around the same REST endpoints
@@ -152,7 +152,7 @@ mode.
 There is deliberately no MCP unlock tool (works-security lane 3a,
 2026-10-18). A lock is how the owner keeps agents off a document, and an
 MCP caller can be an agent reading hostile content, so unlocking is a
-person's decision: use the workbench padlock, `ever works kb unlock`, or
+person's decision: use the workbench padlock, `ever-works kb unlock`, or
 `POST /api/works/:id/kb/documents/:docId/unlock` (which also refuses
 fleet-run tokens and integration keys). A document written through
 `kb.create` / `kb.update` by a fleet run lands `proposed` and waits for a
@@ -172,12 +172,12 @@ cases:
 | 409  | Conflict — e.g. `kb.create` with a duplicate path, or `kb.update` on a document locked `full` |
 | 422  | Validation failure — body didn't match the schema (Zod surface)                               |
 
-## CLI — `ever works kb`
+## CLI — `ever-works kb`
 
-The CLI mounts at `ever works kb <subcommand>`. Auth uses the same
-token store as the rest of `ever works` (`ever works auth login`).
+The CLI mounts at `ever-works kb <subcommand>`. Auth uses the same
+token store as the rest of `ever-works` (`ever-works auth login`).
 
-### `ever works kb list <workId>`
+### `ever-works kb list <workId>`
 
 | Flag       | Type      | Default | Notes                                   |
 | ---------- | --------- | ------- | --------------------------------------- |
@@ -190,11 +190,11 @@ token store as the rest of `ever works` (`ever works auth login`).
 Example:
 
 ```bash
-ever works kb list 5b2f...d8e1 --class brand --limit 50
-ever works kb list 5b2f...d8e1 --q "tone of voice"
+ever-works kb list 5b2f...d8e1 --class brand --limit 50
+ever-works kb list 5b2f...d8e1 --q "tone of voice"
 ```
 
-### `ever works kb get <workId> <idOrPath>`
+### `ever-works kb get <workId> <idOrPath>`
 
 Fetch a single document. Renders metadata + the Markdown body to
 stdout, or pass `--json` for the raw DTO (pipe to `jq` for scripting).
@@ -206,14 +206,14 @@ stdout, or pass `--json` for the raw DTO (pipe to `jq` for scripting).
 Example:
 
 ```bash
-ever works kb get 5b2f...d8e1 brand/voice
-ever works kb get 5b2f...d8e1 brand/voice --json | jq '.tags'
+ever-works kb get 5b2f...d8e1 brand/voice
+ever-works kb get 5b2f...d8e1 brand/voice --json | jq '.tags'
 ```
 
 The path arg legitimately accepts `/` separators — only path segments
 are URL-encoded, slashes survive.
 
-### `ever works kb upload <workId> <filePath>`
+### `ever-works kb upload <workId> <filePath>`
 
 Upload a source file. The server runs the full ingest pipeline
 (storage → MIME sniff → media normalize → transcribe / extract →
@@ -227,8 +227,8 @@ KB document).
 Example:
 
 ```bash
-ever works kb upload 5b2f...d8e1 ./brand-guide.pdf --class brand --title "Brand guide v3"
-ever works kb upload 5b2f...d8e1 ./calls/2025-12-01.mp3 --class transcripts
+ever-works kb upload 5b2f...d8e1 ./brand-guide.pdf --class brand --title "Brand guide v3"
+ever-works kb upload 5b2f...d8e1 ./calls/2025-12-01.mp3 --class transcripts
 ```
 
 The CLI sniffs the MIME type from the file extension for common cases
@@ -239,24 +239,24 @@ from the magic bytes regardless.
 **Output:** the upload row + the resulting KB document (or a notice
 that no document was created because no extractor matches the MIME).
 
-### `ever works kb lock <workId> <idOrPath> --mode <full|additions-only>`
+### `ever-works kb lock <workId> <idOrPath> --mode <full|additions-only>`
 
 Lock a document. `--mode` is required.
 
 ```bash
-ever works kb lock 5b2f...d8e1 legal/disclaimer --mode full
-ever works kb lock 5b2f...d8e1 research/competitor-acme --mode additions-only
+ever-works kb lock 5b2f...d8e1 legal/disclaimer --mode full
+ever-works kb lock 5b2f...d8e1 research/competitor-acme --mode additions-only
 ```
 
 Resolves `idOrPath` to a UUID before issuing the POST (the lock route
 on the server is `:docId`-scoped).
 
-### `ever works kb unlock <workId> <idOrPath>`
+### `ever-works kb unlock <workId> <idOrPath>`
 
 Symmetric to `lock`.
 
 ```bash
-ever works kb unlock 5b2f...d8e1 legal/disclaimer
+ever-works kb unlock 5b2f...d8e1 legal/disclaimer
 ```
 
 ### Common exit codes
@@ -277,13 +277,13 @@ endpoints:
 
 | Operation     | REST endpoint                                    | MCP tool    | CLI command                     |
 | ------------- | ------------------------------------------------ | ----------- | ------------------------------- |
-| List docs     | `GET /api/works/:id/kb/documents`                | `kb.list`   | `ever works kb list`            |
-| Get one doc   | `GET /api/works/:id/kb/documents/:docIdOrPath`   | `kb.get`    | `ever works kb get`             |
+| List docs     | `GET /api/works/:id/kb/documents`                | `kb.list`   | `ever-works kb list`            |
+| Get one doc   | `GET /api/works/:id/kb/documents/:docIdOrPath`   | `kb.get`    | `ever-works kb get`             |
 | Create doc    | `POST /api/works/:id/kb/documents`               | `kb.create` | —                               |
 | Update doc    | `PATCH /api/works/:id/kb/documents/:docId`       | `kb.update` | —                               |
-| Lock doc      | `POST /api/works/:id/kb/documents/:docId/lock`   | `kb.lock`   | `ever works kb lock --mode <m>` |
-| Unlock doc    | `POST /api/works/:id/kb/documents/:docId/unlock` | —           | `ever works kb unlock`          |
-| Upload source | `POST /api/works/:id/kb/uploads` (multipart)     | —           | `ever works kb upload`          |
+| Lock doc      | `POST /api/works/:id/kb/documents/:docId/lock`   | `kb.lock`   | `ever-works kb lock --mode <m>` |
+| Unlock doc    | `POST /api/works/:id/kb/documents/:docId/unlock` | —           | `ever-works kb unlock`          |
+| Upload source | `POST /api/works/:id/kb/uploads` (multipart)     | —           | `ever-works kb upload`          |
 
 The two omissions are deliberate:
 

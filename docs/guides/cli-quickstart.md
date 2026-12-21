@@ -58,7 +58,7 @@ Or run it without installing:
 npx ever-works-cli work list
 ```
 
-`ever-works --version` prints the package version. `ever-works` with no arguments prints the top-level help on stderr and exits 1 (`ever-works --help` prints it on stdout and exits 0); `ever-works work` with no subcommand prints the `work` group's own menu (create, list, generate, update, submit-item, remove-item, regenerate-markdown, update-website, deploy, delete, status, plugins, register).
+`ever-works --version` prints the package version. `ever-works` with no arguments prints the top-level help on stdout and exits 0, like `ever-works --help`; `ever-works work` with no subcommand prints the `work` group's own menu (create, list, generate, update, submit-item, remove-item, regenerate-markdown, update-website, deploy, delete, status, plugins, register).
 
 ## 2. Sign in
 
@@ -271,12 +271,6 @@ ever-works kb unlock $WORK legal/disclaimer
 
 `kb upload` guesses the MIME type from the extension (`.md`, `.markdown`, `.txt`, `.json`, `.html`, `.pdf`, `.docx`, `.xlsx`, else `application/octet-stream`) and posts the file as multipart. It prints the upload row — id, filename, MIME, size, SHA-256, extraction status — and the resulting KB document, or a clear notice that no document was created because no extractor matched the MIME.
 
-:::caution `--mode` values do not line up yet
-
-The platform's lock modes are `full` and `additions-only` (`KB_LOCK_MODES` in `@ever-works/contracts`), but the CLI's local validator currently accepts `full` and `content`. So `--mode full` works end to end; an additions-only lock has to be applied from the KB workbench at `/works/:id/kb` or through the MCP `kb.lock` tool until the CLI catches up.
-
-:::
-
 The CLI deliberately has no `kb create` / `kb update` — markdown bodies are miserable to author through flags. Use the workbench, the MCP `kb.create` / `kb.update` tools, or `kb upload` for file-driven creation. See the [MCP & CLI reference](../kb/mcp-cli-reference.md) for the full operation-by-operation mapping.
 
 ## 9. Connect a coding-agent pipeline
@@ -372,11 +366,11 @@ ever-works kb get "$WORK" brand/voice --json | jq -r '.tags[]'
 
 ### Exit codes and errors
 
-| Code | Meaning                                                                                        |
-| ---- | ---------------------------------------------------------------------------------------------- |
-| `0`  | Success                                                                                        |
-| `1`  | Validation error, file not found, server 4xx/5xx, or an expired session                        |
-| `2`  | `work register` only: missing GitHub token, unsafe `--api-url`, or a non-HTTPS `--webhook-url` |
+| Code | Meaning                                                                                                       |
+| ---- | ------------------------------------------------------------------------------------------------------------- |
+| `0`  | Success                                                                                                       |
+| `1`  | Validation error, file not found, server 4xx/5xx, an expired session, or a request that never reached the API |
+| `2`  | `work register` only: missing GitHub token, unsafe `--api-url`, or a non-HTTPS `--webhook-url`                |
 
 API failures are printed by a shared handler that shows the server's message, and a `404` on a Work adds _"Work not found"_. A `401` on any request prints `Authentication failed. Please login again with "ever-works auth login".` and exits `1` at once — re-run `ever-works auth login`.
 
@@ -385,12 +379,11 @@ API failures are printed by a shared handler that shows the server's message, an
 Honest gaps, all of which have another supported route today:
 
 - **No `work import`.** Importing a data repository, an awesome-list README, or linking an existing repo is dashboard and API only — see [Work Import](../features/work-import.md).
-- **No Agents, Tasks, Missions, Ideas, Teams or Memory commands.** The command tree is `auth`, `work`, `plugins`, `kb` and nothing else. Drive those over REST ([Agents API](../api/agents.md), [Tasks API](../api/tasks.md)) or from the dashboard chat rail — see [Do Everything From Chat](./do-everything-from-chat.md).
+- **No Agents, Tasks, Missions, Ideas, Teams or Memory commands.** The command tree is `auth`, `work`, `plugins`, `kb`, `fleet` and `completion`, and nothing else. Drive those over REST ([Agents API](../api/agents.md), [Tasks API](../api/tasks.md)) or from the dashboard chat rail — see [Do Everything From Chat](./do-everything-from-chat.md).
 - **No `kb create` / `kb update`.** Body editing lives in the workbench and the MCP tools; `kb upload` covers file-driven creation.
 - **No device-auth subcommand.** Connect Codex — the one pipeline that uses the device-code flow — in `/settings/plugins/pipeline`
   or through `/api/device-auth/codex/*`. The other coding-agent pipelines take a token or API key on the same settings page.
 - **The default API and web URLs are compiled in.** `--api-url` fixes the API side per login; the web URL used for the OAuth page is fixed at build time (the exception is `work register`, which honours `$EVER_WORKS_API_URL` at runtime).
-- **`kb lock --mode additions-only` is not accepted by the CLI validator** even though the platform supports it.
 
 ## Related
 

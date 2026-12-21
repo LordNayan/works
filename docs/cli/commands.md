@@ -258,7 +258,7 @@ ever-works work register \
 
 Poll the printed status URL (`GET /api/register-work/:id`, same `X-GitHub-Token` header) to follow the build, or pass `--webhook-url` and let the platform call you.
 
-A failure at the transport layer (DNS, TLS, a refused connection) never reaches step 5: the command prints `Network error` plus the underlying message and returns without setting an exit code, so the process still ends at `0`. See [Exit Codes](#exit-codes).
+A failure at the transport layer (DNS, TLS, a refused connection) never reaches step 5: the command prints `Network error` plus the underlying message and exits `1`. See [Exit Codes](#exit-codes).
 
 Unlike every other `work` command, `work register` authenticates with a **GitHub token** rather than your CLI session, and defaults to the hosted API instead of the URL compiled into the build, so it works on a fresh machine that has never run `ever-works auth login`.
 
@@ -325,12 +325,6 @@ graph LR
 | `502/504` | The registry was unreachable or failed                                                   |
 
 Installs are rate-limited to **5 per minute per user**. On a bundled-mode deployment, `GET /api/plugins/catalog` returns an **empty catalog** marked as degraded rather than an error.
-
-:::caution The dynamic and Agent Plugins subcommands are not usable from the CLI yet
-
-They are registered and appear in `ever-works plugins --help`, but their handlers call raw `get`/`post`/`delete` verbs on the CLI's API service, which exposes only typed per-endpoint methods (`apps/cli/src/services/api.service.ts`). Each one therefore prints `An error occurred:` with an `is not a function` message before a request leaves your machine, and exits `1`. The same holds for the four `plugins agent-plugins` subcommands below. Until that wiring lands, call the REST endpoints directly, or manage plugins from `/settings/plugins`.
-
-:::
 
 ### How to install a distributable plugin
 
@@ -556,7 +550,7 @@ ever-works kb unlock $WORK legal/disclaimer
 
 `kb list` prints a compact table (ID, class, status, lock marker, path and title, with the tag slugs on a second line) followed by the total and the pagination window that produced it.
 
-`--class` is validated server-side against the document classes `brand`, `legal`, `seo`, `style`, `glossary`, `competitors`, `personas`, `research`, `output`, `freeform` and `decision`. Anything else comes back as a `400`, including the `note`, `runbook` and `brief` examples printed in the command's own `--help` text. `--q` is a blended lexical and semantic search over titles and descriptions (200 characters maximum). `--limit` must be at least `1`: the CLI accepts `0`, but the API rejects it.
+`--class` is validated server-side against the document classes `brand`, `legal`, `seo`, `style`, `glossary`, `competitors`, `personas`, `research`, `output`, `freeform` and `decision`. Anything else comes back as a `400`; the command's `--help` gives `brand`, `research` and `decision` as examples. `--q` is a blended lexical and semantic search over titles and descriptions (200 characters maximum). `--limit` must be at least `1`: the CLI accepts `0`, but the API rejects it.
 
 ### KB Get
 
@@ -608,11 +602,7 @@ The command prints the upload ID, filename, MIME type, size, SHA-256 and extract
 
 Locking freezes a document so agent runs stop rewriting it. `kb lock` and `kb unlock` accept a path as well as a UUID: the CLI resolves the path to an ID through the get-by-path route before issuing the mutation, because the lock endpoints are pinned to a UUID.
 
-:::note Lock modes differ by surface
-
-The API accepts exactly two modes, `full` and `additions-only`. The CLI's own validator accepts `full` and `content`, so `ever-works kb lock ... --mode full` is the combination that works end to end today. For an additions-only lock, use the workbench toggle at `/works/:id/kb`, the `kb.lock` MCP tool, or `POST /api/works/:id/kb/documents/:docId/lock` directly.
-
-:::
+`--mode` takes the two modes the API accepts: `full` stops every write, and `additions-only` lets agent runs add to the document without changing what is there. Any other value is refused by the CLI before a request is sent. The workbench toggle at `/works/:id/kb` and the `kb.lock` MCP tool set the same two modes.
 
 ### How to load a work's Knowledge Base from your machine
 
@@ -629,19 +619,13 @@ The API accepts exactly two modes, `full` and `additions-only`. The CLI's own va
 | Code  | When                                                                                                                                                                                                                                              |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`   | The command completed, or you answered no to a prompt. `work status` also exits `0` when you stop its polling with `Ctrl+C`: it traps `SIGINT` deliberately                                                                                       |
-| `1`   | The command failed: the CLI prints `An error occurred:` followed by the API's message. Also a usage error caught by the argument parser, and a group run without a subcommand                                                                     |
+| `1`   | The command failed: the CLI prints `An error occurred:` followed by the API's message, or `Network error` when `work register` cannot reach the API. Also a usage error caught by the argument parser, and a group run without a subcommand       |
 | `2`   | `work register`: no GitHub token, an `--api-url` that would leak the token over cleartext HTTP, or a `--webhook-url` that is not HTTPS. `fleet` and `completion`: a bad value the command checks itself, or a missing `--yes` or `--confirm-name` |
 | `124` | `fleet`: a command timed out                                                                                                                                                                                                                      |
 
-Running `ever-works` or a group such as `ever-works auth`, `ever-works kb` or `ever-works fleet` without a subcommand prints its help on stderr and exits `1`; `ever-works --help` prints it on stdout and exits `0`. `ever-works work` alone prints its own list of subcommands and exits `0`. An unknown command or option, a missing required option and conflicting options (`auth login --manual --ever-id`) also exit `1`.
+Running `ever-works` with no arguments prints the help on stdout and exits `0`, like `ever-works --help`. A group such as `ever-works auth`, `ever-works kb` or `ever-works fleet` run without a subcommand prints its help on stderr and exits `1`. `ever-works work` alone prints its own list of subcommands and exits `0`. An unknown command or option, a missing required option and conflicting options (`auth login --manual --ever-id`) also exit `1`.
 
 When the API answers `401`, the HTTP client prints `Authentication failed. Please login again with "ever-works auth login".` and exits `1` at once. On a `404` the shared error handler adds a resource-not-found hint that names the work when the message mentions one. Argument validation failures (`--limit`, `--mode`) print their own message and exit `1`. Every interactive command routes its catch block through the same shared handler and then exits `1`, so a failure part-way through a prompt flow is reported the same way as a failed request.
-
-:::note `work register` can fail without a non-zero exit
-
-A transport-level failure (DNS, TLS, a refused connection) happens before any HTTP response arrives, so `work register` prints `Network error` followed by the underlying message and then returns **without** setting an exit code, leaving the process at `0`. Only an HTTP-level rejection exits `1`. Scripts that gate on this command should look for the printed **Onboarding ID**, or poll the status URL, rather than trusting `$?` on its own.
-
-:::
 
 ## Related
 

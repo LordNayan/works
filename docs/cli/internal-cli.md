@@ -114,7 +114,7 @@ At start, `main.ts` copies the keys of that file into the process environment, b
 
 Every `work` command and `serve` checks the configuration first and exits with code `1` when the file is missing or when `GIT_TOKEN`, `GIT_OWNER`, `GIT_NAME` or `GIT_EMAIL` is empty. A missing AI provider key does not stop them; only `config setup` warns about it.
 
-The AI step of `config setup` currently saves keys as `<PROVIDER>_API_KEY` (for example `OPENAI_API_KEY`), which is not on the list above, so those keys are not loaded. Set the AI key with `ew config set PLUGIN_OPENAI_API_KEY <key>` instead.
+The AI step of `config setup` saves each provider's key, model and base URL as `PLUGIN_<PROVIDER>_API_KEY`, `PLUGIN_<PROVIDER>_DEFAULT_MODEL` and `PLUGIN_<PROVIDER>_BASE_URL`, so the ones on the list above are loaded. Of the AI providers, only the OpenRouter plugin reads its key and model from the environment; the others take theirs from plugin settings. A rerun of setup still offers the values an older setup saved as `OPENAI_API_KEY`, `OPENAI_MODEL` and so on.
 
 ## Command Groups
 
@@ -124,14 +124,14 @@ Running a group without a subcommand prints its list of subcommands.
 
 Configuration management for the internal CLI.
 
-| Subcommand          | What it does                                                                                                                                                                                                                                                               |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup`             | Interactive wizard: git provider, deployment provider, AI providers, then search services. If a configuration exists, it asks before overwriting and offers the current values as defaults. Exits `1` if setup fails.                                                      |
-| `show`              | Prints the configuration file path and its values by section, with tokens and keys masked                                                                                                                                                                                  |
-| `test`              | Tests the AI provider through the plugin system, the git provider API, and, when their tokens are set, the Vercel API (`DEPLOY_TOKEN`) and the Tavily API (`PLUGIN_TAVILY_API_KEY`). It does not test the database.                                                        |
-| `set <key> <value>` | Sets one key. The key must be upper case with underscores. Some values are checked: `AI_DEFAULT_PROVIDER`, `EXTRACT_CONTENT_SERVICE` (`tavily` or `local`), `WEB_SEARCH_SERVICE` (`tavily`), `GIT_EMAIL`, and keys ending in `_TEMPERATURE`, `_MAX_TOKENS` or `_BASE_URL`. |
-| `unset [key]`       | Removes one key after a confirmation prompt. Without a key, it lets you pick one from a list.                                                                                                                                                                              |
-| `switch-ai`         | Lists the AI provider plugins that have a key (or, for Ollama, a base URL) in the configuration. It does not change anything: provider priority is managed in the plugin settings of the API and web app.                                                                  |
+| Subcommand          | What it does                                                                                                                                                                                                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup`             | Interactive wizard: git provider, deployment provider, AI providers, then search services. If a configuration exists, it asks before overwriting and offers the current values as defaults; leaving an API key prompt empty, the Tavily one included, keeps the saved key. Exits `1` if setup fails. |
+| `show`              | Prints the configuration file path and its values by section, with tokens and keys masked                                                                                                                                                                                                            |
+| `test`              | Tests the AI provider through the plugin system, the git provider API, and, when their tokens are set, the Vercel API (`DEPLOY_TOKEN`) and the Tavily API (`PLUGIN_TAVILY_API_KEY`). It does not test the database.                                                                                  |
+| `set <key> <value>` | Sets one key. The key must be upper case with underscores. Some values are checked: `AI_DEFAULT_PROVIDER`, `EXTRACT_CONTENT_SERVICE` (`tavily` or `local`), `WEB_SEARCH_SERVICE` (`tavily`), `GIT_EMAIL`, and keys ending in `_TEMPERATURE`, `_MAX_TOKENS` or `_BASE_URL`.                           |
+| `unset [key]`       | Removes one key after a confirmation prompt. Without a key, it lets you pick one from a list.                                                                                                                                                                                                        |
+| `switch-ai`         | Lists the AI provider plugins that have a key (or, for Ollama, a base URL) in the configuration. It does not change anything: provider priority is managed in the plugin settings of the API and web app.                                                                                            |
 
 ### `work`
 

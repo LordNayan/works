@@ -9,7 +9,7 @@ sidebar_position: 6
 
 The CLI provides two levels of plugin management: global user-level plugin configuration (`plugins`) and work-scoped plugin overrides (`work plugins`). Both commands present interactive, searchable interfaces for browsing, enabling, and configuring plugins.
 
-Under `plugins` sit two more sets of non-interactive subcommands: the distribution subcommands (`catalog`, `install`, `uninstall`, `install-status`) and the `agent-plugins` group. See [Known Issue](#known-issue-the-non-interactive-subcommands-fail) before scripting them.
+Under `plugins` sit two more sets of non-interactive subcommands: the distribution subcommands (`catalog`, `install`, `uninstall`, `install-status`) and the `agent-plugins` group.
 
 **Source:** `apps/cli/src/commands/plugins/` and `apps/cli/src/commands/work/plugins.ts`
 
@@ -141,10 +141,6 @@ These four subcommands talk to the dynamic plugin distribution endpoints. They o
 When the deployment reports the feature as off, `list` and `findings` print `Agent Plugins support is disabled on this deployment.` with a hint to set `FEATURE_AGENT_PLUGINS=true` (and `AGENT_PLUGINS_DIR` when packages are not in `/app/agent-plugins`).
 
 `descriptor` writes the files the API returns as a folder, not an archive, and refuses any file name that would land outside the output folder. `--url` asks for a descriptor that points at a self-hosted MCP endpoint.
-
-## Known Issue: the Non-Interactive Subcommands Fail
-
-In this version of the CLI, all eight subcommands above (`catalog`, `install`, `uninstall`, `install-status` and the four `agent-plugins` ones) stop before sending their request. They call `get`, `post` or `delete` directly on the CLI's API service, which has no such methods, so each prints `An error occurred:` followed by an `is not a function` error and exits with code `1`. The API endpoints in the tables above are not affected and can be called directly.
 
 ## Settings Prompt Service
 

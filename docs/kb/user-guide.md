@@ -70,7 +70,7 @@ You don't have to use every class. A common starting setup is `brand`
 ## Uploading sources
 
 Drop a file into the Originals pane (or call `POST
-/api/works/:id/kb/uploads`, or run `ever works kb upload`). The platform
+/api/works/:id/kb/uploads`, or run `ever-works kb upload`). The platform
 runs the same pipeline regardless of where the file came from:
 
 1. **Store the original** verbatim via the active **storage plugin**
@@ -197,7 +197,7 @@ The Markdown editor in the workbench supports:
 - Front-matter for class, tags, status, and lock state — you can edit
   the YAML directly or use the metadata side panel.
 
-Creating a document from scratch is `kb.create` (MCP), `ever works kb
+Creating a document from scratch is `kb.create` (MCP), `ever-works kb
 upload` (CLI, for files), or the "+ New document" button in the
 workbench. Documents are written into the Work's git data repo under
 `.content/kb/<class>/<slug>.md` + `.content/kb/<class>/<slug>.yml` so
@@ -214,7 +214,7 @@ regeneration or autonomous runs. Two modes:
 | `additions-only` | Agents may **append** new content (typically new research notes) but cannot modify existing body or metadata. |
 
 Lock / unlock is exposed in the workbench (the padlock icon), via the
-CLI (`ever works kb lock <workId> <idOrPath> --mode=full`), and via
+CLI (`ever-works kb lock <workId> <idOrPath> --mode=full`), and via
 the MCP `kb.lock` tool (there is no MCP unlock: unlocking is a person's
 decision, in the workbench, the CLI or the API). Every lock change is recorded
 as a `kb-document-locked` / `kb-document-unlocked` activity-log event
@@ -247,7 +247,7 @@ organization. The pattern:
       tenant-ownership check the read routes use; a distinct
       org-admin role is a later tightening. The route accepts only
       the three inheritable classes; `GET` on the same path lists what
-      the org already has. The `ever works kb` CLI commands are
+      the org already has. The `ever-works kb` CLI commands are
       Work-scoped only — there is no org-scope CLI verb today.
 2. Every Work in the org gets that doc in an **Inherited from
    organization** section of its KB tree, each row labelled
@@ -294,7 +294,7 @@ The KB exposes three lookups:
 
 - **Lexical** — title / description / body string match. Fast, exact,
   used by the workbench search bar's default mode and by `kb.list` /
-  `ever works kb list --q "..."`.
+  `ever-works kb list --q "..."`.
 - **Semantic** — embedding similarity over chunked document bodies.
   Used by Agents during retrieval-augmented runs and by the workbench
   search bar's "smart search" toggle.
