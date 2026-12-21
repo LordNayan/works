@@ -50,6 +50,9 @@ import { ReadPackagesTokenScopeService } from '../plugins-capabilities/oauth/rea
 import { ActivityLogService } from '@ever-works/agent/activity-log';
 import { ActivityActionType, ActivityStatus } from '@ever-works/agent/entities';
 import { demoModelChoices, demoPipelineId, isDemoOfferedPipeline } from '@ever-works/agent/demo';
+import { config } from '../config/constants';
+
+const CATALOG_OFF_REASON = 'FEATURE_DYNAMIC_PLUGINS=false';
 
 @ApiTags('Plugins')
 @ApiBearerAuth('JWT-auth')
@@ -90,6 +93,14 @@ export class PluginsController {
     })
     @ApiResponse({ status: 200, type: PluginCatalogResponseDto })
     async getCatalog(): Promise<PluginCatalogResponseDto> {
+        if (!config.features.dynamicPlugins()) {
+            return {
+                entries: [],
+                fetchedAt: new Date().toISOString(),
+                degraded: true,
+                degradedReason: CATALOG_OFF_REASON,
+            };
+        }
         if (!this.catalogService) {
             // Bundled-mode deployment without the catalog wired up — surface an empty
             // catalog rather than 500ing, so the UI degrades gracefully.
@@ -113,6 +124,7 @@ export class PluginsController {
     async getInstallStatus(
         @Param('pluginId') pluginId: string,
     ): Promise<PluginInstallStateResponseDto> {
+        this.assertCatalogOn();
         if (!this.catalogService) {
             throw new NotFoundException(
                 `Plugin "${pluginId}" install status unavailable — dynamic mode not wired.`,
@@ -148,6 +160,7 @@ export class PluginsController {
         @Param('pluginId') pluginId: string,
         @Body() body: PluginInstallRequestBodyDto,
     ): Promise<PluginInstallResultDto> {
+        this.assertCatalogOn();
         if (!this.installer || !this.catalogService) {
             throw new NotFoundException(
                 `Plugin install unavailable — PLUGIN_DISTRIBUTION_MODE=dynamic not configured.`,
@@ -184,6 +197,7 @@ export class PluginsController {
     async uninstallPlugin(
         @Param('pluginId') pluginId: string,
     ): Promise<PluginInstallStateResponseDto> {
+        this.assertCatalogOn();
         if (!this.installer || !this.catalogService) {
             throw new NotFoundException(
                 `Plugin uninstall unavailable — PLUGIN_DISTRIBUTION_MODE=dynamic not configured.`,
@@ -193,6 +207,12 @@ export class PluginsController {
         const install = await this.catalogService.getInstallState(pluginId);
         if (!install) throw new NotFoundException(`Plugin "${pluginId}" not found`);
         return install;
+    }
+
+    private assertCatalogOn(): void {
+        if (!config.features.dynamicPlugins()) {
+            throw new NotFoundException(`Plugin install routes are off (${CATALOG_OFF_REASON}).`);
+        }
     }
 
     // ============================================

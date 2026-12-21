@@ -30,16 +30,26 @@ export function getRedisUrl(): string | null {
 }
 
 /**
+ * Environment variables an AI provider plugin reads its API key from (the
+ * `x-envVar` of its key setting). The OpenAI and Anthropic plugins read their
+ * key from plugin settings only, so `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`
+ * configure nothing and are not counted.
+ */
+export const AI_PROVIDER_API_KEY_ENV_VARS: readonly string[] = [
+    'PLUGIN_OPENROUTER_API_KEY',
+    'PLUGIN_VERCEL_AI_GATEWAY_API_KEY',
+    'PLUGIN_MISTRAL_API_KEY',
+    'XAI_API_KEY',
+];
+
+/**
  * Informational integrations reported by the readiness endpoint. These never
  * fail the aggregate health (they're reported, not pinged) — the goal is
  * visibility into what's wired up, not a hard readiness gate.
  */
 export function detectInformationalServices(): ServiceStatus[] {
-    const aiConfigured = has(
-        process.env.PLUGIN_OPENROUTER_API_KEY,
-        process.env.OPENAI_API_KEY,
-        process.env.ANTHROPIC_API_KEY,
-    );
+    const aiKeys = AI_PROVIDER_API_KEY_ENV_VARS.map((name) => process.env[name]);
+    const aiConfigured = has(...aiKeys);
     const triggerConfigured =
         process.env.TRIGGER_ENABLED === 'true' && has(process.env.TRIGGER_SECRET_KEY);
     const stripeConfigured =

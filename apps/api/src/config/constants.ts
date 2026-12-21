@@ -474,15 +474,18 @@ export const config = {
             (process.env.FEATURE_ZERO_FRICTION_ONBOARDING ?? 'true').toLowerCase() !== 'false',
 
         /**
-         * EW-693 — opt-in switch for the dynamic plugin distribution
-         * feature surface (catalog endpoint, install/uninstall API,
-         * admin allowlist). Independent of `config.plugins.distributionMode`
-         * so an operator can pre-deploy the runtime in `bundled` mode
-         * and flip this on later. Default `false`; in `bundled` mode
-         * the new surfaces simply 501 / return empty until enabled.
+         * EW-693 — switch for the dynamic plugin catalog: `GET
+         * /api/plugins/catalog`, `GET /api/plugins/:id/install-status` and
+         * `POST` / `DELETE /api/plugins/:id/install` (`PluginsController`).
+         * Independent of `config.plugins.distributionMode`, which alone
+         * decides whether an install can happen. Default `true`: those
+         * routes answered before this flag was read, so only an explicit
+         * `false` turns them off (the catalog then answers empty and
+         * degraded, the other three 404). The admin allowlist stays up,
+         * because the enable flow still installs in `dynamic` mode.
          */
         dynamicPlugins: () =>
-            (process.env.FEATURE_DYNAMIC_PLUGINS ?? 'false').toLowerCase() === 'true',
+            (process.env.FEATURE_DYNAMIC_PLUGINS ?? 'true').toLowerCase() !== 'false',
     },
 
     /**
@@ -607,12 +610,14 @@ export const config = {
         validate: (): void => {
             const mode = config.plugins.distributionMode();
             if (mode !== 'dynamic') return;
-            const primary = (process.env.PLUGIN_REGISTRY_URL ?? '').trim();
+            const rawPrimary = process.env.PLUGIN_REGISTRY_URL;
+            // Unset: `registryUrl()` falls back to public npm.
+            if (rawPrimary === undefined) return;
+            const primary = rawPrimary.trim();
             const github = (process.env.PLUGIN_REGISTRY_GITHUB_URL ?? '').trim();
-            // Default-fallback (public npm) keeps `registryUrl()` non-empty.
-            // The guard is on the RAW env: if the operator explicitly cleared
-            // PLUGIN_REGISTRY_URL, we expect them to set the GitHub fallback
-            // (or another registry URL) explicitly. Neither set → fail.
+            // If the operator explicitly cleared PLUGIN_REGISTRY_URL, we expect
+            // them to set the GitHub fallback (or another registry URL)
+            // explicitly. Neither set → fail.
             if (primary === '' && github === '') {
                 throw new Error(
                     'PLUGIN_DISTRIBUTION_MODE=dynamic requires at least one of ' +

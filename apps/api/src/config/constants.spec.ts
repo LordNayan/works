@@ -489,24 +489,26 @@ describe('config/constants', () => {
     // are unaffected (FR-22). The validate() guard exists purely to
     // catch operator errors when dynamic mode is selected without a
     // registry — bundled-mode validate() must be a no-op.
+    // The catalog and install routes answered before the flag was read, so
+    // unset keeps them on; only an explicit `false` turns them off.
     describe('config.features.dynamicPlugins (EW-693)', () => {
-        it('defaults to false when env unset', () => {
+        it('defaults to true when env unset', () => {
+            expect(config.features.dynamicPlugins()).toBe(true);
+        });
+
+        it('returns false only for case-insensitive "false"', () => {
+            process.env.FEATURE_DYNAMIC_PLUGINS = 'false';
+            expect(config.features.dynamicPlugins()).toBe(false);
+            process.env.FEATURE_DYNAMIC_PLUGINS = 'FALSE';
+            expect(config.features.dynamicPlugins()).toBe(false);
+            process.env.FEATURE_DYNAMIC_PLUGINS = 'False';
             expect(config.features.dynamicPlugins()).toBe(false);
         });
 
-        it('returns true only for case-insensitive "true"', () => {
-            process.env.FEATURE_DYNAMIC_PLUGINS = 'true';
-            expect(config.features.dynamicPlugins()).toBe(true);
-            process.env.FEATURE_DYNAMIC_PLUGINS = 'TRUE';
-            expect(config.features.dynamicPlugins()).toBe(true);
-            process.env.FEATURE_DYNAMIC_PLUGINS = 'True';
-            expect(config.features.dynamicPlugins()).toBe(true);
-        });
-
-        it('returns false for everything else (including "1"/"yes")', () => {
-            for (const v of ['false', '', '1', 'yes', 'enabled', 'whatever']) {
+        it('returns true for everything else (including "" and "0")', () => {
+            for (const v of ['true', '', '0', 'no', 'disabled', 'whatever']) {
                 process.env.FEATURE_DYNAMIC_PLUGINS = v;
-                expect(config.features.dynamicPlugins()).toBe(false);
+                expect(config.features.dynamicPlugins()).toBe(true);
             }
         });
     });
@@ -655,12 +657,28 @@ describe('config/constants', () => {
 
             it('passes in dynamic mode when registry URL is set (default)', () => {
                 process.env.PLUGIN_DISTRIBUTION_MODE = 'dynamic';
-                // PLUGIN_REGISTRY_URL unset → default fallback in registryUrl();
-                // validate() reads the RAW env (intentionally) but the GitHub URL
-                // env is also unset → falls through to the throw branch.
-                // Set the primary explicitly so this test passes.
                 process.env.PLUGIN_REGISTRY_URL = 'https://registry.npmjs.org';
                 expect(() => config.plugins.validate()).not.toThrow();
+            });
+
+            it('passes in dynamic mode when both registry envs are unset (public npm applies)', () => {
+                process.env.PLUGIN_DISTRIBUTION_MODE = 'dynamic';
+                expect(config.plugins.registryUrl()).toBe('https://registry.npmjs.org');
+                expect(() => config.plugins.validate()).not.toThrow();
+            });
+
+            it('passes in dynamic mode when only the GitHub registry is cleared', () => {
+                process.env.PLUGIN_DISTRIBUTION_MODE = 'dynamic';
+                process.env.PLUGIN_REGISTRY_GITHUB_URL = '';
+                expect(() => config.plugins.validate()).not.toThrow();
+            });
+
+            it('throws in dynamic mode when the primary registry is cleared and the GitHub one is unset', () => {
+                process.env.PLUGIN_DISTRIBUTION_MODE = 'dynamic';
+                process.env.PLUGIN_REGISTRY_URL = '';
+                expect(() => config.plugins.validate()).toThrow(
+                    /PLUGIN_DISTRIBUTION_MODE=dynamic requires/,
+                );
             });
 
             it('passes in dynamic mode when only the GitHub registry is set', () => {

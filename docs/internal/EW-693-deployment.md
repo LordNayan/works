@@ -53,13 +53,14 @@ The strip step is **idempotent**. Re-running it is safe.
 | `PLUGIN_REGISTRY_TOKEN`      | (unset)                      | Bearer token. SECRET. Pulled from a Kubernetes secret in prod.                                                    |
 | `PLUGIN_INSTALL_DIR`         | `/app/plugins`               | Writable dir Node `import()`s installed plugins from. Must be writable in `dynamic` mode.                         |
 | `PLUGIN_WARMUP_TIMEOUT_MS`   | `60000`                      | Dynamic mode: the longest the boot warmup waits for one plugin's fetch (run in parallel). `0` = no limit.         |
-| `FEATURE_DYNAMIC_PLUGINS`    | `false`                      | Independent master switch for the dynamic-distribution feature surface (catalog endpoint, install/uninstall API). |
+| `FEATURE_DYNAMIC_PLUGINS`    | unset (on)                   | Exactly `false` (any case) turns off the catalog, install-status and install/uninstall routes. Allowlist kept on. |
 
 `config.plugins.validate()` runs at boot from
 `AgentPluginsModule.forRootAsync` and **throws** when `dynamic` is
-selected with both `PLUGIN_REGISTRY_URL` and `PLUGIN_REGISTRY_GITHUB_URL`
-empty/whitespace. Better loud at boot than a confusing 502 on the first
-install.
+selected with `PLUGIN_REGISTRY_URL` set to an empty/whitespace value and
+`PLUGIN_REGISTRY_GITHUB_URL` not set to a URL. Unset, `PLUGIN_REGISTRY_URL`
+passes: public npm applies. Better loud at boot than a confusing 502 on the
+first install.
 
 ## Kubernetes manifest
 
