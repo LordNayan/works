@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { ClaudeCodePlugin } from '../claude-code.plugin.js';
 import { authModeForEnv, resolveAuthEnv, resolveAuthMode } from '../utils/pipeline-helpers.js';
 
 describe('resolveAuthMode', () => {
@@ -71,5 +72,34 @@ describe('authModeForEnv', () => {
 		expect(authModeForEnv({ CLAUDE_CODE_OAUTH_TOKEN: 'oauth' })).toBe('subscription');
 		expect(authModeForEnv({ ANTHROPIC_API_KEY: 'sk-key' })).toBe('api-key');
 		expect(authModeForEnv({})).toBeUndefined();
+	});
+});
+
+describe('the Billing Mode setting', () => {
+	// The description is what an owner reads before picking a mode, so it must
+	// say what resolveAuthEnv does: subscription fails closed, api-key falls
+	// back to the OAuth token (plan quota, never money).
+	const settings = new ClaudeCodePlugin().settingsSchema.properties!;
+	const authMode = String(settings.authMode.description);
+	const apiKey = String(settings.apiKey.description);
+
+	it('does not promise that api-key fails without its key', () => {
+		expect(resolveAuthEnv({ authMode: 'api-key', oauthToken: 'oauth' })).toEqual({
+			CLAUDE_CODE_OAUTH_TOKEN: 'oauth'
+		});
+		expect(authMode).not.toMatch(/uses only that credential and fails if it is missing/);
+		expect(authMode).toMatch(/with no API key set it runs on the OAuth token instead/);
+	});
+
+	it('says subscription fails without its token', () => {
+		expect(resolveAuthEnv({ authMode: 'subscription', apiKey: 'sk-key' })).toEqual({});
+		expect(authMode).toMatch(/without that token the run fails/);
+	});
+
+	it('says the API key wins over the OAuth token in api-key mode', () => {
+		expect(resolveAuthEnv({ authMode: 'api-key', oauthToken: 'oauth', apiKey: 'sk-key' })).toEqual({
+			ANTHROPIC_API_KEY: 'sk-key'
+		});
+		expect(apiKey).toMatch(/unless Billing Mode is "api-key"/);
 	});
 });
