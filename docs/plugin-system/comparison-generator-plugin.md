@@ -128,8 +128,8 @@ For a category with N items, the maximum number of pairs is N \* (N - 1) / 2. Wi
 ### Enabling Comparisons
 
 1. Enable the Comparison Generator plugin on the Plugins page
-2. Go to the work Generator settings
-3. Configure the comparison cadence and limits
+2. Configure the comparison cadence and limits in its settings
+3. Turn on **Generate on a schedule** on the work's Comparisons tab (Generator > Comparisons)
 4. Comparisons will be generated according to the schedule
 
 ### Manual Comparison

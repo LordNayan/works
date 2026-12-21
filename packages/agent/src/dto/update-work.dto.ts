@@ -229,6 +229,15 @@ export class UpdateWorkDto {
     @IsBoolean()
     communityPrAutoClose?: boolean;
 
+    @ApiPropertyOptional({
+        description:
+            'Whether the comparison scheduler writes the next comparison for this Work on its own ' +
+            '(checked every 6 hours, at the cadence of the comparison-generator plugin settings). Off by default.',
+    })
+    @IsOptional()
+    @IsBoolean()
+    comparisonsEnabled?: boolean;
+
     @ApiPropertyOptional({ description: 'Custom git committer name for this work', maxLength: 120 })
     @IsString()
     @IsOptional()

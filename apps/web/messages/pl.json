@@ -5504,6 +5504,10 @@
                     "extendedAnalysisLabel": "Rozszerzona analiza",
                     "extendedAnalysisDescription": "Wygeneruj dogłębną analizę szczegółową obok każdego porównania"
                 },
+                "schedule": {
+                    "label": "Generuj według harmonogramu",
+                    "description": "Samodzielnie pisze kolejne porównanie z częstotliwością ustawioną we wtyczce Comparison Generator. Sprawdzane co 6 godzin."
+                },
                 "manualForm": {
                     "title": "Porównaj dwa elementy",
                     "itemA": "Element A",
@@ -5545,6 +5549,9 @@
                     "noRemaining": "Brak pozostałych par do wygenerowania",
                     "consecutiveErrors": "Zatrzymano po 3 kolejnych błędach",
                     "deleted": "Porównanie usunięte",
+                    "scheduleOn": "Zaplanowane porównania włączone",
+                    "scheduleOff": "Zaplanowane porównania wyłączone",
+                    "scheduleFailed": "Nie udało się zapisać harmonogramu. Spróbuj ponownie.",
                     "aiConfigSaved": "Ustawienia modelu AI zapisane",
                     "aiConfigFailed": "Nie udało się zapisać konfiguracji AI"
                 },

@@ -50,6 +50,7 @@ import {
     type ComparisonPairItem,
 } from '@/app/actions/dashboard/comparisons';
 import { ComparisonGenerationProgress } from './ComparisonGenerationProgress';
+import { ScheduledComparisonsToggle } from './ScheduledComparisonsToggle';
 
 interface ComparisonsPageClientProps {
     workId: string;
@@ -57,6 +58,8 @@ interface ComparisonsPageClientProps {
     initialComparisons: ComparisonData[];
     availableProviders: ProviderOption[];
     initialAiConfig: { provider: string | null; model: string | null; extendedAnalysis?: boolean };
+    /** The Work's scheduled-generation switch; `null` hides it. */
+    scheduledComparisons?: boolean | null;
 }
 
 export function ComparisonsPageClient({
@@ -65,6 +68,7 @@ export function ComparisonsPageClient({
     initialComparisons,
     availableProviders,
     initialAiConfig,
+    scheduledComparisons = null,
 }: ComparisonsPageClientProps) {
     // Items power the manual pair-selector + the "Generate Next"
     // enable check. They're fetched client-side because the API call
@@ -375,6 +379,10 @@ export function ComparisonsPageClient({
                     </Button>
                 </div>
             </div>
+
+            {scheduledComparisons !== null && (
+                <ScheduledComparisonsToggle workId={workId} initialEnabled={scheduledComparisons} />
+            )}
 
             {/* AI Model */}
             {availableProviders.length > 0 && (

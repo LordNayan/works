@@ -5504,6 +5504,10 @@
                     "extendedAnalysisLabel": "拡張分析",
                     "extendedAnalysisDescription": "各比較に沿った詳細な深掘り分析を生成"
                 },
+                "schedule": {
+                    "label": "スケジュールに従って生成",
+                    "description": "Comparison Generator プラグインで設定した頻度で、次の比較を自動で作成します。6 時間ごとに確認します。"
+                },
                 "manualForm": {
                     "title": "2つのアイテムを比較",
                     "itemA": "アイテム A",
@@ -5545,6 +5549,9 @@
                     "noRemaining": "生成する残りのペアがありません",
                     "consecutiveErrors": "3回の連続エラー後に停止",
                     "deleted": "比較が削除されました",
+                    "scheduleOn": "スケジュール比較をオンにしました",
+                    "scheduleOff": "スケジュール比較をオフにしました",
+                    "scheduleFailed": "スケジュールを保存できませんでした。もう一度お試しください。",
                     "aiConfigSaved": "AIモデル設定が保存されました",
                     "aiConfigFailed": "AI設定の保存に失敗しました"
                 },

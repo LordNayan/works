@@ -5504,6 +5504,10 @@
                     "extendedAnalysisLabel": "Analisis Lanjutan",
                     "extendedAnalysisDescription": "Hasilkan analisis mendalam di samping setiap perbandingan"
                 },
+                "schedule": {
+                    "label": "Buat sesuai jadwal",
+                    "description": "Menulis perbandingan berikutnya secara otomatis sesuai frekuensi yang diatur di plugin Comparison Generator. Diperiksa setiap 6 jam."
+                },
                 "manualForm": {
                     "title": "Bandingkan Dua Item",
                     "itemA": "Item A",
@@ -5545,6 +5549,9 @@
                     "noRemaining": "Tidak ada pasangan tersisa untuk dihasilkan",
                     "consecutiveErrors": "Dihentikan setelah 3 kesalahan berturut-turut",
                     "deleted": "Perbandingan dihapus",
+                    "scheduleOn": "Perbandingan terjadwal diaktifkan",
+                    "scheduleOff": "Perbandingan terjadwal dinonaktifkan",
+                    "scheduleFailed": "Jadwal tidak dapat disimpan. Coba lagi.",
                     "aiConfigSaved": "Pengaturan model AI disimpan",
                     "aiConfigFailed": "Gagal menyimpan konfigurasi AI"
                 },

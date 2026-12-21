@@ -471,6 +471,18 @@ describe('agent/dto submodule', () => {
             expect(plainToInstance(UpdateWorkDto, {}).websiteTemplateAutoRedeploy).toBeUndefined();
         });
 
+        it('declares comparisonsEnabled, so the API pipe (forbidNonWhitelisted) lets it through', async () => {
+            const apiPipe = { whitelist: true, forbidNonWhitelisted: true };
+            for (const value of [true, false]) {
+                const dto = plainToInstance(UpdateWorkDto, { comparisonsEnabled: value });
+                expect(await validate(dto, apiPipe)).toEqual([]);
+                expect(dto.comparisonsEnabled).toBe(value);
+            }
+            const notBoolean = plainToInstance(UpdateWorkDto, { comparisonsEnabled: 'true' });
+            expect(await expectValidationErrors(notBoolean)).toContain('isBoolean');
+            expect(plainToInstance(UpdateWorkDto, {}).comparisonsEnabled).toBeUndefined();
+        });
+
         it('rejects an invalid committerEmail', async () => {
             const dto = plainToInstance(UpdateWorkDto, {
                 committerEmail: 'not-an-email',

@@ -119,6 +119,7 @@ import {
     hasRepositoryRole,
     isRepositoryWork,
 } from '@src/works/repository-work-guard';
+import { assertNotAppWork } from '@src/works/app-work-guard';
 import { decideWebsiteRepositoryDeletion } from '@src/works/website-repository-ownership';
 import { ActivityLogService } from '@src/activity-log/activity-log.service';
 import { ActivityActionType, ActivityStatus } from '@src/entities/activity-log.types';
@@ -2393,6 +2394,16 @@ export class WorkLifecycleService {
             }
             if (updateDto.communityPrAutoClose !== undefined) {
                 updateData.communityPrAutoClose = updateDto.communityPrAutoClose;
+            }
+
+            // Refused where the scheduler's own call would refuse every pass
+            // (`generateNextComparison`); turning it off is always allowed.
+            if (updateDto.comparisonsEnabled !== undefined) {
+                if (updateDto.comparisonsEnabled) {
+                    assertNotRepositoryWork(work, 'scheduled comparison generation');
+                    assertNotAppWork(work, 'scheduled comparison generation');
+                }
+                updateData.comparisonsEnabled = updateDto.comparisonsEnabled;
             }
 
             // Handle committer overrides (allow null to clear them)

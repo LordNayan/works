@@ -5504,6 +5504,10 @@
                     "extendedAnalysisLabel": "Uitgebreide analyse",
                     "extendedAnalysisDescription": "Genereer een diepgaande analyse naast elke vergelijking"
                 },
+                "schedule": {
+                    "label": "Volgens schema genereren",
+                    "description": "Schrijft zelf de volgende vergelijking, in het ritme dat in de plugin Comparison Generator is ingesteld. Wordt elke 6 uur gecontroleerd."
+                },
                 "manualForm": {
                     "title": "Twee items vergelijken",
                     "itemA": "Item A",
@@ -5545,6 +5549,9 @@
                     "noRemaining": "Geen resterende paren om te genereren",
                     "consecutiveErrors": "Gestopt na 3 opeenvolgende fouten",
                     "deleted": "Vergelijking verwijderd",
+                    "scheduleOn": "Geplande vergelijkingen ingeschakeld",
+                    "scheduleOff": "Geplande vergelijkingen uitgeschakeld",
+                    "scheduleFailed": "Het schema kon niet worden opgeslagen. Probeer het opnieuw.",
                     "aiConfigSaved": "AI-modelinstellingen opgeslagen",
                     "aiConfigFailed": "Kon AI-configuratie niet opslaan"
                 },

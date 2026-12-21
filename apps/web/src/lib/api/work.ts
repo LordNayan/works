@@ -178,6 +178,8 @@ export interface UpdateWorkDto {
     websiteTemplateUseBeta?: boolean;
     communityPrEnabled?: boolean;
     communityPrAutoClose?: boolean;
+    /** Whether the comparison scheduler writes the next comparison on its own. */
+    comparisonsEnabled?: boolean;
     committerName?: string | null;
     committerEmail?: string | null;
     /** EW-120 Activity Feed sync transport. */
@@ -437,6 +439,8 @@ export interface Work {
     // Community PR Processing
     communityPrEnabled?: boolean;
     communityPrAutoClose?: boolean;
+    // Scheduled comparison generation (off by default)
+    comparisonsEnabled?: boolean;
     // Import Source FIELDS
     sourceRepository?: SourceRepository;
     repoVisibility?: RepoVisibility;

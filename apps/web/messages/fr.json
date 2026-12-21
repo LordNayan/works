@@ -5578,6 +5578,10 @@
                     "extendedAnalysisLabel": "Analyse étendue",
                     "extendedAnalysisDescription": "Générer une analyse approfondie en complément de chaque comparaison"
                 },
+                "schedule": {
+                    "label": "Générer selon un planning",
+                    "description": "Rédige la comparaison suivante tout seul, au rythme défini dans le plugin Comparison Generator. Vérifié toutes les 6 heures."
+                },
                 "manualForm": {
                     "title": "Comparer deux éléments",
                     "itemA": "Élément A",
@@ -5619,6 +5623,9 @@
                     "noRemaining": "Aucune paire restante à générer",
                     "consecutiveErrors": "Arrêt après 3 erreurs consécutives",
                     "deleted": "Comparaison supprimée",
+                    "scheduleOn": "Comparaisons planifiées activées",
+                    "scheduleOff": "Comparaisons planifiées désactivées",
+                    "scheduleFailed": "Impossible d'enregistrer le planning. Réessayez.",
                     "aiConfigSaved": "Paramètres du modèle IA enregistrés",
                     "aiConfigFailed": "Échec de l'enregistrement de la configuration IA"
                 },

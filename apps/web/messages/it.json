@@ -5504,6 +5504,10 @@
                     "extendedAnalysisLabel": "Analisi estesa",
                     "extendedAnalysisDescription": "Genera un'analisi approfondita per ogni confronto"
                 },
+                "schedule": {
+                    "label": "Genera secondo una pianificazione",
+                    "description": "Scrive da solo il confronto successivo con la cadenza impostata nel plugin Comparison Generator. Controllato ogni 6 ore."
+                },
                 "manualForm": {
                     "title": "Confronta due elementi",
                     "itemA": "Elemento A",
@@ -5545,6 +5549,9 @@
                     "noRemaining": "Nessuna coppia rimanente da generare",
                     "consecutiveErrors": "Fermato dopo 3 errori consecutivi",
                     "deleted": "Confronto eliminato",
+                    "scheduleOn": "Confronti pianificati attivati",
+                    "scheduleOff": "Confronti pianificati disattivati",
+                    "scheduleFailed": "Impossibile salvare la pianificazione. Riprova.",
                     "aiConfigSaved": "Impostazioni modello AI salvate",
                     "aiConfigFailed": "Impossibile salvare configurazione AI"
                 },

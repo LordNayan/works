@@ -5578,6 +5578,10 @@
                     "extendedAnalysisLabel": "Erweiterte Analyse",
                     "extendedAnalysisDescription": "Generieren Sie eine detaillierte Tiefenanalyse neben jedem Vergleich"
                 },
+                "schedule": {
+                    "label": "Nach Zeitplan erstellen",
+                    "description": "Schreibt den nächsten Vergleich selbstständig im Rhythmus, der im Plugin Comparison Generator eingestellt ist. Wird alle 6 Stunden geprüft."
+                },
                 "manualForm": {
                     "title": "Zwei Elemente vergleichen",
                     "itemA": "Element A",
@@ -5619,6 +5623,9 @@
                     "noRemaining": "Keine verbleibenden Paare zum Generieren",
                     "consecutiveErrors": "Nach 3 aufeinanderfolgenden Fehlern gestoppt",
                     "deleted": "Vergleich gelöscht",
+                    "scheduleOn": "Geplante Vergleiche aktiviert",
+                    "scheduleOff": "Geplante Vergleiche deaktiviert",
+                    "scheduleFailed": "Der Zeitplan konnte nicht gespeichert werden. Versuchen Sie es erneut.",
                     "aiConfigSaved": "KI-Modelleinstellungen gespeichert",
                     "aiConfigFailed": "Fehler beim Speichern der KI-Konfiguration"
                 },

@@ -7766,6 +7766,10 @@
                     "extendedAnalysisLabel": "Extended Analysis",
                     "extendedAnalysisDescription": "Generate an in-depth deep-dive analysis alongside each comparison"
                 },
+                "schedule": {
+                    "label": "Generate on a schedule",
+                    "description": "Writes the next comparison on its own at the cadence set in the Comparison Generator plugin. Checked every 6 hours."
+                },
                 "manualForm": {
                     "title": "Compare Two Items",
                     "itemA": "Item A",
@@ -7807,6 +7811,9 @@
                     "noRemaining": "No remaining pairs to generate",
                     "consecutiveErrors": "Stopped after 3 consecutive errors",
                     "deleted": "Comparison deleted",
+                    "scheduleOn": "Scheduled comparisons turned on",
+                    "scheduleOff": "Scheduled comparisons turned off",
+                    "scheduleFailed": "Couldn't save the schedule. Try again.",
                     "aiConfigSaved": "AI model settings saved",
                     "aiConfigFailed": "Failed to save AI config"
                 },

@@ -311,6 +311,27 @@ export async function saveComparisonCustomPrompt(workId: string, customPrompt: s
     }
 }
 
+/** Turns the Work's scheduled comparison generation on or off (`comparisonsEnabled`). */
+export async function setScheduledComparisons(workId: string, enabled: boolean) {
+    const user = await getAuthFromCookie();
+    if (!user) {
+        redirect(ROUTES.AUTH_LOGIN);
+    }
+
+    try {
+        const response = await workAPI.update(workId, { comparisonsEnabled: enabled });
+        revalidatePath(`/works/${workId}/generator/comparisons`);
+        return { success: response.status === 'success' };
+    } catch (error) {
+        console.error('Save scheduled comparisons error:', error);
+        return {
+            success: false,
+            error:
+                error instanceof Error ? error.message : 'Failed to save the comparison schedule',
+        };
+    }
+}
+
 export async function getAiProviderModels(pluginId: string) {
     const user = await getAuthFromCookie();
     if (!user) {

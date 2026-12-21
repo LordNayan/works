@@ -5578,6 +5578,10 @@
                     "extendedAnalysisLabel": "ניתוח מורחב",
                     "extendedAnalysisDescription": "ייצר ניתוח מעמיק לצד כל השוואה"
                 },
+                "schedule": {
+                    "label": "יצירה לפי לוח זמנים",
+                    "description": "כותב את ההשוואה הבאה בעצמו, בתדירות שנקבעה בתוסף Comparison Generator. הבדיקה מתבצעת כל 6 שעות."
+                },
                 "manualForm": {
                     "title": "השווה שני פריטים",
                     "itemA": "פריט A",
@@ -5619,6 +5623,9 @@
                     "noRemaining": "אין זוגות נותרים לייצור",
                     "consecutiveErrors": "הופסק לאחר 3 שגיאות רצופות",
                     "deleted": "ההשוואה נמחקה",
+                    "scheduleOn": "השוואות מתוזמנות הופעלו",
+                    "scheduleOff": "השוואות מתוזמנות כובו",
+                    "scheduleFailed": "לא ניתן היה לשמור את לוח הזמנים. נסו שוב.",
                     "aiConfigSaved": "הגדרות מודל AI נשמרו",
                     "aiConfigFailed": "נכשל בשמירת הגדרות AI"
                 },

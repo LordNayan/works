@@ -5504,6 +5504,10 @@
                     "extendedAnalysisLabel": "扩展分析",
                     "extendedAnalysisDescription": "为每个比较生成深入的深度分析"
                 },
+                "schedule": {
+                    "label": "按计划生成",
+                    "description": "按 Comparison Generator 插件中设置的频率自动撰写下一篇比较。每 6 小时检查一次。"
+                },
                 "manualForm": {
                     "title": "比较两个项目",
                     "itemA": "项目 A",
@@ -5545,6 +5549,9 @@
                     "noRemaining": "没有剩余对可生成",
                     "consecutiveErrors": "连续 3 个错误后停止",
                     "deleted": "比较已删除",
+                    "scheduleOn": "已开启按计划比较",
+                    "scheduleOff": "已关闭按计划比较",
+                    "scheduleFailed": "无法保存计划。请重试。",
                     "aiConfigSaved": "AI 模型设置已保存",
                     "aiConfigFailed": "保存 AI 配置失败"
                 },

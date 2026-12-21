@@ -5504,6 +5504,10 @@
                     "extendedAnalysisLabel": "Phân tích mở rộng",
                     "extendedAnalysisDescription": "Tạo phân tích sâu chi tiết kèm theo mỗi so sánh"
                 },
+                "schedule": {
+                    "label": "Tạo theo lịch",
+                    "description": "Tự viết bài so sánh tiếp theo theo tần suất đặt trong plugin Comparison Generator. Kiểm tra mỗi 6 giờ."
+                },
                 "manualForm": {
                     "title": "So sánh hai mục",
                     "itemA": "Mục A",
@@ -5545,6 +5549,9 @@
                     "noRemaining": "Không còn cặp để tạo",
                     "consecutiveErrors": "Dừng sau 3 lỗi liên tiếp",
                     "deleted": "Đã xóa so sánh",
+                    "scheduleOn": "Đã bật so sánh theo lịch",
+                    "scheduleOff": "Đã tắt so sánh theo lịch",
+                    "scheduleFailed": "Không lưu được lịch. Hãy thử lại.",
                     "aiConfigSaved": "Đã lưu cài đặt mô hình AI",
                     "aiConfigFailed": "Không thể lưu cấu hình AI"
                 },

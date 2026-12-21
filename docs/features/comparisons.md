@@ -76,16 +76,9 @@ Each entry in `dimensions` follows this shape:
 
 Comparisons are configured at two levels:
 
-### 1. Work Form Fields
+### 1. The schedule switch
 
-These four fields are not on the work generator settings form in this version, and the platform does not read them. The plugin settings below are the comparison settings it reads:
-
-| Field                 | Type    | Default    | Description                                        |
-| --------------------- | ------- | ---------- | -------------------------------------------------- |
-| `comparison_enabled`  | boolean | `false`    | Master switch for comparisons                      |
-| `comparison_cadence`  | select  | `use_work` | Cadence: Use Work Schedule, Daily, Weekly, Monthly |
-| `comparison_max_mode` | select  | `custom`   | Custom Limit or All Pairs                          |
-| `comparison_max`      | number  | `50`       | Max comparisons (1–500, only shown in Custom mode) |
+**Generate on a schedule**, at the top of the Work's Comparisons tab (`/works/:id/generator/comparisons`), turns scheduled generation on or off for that Work. It is off by default and is stored as the Work's `comparisonsEnabled` field, which editors can also set with `PUT /api/works/:id`. Repository, App and Project Works cannot turn it on. Manual generation (Generate Next, Generate All, Compare Items) works whether it is on or off.
 
 ### 2. Plugin Settings
 
@@ -104,7 +97,7 @@ The **Comparison Generator** plugin (`comparison-generator`) provides additional
 
 ## Scheduling
 
-A cron job runs every 6 hours for all works with comparisons enabled. Each run generates one comparison per work (the next best un-generated pair). Comparisons can also be triggered manually via the API or the dashboard.
+A cron job runs every 6 hours for all works whose **Generate on a schedule** switch is on (paused works are skipped). Each run generates one comparison per work (the next best un-generated pair). Comparisons can also be triggered manually via the API or the dashboard.
 
 ## Generate All
 

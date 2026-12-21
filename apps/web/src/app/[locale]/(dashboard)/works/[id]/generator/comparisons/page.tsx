@@ -4,6 +4,7 @@ import { workAPI } from '@/lib/api';
 import type { ComparisonData } from '@/lib/api/work';
 import { ComparisonsPageClient } from '@/components/works/detail/comparisons/ComparisonsPageClient';
 import { getComparisonAiConfig } from '@/app/actions/dashboard/comparisons';
+import { scheduledComparisonsSwitch } from '@/lib/utils/comparison';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations('metadata.pages');
@@ -17,6 +18,7 @@ export default async function WorkComparisonsPage({ params }: Params) {
 
     let comparisons: ComparisonData[] = [];
     let websiteUrl: string | null = null;
+    let scheduledComparisons: boolean | null = null;
 
     const defaultAiConfig = {
         currentConfig: {
@@ -47,6 +49,7 @@ export default async function WorkComparisonsPage({ params }: Params) {
         comparisons = comparisonsRes ?? [];
         aiConfig = aiConfigRes;
         websiteUrl = workRes?.work?.website ?? null;
+        scheduledComparisons = scheduledComparisonsSwitch(workRes?.work);
     } catch (error) {
         console.error('Failed to fetch comparisons:', error);
     }
@@ -58,6 +61,7 @@ export default async function WorkComparisonsPage({ params }: Params) {
             initialComparisons={comparisons}
             availableProviders={aiConfig.availableProviders}
             initialAiConfig={aiConfig.currentConfig}
+            scheduledComparisons={scheduledComparisons}
         />
     );
 }

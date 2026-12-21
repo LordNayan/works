@@ -5504,6 +5504,10 @@
                     "extendedAnalysisLabel": "확장 분석",
                     "extendedAnalysisDescription": "각 비교와 함께 심층 분석을 생성합니다"
                 },
+                "schedule": {
+                    "label": "일정에 따라 생성",
+                    "description": "Comparison Generator 플러그인에 설정된 주기에 따라 다음 비교를 자동으로 작성합니다. 6시간마다 확인합니다."
+                },
                 "manualForm": {
                     "title": "두 항목 비교",
                     "itemA": "항목 A",
@@ -5545,6 +5549,9 @@
                     "noRemaining": "생성할 남은 쌍이 없습니다",
                     "consecutiveErrors": "3회 연속 오류 후 중지됨",
                     "deleted": "비교 삭제됨",
+                    "scheduleOn": "예약된 비교를 켰습니다",
+                    "scheduleOff": "예약된 비교를 껐습니다",
+                    "scheduleFailed": "일정을 저장하지 못했습니다. 다시 시도하세요.",
                     "aiConfigSaved": "AI 모델 설정 저장됨",
                     "aiConfigFailed": "AI 설정 저장 실패"
                 },
