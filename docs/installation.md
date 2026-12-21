@@ -106,10 +106,10 @@ ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001
 :::info Two secrets the API checks at boot
 `bootstrap()` in `apps/api/src/main.ts` resolves both of these eagerly, so a misconfiguration shows up as an immediate exit rather than a failed OAuth callback hours later:
 
-| Variable                  | Rule                                                                                                                         | Local development                                                              |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `AUTH_SECRET`             | Required always; must be **at least 32 characters**. Both tiers use it -- JWT signing in the API, cookie sealing in the web. | Set it in `apps/api/.env` **and** `apps/web/.env.local`; use the same value.   |
-| `PLATFORM_ENCRYPTION_KEY` | Master key that encrypts operator-supplied secrets at rest. Required unless `NODE_ENV` is `development`, `test`, or unset.   | Optional locally. Generate with `openssl rand -hex 32` before any real deploy. |
+| Variable                  | Rule                                                                                                                                | Local development                                                              |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `AUTH_SECRET`             | Required always; must be **at least 32 characters**. Both tiers use it -- the sign-in secret of the API, cookie sealing in the web. | Set it in `apps/api/.env` **and** `apps/web/.env.local`; use the same value.   |
+| `PLATFORM_ENCRYPTION_KEY` | Master key that encrypts operator-supplied secrets at rest. Required unless `NODE_ENV` is `development`, `test`, or unset.          | Optional locally. Generate with `openssl rand -hex 32` before any real deploy. |
 
 :::
 

@@ -126,6 +126,7 @@ Kubernetes health probes detect and replace unhealthy pods:
 | --------- | ------------- | ----------------------- | ------------- | ------ | ----------------- |
 | Liveness  | `/api/health` | 3100 (API) / 3000 (Web) | 30s           | 10s    | 3                 |
 | Readiness | `/api/health` | 3100 (API) / 3000 (Web) | 10s           | 5s     | 3                 |
+| Startup   | `/api/health` | 3100 (API only)         | --            | 5s     | 60                |
 
 When a liveness probe fails 3 consecutive times, Kubernetes restarts the pod. Readiness failures remove the pod from the service load balancer without restarting it.
 
@@ -172,17 +173,7 @@ kubectl --context do-sfo2-k8s-gauzy rollout restart deployment/ever-works-web
 1. Create a new database from the most recent backup in the DigitalOcean console
 2. Update `DATABASE_*` environment variables in GitHub Actions secrets
 3. Re-run the `deploy-do-prod.yml` workflow to apply new connection details
-4. Run pending migrations via the API entrypoint:
-
-```bash
-# Set RUN_MIGRATIONS=true in environment
-# The entrypoint.sh handles migration execution:
-node -e "
-    const { DataSource } = require('typeorm');
-    const dataSource = new DataSource({ ...config, migrations: ['dist/migrations/*.js'] });
-    dataSource.initialize().then(() => dataSource.runMigrations());
-"
-```
+4. Let the API start: it applies the pending migrations itself (`RUN_MIGRATIONS`, on by default), unless `DATABASE_AUTOMIGRATE` is on. Keep the `DATABASE_AUTOMIGRATE` value the database was made with.
 
 **Recovery Time**: 10-15 minutes
 
@@ -204,8 +195,8 @@ The k8s manifests define resource boundaries to prevent cascade failures:
 
 | Service | CPU Request | CPU Limit | Memory Request | Memory Limit |
 | ------- | ----------- | --------- | -------------- | ------------ |
-| API     | 500m        | 2 cores   | 512Mi          | 2Gi          |
-| Web     | 250m        | 500m      | 256Mi          | 512Mi        |
+| API     | 300m        | 2 cores   | 672Mi          | 3Gi          |
+| Web     | 100m        | 500m      | 192Mi          | 512Mi        |
 
 ## Monitoring During Recovery
 
