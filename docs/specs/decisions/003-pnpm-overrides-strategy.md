@@ -138,6 +138,14 @@ use a part of the API that did not change, and the docs build and the tests run 
   `require`. Whatever loads `css-select` or `cheerio-select` without Node's own loader (a bundler, a test runner)
   has to be checked before the next bump.
 
+**`glob` 7 and `GHSA-c6wh-w8c3-cv3g` (added 2026-12-21).** The advisory lists every `glob` up to 14.0.5, so
+Dependabot still matches the 7.2.3 that `@electron/asar`, `archiver-utils` 2 and 3 and `rimraf` 2 resolve. Its flaw
+is in `src/ignore.ts`, which builds an absolute ignore pattern by pasting the root path into a pattern string; that
+file arrived with the `glob` 9 rewrite. `glob` 7 compiles each `ignore` entry as written (`ignoreMap` in
+`common.js`) and never pastes the root into it, so a root path with braces changes nothing there. The advisory is
+medium, below the CI audit gate, so it is not listed in `ignoreGhsas`. Re-check when a `glob` 7 consumer is
+replaced: one on `glob` 9 to 13 is already moved to 14 by the override.
+
 ### When there is no patched version at all
 
 An override can only move a dependency to a version that exists. Some
