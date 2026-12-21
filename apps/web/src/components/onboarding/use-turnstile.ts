@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isEverHostedDeployment } from '@/lib/about-info';
 
 /**
  * EW-617 G7 — Cloudflare Turnstile (Managed mode) client hook.
@@ -21,9 +22,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  *     suspicious traffic gets an interactive challenge in the
  *     widget's hidden iframe (the iframe pops up only when needed).
  *
- * Empty / unset sitekey ⇒ hook resolves `getToken()` with an empty
- * string immediately and lets the server fall through to its no-op
- * captcha path. This keeps dev/preview environments unblocked.
+ * Empty sitekey ⇒ no script is loaded, the hook is `ready` at once and
+ * `getToken()` resolves with an empty string, so the server falls through
+ * to its no-op captcha path. This is every installation outside
+ * `ever.works`: the built-in key is bound to Ever's own hostnames.
  */
 
 // Public Turnstile sitekey for the `ever.works` / `app.ever.works` /
@@ -31,6 +33,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // 2026-05-15). Cloudflare validates the calling hostname against the
 // widget's allowed-domains list, so the sitekey is safe to embed.
 export const TURNSTILE_SITEKEY = '0x4AAAAAADQBelkvZYTPpR4t';
+
+/** The built-in key on Ever's own hosts, none on a self-hosted installation. */
+function builtInSitekey(): string {
+    if (typeof window === 'undefined') return '';
+    return isEverHostedDeployment(window.location.origin) ? TURNSTILE_SITEKEY : '';
+}
 
 const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
 const CONTAINER_ID = 'ew617-turnstile-container';
@@ -82,7 +90,7 @@ declare global {
  * empty too — never throw, since the server gracefully no-ops when
  * `CAPTCHA_PROVIDER` is unset.
  */
-export function useTurnstile(sitekey: string = TURNSTILE_SITEKEY) {
+export function useTurnstile(sitekey: string = builtInSitekey()) {
     const widgetIdRef = useRef<string | null>(null);
     const pendingResolveRef = useRef<((token: string) => void) | null>(null);
     // Lazy init covers the "script already loaded by an earlier mount and
@@ -95,7 +103,11 @@ export function useTurnstile(sitekey: string = TURNSTILE_SITEKEY) {
     // Lazy-load the Turnstile script once. The Cloudflare API auto-detects
     // duplicate loads, but we still guard against multiple <script> tags.
     useEffect(() => {
-        if (!sitekey) return;
+        // Nothing to wait for without a captcha.
+        if (!sitekey) {
+            queueMicrotask(() => setReady(true));
+            return;
+        }
         if (typeof window === 'undefined') return;
         // Already initialised — make sure `ready` reflects that, then bail
         // before any DOM work. Covers the narrow window where another mount

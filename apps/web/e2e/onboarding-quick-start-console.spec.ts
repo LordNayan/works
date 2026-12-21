@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { registerUserViaAPI } from './helpers/api';
 import { loginViaUI } from './helpers/auth';
-import { blockTurnstile, installTurnstileStub } from './helpers/turnstile';
+import { blockTurnstile, everHost, installTurnstileStub } from './helpers/turnstile';
 
 /**
  * The ever.works home-page hand-off: a visitor types a prompt there, picks a
@@ -26,7 +26,8 @@ import { blockTurnstile, installTurnstileStub } from './helpers/turnstile';
  * challenges.cloudflare.com (stage round 33 could, so "Generate now" was gone
  * before the test pressed it), so every test here picks it: Turnstile blocked
  * by default (the button path, and nothing starts behind the test's back), and
- * a ready stub for the test of the automatic start.
+ * a ready stub for the test of the automatic start. The captcha exists on
+ * `ever.works` addresses only, so the stack is opened under one (`everHost`).
  *
  * A fresh user per test, logged in through the UI: the tests change onboarding
  * state (the saved prompt, "Customize setup", a completed onboarding in a keyed
@@ -46,7 +47,7 @@ function handoffUrl(): string {
     return `/onboarding#prompt=${encodeURIComponent(PROMPT)}&corrId=${corrId}&type=directory-website`;
 }
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: { cookies: [], origins: [] }, ...everHost });
 
 /**
  * `turnstile`: `'blocked'` keeps "Generate now" waiting for a press, `'ready'`

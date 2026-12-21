@@ -55,3 +55,6 @@ next-env.d.ts
 
 # vitest JSON reporter output (local test runs)
 .vitest/
+
+# The animation player engine, copied by `scripts/copy-dotlottie-player.mjs` before every build
+/public/dotlottie-player.wasm

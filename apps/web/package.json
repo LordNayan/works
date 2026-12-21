@@ -10,9 +10,9 @@
     "license": "AGPL-3.0",
     "private": true,
     "scripts": {
-        "predev": "node scripts/build-help-catalog.mjs --bodies",
+        "predev": "node scripts/build-help-catalog.mjs --bodies && node scripts/copy-dotlottie-player.mjs",
         "dev": "next dev --turbopack",
-        "prebuild": "node scripts/build-help-catalog.mjs --bodies",
+        "prebuild": "node scripts/build-help-catalog.mjs --bodies && node scripts/copy-dotlottie-player.mjs",
         "build": "next build --webpack",
         "help:build": "node scripts/build-help-catalog.mjs",
         "help:check": "node scripts/build-help-catalog.mjs --check",

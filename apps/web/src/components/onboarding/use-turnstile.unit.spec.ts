@@ -97,3 +97,43 @@ describe('useTurnstile — render options', () => {
         expect(options.sitekey).toBe(TURNSTILE_SITEKEY);
     });
 });
+
+describe('useTurnstile: whose site key', () => {
+    const script = () =>
+        document.querySelector('script[src^="https://challenges.cloudflare.com/"]');
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        script()?.remove();
+    });
+
+    it.each([
+        'https://works.example.com',
+        'http://localhost:3000',
+        'https://ever.works.example.com',
+    ])('loads nothing from Cloudflare on %s, and makes nobody wait for it', async (origin) => {
+        vi.stubGlobal('location', new URL(origin));
+
+        const { result } = renderHook(() => useTurnstile());
+
+        await waitFor(() => expect(result.current.ready).toBe(true));
+        await expect(result.current.getToken()).resolves.toBe('');
+        expect(script()).toBeNull();
+    });
+
+    it.each(['https://ever.works', 'https://app.ever.works', 'https://demo.ever.works'])(
+        'loads the captcha on %s and is ready only once it did',
+        async (origin) => {
+            vi.stubGlobal('location', new URL(origin));
+
+            const { result } = renderHook(() => useTurnstile());
+
+            expect(script()).not.toBeNull();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(result.current.ready).toBe(false);
+
+            script()?.dispatchEvent(new Event('load'));
+            await waitFor(() => expect(result.current.ready).toBe(true));
+        },
+    );
+});

@@ -68,9 +68,11 @@ const CSP = [
     // lock-step with proxy.ts's buildCsp() (its byte-twin).
     "frame-src 'self' https://challenges.cloudflare.com",
     // dotlottie-web fetches its WASM blob from jsdelivr (primary) or unpkg
-    // (backup). Both are essential for the on-page Lottie animations that
-    // boot on /login and /register; without them the E2E suite trips on
-    // console errors. Keep them tightly listed (not wildcard).
+    // (backup) on ever.works; a self-hosted installation serves it itself
+    // (`DotLottiePlayer.tsx`) and only falls back to unpkg. Both are essential
+    // for the on-page Lottie animations that boot on /login and /register;
+    // without them the E2E suite trips on console errors. Keep them tightly
+    // listed (not wildcard).
     `connect-src 'self' ${apiHost} ${apiWsHost} https://*.posthog.com https://us.i.posthog.com https://eu.i.posthog.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://api.openai.com https://cdn.jsdelivr.net https://unpkg.com ${extraConnect.join(' ')}`.trim(),
     "worker-src 'self' blob:",
 ].join('; ');
@@ -119,7 +121,7 @@ const nextConfig: NextConfig = {
     // Next 16 otherwise treats 127.0.0.1 as a cross-origin host and blocks
     // its own dev resources / server actions from it — which silently
     // stalls the post-login server-action redirect (waitForURL timeout).
-    allowedDevOrigins: ['127.0.0.1', 'localhost'],
+    allowedDevOrigins: ['127.0.0.1', 'localhost', 'app-e2e.ever.works'],
     images: {
         remotePatterns: [
             {
