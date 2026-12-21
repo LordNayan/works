@@ -29,7 +29,7 @@ describe('WorksConfigRepositorySyncService — workId reaches the git facade', (
     const USER_ID = 'user-456';
 
     /** Calls that resolve a token and therefore need `workId`. */
-    const TOKEN_RESOLVING_CALLS = ['cloneOrPull', 'pull', 'push'] as const;
+    const TOKEN_RESOLVING_CALLS = ['repositoryExists', 'cloneOrPull', 'pull', 'push'] as const;
 
     function build() {
         const calls: Record<string, unknown[][]> = {};
@@ -37,12 +37,14 @@ describe('WorksConfigRepositorySyncService — workId reaches the git facade', (
             (name: string) =>
             (...args: unknown[]) => {
                 (calls[name] ||= []).push(args);
+                if (name === 'repositoryExists') return Promise.resolve(true);
                 if (name === 'cloneOrPull') return Promise.resolve('/tmp/repo');
                 if (name === 'getStatus') return Promise.resolve([{ path: '.works/works.yml' }]);
                 return Promise.resolve(undefined);
             };
 
         const gitFacade = {
+            repositoryExists: jest.fn(record('repositoryExists')),
             cloneOrPull: jest.fn(record('cloneOrPull')),
             getStatus: jest.fn(record('getStatus')),
             addAll: jest.fn(record('addAll')),

@@ -27,9 +27,15 @@ describe('WorksConfigRepositorySyncService', () => {
         }),
     };
 
-    const createService = (changes: Array<{ path: string; status: string }> = []) => {
-        const workRepository = { findById: jest.fn().mockResolvedValue(work) };
+    const createService = (
+        changes: Array<{ path: string; status: string }> = [],
+        workOverrides: { generationFinishedAt?: Date } = {},
+    ) => {
+        const workRepository = {
+            findById: jest.fn().mockResolvedValue({ ...work, ...workOverrides }),
+        };
         const gitFacade = {
+            repositoryExists: jest.fn().mockResolvedValue(true),
             cloneOrPull: jest.fn().mockResolvedValue('/tmp/data-repo'),
             getStatus: jest.fn().mockResolvedValue(changes),
             addAll: jest.fn().mockResolvedValue(undefined),
@@ -144,6 +150,62 @@ describe('WorksConfigRepositorySyncService', () => {
             2,
             { dir: '/tmp/data-repo', force: true },
             { userId: 'user-1', providerId: 'github', workId: 'dir-1' },
+        );
+    });
+
+    it('skips the sync without a failure event while the data repo does not exist yet', async () => {
+        const { service, gitFacade, writer, eventEmitter } = createService();
+        gitFacade.repositoryExists.mockResolvedValue(false);
+
+        await service.syncWork({
+            workId: 'dir-1',
+            userId: 'user-1',
+            reason: 'provider_changed',
+        });
+
+        expect(gitFacade.repositoryExists).toHaveBeenCalledWith(
+            'ever-works',
+            'compare-cloud-pricing-data',
+            { userId: 'user-1', providerId: 'github', workId: 'dir-1' },
+        );
+        expect(gitFacade.cloneOrPull).not.toHaveBeenCalled();
+        expect(writer.writeToDataRepository).not.toHaveBeenCalled();
+        expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('emits a failure event when the data repo of a generated Work is missing', async () => {
+        const { service, gitFacade, eventEmitter } = createService([], {
+            generationFinishedAt: new Date('2026-12-01T10:00:00Z'),
+        });
+        gitFacade.cloneOrPull.mockRejectedValue(new Error('HTTP Error: 404 Not Found'));
+
+        await service.syncWork({
+            workId: 'dir-1',
+            userId: 'user-1',
+            reason: 'provider_changed',
+        });
+
+        expect(gitFacade.repositoryExists).not.toHaveBeenCalled();
+        expect(eventEmitter.emit).toHaveBeenCalledWith(
+            WorksConfigSyncFailedEvent.EVENT_NAME,
+            expect.objectContaining({ errorMessage: expect.stringContaining('404 Not Found') }),
+        );
+    });
+
+    it('emits a failure event when the data repo existence check fails', async () => {
+        const { service, gitFacade, eventEmitter } = createService();
+        gitFacade.repositoryExists.mockRejectedValue(new Error('rate limit exceeded'));
+
+        await service.syncWork({
+            workId: 'dir-1',
+            userId: 'user-1',
+            reason: 'provider_changed',
+        });
+
+        expect(gitFacade.cloneOrPull).not.toHaveBeenCalled();
+        expect(eventEmitter.emit).toHaveBeenCalledWith(
+            WorksConfigSyncFailedEvent.EVENT_NAME,
+            expect.objectContaining({ errorMessage: 'rate limit exceeded' }),
         );
     });
 

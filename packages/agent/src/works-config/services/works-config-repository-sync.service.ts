@@ -68,6 +68,24 @@ export class WorksConfigRepositorySyncService {
         const committer = work.resolveCommitter(work.user as User);
 
         try {
+            if (!work.generationFinishedAt) {
+                const repositoryExists = await this.gitFacade.repositoryExists(owner, repo, {
+                    userId: options.userId,
+                    providerId: work.gitProvider,
+                    workId: work.id,
+                });
+                if (!repositoryExists) {
+                    // The first generation creates the data repository and writes
+                    // `.works/works.yml` from the Work's settings at that moment.
+                    // A Work that generated before keeps the failure event: its
+                    // repository was deleted or the token lost access to it.
+                    this.logger.debug(
+                        `Skipping .works/works.yml sync for ${owner}/${repo}: the data repository is not created yet`,
+                    );
+                    return;
+                }
+            }
+
             const dest = await this.gitFacade.cloneOrPull(
                 { owner, repo, committer },
                 { userId: options.userId, providerId: work.gitProvider, workId: work.id },
