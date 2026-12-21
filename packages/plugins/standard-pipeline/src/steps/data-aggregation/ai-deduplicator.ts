@@ -126,7 +126,17 @@ export class AiDeduplicator {
 
 			this.accumulateMetrics(metrics, usage, cost);
 
-			return (result?.items || []).map(
+			const dedupedItems = result?.items || [];
+			// Removing duplicates always leaves at least one item of each group, so an empty
+			// answer is a failed answer (a truncated reply repaired to `{"items":[]}` gives one).
+			if (dedupedItems.length === 0) {
+				this.logger.warn(
+					`AI deduplication answered no items for ${items.length} items; keeping them unchanged`
+				);
+				return items;
+			}
+
+			return dedupedItems.map(
 				(item) =>
 					({
 						...item,

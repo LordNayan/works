@@ -119,6 +119,23 @@ describe('DataAggregationStep', () => {
 			expect(result.aggregatedItems.length).toBe(1);
 		});
 
+		it('should keep the items when AI dedup answers an empty list', async () => {
+			mockContext.initialAiItems = [createMockItem('Stoneware Mug'), createMockItem('Speckled Bowl')];
+			mockExecContext.aiFacade.askJson = vi.fn().mockResolvedValue({
+				result: { items: [] },
+				usage: null,
+				cost: null
+			});
+
+			const result = await step.run(mockContext, mockExecContext);
+
+			expect(result.aggregatedItems.map((item) => item.name)).toEqual(['Stoneware Mug', 'Speckled Bowl']);
+			expect(result.warnings).not.toContain('No items were generated or found from any source.');
+			expect(mockExecContext.logger.warn).toHaveBeenCalledWith(
+				expect.stringContaining('AI deduplication answered no items')
+			);
+		});
+
 		it('should query external data sources when configured', async () => {
 			mockExecContext.dataSourceFacade!.isConfigured = vi.fn().mockReturnValue(true);
 			mockExecContext.dataSourceFacade!.queryAll = vi.fn().mockResolvedValue({
