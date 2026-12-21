@@ -17,6 +17,9 @@ export * from './secret-scan';
 // `organization.service.ts` let a lost slug race escape as a raw 500.
 export * from './db-error.utils';
 export * from './optional-provider.util';
+// A working copy of its own for a caller that commits in it, removed afterwards (the api's
+// onboarding state marker commits into the repository a Work was registered from).
+export { withOwnCheckouts } from './own-checkout.utils';
 // The ONE shared untrusted-content fence (nonce'd markers + data preamble)
 // and the canonical chat-template marker pattern. Prefer these over a new
 // local neutralizer.

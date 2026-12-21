@@ -1,10 +1,29 @@
-import { canonicaliseRepoUrl, OnboardingService, parseRepoCoords } from './onboarding.service';
+import {
+    canonicaliseRepoUrl,
+    OnboardingService,
+    onboardingSubdomainHost,
+    parseRepoCoords,
+} from './onboarding.service';
 
 jest.mock('@ever-works/agent/database', () => ({}));
 jest.mock('@ever-works/agent/entities', () => ({
     OnboardingRequest: class OnboardingRequest {},
     WebhookSubscription: class WebhookSubscription {},
 }));
+
+describe('onboardingSubdomainHost', () => {
+    it('serves the Work at its chosen subdomain', () => {
+        expect(onboardingSubdomainHost({ id: 'abcdef12-3456', subdomain: 'my-dir' })).toBe(
+            'my-dir.ever.works',
+        );
+    });
+
+    it('falls back to the start of the onboarding id', () => {
+        expect(onboardingSubdomainHost({ id: 'abcdef12-3456', subdomain: null })).toBe(
+            'abcdef12.ever.works',
+        );
+    });
+});
 
 describe('canonicaliseRepoUrl', () => {
     it('lowercases owner and repo and strips .git', () => {

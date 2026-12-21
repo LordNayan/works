@@ -35,6 +35,11 @@ export class OnboardingRequestRepository {
         return this.repository.findOne({ where: { id } });
     }
 
+    /** The registration a Work was created by, if any (each registration creates one Work). */
+    async findByWorkId(workId: string): Promise<OnboardingRequest | null> {
+        return this.repository.findOne({ where: { workId } });
+    }
+
     async create(data: Partial<OnboardingRequest>): Promise<OnboardingRequest> {
         const row = this.repository.create(data);
         return this.repository.save(row);

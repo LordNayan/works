@@ -6,6 +6,7 @@ import {
     ONBOARDING_WORK_CREATOR,
     OnboardingRequestRepository,
     FetchWebhookHttpClient,
+    StateMarkerService,
     WebhookDeliveryService,
     WebhookSubscriptionRepository,
     WEBHOOK_HTTP_CLIENT,
@@ -25,6 +26,8 @@ import { OrgInviteController } from './org-invite.controller';
 import { OnboardingController } from './onboarding.controller';
 import { OnboardingService } from './onboarding.service';
 import { OnboardingTerminalService } from './onboarding-terminal.service';
+import { OnboardingMarkerFileWriter } from './onboarding-marker-file.writer';
+import { OnboardingTerminalListener } from './onboarding-terminal.listener';
 import { OnboardingAccountAdapter } from './onboarding-account.adapter';
 import { OnboardingWorkAdapter } from './onboarding-work.adapter';
 import { WellKnownController } from './well-known.controller';
@@ -81,6 +84,7 @@ import { UsersModule } from '../users/users.module';
     providers: [
         OnboardingService,
         OnboardingTerminalService,
+        OnboardingTerminalListener,
         OnboardingAccountAdapter,
         OnboardingWorkAdapter,
         WorksManifestService,
@@ -106,10 +110,14 @@ import { UsersModule } from '../users/users.module';
             provide: ONBOARDING_WORK_CREATOR,
             useExisting: OnboardingWorkAdapter,
         },
-        // StateMarkerService needs a MarkerFileWriter implementation that holds
-        // the per-work GitHub credential. That wiring lands with T9d. For now
-        // OnboardingTerminalService declares the dep as @Optional() and skips
-        // the marker step when the binding is absent.
+        // The state marker an onboarding ends with is committed to the repository the Work
+        // was registered from.
+        OnboardingMarkerFileWriter,
+        {
+            provide: StateMarkerService,
+            useFactory: (writer: OnboardingMarkerFileWriter) => new StateMarkerService(writer),
+            inject: [OnboardingMarkerFileWriter],
+        },
     ],
     exports: [OnboardingService, OnboardingTerminalService, OnboardingStateService],
 })

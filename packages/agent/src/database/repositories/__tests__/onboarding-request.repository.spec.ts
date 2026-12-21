@@ -68,6 +68,22 @@ describe('OnboardingRequestRepository', () => {
         });
     });
 
+    describe('findByWorkId', () => {
+        it('finds the registration that created the Work', async () => {
+            const row = { id: 'o1', workId: 'w1' } as OnboardingRequest;
+            repository.findOne.mockResolvedValueOnce(row);
+
+            await expect(service.findByWorkId('w1')).resolves.toBe(row);
+
+            expect(repository.findOne).toHaveBeenCalledWith({ where: { workId: 'w1' } });
+        });
+
+        it('returns null for a Work no registration created', async () => {
+            repository.findOne.mockResolvedValueOnce(null);
+            await expect(service.findByWorkId('w2')).resolves.toBeNull();
+        });
+    });
+
     describe('create', () => {
         it('creates and saves the row', async () => {
             const created = {} as OnboardingRequest;

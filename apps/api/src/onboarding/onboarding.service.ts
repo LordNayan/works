@@ -369,9 +369,7 @@ export class OnboardingService {
             workId: row.workId ?? row.id,
             status: row.status as OnboardingStatus,
             statusUrl: `/api/register-work/${row.id}`,
-            subdomain: row.subdomain
-                ? `${row.subdomain}.ever.works`
-                : `${row.id.slice(0, 8)}.ever.works`,
+            subdomain: onboardingSubdomainHost(row),
         };
     }
 
@@ -395,6 +393,12 @@ export class OnboardingService {
                 throw new BadRequestException(body);
         }
     }
+}
+
+/** The host an onboarded Work is served at, as its status reports it. */
+export function onboardingSubdomainHost(row: Pick<OnboardingRequest, 'id' | 'subdomain'>): string {
+    const label = row.subdomain || row.id.slice(0, 8);
+    return `${label}.ever.works`;
 }
 
 export function canonicaliseRepoUrl(input: string): string | null {
