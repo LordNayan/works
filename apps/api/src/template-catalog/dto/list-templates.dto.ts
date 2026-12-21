@@ -1,5 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUrl, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+    IsIn,
+    IsOptional,
+    IsString,
+    IsUrl,
+    Matches,
+    MaxLength,
+    MinLength,
+    ValidateIf,
+} from 'class-validator';
 
 // Must mirror `TemplateKind` in packages/agent/src/entities/template.entity.ts.
 // Phase 8 PR W/X added 'mission' (Mission Templates catalog filter); Phase 11
@@ -7,6 +16,10 @@ import { IsIn, IsOptional, IsString, IsUrl, Matches, MaxLength, MinLength } from
 // accept them; the repository's findVisibleByKind() does the actual lookup.
 const TEMPLATE_KINDS = ['website', 'work', 'mission', 'company'] as const;
 type TemplateKindLiteral = (typeof TEMPLATE_KINDS)[number];
+
+// On update, an empty string clears the field (`branch` keeps its current value),
+// see `updateCustomTemplateForUser`, so it skips the format checks.
+const isNotEmptyString = (_dto: object, value: unknown): boolean => value !== '';
 
 export class ListTemplatesQueryDto {
     // Back-compat: pre-PR-W callers hit `/api/templates` with no kind and
@@ -107,6 +120,7 @@ export class UpdateCustomTemplateDto {
 
     @ApiProperty({ required: false, nullable: true })
     @IsOptional()
+    @ValidateIf(isNotEmptyString)
     @IsUrl({
         protocols: ['http', 'https'],
         require_protocol: true,
@@ -116,6 +130,7 @@ export class UpdateCustomTemplateDto {
     // Security: constrain branch refs to safe git ref characters to prevent command injection / path traversal
     @ApiProperty({ required: false })
     @IsOptional()
+    @ValidateIf(isNotEmptyString)
     @IsString()
     @MaxLength(255)
     @Matches(/^\w[\w./-]{0,249}$/, { message: 'branch must be a valid git ref name' })
@@ -124,6 +139,7 @@ export class UpdateCustomTemplateDto {
     // Security: constrain betaBranch refs to safe git ref characters to prevent command injection / path traversal
     @ApiProperty({ required: false, nullable: true })
     @IsOptional()
+    @ValidateIf(isNotEmptyString)
     @IsString()
     @MaxLength(255)
     @Matches(/^\w[\w./-]{0,249}$/, { message: 'betaBranch must be a valid git ref name' })

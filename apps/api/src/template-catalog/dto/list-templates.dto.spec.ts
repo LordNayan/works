@@ -190,6 +190,43 @@ describe('template-catalog DTOs validation', () => {
             const errs = await validate(dto);
             expect(constraintsFor(errs, 'betaBranch').isString).toBeDefined();
         });
+
+        it('accepts an empty string for previewImageUrl, branch and betaBranch, which clears them', async () => {
+            const dto = plainToInstance(UpdateCustomTemplateDto, {
+                kind: 'website',
+                previewImageUrl: '',
+                branch: '',
+                betaBranch: '',
+            });
+            expect(await validate(dto)).toHaveLength(0);
+        });
+
+        it('accepts an update that only sends an empty branch', async () => {
+            const dto = plainToInstance(UpdateCustomTemplateDto, { kind: 'website', branch: '' });
+            expect(await validate(dto)).toHaveLength(0);
+        });
+
+        it('accepts null for previewImageUrl and betaBranch', async () => {
+            const dto = plainToInstance(UpdateCustomTemplateDto, {
+                kind: 'website',
+                previewImageUrl: null,
+                betaBranch: null,
+            });
+            expect(await validate(dto)).toHaveLength(0);
+        });
+
+        it('still rejects a blank or malformed previewImageUrl, branch or betaBranch', async () => {
+            const dto = plainToInstance(UpdateCustomTemplateDto, {
+                kind: 'website',
+                previewImageUrl: ' ',
+                branch: ' ',
+                betaBranch: '../next',
+            });
+            const errs = await validate(dto);
+            expect(constraintsFor(errs, 'previewImageUrl').isUrl).toBeDefined();
+            expect(constraintsFor(errs, 'branch').matches).toBeDefined();
+            expect(constraintsFor(errs, 'betaBranch').matches).toBeDefined();
+        });
     });
 
     describe('ArchiveCustomTemplateDto', () => {
