@@ -1239,7 +1239,8 @@ export class DeployController {
                 action: 'deployment.rollback',
                 status: ActivityStatus.IN_PROGRESS,
                 summary: `Rolled back ${work.name} to deployment ${target.id}`,
-                details: { rolledBackFromDeploymentId: target.id },
+                // The deployment this rollback started: its outcome closes this row too.
+                details: { rolledBackFromDeploymentId: target.id, deploymentId },
             })
             .catch(() => {});
 

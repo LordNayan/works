@@ -2095,6 +2095,26 @@ describe('DeployService — plugin-driven dispatch + secrets', () => {
         expect(event.payload.providerName).toBe('kubernetes');
     });
 
+    it('names the deployment row it created in DeploymentDispatchedEvent', async () => {
+        const { service, eventEmitter, deploymentRepository } = buildService({
+            plugin: {
+                id: 'k8s',
+                providerName: 'kubernetes',
+                getWorkflowFilenames: () => ['deploy_k8s.yaml'],
+                getDeploymentSecrets: jest.fn().mockResolvedValue({}),
+            },
+        });
+        deploymentRepository.create.mockResolvedValueOnce({ id: 'deployment-7' });
+
+        const result = await service.deploy('work-1', 'user-1', {});
+
+        const emitCall = eventEmitter.emit.mock.calls.find(
+            (c: any[]) => c[0] === 'deployment.dispatched',
+        );
+        expect(emitCall?.[1].payload.deploymentId).toBe('deployment-7');
+        expect(result.deploymentId).toBe('deployment-7');
+    });
+
     it('does not emit DeploymentDispatchedEvent when dispatch fails entirely', async () => {
         const { service, githubPlugin, eventEmitter } = buildService({
             plugin: {

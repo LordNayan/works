@@ -42,6 +42,12 @@ export interface DeploymentEventPayload {
     readonly providerId: string;
     /** Human-readable provider name as shown in the UI. */
     readonly providerName: string;
+    /**
+     * The `WorkDeployment` row this event is about. The activity rows a
+     * deployment opens record it, so its outcome closes those rows and no
+     * other deployment's, whoever each row is filed under.
+     */
+    readonly deploymentId?: string;
 }
 
 /**

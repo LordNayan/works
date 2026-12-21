@@ -3,6 +3,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { ActivityLogService } from '@ever-works/agent/activity-log';
 import { WorkGenerationHistoryRepository } from '@ever-works/agent/database';
 import { ActivityActionType, ActivityStatus } from '@ever-works/agent/entities';
+import type { ActivityLog } from '@ever-works/agent/entities';
 import {
     UserCreatedEvent,
     UserConfirmedEvent,
@@ -208,7 +209,7 @@ export class ActivityLogListener {
     @OnEvent(DeploymentDispatchedEvent.EVENT_NAME)
     async onDeploymentDispatched(event: DeploymentDispatchedEvent) {
         try {
-            const { work, userId, providerId, providerName } = event.payload;
+            const { work, userId, providerId, providerName, deploymentId } = event.payload;
             await this.activityLogService.log({
                 userId,
                 workId: work.id,
@@ -216,7 +217,7 @@ export class ActivityLogListener {
                 action: 'deployment.dispatched',
                 status: ActivityStatus.IN_PROGRESS,
                 summary: `Dispatched deployment workflow for ${work.name} via ${providerName}`,
-                details: { providerId, providerName },
+                details: withDeploymentId({ providerId, providerName }, deploymentId),
             });
         } catch (error) {
             this.logger.error('Failed to log deployment dispatched activity:', error);
@@ -226,14 +227,14 @@ export class ActivityLogListener {
     @OnEvent(DeploymentCompletedEvent.EVENT_NAME)
     async onDeploymentCompleted(event: DeploymentCompletedEvent) {
         try {
-            const { work, userId, providerId, providerName, url } = event.payload;
-            await this.recordDeploymentOutcome(userId, work.id, {
+            const { work, userId, providerId, providerName, url, deploymentId } = event.payload;
+            await this.recordDeploymentOutcome(userId, work.id, deploymentId, {
                 action: 'deployment.succeeded',
                 status: ActivityStatus.COMPLETED,
                 summary: url
                     ? `Deployed ${work.name} to ${url}`
                     : `Deployed ${work.name} via ${providerName}`,
-                details: { providerId, providerName, url },
+                details: withDeploymentId({ providerId, providerName, url }, deploymentId),
             });
         } catch (error) {
             this.logger.error('Failed to log deployment completed activity:', error);
@@ -243,16 +244,20 @@ export class ActivityLogListener {
     @OnEvent(DeploymentFailedEvent.EVENT_NAME)
     async onDeploymentFailed(event: DeploymentFailedEvent) {
         try {
-            const { work, userId, providerId, providerName, terminalState, error } = event.payload;
+            const { work, userId, providerId, providerName, terminalState, error, deploymentId } =
+                event.payload;
             const action =
                 terminalState === 'CANCELED' ? 'deployment.cancelled' : 'deployment.failed';
             const status =
                 terminalState === 'CANCELED' ? ActivityStatus.CANCELLED : ActivityStatus.FAILED;
-            await this.recordDeploymentOutcome(userId, work.id, {
+            await this.recordDeploymentOutcome(userId, work.id, deploymentId, {
                 action,
                 status,
                 summary: `Deployment ${terminalState.toLowerCase()} for ${work.name} via ${providerName}`,
-                details: { providerId, providerName, terminalState, error },
+                details: withDeploymentId(
+                    { providerId, providerName, terminalState, error },
+                    deploymentId,
+                ),
             });
         } catch (err) {
             this.logger.error('Failed to log deployment failed activity:', err);
@@ -260,30 +265,31 @@ export class ActivityLogListener {
     }
 
     /**
-     * The dispatch (or a rollback) logged an in-progress row, and the verifier
-     * sends exactly one outcome for it: the outcome closes that row, so the
-     * running count drops back once the deployment ends. With no open row to
-     * close (a rollback started by a member is logged under that member, not
-     * the owner the outcome names), the outcome gets a row of its own.
+     * The verifier sends exactly one outcome per deployment. It closes every
+     * in-progress row that records the deployment: its dispatch and, for a
+     * rollback, the rollback's own row, filed under the member who asked while
+     * the dispatch is filed under the owner. Failing that, it closes the latest
+     * open row of that user and Work, as before rows recorded their deployment,
+     * unless the outcome names a deployment and that row records another one.
+     * With no row to close, the outcome gets a row of its own.
      */
     private async recordDeploymentOutcome(
         userId: string,
         workId: string,
+        deploymentId: string | undefined,
         outcome: DeploymentOutcome,
     ): Promise<void> {
-        const openEntry = await this.activityLogService.findLatestByUserWorkActionStatus({
-            userId,
-            workId,
-            actionType: ActivityActionType.DEPLOYMENT,
-            status: ActivityStatus.IN_PROGRESS,
-        });
+        const openEntries = await this.findOpenDeploymentEntries(userId, workId, deploymentId);
 
-        if (openEntry) {
+        for (const openEntry of openEntries) {
             const details = { ...openEntry.details, ...outcome.details };
             await this.activityLogService.updateStatus(openEntry.id, outcome.status, details, {
                 action: outcome.action,
                 summary: outcome.summary,
             });
+        }
+
+        if (openEntries.length > 0) {
             return;
         }
 
@@ -294,4 +300,52 @@ export class ActivityLogListener {
             ...outcome,
         });
     }
+
+    private async findOpenDeploymentEntries(
+        userId: string,
+        workId: string,
+        deploymentId: string | undefined,
+    ): Promise<ActivityLog[]> {
+        const open = {
+            workId,
+            actionType: ActivityActionType.DEPLOYMENT,
+            status: ActivityStatus.IN_PROGRESS,
+        };
+
+        if (deploymentId) {
+            const deploymentEntries = await this.activityLogService.findByWorkDeployment({
+                ...open,
+                deploymentId,
+            });
+            if (deploymentEntries.length > 0) {
+                return deploymentEntries;
+            }
+        }
+
+        const latestEntry = await this.activityLogService.findLatestByUserWorkActionStatus({
+            ...open,
+            userId,
+        });
+        if (!latestEntry) {
+            return [];
+        }
+        // The outcome's own rows were all found above, so a deployment id
+        // recorded here can only be another deployment's.
+        const isAnotherDeploymentsEntry =
+            Boolean(deploymentId) && Boolean(latestEntry.details?.deploymentId);
+        if (isAnotherDeploymentsEntry) {
+            return [];
+        }
+        return [latestEntry];
+    }
+}
+
+function withDeploymentId(
+    details: Record<string, unknown>,
+    deploymentId: string | undefined,
+): Record<string, unknown> {
+    if (!deploymentId) {
+        return details;
+    }
+    return { ...details, deploymentId };
 }

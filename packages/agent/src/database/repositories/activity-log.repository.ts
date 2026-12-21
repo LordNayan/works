@@ -284,6 +284,32 @@ export class ActivityLogRepository {
         });
     }
 
+    /**
+     * The rows one deployment opened: its dispatch and, for a rollback, the
+     * rollback's own row. Matched on the `details.deploymentId` they record
+     * (the portable LIKE of {@link findResourceEvents}) and not on the user:
+     * a member's rollback is filed under the member, its dispatch under the
+     * Work's owner.
+     */
+    async findByWorkDeployment(params: {
+        workId: string;
+        deploymentId: string;
+        actionType: ActivityActionType;
+        status: ActivityStatus;
+    }): Promise<ActivityLog[]> {
+        const escapedDeploymentId = params.deploymentId.replace(/[\\%_]/g, '\\$&');
+        return this.repository
+            .createQueryBuilder('activity')
+            .where('activity.workId = :workId', { workId: params.workId })
+            .andWhere('activity.actionType = :actionType', { actionType: params.actionType })
+            .andWhere('activity.status = :status', { status: params.status })
+            .andWhere("activity.details LIKE :needle ESCAPE '\\'", {
+                needle: `%"deploymentId":"${escapedDeploymentId}"%`,
+            })
+            .orderBy('activity.createdAt', 'DESC')
+            .getMany();
+    }
+
     async findInProgressGenerationsByUserId(userId: string): Promise<ActivityLog[]> {
         return this.repository.find({
             where: {

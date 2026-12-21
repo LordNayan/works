@@ -158,7 +158,7 @@ export class DeploymentVerifierService {
                             ),
                         );
                 }
-                this.emitTerminalEvent(work, userId, state, lastWebsiteUrl, error);
+                this.emitTerminalEvent(work, userId, state, lastWebsiteUrl, error, deploymentId);
             }
         };
 
@@ -247,6 +247,7 @@ export class DeploymentVerifierService {
         state: DeploymentReadyState,
         url?: string,
         error?: string,
+        deploymentId?: string,
     ): void {
         const providerId = work.deployProvider;
         if (!providerId) return;
@@ -259,7 +260,7 @@ export class DeploymentVerifierService {
         // would keep. Only a string counts; else the manifest name.
         const providerName = readPluginString(plugin, 'providerName') ?? plugin?.name ?? providerId;
 
-        const payload = { work, userId, providerId, providerName };
+        const payload = { work, userId, providerId, providerName, deploymentId };
 
         if (state === 'READY') {
             this.eventEmitter.emit(

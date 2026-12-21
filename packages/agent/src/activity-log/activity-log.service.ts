@@ -438,6 +438,15 @@ export class ActivityLogService {
         return this.repository.findLatestByUserWorkActionStatus(params);
     }
 
+    async findByWorkDeployment(params: {
+        workId: string;
+        deploymentId: string;
+        actionType: ActivityActionType;
+        status: ActivityStatus;
+    }): Promise<ActivityLog[]> {
+        return this.repository.findByWorkDeployment(params);
+    }
+
     async exportCsv(query: ActivityLogQueryOptions): Promise<string> {
         const activities = await this.repository.findByUserIdForExport({
             ...query,

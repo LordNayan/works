@@ -652,6 +652,7 @@ export class DeployService {
                     userId,
                     providerId: plugin.id,
                     providerName: plugin.providerName ?? plugin.name ?? plugin.id,
+                    deploymentId: deployment.id,
                 }),
             );
         }

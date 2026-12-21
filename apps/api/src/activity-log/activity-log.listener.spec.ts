@@ -101,6 +101,7 @@ describe('ActivityLogListener', () => {
             log: jest.fn().mockResolvedValue(undefined),
             updateStatus: jest.fn().mockResolvedValue(undefined),
             findLatestByUserWorkActionStatus: jest.fn().mockResolvedValue(null),
+            findByWorkDeployment: jest.fn().mockResolvedValue([]),
             resolveGenerationActivityStatus: jest.fn().mockReturnValue(ActivityStatus.COMPLETED),
             formatGenerationCompletionSummary: jest.fn().mockReturnValue('Generated 12 items'),
         };
@@ -421,6 +422,17 @@ describe('ActivityLogListener', () => {
             );
         });
 
+        it('records the deployment the event names on the row', async () => {
+            await listener.onDeploymentDispatched({
+                payload: { ...event.payload, deploymentId: 'd-1' },
+            } as DeploymentDispatchedEvent);
+            expect(activityLogService.log).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    details: { providerId: 'vercel', providerName: 'Vercel', deploymentId: 'd-1' },
+                }),
+            );
+        });
+
         it('swallows service errors', async () => {
             activityLogService.log.mockRejectedValue(new Error('x'));
             await expect(listener.onDeploymentDispatched(event)).resolves.toBeUndefined();
@@ -558,6 +570,208 @@ describe('ActivityLogListener', () => {
             activityLogService.log.mockRejectedValue(new Error('x'));
             await expect(listener.onDeploymentFailed(buildEvent())).resolves.toBeUndefined();
             expect(loggerErrorSpy).toHaveBeenCalled();
+        });
+    });
+
+    /**
+     * Dispatch, rollback and outcome played against an in-memory activity log,
+     * so each case reads as the rows a person would see afterwards.
+     */
+    describe('deployment outcome against the rows of its deployment', () => {
+        const OWNER = 'owner-1';
+        const MEMBER = 'member-1';
+        const work = { id: 'w1', name: 'My Work' };
+        const provider = { providerId: 'vercel', providerName: 'Vercel' };
+
+        interface Row {
+            id: string;
+            userId: string;
+            workId: string;
+            actionType: string;
+            action: string;
+            status: string;
+            summary: string;
+            details?: Record<string, unknown>;
+        }
+        let rows: Row[];
+
+        beforeEach(() => {
+            rows = [];
+            activityLogService.log.mockImplementation(async (entry: Omit<Row, 'id'>) => {
+                rows.push({ id: `row-${rows.length + 1}`, ...entry });
+            });
+            activityLogService.updateStatus.mockImplementation(
+                async (
+                    id: string,
+                    status: string,
+                    details: Record<string, unknown>,
+                    updates: Partial<Row>,
+                ) => {
+                    const row = rows.find((candidate) => candidate.id === id);
+                    if (row) {
+                        Object.assign(row, { status, details, ...updates });
+                    }
+                },
+            );
+            activityLogService.findLatestByUserWorkActionStatus.mockImplementation(
+                async (query: Pick<Row, 'userId' | 'workId' | 'actionType' | 'status'>) => {
+                    const matching = rows.filter(
+                        (row) =>
+                            row.userId === query.userId &&
+                            row.workId === query.workId &&
+                            row.actionType === query.actionType &&
+                            row.status === query.status,
+                    );
+                    return matching[matching.length - 1] ?? null;
+                },
+            );
+            activityLogService.findByWorkDeployment.mockImplementation(
+                async (
+                    query: Pick<Row, 'workId' | 'actionType' | 'status'> & { deploymentId: string },
+                ) =>
+                    rows.filter(
+                        (row) =>
+                            row.workId === query.workId &&
+                            row.actionType === query.actionType &&
+                            row.status === query.status &&
+                            row.details?.deploymentId === query.deploymentId,
+                    ),
+            );
+        });
+
+        const dispatch = (userId: string, deploymentId?: string) =>
+            listener.onDeploymentDispatched({
+                payload: { work, userId, ...provider, deploymentId },
+            } as DeploymentDispatchedEvent);
+
+        // What the rollback route writes beside the dispatch (deploy.controller.ts).
+        const logRollback = (userId: string, deploymentId: string) =>
+            activityLogService.log({
+                userId,
+                workId: work.id,
+                actionType: ActivityActionType.DEPLOYMENT,
+                action: 'deployment.rollback',
+                status: ActivityStatus.IN_PROGRESS,
+                summary: 'Rolled back My Work to deployment d-old',
+                details: { rolledBackFromDeploymentId: 'd-old', deploymentId },
+            });
+
+        const succeed = (deploymentId?: string) =>
+            listener.onDeploymentCompleted({
+                payload: {
+                    work,
+                    userId: OWNER,
+                    ...provider,
+                    url: 'https://my-work.app',
+                    deploymentId,
+                },
+            } as DeploymentCompletedEvent);
+
+        const fail = (terminalState: 'ERROR' | 'CANCELED', deploymentId?: string) =>
+            listener.onDeploymentFailed({
+                payload: { work, userId: OWNER, ...provider, terminalState, deploymentId },
+            } as DeploymentFailedEvent);
+
+        const statuses = () => rows.map((row) => [row.id, row.userId, row.status]);
+
+        it("an owner's rollback: the outcome closes the dispatch row and the rollback row", async () => {
+            await dispatch(OWNER, 'd-new');
+            await logRollback(OWNER, 'd-new');
+
+            await succeed('d-new');
+
+            expect(statuses()).toEqual([
+                ['row-1', OWNER, ActivityStatus.COMPLETED],
+                ['row-2', OWNER, ActivityStatus.COMPLETED],
+            ]);
+        });
+
+        it("a member's rollback on a shared Work: the outcome named for the owner closes the member's row too", async () => {
+            await dispatch(OWNER, 'd-new');
+            await logRollback(MEMBER, 'd-new');
+
+            await fail('ERROR', 'd-new');
+
+            expect(statuses()).toEqual([
+                ['row-1', OWNER, ActivityStatus.FAILED],
+                ['row-2', MEMBER, ActivityStatus.FAILED],
+            ]);
+            expect(rows[1].details).toMatchObject({
+                rolledBackFromDeploymentId: 'd-old',
+                deploymentId: 'd-new',
+                terminalState: 'ERROR',
+            });
+        });
+
+        it('a normal deploy: its outcome closes its dispatch row as before', async () => {
+            await dispatch(OWNER, 'd-1');
+
+            await succeed('d-1');
+
+            expect(rows).toEqual([
+                {
+                    id: 'row-1',
+                    userId: OWNER,
+                    workId: work.id,
+                    actionType: ActivityActionType.DEPLOYMENT,
+                    action: 'deployment.succeeded',
+                    status: ActivityStatus.COMPLETED,
+                    summary: 'Deployed My Work to https://my-work.app',
+                    details: { ...provider, url: 'https://my-work.app', deploymentId: 'd-1' },
+                },
+            ]);
+        });
+
+        it("deployment A's outcome never closes deployment B's row on the same Work", async () => {
+            await dispatch(OWNER, 'd-A');
+            await dispatch(OWNER, 'd-B');
+
+            // Starting B's verification cancels A's, which reports A as canceled.
+            await fail('CANCELED', 'd-A');
+
+            expect(statuses()).toEqual([
+                ['row-1', OWNER, ActivityStatus.CANCELLED],
+                ['row-2', OWNER, ActivityStatus.IN_PROGRESS],
+            ]);
+
+            await succeed('d-B');
+
+            expect(statuses()).toEqual([
+                ['row-1', OWNER, ActivityStatus.CANCELLED],
+                ['row-2', OWNER, ActivityStatus.COMPLETED],
+            ]);
+        });
+
+        it("an outcome whose deployment has no row leaves another deployment's row open", async () => {
+            await dispatch(OWNER, 'd-B');
+
+            await succeed('d-A');
+
+            expect(statuses()).toEqual([
+                ['row-1', OWNER, ActivityStatus.IN_PROGRESS],
+                ['row-2', OWNER, ActivityStatus.COMPLETED],
+            ]);
+        });
+
+        it('a row with no deployment id still closes the old way', async () => {
+            await dispatch(OWNER);
+            await dispatch(OWNER);
+
+            await succeed('d-new');
+            await succeed();
+
+            expect(statuses()).toEqual([
+                ['row-1', OWNER, ActivityStatus.COMPLETED],
+                ['row-2', OWNER, ActivityStatus.COMPLETED],
+            ]);
+        });
+
+        it('an outcome that names no deployment closes the latest open row as before', async () => {
+            await dispatch(OWNER, 'd-1');
+
+            await succeed();
+
+            expect(statuses()).toEqual([['row-1', OWNER, ActivityStatus.COMPLETED]]);
         });
     });
 });

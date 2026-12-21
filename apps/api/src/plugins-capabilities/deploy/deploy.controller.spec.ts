@@ -2024,6 +2024,35 @@ describe('DeployController', () => {
             });
         });
 
+        it("rollback: a member's rollback row records the deployment it started, which deploys as the owner", async () => {
+            const work = buildWork({ user: { id: 'owner-1' } });
+            ownershipService.ensureCanEdit.mockResolvedValue({ work, isCreator: false });
+            deploymentRepository.findById.mockResolvedValue({
+                id: 'dep-old',
+                workId: 'work-1',
+                environment: 'production',
+                branch: 'main',
+                commitSha: 'b'.repeat(40),
+            });
+            deployService.deploy.mockResolvedValue({ dispatched: true, deploymentId: 'dep-new' });
+
+            await controller.rollback(auth, 'work-1', { deploymentId: 'dep-old' } as any);
+
+            expect(deployService.deploy).toHaveBeenCalledWith(
+                'work-1',
+                'owner-1',
+                expect.any(Object),
+            );
+            expect(activityLogService.log).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    userId: 'caller-1',
+                    action: 'deployment.rollback',
+                    status: 'in_progress',
+                    details: { rolledBackFromDeploymentId: 'dep-old', deploymentId: 'dep-new' },
+                }),
+            );
+        });
+
         it('batchDeploy: the verifier starts for the website Work only', async () => {
             const website = buildWork({ id: 'a' });
             const app = appWork({ id: 'b' });
