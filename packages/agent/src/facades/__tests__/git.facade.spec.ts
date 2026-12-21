@@ -1199,6 +1199,7 @@ describe('GitFacadeService', () => {
             'STORAGE_EVER_WORKS_GIT_ENABLED',
             'EVER_WORKS_CUSTOMERS_GITHUB_PAT',
             'EVER_WORKS_CUSTOMERS_GITHUB_ORG',
+            'EVER_WORKS_SERVICE_GITHUB_APP_ADMIN_WORK_ORGS',
         ] as const;
         const savedEnv = ENV_KEYS.map((key) => [key, process.env[key]] as const);
         let tokenFor: jest.Mock;
@@ -1208,6 +1209,7 @@ describe('GitFacadeService', () => {
             process.env.STORAGE_EVER_WORKS_GIT_ENABLED = 'true';
             process.env.EVER_WORKS_CUSTOMERS_GITHUB_PAT = PLATFORM_PAT;
             process.env.EVER_WORKS_CUSTOMERS_GITHUB_ORG = 'ever-works-cloud';
+            delete process.env.EVER_WORKS_SERVICE_GITHUB_APP_ADMIN_WORK_ORGS;
 
             gitPlugin = createMockGitPlugin('github', 'GitHub');
             const registered = createRegisteredPlugin(gitPlugin, {
@@ -1320,6 +1322,57 @@ describe('GitFacadeService', () => {
                 'user-oauth-token',
             );
             expect(tokenFor).not.toHaveBeenCalled();
+        });
+
+        describe('Works of platform administrators', () => {
+            const ownedBy = (user: { id: string; isPlatformAdmin: boolean }) =>
+                workRepository.findById.mockResolvedValue({
+                    id: 'work-1',
+                    storageProvider: 'user-github',
+                    user,
+                } as never);
+            const tokenUsedFor = async (owner: string) => {
+                await service.getRepository(owner, 'list', MANAGED_WORK);
+                return (gitPlugin.getRepository as jest.Mock).mock.calls[0][2];
+            };
+
+            beforeEach(() => {
+                process.env.EVER_WORKS_SERVICE_GITHUB_APP_ADMIN_WORK_ORGS = 'other, Ever-Works';
+                ownedBy({ id: 'user-1', isPlatformAdmin: true });
+                authAccountRepository.findConnectedProviderAccount.mockResolvedValue(
+                    createMockProviderAccount({ accessToken: 'user-oauth-token' }),
+                );
+            });
+
+            it('use the App in an organization the operator named', async () => {
+                await expect(tokenUsedFor('ever-works')).resolves.toBe('ghs_ever-works');
+            });
+
+            it('stay on the connection while no organization is named', async () => {
+                delete process.env.EVER_WORKS_SERVICE_GITHUB_APP_ADMIN_WORK_ORGS;
+
+                await expect(tokenUsedFor('ever-works')).resolves.toBe('user-oauth-token');
+                expect(tokenFor).not.toHaveBeenCalled();
+            });
+
+            it('stay on the connection in any other organization', async () => {
+                await expect(tokenUsedFor('acme')).resolves.toBe('user-oauth-token');
+            });
+
+            it('stay on the connection when the App gives no token', async () => {
+                tokenFor.mockResolvedValue(null);
+
+                await expect(tokenUsedFor('ever-works')).resolves.toBe('user-oauth-token');
+            });
+
+            it('never lend the App to somebody else', async () => {
+                ownedBy({ id: 'admin-2', isPlatformAdmin: true });
+                await expect(tokenUsedFor('ever-works')).resolves.toBe('user-oauth-token');
+
+                ownedBy({ id: 'user-1', isPlatformAdmin: false });
+                await expect(tokenUsedFor('ever-works')).resolves.toBe('user-oauth-token');
+                expect(tokenFor).not.toHaveBeenCalled();
+            });
         });
 
         it('answers the catalogue readers before the customer-facing App is asked', async () => {

@@ -1882,6 +1882,13 @@ export const config = {
             isConfigured() {
                 return this.getAppId() !== '' && this.getPrivateKey() !== '';
             },
+            /** Organizations whose platform administrators' Works use the App too. Empty: none. */
+            getAdminWorkOrgs(): string[] {
+                return (process.env.EVER_WORKS_SERVICE_GITHUB_APP_ADMIN_WORK_ORGS || '')
+                    .split(',')
+                    .map((organization) => organization.trim().toLowerCase())
+                    .filter((organization) => organization !== '');
+            },
         },
 
         // "Ever Works" deployment option — deploy to a platform-owned

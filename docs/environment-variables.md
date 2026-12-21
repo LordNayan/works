@@ -99,12 +99,15 @@ Also give it the organization permission **"Members: read"**. The setup callback
 
 The platform also makes GitHub calls of its own: it creates and syncs the repositories of Works kept in Ever Works Git, and it reads the Agent, skill, Organization and blueprint catalogs. By default those calls use personal access tokens, and a personal token shares one limit of 5,000 calls an hour with everything else its owner does on GitHub. With the service GitHub App they use the App's installation tokens, which have a limit of their own per organization.
 
-| Variable                                    | Description                                                | Type     | Default | Required |
-| ------------------------------------------- | ---------------------------------------------------------- | -------- | ------- | -------- |
-| `EVER_WORKS_SERVICE_GITHUB_APP_ID`          | App ID of the service GitHub App                           | `string` | --      | No       |
-| `EVER_WORKS_SERVICE_GITHUB_APP_PRIVATE_KEY` | Its private key (PEM). Real line breaks and `\n` both work | `string` | --      | No       |
+| Variable                                        | Description                                                                                                                                          | Type     | Default   | Required |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------- | -------- |
+| `EVER_WORKS_SERVICE_GITHUB_APP_ID`              | App ID of the service GitHub App                                                                                                                     | `string` | --        | No       |
+| `EVER_WORKS_SERVICE_GITHUB_APP_PRIVATE_KEY`     | Its private key (PEM). Real line breaks and `\n` both work                                                                                           | `string` | --        | No       |
+| `EVER_WORKS_SERVICE_GITHUB_APP_ADMIN_WORK_ORGS` | Organizations, separated by commas, where the Works of platform administrators use the App too, instead of the administrator's own GitHub connection | `string` | -- (none) | No       |
 
-Set both on the API and on the Trigger.dev worker. The service App is separate from the GitHub App above, which people install on their own accounts; a customer's own connection is never replaced by it.
+The [service GitHub App runbook](./runbooks/SERVICE_GITHUB_APP.md) has the steps: creating the App, its permissions, where to install it, how to check it and how to switch it off.
+
+Set them on the API and on the Trigger.dev worker. The service App is separate from the GitHub App above, which people install on their own accounts; a customer's own connection is never replaced by it.
 
 The platform finds the App's installation on each organization by itself. It keeps a token until ten minutes before it expires and shares it between the API and the workers through the cache, encrypted with `PLUGIN_SECRET_ENCRYPTION_KEY`; without that key each process requests its own.
 

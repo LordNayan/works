@@ -17,6 +17,7 @@ import {
 } from '@ever-works/contracts';
 import { GitFacadeService } from '@ever-works/agent/facades';
 import { APPS_TIER_POLICY, type AppsTierPolicy } from '@ever-works/agent/app-runtime';
+import { ServiceGitHubAppTokenService } from '@ever-works/agent/ever-works-providers';
 import { stripHtmlTags } from '../common/strip-html-tags';
 
 /**
@@ -352,6 +353,9 @@ export class AppsCatalogManifestService {
         @Optional()
         @Inject(APPS_TIER_POLICY)
         private readonly tierPolicy?: AppsTierPolicy,
+        /** The platform's own GitHub App, asked before the personal tokens. Appended and `@Optional()`. */
+        @Optional()
+        private readonly serviceGitHubApp?: ServiceGitHubAppTokenService,
     ) {}
 
     async list(query: AppsCatalogListQueryInput = {}): Promise<AppsCatalogListingResponse> {
@@ -454,11 +458,13 @@ export class AppsCatalogManifestService {
 
     private async readText(source: { repo: string; ref: string }): Promise<string> {
         const [owner, repo] = source.repo.split('/');
-        const token = (
+        const personalToken = (
             process.env.EVER_WORKS_APPS_CATALOG_TOKEN ||
             process.env.GITHUB_TOKEN ||
             ''
         ).trim();
+        const appToken = await this.serviceGitHubApp?.tokenFor(owner);
+        const token = appToken || personalToken;
         if (token) {
             const file = await this.git.getFileContent(
                 owner,

@@ -2793,6 +2793,11 @@ export class GitFacadeService implements IGitFacade {
             return { plugin, token: linkedToken };
         }
 
+        const adminWorkToken = await this.tryResolveAdminWorkToken(options, repositoryOwner);
+        if (adminWorkToken) {
+            return { plugin, token: adminWorkToken };
+        }
+
         // 1. Try the connected provider account first (for OAuth-based plugins like GitHub)
         const account = await this.findUsableGitProviderAccount(options.userId, plugin.id);
         if (account?.accessToken) {
@@ -3168,6 +3173,32 @@ export class GitFacadeService implements IGitFacade {
             return { githubUserId, login };
         }
         return null;
+    }
+
+    /**
+     * The service App's token for a Work a platform administrator keeps in one of the platform's
+     * own organizations (`EVER_WORKS_SERVICE_GITHUB_APP_ADMIN_WORK_ORGS`, empty by default). Their
+     * own connection would spend that person's hourly calls on the platform's work.
+     *
+     * Only for a call made for the administrator who owns the Work: the App reaches every
+     * repository it is installed on, so anyone else keeps the reach of their own connection.
+     */
+    private async tryResolveAdminWorkToken(
+        options: GitFacadeOptions,
+        repositoryOwner: string | null | undefined,
+    ): Promise<string | null> {
+        if (!this.serviceGitHubApp || !options.workId || !repositoryOwner) return null;
+        if (options.providerId !== 'github') return null;
+
+        const organizations = config.everWorks.serviceGitHubApp.getAdminWorkOrgs();
+        if (!organizations.includes(repositoryOwner.toLowerCase())) return null;
+
+        const work = await this.workRepository.findById(options.workId).catch(() => null);
+        const workOwner = work?.user;
+        const isCallForWorkOwner = Boolean(workOwner) && workOwner.id === options.userId;
+        if (!isCallForWorkOwner || workOwner.isPlatformAdmin !== true) return null;
+
+        return this.serviceGitHubApp.tokenFor(repositoryOwner);
     }
 
     private async getInstallationTokenForWork(options: GitFacadeOptions): Promise<string | null> {

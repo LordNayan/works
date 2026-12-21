@@ -1,6 +1,9 @@
 // The facades barrel loads most of the agent package (it OOMs a lone suite);
 // the service only needs the class as a DI token, and every case passes a double.
 jest.mock('@ever-works/agent/facades', () => ({ GitFacadeService: class GitFacadeService {} }));
+jest.mock('@ever-works/agent/ever-works-providers', () => ({
+    ServiceGitHubAppTokenService: class ServiceGitHubAppTokenService {},
+}));
 
 import {
     AppsCatalogManifestService,
@@ -264,5 +267,27 @@ describe('AppsCatalogManifestService', () => {
             'e2e',
         );
         expect(await service.get('Not An Id')).toBeNull();
+    });
+
+    it.each([
+        ['its token for the catalog organization', 'ghs_app', 'ghs_app'],
+        ['the platform token when it gives none', null, 'catalog-token'],
+    ])('asks the service GitHub App first: %s', async (_case, appToken, used) => {
+        process.env.EVER_WORKS_APPS_CATALOG_TOKEN = 'catalog-token';
+        const git = {
+            getFileContent: jest
+                .fn()
+                .mockResolvedValue({ content: JSON.stringify(LISTING), encoding: 'utf-8' }),
+        };
+        const app = { tokenFor: jest.fn().mockResolvedValue(appToken) };
+        const service = new AppsCatalogManifestService(git as never, undefined, app as never);
+
+        await service.get('umami');
+
+        expect(app.tokenFor).toHaveBeenCalledWith('ever-works');
+        expect(git.getFileContent.mock.calls[0][3]).toEqual({
+            token: used,
+            providerId: 'github',
+        });
     });
 });

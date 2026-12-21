@@ -1,5 +1,8 @@
 // The facades barrel loads most of the agent package; the service needs the class as a token only.
 jest.mock('@ever-works/agent/facades', () => ({ GitFacadeService: class GitFacadeService {} }));
+jest.mock('@ever-works/agent/ever-works-providers', () => ({
+    ServiceGitHubAppTokenService: class ServiceGitHubAppTokenService {},
+}));
 
 import {
     AppsCatalogManifestService,
