@@ -192,7 +192,7 @@ Some pipelines are CLI agents that authenticate on their own account and never r
 The **Claude Code** plugin adds a **Billing Mode** setting worth knowing about, because it decides which account pays:
 
 - `subscription` uses the OAuth token **only**. If the token is missing the run fails, rather than quietly spending API credit.
-- `api-key` uses the API key, falling back to the OAuth token when no key is set — that direction costs plan quota rather than money you did not authorise.
+- `api-key` uses the API key, falling back to the OAuth token when no key is set. That direction costs plan quota rather than money you did not authorise, but the token can be a subscription token set for the whole installation, so without an API key of your own the installation's plan pays.
 - Left unset, whichever of the two is configured wins, with the OAuth token taking precedence when both are.
 
 **Device authorisation** (Codex, and any plugin declaring `device-auth`) follows the standard device-code shape: the plugin hands the platform a verification URL and a user code, you complete the flow on the provider's own site, and the **Device Authentication** panel on the plugin's page reports the result. In the wizard, press **Refresh** after finishing in the other tab.

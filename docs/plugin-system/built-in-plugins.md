@@ -1152,14 +1152,15 @@ Generation pipeline that uses the Claude Code CLI to autonomously research and g
 
 **Settings:**
 
-| Setting        | Type   | Default   | Description                                                 |
-| -------------- | ------ | --------- | ----------------------------------------------------------- |
-| `oauthToken`   | string | —         | Claude Code OAuth token (secret, from `claude setup-token`) |
-| `apiKey`       | string | —         | Anthropic API key (secret, alternative to OAuth)            |
-| `model`        | string | `sonnet`  | Model alias or full id (e.g., `sonnet`, `opus`, `haiku`)    |
-| `version`      | string | `2.1.311` | Claude Code CLI version                                     |
-| `maxTurns`     | number | `500`     | Maximum conversation turns (1–100)                          |
-| `maxBudgetUsd` | number | —         | Maximum budget in USD                                       |
+| Setting        | Type   | Default   | Description                                                                                                                                                                                                                                                          |
+| -------------- | ------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `authMode`     | string | —         | Billing Mode: `subscription` uses only the OAuth token and fails without it; `api-key` uses the API key and, without one, falls back to the OAuth token, which can be a subscription token set for the installation; unset prefers the OAuth token when both are set |
+| `oauthToken`   | string | —         | Claude Code OAuth token (secret, from `claude setup-token`)                                                                                                                                                                                                          |
+| `apiKey`       | string | —         | Anthropic API key (secret, alternative to OAuth)                                                                                                                                                                                                                     |
+| `model`        | string | `sonnet`  | Model alias or full id (e.g., `sonnet`, `opus`, `haiku`)                                                                                                                                                                                                             |
+| `version`      | string | `2.1.311` | Claude Code CLI version                                                                                                                                                                                                                                              |
+| `maxTurns`     | number | `500`     | Maximum conversation turns (1–100)                                                                                                                                                                                                                                   |
+| `maxBudgetUsd` | number | —         | Maximum budget in USD                                                                                                                                                                                                                                                |
 
 Model defaults as of 2026-11-05 — source: [Claude Code model configuration](https://code.claude.com/docs/en/model-config). Availability depends on your account/plan/region; the picker accepts a custom model id and keeps existing saved selections. With CLI `2.1.311` the `sonnet` alias resolves to Sonnet 5.5 on the Anthropic API.
 
@@ -1167,9 +1168,9 @@ Model defaults as of 2026-11-05 — source: [Claude Code model configuration](ht
 
 **Environment Variables:**
 
-| Variable                         | Required | Description                                       |
-| -------------------------------- | -------- | ------------------------------------------------- |
-| `PLUGIN_CLAUDE_CODE_OAUTH_TOKEN` | No       | OAuth token (can be set in user settings instead) |
+| Variable                         | Required | Description                                                                                                                                  |
+| -------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PLUGIN_CLAUDE_CODE_OAUTH_TOKEN` | No       | OAuth token for the whole installation (can be set in user settings instead). Billing Mode `api-key` falls back to it when no API key is set |
 
 ### Claude Managed Agent
 

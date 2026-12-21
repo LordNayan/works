@@ -70,14 +70,15 @@ The plugin runs 6 sequential steps:
 
 ### Settings Schema
 
-| Setting        | Type      | Default   | Description                                         |
-| -------------- | --------- | --------- | --------------------------------------------------- |
-| `oauthToken`   | `string`  | --        | Claude Code OAuth token (from `claude setup-token`) |
-| `apiKey`       | `string`  | --        | Anthropic API key (from console.anthropic.com)      |
-| `version`      | `string`  | `2.1.311` | Claude Code CLI version to use (hidden)             |
-| `maxTurns`     | `integer` | Default   | Maximum number of agentic turns (1--100, hidden)    |
-| `maxBudgetUsd` | `number`  | --        | Maximum budget in USD per generation (hidden)       |
-| `model`        | `string`  | `sonnet`  | Model alias (`sonnet`, `opus`, `haiku`) or full id  |
+| Setting        | Type      | Default   | Description                                                                       |
+| -------------- | --------- | --------- | --------------------------------------------------------------------------------- |
+| `authMode`     | `string`  | --        | Billing Mode: `subscription` or `api-key` (see [Authentication](#authentication)) |
+| `oauthToken`   | `string`  | --        | Claude Code OAuth token (from `claude setup-token`)                               |
+| `apiKey`       | `string`  | --        | Anthropic API key (from console.anthropic.com)                                    |
+| `version`      | `string`  | `2.1.311` | Claude Code CLI version to use (hidden)                                           |
+| `maxTurns`     | `integer` | Default   | Maximum number of agentic turns (1--100, hidden)                                  |
+| `maxBudgetUsd` | `number`  | --        | Maximum budget in USD per generation (hidden)                                     |
+| `model`        | `string`  | `sonnet`  | Model alias (`sonnet`, `opus`, `haiku`) or full id                                |
 
 ### Models
 
@@ -103,7 +104,15 @@ These values ship with the CLI-agents models refresh, [PR #3087](https://github.
 
 ### Authentication
 
-At least one of `oauthToken` or `apiKey` must be configured. The settings schema enforces this through the `x-requiredGroups` extension. OAuth token takes precedence when both are present.
+At least one of `oauthToken` or `apiKey` must be configured. The settings schema enforces this through the `x-requiredGroups` extension. **Billing Mode** (`authMode`) decides which one a run uses:
+
+| Billing Mode   | Credential the run uses                                          | When that credential is missing                                                               |
+| -------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `subscription` | `oauthToken` only, billed to its Claude plan                     | The run fails. It never falls back to the API key                                             |
+| `api-key`      | `apiKey`, billed per token to the Anthropic Console organization | The run uses the OAuth token instead, which costs the quota of the plan that token belongs to |
+| unset          | `oauthToken` when both are set, otherwise `apiKey`               | The other one; with neither set, the run has no credential and fails                          |
+
+The OAuth token is not always the member's own: it can be set on the Work, by the member, or for the whole installation, in its admin settings or in `PLUGIN_CLAUDE_CODE_OAUTH_TOKEN`. So with Billing Mode `api-key` and no API key of their own, a member's runs fall back to the subscription token set for the installation when there is one, and that subscription's plan pays.
 
 **OAuth Token (recommended):**
 
@@ -117,9 +126,9 @@ Get one from [console.anthropic.com](https://console.anthropic.com).
 
 ### Environment Variables
 
-| Variable                         | Description          |
-| -------------------------------- | -------------------- |
-| `PLUGIN_CLAUDE_CODE_OAUTH_TOKEN` | OAuth token fallback |
+| Variable                         | Description                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `PLUGIN_CLAUDE_CODE_OAUTH_TOKEN` | OAuth token for the whole installation. Billing Mode `api-key` falls back to it when no API key is set |
 
 ## Features
 
