@@ -16,7 +16,7 @@ There are two genuinely different ways in:
 - **The list does not exist yet** — start from the **Awesome Repo** chip on `/new` and let the pipeline research it from a prompt.
 - **The list already exists** — import the README at `/works/new?mode=import`, where the source becomes _research seed_ rather than content to copy, and an **expansion factor** decides how far past it the run goes.
 
-Routes are written the way you type them, without the locale prefix — the address bar shows `/en/works/new`, this guide says `/works/new`.
+Routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/works/new` has no locale prefix.
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ Use this when the list does not exist yet. The chip is a live Work kind on both 
 
 ### How to: start an awesome list from a prompt
 
-1. Click **+ New** in the sidebar — it opens `/new`, the one composer for Missions, Ideas, Agents, Tasks and Works.
+1. Click the round **+** at the top of the sidebar and choose **More…**: it opens `/new`, the one composer for Missions, Ideas, Agents, Tasks and Works.
 2. Click the **Awesome Repo** chip. Its description reads _"An awesome-list repo — markdown index, categorized links, and refreshable metadata."_, and picking the chip rewrites the placeholder examples to awesome-list ones, such as _"Awesome list of self-hostable open-source SaaS alternatives — categorized + docker-ready"_.
 3. Type what you want the list to cover, then submit. The prompt is sent into the chat panel as _"I want to create a awesome list repo. …"_ and you are forwarded to the Work canvas at `/works/new?mode=ai&kind=awesome-repo`. You can skip the composer and deep-link to that URL directly; `?kind=awesome-repo` pre-selects the chip.
 4. On the canvas — **New Work — with AI** — fill in:
@@ -72,15 +72,18 @@ Use this when a curated list already exists — yours or a public one — and yo
 
 Import does not copy the source. It hands the source URL to the pipeline as **research input**: workers visit each linked item, write original descriptions, then go looking for items the source never had.
 
+An imported list is created with the column default kind, `default`, which behaves like a Directory: its workspace also shows **Comparisons**. Only the **Awesome Repo** chip (Start A) creates an `awesome-repo` Work.
+
 ### What the analyzer decides first
 
 Paste a URL and the platform inspects the repository before anything is created:
 
-| Detected as         | How it is recognised                                                                                                          | What you get                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| **Awesome List**    | A `README.md` with section headers and at least 5 list-style links — or 3+ links into internal folders for a multi-file list. | The **Import & Research** flow described here.                        |
-| **Data Repository** | A root `.works/works.yml` **and** a `data/` folder.                                                                           | A mode selector: **Import & Copy** or **Link Existing**.              |
-| **Neither**         | Nothing matches.                                                                                                              | _"We could not automatically detect the format."_ — pick one by hand. |
+| Detected as                 | How it is recognised                                                                                                          | What you get                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Awesome List**            | A `README.md` with section headers and at least 5 list-style links — or 3+ links into internal folders for a multi-file list. | The **Import & Research** flow described here.                                      |
+| **Data Repository**         | A root `.works/works.yml` **and** a `data/` folder.                                                                           | A mode selector: **Import & Copy** or **Link Existing**.                            |
+| **Works config repository** | A root `.works/works.yml` with no `data/` folder, when the README is not an awesome list.                                     | A Work generated from the file's settings; the file must carry an `initial_prompt`. |
+| **Neither**                 | Nothing matches.                                                                                                              | _"We could not automatically detect the format."_ — pick one by hand.               |
 
 Meta sections such as Contributing, License, Table of Contents and Authors are ignored when the analyzer counts category headers, so a list is not mistaken for a docs repo.
 
@@ -186,7 +189,7 @@ The markdown generator rebuilds `README.md` from the data repository on every ru
 
 1. `markdown/header.md` is emitted first — that is where the title, the intro line and any acknowledgement block live.
 2. A **Table of Contents** follows when the data config has `content_table` on (the default), listing every category with its item count, anchored with GitHub-compatible slugs.
-3. Each category becomes an `## Category (count)` section, ordered by category priority and then alphabetically.
+3. Each category becomes an `## Category` section (its item count shows on its Table of Contents line). Categories that hold featured items come first, then the order follows category priority, then the number of featured items, then the name.
 4. Items inside a section are sorted **featured first**, then by explicit `order`, then alphabetically, and each renders as one line:
 
     ```markdown
@@ -196,6 +199,8 @@ The markdown generator rebuilds `README.md` from the data repository on every ru
     The `Read more` link appears only when that item actually has a detail page, so the README never links into a missing file.
 
 5. `markdown/footer.md` closes the file — legal notes, licence badges, star history.
+
+GitHub stops rendering a very large README part-way, so above 300 KB the README is split: `README.md` becomes a category index and every category gets its own page under `categories/`, each file kept at or under that size.
 
 Names, descriptions and tag names are Markdown-escaped, link targets are restricted to `http(s)` (anything else collapses to an inert `#`), and secret-looking strings are redacted from item markdown and the README before the commit. That matters here because item text originates from pages fetched off the open web.
 
@@ -268,7 +273,7 @@ A stale awesome list is worse than no list. Source validation checks two indepen
 ### How to: schedule source checks
 
 1. Open **Items → Source Health** on the Work.
-2. In the **Source Health Checks** card, enable scheduled checks and pick a frequency. If you set none, validation follows the Work's main schedule cadence. It also runs after each successful scheduled generation.
+2. In the **Source Health Checks** card, turn on **Enable scheduled checks**, pick a **Check frequency** from the cadences your plan allows, and press **Save**. Checks run only on that frequency; a generation run does not trigger them.
 3. Read the results per item. Broken links are raised as warnings; the softer states render as low-noise status text rather than alarms.
 4. On any single item use **Re-check source** from its actions menu, and **Apply suggestion** when the AI proposes a better URL. Repeated manual checks are cached briefly, so hammering the button does not re-run the whole extraction.
 

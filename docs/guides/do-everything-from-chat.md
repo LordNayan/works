@@ -11,7 +11,7 @@ Every dashboard page in Ever Works carries a **chat rail**, and the rail is not 
 
 This guide is the hands-on companion to [Platform Chat & Canvas](../features/platform-chat.md). That page describes the system; this one gives you **ten prompts that work**, says exactly which tool each one calls, and tells you where in the dashboard to check the result.
 
-Routes are written without the locale prefix — the address bar shows `/en/works`, this guide says `/works`.
+Routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/works` has no locale prefix.
 
 ```mermaid
 flowchart LR
@@ -31,7 +31,7 @@ flowchart LR
 2. Click the **robot icon** on the right edge of the navigation sidebar. The panel slides in. Its open/closed state is stored in the `chat-panel-open` cookie, so it is already open the next time you land on a dashboard page.
 3. In the toolbar, open the **Provider** selector on the right. It lists your AI-provider plugins. One showing a **Not configured** badge is disabled until you add credentials at `/settings/plugins` → **AI Providers**; without a configured provider the composer says _"This provider is not configured. Set it up in Plugins."_ and a send attempt fails with _"Unable to send message"_.
 4. Optionally pin a model with the **Model** picker beside the composer. It offers **Provider default** first, then the provider's configured tier models (simple / medium / complex), then a searchable list of the provider's full catalogue, fetched only when you open the picker. The pin is stored on the conversation row, so it survives a reload.
-5. Type into the composer (placeholder _Ask me anything…_). **Enter** sends, **Shift+Enter** adds a line, **Stop generating** aborts a streaming reply.
+5. Type into the composer (placeholder _Ask Ever SI_). **Enter** sends, **Shift+Enter** adds a line, **Stop generating** aborts a streaming reply.
 
 :::tip Say the domain out loud
 The rail has roughly 440 tools, and no provider will accept 440 function schemas per turn. Each turn activates an always-on core plus every domain whose keywords appear in your last three messages or in the current page URL, capped at 128 tools. So say the noun: **agent**, **task**, **mission**, **idea**, **plugin**, **webhook**, **budget**, **comparison**, **knowledge**. If the assistant claims it cannot do something, name the domain in your next message and its tools are pulled into that turn. Nothing is lost permanently.
@@ -65,6 +65,8 @@ Each row is a prompt you can paste, the tool it lands on, and where to verify it
 
 `createMission` takes a `description` (at least 10 characters — it becomes the Mission's AI Goal context), an optional `title`, a `type` of `one-shot` or `scheduled`, a five-field cron `schedule`, `autoBuildWorks`, and `outstandingIdeasCap`. The tool defaults to `one-shot` and only flips to `scheduled` when you explicitly ask for recurring runs, so "every Monday at 09:00" is what turns your sentence into `type: "scheduled"`, `schedule: "0 9 * * 1"`. `autoBuildWorks` is never set unless you ask for it — the Mission spawns Ideas and waits.
 
+A scheduled or auto-building Mission runs and spends without you, so `createMission` shows a [confirmation card](#confirmation-cards-and-how-to-cancel) before it creates one. A one-shot Mission is created straight away.
+
 If you leave out the cadence, the assistant asks rather than inventing one. That is a rule it works under, not a quirk: missing name, cadence or URL is always a question.
 
 **Verify:** `/missions` lists the new Mission; `/missions/:id` has its Run now, Pause, Clone and budget controls. See [Missions](../features/missions.md).
@@ -81,9 +83,9 @@ If you leave out the cadence, the assistant asks rather than inventing one. That
 
 > Build that idea.
 
-`buildIdea` transitions the Idea from `PENDING` (or `FAILED`) to `QUEUED`, spawns a Work build request under the hood, and returns the build-request id so the assistant can point you at the live run. Ask instead for `refreshIdeas` ("find me new ideas") to run the research job that proposes fresh ones — it is rate-limited server-side and reports `status: "rate-limited"` rather than failing.
+`buildIdea` transitions the Idea from `PENDING` (or `FAILED`) to `QUEUED`, spawns a Work build request under the hood, and returns the build-request id so the assistant can point you at the live run. It starts a paid build, so it shows a confirmation card first. Ask instead for `refreshIdeas` ("find me new ideas") to run the research job that proposes fresh ones — it is rate-limited server-side and reports `status: "rate-limited"` rather than failing.
 
-If you already have a Work that fulfils the Idea and only want the back-reference, say so: that is `acceptIdea`, which links Idea to Work without generating anything.
+If you already have a Work that fulfils the Idea and only want the back-reference, say so: that is `acceptIdea`, which links Idea to Work without generating anything, after a confirmation card.
 
 **Verify:** `/ideas/:id`, then the Work it produces under `/works`.
 
@@ -117,9 +119,9 @@ Spend questions scale up and down from there:
 
 > Assign the "Refresh the pricing table" task to the Researcher agent and start it.
 
-`assign_task_to_agent` (`POST /api/agents/{id}/assign-task`, body `taskId`) is the tool that actually dispatches work. It returns a `runId`, and it de-duplicates: if that Agent already has an in-flight run for that Task, you get the existing run back instead of a second one. The run goes through the same per-Work concurrency valve as every other dispatch, so a busy Work may return the run as queued with a reason rather than starting it immediately.
+`assign_task_to_agent` (`POST /api/agents/{id}/assign-task`, body `taskId`) is the tool that actually dispatches work. It starts a run, so it shows a confirmation card first. It returns a `runId`, and it de-duplicates: if that Agent already has an in-flight run for that Task, you get the existing run back instead of a second one. The run goes through the same per-Work concurrency valve as every other dispatch, so a busy Work may return the run as queued with a reason rather than starting it immediately.
 
-Related tools in the same breath: `transition_task` moves a Task's status (`in_progress`, `completed`, `blocked`), `add_task_assignee` / `add_task_reviewer` / `add_task_approver` set people on it, and `post_task_chat` writes into the Task's own thread.
+Related tools in the same breath: `transition_task` moves a Task's status (`backlog`, `todo`, `in_progress`, `in_review`, `blocked`, `done`, `cancelled`), `add_task_assignee` / `add_task_reviewer` / `add_task_approver` set people on it, and `post_task_chat` writes into the Task's own thread. Each of them asks first when the call can set an Agent working: a move to `in_progress`, `in_review`, `done` or `cancelled`, an Agent added as assignee, reviewer or approver, or a chat post that mentions someone.
 
 **Verify:** `/tasks/:id` — the run appears in the Task's activity and run history. See [Tasks](../features/tasks.md) and [Agents](../features/agents.md).
 
@@ -129,7 +131,7 @@ Related tools in the same breath: `transition_task` moves a Task's status (`in_p
 
 `list_plugins` finds the plugin id, `enable_plugin` turns it on for the account, and `get_plugin_connection_status` tells you whether it is actually reachable — enabling a connector is not the same as authenticating it. Scope it to one Work instead with `enable_work_plugin`.
 
-Turning a plugin **off** is confirmation-gated (`disable_plugin`, `disable_work_plugin`); turning one on is not.
+Both directions are confirmation-gated. Turning a plugin **on** (`enable_plugin`, `enable_work_plugin`) shows the card because the plugin gains access to your account's data; turning one **off** (`disable_plugin`, `disable_work_plugin`) asks too.
 
 **Verify:** `/plugins` for the catalogue, `/plugins/:pluginId` for its settings, `/settings/plugins` for the per-category view, `/works/:id/plugins` for the Work-scoped list. See [Plugins](../features/plugins.md) and [Integrations](../features/integrations.md).
 
@@ -155,7 +157,7 @@ Deleting one (`delete_comparison`) is confirmation-gated.
 
 > List this work's knowledge-base documents, then show me the brand voice one.
 
-On a Work page the assistant already knows which Work you mean. `list_kb_documents` reads that Work's Memory, and rendering a document is `showComponent` with the `markdown` component so the body lands in the canvas rather than flooding the transcript. `create_kb_document` (path, title, content) and `update_kb_document` write back; `delete_kb_document` is confirmation-gated. `list_kb_tags` and `create_kb_tag` manage the tag set.
+On a Work page the assistant already knows which Work you mean. `list_kb_documents` reads that Work's Memory, and rendering a document is `showComponent` with the `markdown` component so the body lands in the canvas rather than flooding the transcript. `create_kb_document` (path, title, class, Markdown body) and `update_kb_document` write back, and both show a confirmation card first because a document changes what your agents are told; `delete_kb_document` is confirmation-gated too. `list_kb_tags` and `create_kb_tag` manage the tag set.
 
 When a reply references a document with a `kb:{class}/{slug}` token — `kb:brand/voice`, say — a **Cited:** footer appears under the message with one hover chip per document, resolved through the same endpoints the Memory workbench uses.
 
@@ -163,11 +165,11 @@ When a reply references a document with a `kb:{class}/{slug}` token — `kb:bran
 
 ## Confirmation cards, and how to cancel
 
-Anything that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends on your behalf is marked as needing confirmation. **115 of the 373 generated tools carry the flag** — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `delete_comparison`, `leave_work` and their siblings.
+Anything that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends on your behalf is marked as needing confirmation. **115 of the 373 generated tools carry the flag** — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `delete_comparison`, `leave_work` and their siblings. Changes to what your agents can do, know or are told (enabling a plugin, writing a knowledge-base document, editing an agent's permissions or skills) are gated the same way, and a few tools ask only for some calls, such as a Task move that starts work.
 
 The gate lives in the tool factory, not in the model's judgement. Called without `confirmed: true`, a gated tool returns a marker **instead of touching the API** — no request is made — and the chat renders a card:
 
-1. The card is titled **Confirm this action** and reads _"&lt;what the tool does&gt; (&lt;target&gt;). This can't be undone."_
+1. The card is titled **Confirm this action** and reads _"&lt;what the tool does&gt; (&lt;target&gt;). This can't be undone."_ For a change to your agents it ends _"This changes what your agents can do, know or are told."_ instead, and can show the content about to be stored.
 2. Click **Confirm**. The card collapses to a **Confirming…** spinner and sends a message naming the exact tool and target, so the model re-issues that call with `confirmed: true`. The spinner is deliberately a pending state, not a success claim — the mutation runs after the model processes the message.
 3. Click **Cancel** instead and the card collapses to **Cancelled**, having sent _"No, cancel &lt;tool&gt; — do not proceed."_ Nothing was called.
 4. Changed your mind after Confirm? There is no undo — that is the point of the card. Recover the way you would from the dashboard: recreate the entity, or restore from Git for anything that lives in your repository.
@@ -221,7 +223,7 @@ Work-scoped reports need a Work. Run them from a `/works/:id/…` page and the i
 
 ### History
 
-**History** in the toolbar lists your saved conversations, newest first, dated **Today**, **Yesterday**, `3d ago`, then a plain date. Click a row to reopen the thread with its messages — and its canvas artifacts — intact; hover a row for the delete icon. **New chat** starts a fresh thread and carries your pinned model over.
+**History** (the clock icon) in the toolbar opens a menu with **New chat**, **Delete this conversation** for the open thread, and your 15 most recent conversations, newest first, dated **Today**, **Yesterday**, `3d ago`, then a plain date. Click a row to reopen the thread with its messages and its canvas artifacts intact. **All chats…** opens the full list, where hovering a row shows its delete icon. **New chat** starts a fresh thread and carries your pinned model over.
 
 Everything History shows is also available over REST at `/api/conversations`, which is worth knowing when you want to script an export. See [AI Conversation](../api/ai-conversation.md).
 

@@ -11,7 +11,7 @@ Ever Works has three separate ideas that all sound like "who works on this", and
 
 Read it in order the first time. Each step below builds on the one before it, and the first step is not optional — Teams do not exist outside an Organization.
 
-Routes are written the way you type them, without the locale prefix — the address bar shows `/en/teams`, this guide says `/teams`.
+Routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/teams` has no locale prefix.
 
 ## The three layers, and which one you want
 
@@ -32,7 +32,7 @@ flowchart TD
     O1 --> TM["Teams<br/>nested, up to 10 deep"]
     O1 --> AG["Agents"]
     O1 --> PP["People<br/>invited by email"]
-    TM --> R["Resources<br/>Works · Agents · Missions · Ideas · Tasks"]
+    TM --> R["Resources<br/>Works · Agents · Missions · Goals · Ideas · Tasks"]
     O1 --> W["Works"]
     W --> WM["Work Members<br/>Owner · Manager · Editor · Viewer"]
     TM -.->|drawn as| OC["Org Chart"]
@@ -43,8 +43,8 @@ flowchart TD
 
 Everything on this page lives inside one. A brand-new account works fine without an Organization, but `/teams` stays gated until one exists.
 
-1. Click the **workspace switcher** — the top row of the dashboard sidebar showing your logo or the current Organization's name (`aria-label` **"Switch Organization"**). When the sidebar is collapsed it is just the icon at the top; clicking it opens the same menu.
-2. Choose **+ Create Organization**. (With zero Organizations you can also use the **Create your first Organization** banner on **Settings → Profile**, `/settings`.)
+1. Click the **workspace switcher** — the top row of the dashboard sidebar showing your logo or the current Organization's name (screen readers also read **"Switch organization"**). When the sidebar is collapsed it is just the icon at the top; clicking it opens the same menu.
+2. Choose **Add organization**. With no Organization yet, the switcher row itself reads **Create organization** and opens the create dialog directly. (With zero Organizations you can also use the **Create your first Organization** banner on **Settings → Profile**, `/settings`.)
 3. Optionally pick a starting point under **Start from** — **Blank organization**, or a prebuilt company (see [Import a prebuilt company](#import-a-prebuilt-company) below). The step only renders when the catalog is reachable.
 4. Type a **Name** (1–200 characters). The slug preview underneath is checked live against `GET /api/organizations/check-slug` and reports **Available** or **Taken, try: …**.
 5. Optionally expand **Add company vision (optional)** and write the Vision (up to 5000 characters). It is injected into Idea generation, agent-run prompt assembly and Mission tick context for every Agent in this Organization, so it is worth writing.
@@ -69,12 +69,12 @@ Picking an Organization in the switcher saves it on your account (`POST /api/use
 3. Type the person's **Email address**.
 4. Click **Send invitation**.
 
-| Who the address belongs to                            | What happens                                                                      |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
-| A stranger, or someone with an account elsewhere      | An email carries a single-use link; the row appears under **Pending invitations** |
-| Someone already in this workspace, not on this roster | Added straight away, with no email                                                |
-| Someone already on this roster                        | Refused — "That person is already a member of this organization."                 |
-| An address that already has a pending invitation      | Refused — revoke the pending one before sending a new one                         |
+| Who the address belongs to                            | What happens                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| A stranger, or someone with an account elsewhere      | An email carries a single-use link; the row appears under **Pending invitations**                                              |
+| Someone already in this workspace, not on this roster | Added straight away, with no email, when their email address is verified; otherwise they get the emailed link like anyone else |
+| Someone already on this roster                        | Refused — "That person is already a member of this organization."                                                              |
+| An address that already has a pending invitation      | Refused — revoke the pending one before sending a new one                                                                      |
 
 The invited person lands on the public page `/org-invite/<token>`, which names the Organization, masks the invited address and prints the expiry. To accept they sign in or register **with the invited address** — the token is bound to it, so possession of the link alone is deliberately not enough. Invitations expire after 7 days by default and are throttled to 10 per minute per caller.
 
@@ -82,7 +82,7 @@ The invited person lands on the public page `/org-invite/<token>`, which names t
 The invite form says it outright: _"People you invite can see every organization in this workspace, not just this one."_ Access is granted at your account container, so someone invited into one Organization can see every Organization you own. If you need a genuinely narrow boundary for a collaborator, skip this and give them a [Work Member](#step-8--per-work-access-with-work-members) role on the single Work instead.
 :::
 
-There is exactly one Organization role today — `member` — and it is display-only, not an authorization input. Every member can invite, revoke, remove other members and edit Organization settings; the workspace owner can never be removed, and you cannot remove yourself.
+An Organization member has one of two roles, `member` or `admin`. Only the workspace owner can change it, over the API (`PATCH /api/organizations/:orgId/members/:userId`); the page has no control for it. By default the role is display-only: every member can invite, revoke, remove other members and edit Organization settings; the workspace owner can never be removed, and you cannot remove yourself. Linking the Organization to Ever Platform is the one change that always needs the workspace owner or an `admin`. Invitations, removals and role changes are accepted from a signed-in session only, never from an API key or an Agent's token, unless your operator sets `ORGANIZATION_MEMBER_CHANGES_SESSION_ONLY=false`.
 
 ## Step 3 — Create a team
 
@@ -95,7 +95,7 @@ Teams live at **`/teams`**, which is tab 1 of the Teams hub — **Teams | Agents
 | Field             | Required | Notes                                                                           |
 | ----------------- | -------- | ------------------------------------------------------------------------------- |
 | **Name**          | Yes      | Up to 200 characters; the input stops at 200 and the API enforces the same cap  |
-| **Description**   | No       | Up to 4000 characters — enforced by the API only, so a long paste fails on save |
+| **Description**   | No       | Up to 4000 characters; the field counts them and blocks saving past the cap     |
 | **Parent team**   | No       | Defaults to **No parent (top level)**; lists this Organization's existing teams |
 | **Manager agent** | No       | Defaults to **No manager**; lists your Agents, first 100                        |
 
@@ -155,7 +155,7 @@ The **Resources** section records that a Work or an Agent belongs to this team. 
 2. Pick a **Type** — **Work** or **Agent**.
 3. Type in the search box to narrow the list, pick the item, and click **Attach**.
 
-Attached items are grouped under five headings — **Works, Agents, Missions, Ideas, Tasks** — each row linking to its own detail page with a **Remove** button. Missions, Ideas and Tasks can be attached through `POST /api/organizations/:orgId/teams/:teamId/resources` and render here when they are; the form itself only offers Work and Agent.
+Attached items are grouped under six headings — **Works, Agents, Missions, Goals, Ideas, Tasks** — each row linking to its own detail page with a **Remove** button. Missions, Goals, Ideas and Tasks can be attached through `POST /api/organizations/:orgId/teams/:teamId/resources` and render here when they are; the form itself only offers Work and Agent.
 
 A resource must belong to the same Organization as the team. Attaching something from elsewhere fails as **not found** rather than "not allowed" — that is the deliberate posture described in [Who is allowed to do what today](#who-is-allowed-to-do-what-today), not a bug.
 
@@ -206,7 +206,7 @@ The payload is deliberately flat — teams carrying `parentTeamId`, agents carry
 
 Rather than staffing an Organization by hand, you can materialize one that already has its teams, Agents, their skills, and some starting Works and Tasks. The packages live in the public [`ever-works/orgs`](https://github.com/ever-works/orgs) catalog.
 
-1. Open the workspace switcher and click **+ Create Organization**.
+1. Open the workspace switcher and click **Add organization** (or **Create organization** when you have none yet).
 2. Under **Start from**, pick a company. Each card shows its agent and team counts.
 3. Optionally change the **Name** — the override drives both the display name and the derived slug.
 4. Click **Create from template**.
@@ -215,7 +215,7 @@ Rather than staffing an Organization by hand, you can materialize one that alrea
 | ---------------- | --------------------------------------------- | --- |
 | `COMPANY.md`     | The Organization                              | —   |
 | `TEAM.md`        | A Team, with its roster and its manager Agent | 20  |
-| `AGENTS.md`      | An Agent — **paused**, with no heartbeat      | 50  |
+| `AGENTS.md`      | An Agent in **draft**, with no heartbeat      | 50  |
 | `SKILL.md`       | A Skill, bound to the Agents that declare it  | 60  |
 | `PROJECT.md`     | A **draft** Work                              | 20  |
 | `TASK.md`        | A Task                                        | 200 |
@@ -234,7 +234,7 @@ curl -X POST http://localhost:3100/api/organizations/import-company \
   -d '{"templateSlug":"<slug-from-the-catalog>","name":"Acme Inc."}'
 ```
 
-:::caution Imported Agents arrive paused, on purpose
+:::caution Imported Agents arrive in draft, on purpose
 Nothing starts running by itself. Imported Agents have no heartbeat cadence and stay inactive until you enable them, so you can read what a template actually staffed you with — and what it is permitted to do — before any of it wakes up. Imported Works arrive as drafts for the same reason. Walk the Org Chart first, then turn Agents on one at a time.
 :::
 
@@ -246,7 +246,7 @@ An imported Organization is a plain Organization: no registration provider, no l
 
 "Company" and "Organization" are the same row wearing two labels — **Organization** in Settings and the switcher, **Company** on the create surface. Registering is a second door into the same object, with one extra thing attached: a backing Work of kind `company` that stands for the registration record.
 
-1. Open **`/new`** (the **+ New** button under the workspace switcher).
+1. Open **`/new`** (the round **+** at the top of the sidebar, then **More…**).
 2. Pick the **Company** chip, then submit the composer (the send button or Enter). Picking the chip seeds an example into the prompt box — which is what satisfies the composer's 10-character send gate — but the text itself is ignored for this chip. The **Register Company** dialog opens on submit. Landing on `/new?type=company` opens it directly, without submitting.
 3. Fill in **Company name** (1–200 characters) and, optionally, **Country (ISO 3166-1)** — a two-letter code such as `US` or `DE`, normalized to uppercase server-side.
 4. Click **Register**.
@@ -272,7 +272,7 @@ To bring someone onto a Work:
 
 1. Open the Work, then **Settings → Members** (`/works/:id/settings/members`). The page is Manager-and-above only — an Editor or Viewer who types the URL gets a 404. (`/works/:id/members` redirects here.)
 2. Click **Invite member**.
-3. Choose the mode. **Direct** takes an email and a role and creates the membership immediately — the person must already have an Ever Works account, and there is no acceptance step. **Link** issues a claim URL you can copy and send yourself, at role `manager`, `editor`, `viewer` or `owner-claim`.
+3. Choose the mode. **Direct** takes an email and a role and creates the membership immediately — the person must already have an Ever Works account, and there is no acceptance step. **Link** issues a claim URL you can copy and send yourself, at role `manager`, `editor`, `viewer` or `owner-claim` (offered to the Owner only).
 4. Send it. A direct invitee gets an email naming the Work, their role, and a link to it.
 
 The Work creator is always the Owner, is not listed among the members, and cannot leave their own Work — ownership cannot be transferred. Every other member can leave with `POST /api/works/:id/members/leave`.
@@ -281,23 +281,23 @@ The Work creator is always the Owner, is not listed among the members, and canno
 
 Two honest notes, so you size your expectations correctly.
 
-**Organization level is all-or-nothing.** Authorization for `/api/organizations/:orgId/...` is a single check — your account's workspace container must be the Organization's. Write routes already carry an admin seam (`@OrgAdmin()`), but that seam resolves to exactly the same check as reading, deliberately: shipping an "admin" option that grants nothing would be worse than having none. So today, any member of the Organization can create, edit, re-parent and delete every team in it, and the Lead/Member labels on a roster are not part of any check.
+**Organization level is all-or-nothing.** Authorization for `/api/organizations/:orgId/...` is a single check — your account's workspace container must be the Organization's. Write routes already carry an admin seam (`@OrgAdmin()`), but that seam resolves to exactly the same check as reading, deliberately: shipping an "admin" option that grants nothing would be worse than having none. So today, any member of the Organization can create, edit, re-parent and delete every team in it, and the Lead/Member labels on a roster are not part of any check. An operator can turn the seam on with `ORG_ADMIN_ROLE_ENFORCED=true` (off by default): those writes then need the workspace owner or a member whose Organization role is `admin`.
 
-**Failures answer "not found", never "forbidden".** Every Organization-scoped route returns `404` on any failure — an unknown id, or an id that exists in someone else's workspace. That is on purpose: a probe cannot tell the two apart, so other people's Organization ids stay opaque. When an attach or a fetch you expected to work reports "not found", the first thing to check is whether the object is in the Organization you think it is.
+**Failures outside your workspace answer "not found", never "forbidden".** Every Organization-scoped route returns `404` on those failures — an unknown id, or an id that exists in someone else's workspace. That is on purpose: a probe cannot tell the two apart, so other people's Organization ids stay opaque. A `403` is kept for a member of your own workspace: a change their role does not allow, or a member change sent from an API key. When an attach or a fetch you expected to work reports "not found", the first thing to check is whether the object is in the Organization you think it is.
 
 ## Troubleshooting
 
-| Symptom                                               | Cause and fix                                                                                                                         |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `/teams` shows "Teams live inside an organization"    | No Organization yet. Use the sidebar switcher → **+ Create Organization**; the button in that empty state only links to the home page |
-| The Teams pages show the wrong Organization           | They resolve `orgs[0]`, your most recently created Organization; the sidebar switcher does not move them                              |
-| "Could not create the team" on a perfectly good name  | A slug collision with an existing team. Rename to something that slugifies differently                                                |
-| A long description will not save                      | The 4000-character API cap is not enforced in the browser. Shorten it                                                                 |
-| The Agent or Work you want is not in a picker         | The pickers load only the first 100 of each. Attach it over the API instead                                                           |
-| No **Start from** step in the create dialog           | The prebuilt-company catalog was unreachable. Creation still works, the templates just are not offered                                |
-| Imported Agents are doing nothing                     | Correct — imports arrive paused with no heartbeat. Enable them one at a time                                                          |
-| A button will not take a click on a narrow window     | Below roughly 768px the AI chat drawer overlays page content. Close it or widen the window                                            |
-| `/works/:id/settings/members` 404s for a collaborator | That page is Manager-and-above by design. An Editor or Viewer cannot open it                                                          |
+| Symptom                                               | Cause and fix                                                                                                                       |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `/teams` shows "Teams live inside an organization"    | No Organization yet. Use the sidebar switcher → **Create organization**; the button in that empty state only links to the home page |
+| The Teams pages show the wrong Organization           | They resolve `orgs[0]`, your most recently created Organization; the sidebar switcher does not move them                            |
+| "Could not create the team" on a perfectly good name  | A slug collision with an existing team. Rename to something that slugifies differently                                              |
+| A long description will not save                      | It is over the 4000-character cap; the field shows the count. Shorten it                                                            |
+| The Agent or Work you want is not in a picker         | The pickers load only the first 100 of each. Attach it over the API instead                                                         |
+| No **Start from** step in the create dialog           | The prebuilt-company catalog was unreachable. Creation still works, the templates just are not offered                              |
+| Imported Agents are doing nothing                     | Correct — imports arrive in draft with no heartbeat. Enable them one at a time                                                      |
+| A button will not take a click on a narrow window     | Below roughly 768px the AI chat drawer overlays page content. Close it or widen the window                                          |
+| `/works/:id/settings/members` 404s for a collaborator | That page is Manager-and-above by design. An Editor or Viewer cannot open it                                                        |
 
 ## Related
 

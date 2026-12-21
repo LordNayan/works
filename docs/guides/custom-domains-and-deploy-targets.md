@@ -2,37 +2,40 @@
 id: custom-domains-and-deploy-targets
 title: Custom Domains and Deploy Targets
 sidebar_label: Domains & Deploy Targets
-description: Choose where a Work is published — the managed *.ever.works address, Vercel, or your own Kubernetes cluster — then walk the Deploy tab, attach your own domain, verify its DNS, and switch providers without losing it.
+description: Choose where a Work is published — the managed *.ever.works address, Vercel, Cloudflare Workers or your own Kubernetes cluster — then walk the Deploy tab, attach your own domain, verify its DNS, and switch providers without losing it.
 ---
 
 # Custom Domains and Deploy Targets
 
-Every Work whose kind produces a site — Website, Landing Page, Blog, Directory, Awesome Repo — ends up at a public address. This guide covers the whole path: picking a deploy target, wiring its credentials, running a deploy from the **Deploy** tab, attaching your own domain and verifying its DNS, and moving a Work from one provider to another later.
+Every Work whose kind produces a site — Website, Landing Page, Blog, Directory, Awesome Repo, Knowledge Base, Store — ends up at a public address. This guide covers the whole path: picking a deploy target, wiring its credentials, running a deploy from the **Deploy** tab, attaching your own domain and verifying its DNS, and moving a Work from one provider to another later.
 
-Routes are written the way you would type them, without the locale prefix — the address bar shows `/en/works/:id/deploy`, this guide says `/works/:id/deploy`.
+Routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/works/:id/deploy` has no locale prefix.
 
-## The three deploy targets
+## The four deploy targets
 
-There are exactly three places a Work can be published today. Two of them are deploy plugins (`packages/plugins/vercel` and `packages/plugins/k8s`, the only two plugins in the `deployment` category); the third is the platform's own managed provider.
+There are four places a website Work can be published today. Three of them are deploy plugins you can pick (`packages/plugins/vercel`, `packages/plugins/cloudflare-workers` and `packages/plugins/k8s`); the fourth is the platform's own managed provider. The `deployment` category holds one more plugin, `k8s-apps-tier` (**Ever Works Apps (managed)**), which is hidden from these pickers and deploys App Works only.
 
-| Target         | Provider id  | You supply                                      | The platform supplies                                                                      | Managed `*.ever.works` address    |
-| -------------- | ------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------- |
-| **Ever Works** | `ever-works` | Nothing.                                        | Cluster, namespace, ingress, the `*.ever.works` DNS record, and (when enabled) a database. | Yes, always                       |
-| **Vercel**     | `vercel`     | A Vercel API token (or the OAuth connection).   | The deploy run, project creation, team scoping, domain sync.                               | No                                |
-| **Kubernetes** | `k8s`        | A kubeconfig — or a platform-managed cluster.\* | Container build, registry push, `Deployment` / `Service` / `Ingress`, TLS annotations.     | Only when the operator enables it |
+| Target                 | Provider id  | You supply                                                                                                            | The platform supplies                                                                               | Managed `*.ever.works` address                                                                |
+| ---------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Ever Works**         | `ever-works` | Nothing.                                                                                                              | Cluster, namespace, ingress, the `*.ever.works` DNS record, and (when enabled) a database.          | Yes, always                                                                                   |
+| **Vercel**             | `vercel`     | A Vercel API token (or the OAuth connection).                                                                         | The deploy run, project creation, team scoping, domain sync.                                        | No                                                                                            |
+| **Cloudflare Workers** | `cloudflare` | A Cloudflare API token and account ID, or nothing when the operator hosts sites on the platform's Cloudflare account. | The repository secrets, the deploy workflow run, one Worker per Work, its hostname and certificate. | On the platform's account (zone default `ever.works`); with your own account, under your zone |
+| **Kubernetes**         | `k8s`        | A kubeconfig — or a platform-managed cluster.\*                                                                       | Container build, registry push, `Deployment` / `Service` / `Ingress`, TLS annotations.              | Only when the operator enables it                                                             |
 
-\* The Kubernetes plugin can target your own cluster (`custom-kubeconfig`) or a platform-run one (`k8s-works-shared`, the default). The full matrix is in [Kubernetes Deployment](../features/k8s-deployment.md#target-cluster) and [Managed Deployment & Cluster Sources](../advanced/managed-deployment.md).
+\* The Kubernetes plugin can target your own cluster (`custom-kubeconfig`, the default) or a platform-run one (`k8s-works-shared`, listed first in the picker). The full matrix is in [Kubernetes Deployment](../features/k8s-deployment.md#target-cluster) and [Managed Deployment & Cluster Sources](../advanced/managed-deployment.md).
 
 ```mermaid
 flowchart TD
     S["Where should this Work live?"] --> A{"Do you want to run<br/>any infrastructure?"}
     A -->|No, just give me a URL| EW["Ever Works<br/>slug.ever.works + managed DB"]
     A -->|I already run a Vercel team| V["Vercel<br/>your token, your projects"]
+    A -->|A static site on Cloudflare| CF["Cloudflare Workers<br/>one Worker per Work"]
     A -->|I want it on a cluster| K{"Whose cluster?"}
     K -->|Mine| KC["Kubernetes · custom-kubeconfig<br/>your registry + ingress class"]
     K -->|Yours is fine| KS["Kubernetes · k8s-works-shared<br/>platform-run cluster"]
     EW --> D["Deploy tab · /works/:id/deploy"]
     V --> D
+    CF --> D
     KC --> D
     KS --> D
     D --> CD["Custom domain<br/>add · verify DNS · redeploy"]
@@ -44,7 +47,7 @@ Zero infrastructure. The Work gets `<slug>.ever.works` with its Cloudflare CNAME
 
 Two facts that catch people out:
 
-- **It is chosen at Work creation, not from the Deploy tab.** The Deploy tab's selector lists installed deploy _plugins_, and `PATCH /api/works/:id { deployProvider }` accepts only `vercel` and `k8s` — anything else returns `400 Unsupported deploy provider: <value>`.
+- **It is chosen at Work creation, not from the Deploy tab.** The Deploy tab's selector lists installed deploy _plugins_, and `PATCH /api/works/:id { deployProvider }` accepts only a registered deploy plugin that is not hidden (`vercel`, `cloudflare`, `k8s`) — anything else returns `400 Unsupported deploy provider: <value>`.
 - **It is env-gated and capped.** The option only persists when the platform has `DEPLOY_EVER_WORKS_ENABLED` on; when it is off, Work creation stores `vercel` instead. Active managed Works are capped per account (default 3, `EVER_WORKS_DEPLOY_MAX_WORKS_PER_USER`).
 
 Everything about this path — subdomain allocation, the managed database, the Ever Works Git storage twin — is documented in [Managed Hosting](../features/managed-hosting.md).
@@ -57,6 +60,12 @@ The plugin also advertises an `oauth` capability ("Connect with Vercel") when th
 
 Vercel assigns its own `*.vercel.app` hostname. That row shows up in **Custom Domains** with an **Auto-assigned** badge and no remove button — Vercel re-creates it on every deploy, so removing it from the dashboard would be pointless.
 
+### Cloudflare Workers
+
+A static site on Cloudflare Workers. Each Work gets one assets-only Worker, `ew-<subdomain>` with the default prefix, attached to `<subdomain>.<zone>` as a Workers Custom Domain, so Cloudflare creates the DNS record and the certificate. The plugin builds nothing itself: a deploy writes the Cloudflare secrets to the website repository and starts its `deploy_cloudflare.yaml` workflow, which builds the static site and runs `wrangler deploy`.
+
+With your own Cloudflare account you save a **Cloudflare API token** and the **Cloudflare account ID** (and optionally a **Zone**, default `ever.works`, which must be a zone of that account, and a **Worker name prefix**). When the operator sets `CLOUDFLARE_DEPLOY_API_TOKEN`, `CLOUDFLARE_DEPLOY_ACCOUNT_ID` and `CLOUDFLARE_DEPLOY_ZONE_NAME`, sites can run on the platform's account with nothing to configure; there custom domains cannot be added or removed, and only website repositories in the Ever Works GitHub organisations are deployed. The full setup is in [Cloudflare Workers Deployment](../features/cloudflare-deployment.md).
+
 ### Kubernetes
 
 Your cluster, your registry, your ingress controller. On deploy the plugin builds a container image of the generated site, pushes it to your registry with a deterministic tag, and server-side-applies a `Deployment`, a `Service` and (when there is a host to serve) an `Ingress`.
@@ -65,9 +74,9 @@ Your cluster, your registry, your ingress controller. On deploy the plugin build
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Registries** | GitHub Container Registry (default, reuses your connected GitHub account), Docker Hub, and any generic OCI registry (Harbor, Quay, GitLab CR). |
 | **Ingress**    | `ingress-nginx` and Traefik get controller-specific annotations; any other `IngressClass` falls back to a vanilla `Ingress`.                   |
-| **TLS**        | Name a cert-manager `ClusterIssuer` in **TLS issuer** and the Ingress is annotated for it; certificates are issued once DNS verifies.          |
+| **TLS**        | Name a cert-manager `ClusterIssuer` in **cert-manager issuer** and the Ingress is annotated for it; certificates are issued once DNS verifies. |
 | **Replicas**   | 1 by default, 1–10 in v1.                                                                                                                      |
-| **Cluster**    | `k8s-works-shared` (platform-run, the default) or `custom-kubeconfig` (yours). `k8s-works` is admin-only and rejected for everyone else.       |
+| **Cluster**    | `custom-kubeconfig` (yours, the default) or `k8s-works-shared` (platform-run). `k8s-works` is admin-only and rejected for everyone else.       |
 
 :::warning kubeconfigs with `exec` plugins do not work
 A kubeconfig that authenticates through `users[].user.exec` — `aws-iam-authenticator`, `gke-gcloud-auth-plugin`, Azure CLI auth — fails in the deploy runner, which has no `aws`/`gcloud`/`az` binary. Mint a static service-account token kubeconfig instead; [Kubernetes Deployment](../features/k8s-deployment.md) has the exact `kubectl` commands, including the namespace-scoped `rolebinding` you should use instead of a `clusterrolebinding`.
@@ -75,7 +84,7 @@ A kubeconfig that authenticates through `users[].user.exec` — `aws-iam-authent
 
 ## Before you start
 
-- **A Work whose kind can deploy.** `deploy` is on for `website`, `landing-page`, `blog`, `directory`, `awesome-repo` and `default`, and off for `company` and `campaign` — those two have no Deploy tab at all. See [Work Kinds & Capabilities](../features/work-kinds.md).
+- **A Work whose kind can deploy.** `deploy` is on for `website`, `landing-page`, `blog`, `directory`, `awesome-repo`, `knowledge-base`, `store` and `default`, and off for `repo`, `company`, `campaign` and `project` — those have no Deploy tab at all. An `app` Work deploys too, but its Deploy tab is a separate screen, described in [App Works](../features/app-works.md). See [Work Kinds & Capabilities](../features/work-kinds.md).
 - **The editor role or higher on the Work.** `canDeploy()` requires `EDITOR`; viewers get a 404 on `/works/:id/deploy`.
 - **An initialized website repository.** Until the Work has a website repository or a recorded website URL, the Deploy tab redirects back to the Work overview at `/works/:id`.
 - **Generated content, if you deploy from the CLI.** `ever-works work deploy` refuses a Work whose `generateStatus` is not `GENERATED` and tells you to run `ever-works work generate` first.
@@ -124,23 +133,24 @@ If the provider has no usable token, the Deploy tab replaces the deploy form wit
 Concretely:
 
 1. **Vercel** — open `/plugins/vercel`, paste a personal API token from your Vercel account tokens page into **Vercel API Token**, and save. `POST /api/deploy/validate-token` (the **Validate** action) confirms it.
-2. **Kubernetes** — open **Settings → Plugins → Deployment** (`/settings/plugins/deployment`), find the **Kubernetes** card, click **Configure**, then fill **Target cluster**, and for `custom-kubeconfig` the **kubeconfig**, **Context**, **Namespace**, **Registry**, **Ingress class**, **Default ingress host**, **TLS issuer** and **Replicas**. Click **Save & verify** — for a custom kubeconfig the platform connects to the cluster and reports its name, server URL, Kubernetes version and every `IngressClass` it detected.
-3. **Ever Works** — nothing to configure. The credentials belong to the platform and never reach your account.
+2. **Cloudflare Workers**: open **Settings → Plugins → Deployment** (`/settings/plugins/deployment`), click **Configure** on **Cloudflare Workers**, and save the **Cloudflare API token** and **Cloudflare account ID**. Skip it when the operator hosts sites on the platform's Cloudflare account.
+3. **Kubernetes** — open **Settings → Plugins → Deployment** (`/settings/plugins/deployment`), find the **Kubernetes** card, click **Configure**, then fill **Target cluster**, and for `custom-kubeconfig` the **kubeconfig**, **Context (optional)**, **Namespace**, **Container registry**, **Ingress class**, **Default ingress host (optional)**, **cert-manager issuer (optional)** and **Replicas**. Click **Save & verify** — for a custom kubeconfig the platform connects to the cluster and reports its name, server URL, Kubernetes version and every `IngressClass` it detected.
+4. **Ever Works** — nothing to configure. The credentials belong to the platform and never reach your account.
 
 ## 3. Deploy
 
 With a provider and a token in place, the Deploy tab renders these cards, top to bottom:
 
-| Card                           | Shown when                                         | What it does                                                              |
-| ------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------- |
-| Provider selector              | More than one deploy plugin is enabled             | Switch the Work's provider.                                               |
-| **Deploy Work**                | Always                                             | The **Deploy to {provider}** button, plus the live URL once there is one. |
-| **Update Work Repository**     | Always                                             | Re-sync the Work repository from its template.                            |
-| **Automatic Template Updates** | Always                                             | Template selection, hourly auto-update, beta channel.                     |
-| Deploy progress                | A deploy is in flight, or one has reported a state | Live state, elapsed time, **Open website**.                               |
-| **Site URL / Subdomain**       | Provider is `ever-works` or `k8s`                  | The managed `*.ever.works` address.                                       |
-| **Custom Domains**             | The Work has a deployed website                    | Add, verify and remove your own domains.                                  |
-| **Database & environment**     | The Work has a deployed website                    | Database backend and the allow-listed runtime environment variables.      |
+| Card                           | Shown when                                         | What it does                                                                  |
+| ------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Provider selector              | More than one deploy plugin is enabled             | Switch the Work's provider.                                                   |
+| **Deploy Work**                | Always                                             | The **Deploy to {provider}** button, plus the live URL once there is one.     |
+| **Update Work Repository**     | Always                                             | Re-sync the Work repository from its template.                                |
+| **Automatic Template Updates** | Always                                             | Template selection, hourly auto-update, redeploy after updates, beta channel. |
+| Deploy progress                | A deploy is in flight, or one has reported a state | Live state, elapsed time, **Open website**.                                   |
+| **Site URL / Subdomain**       | Provider is `ever-works`, `cloudflare` or `k8s`    | The managed `*.ever.works` address.                                           |
+| **Custom Domains**             | The Work has a deployed website                    | Add, verify and remove your own domains.                                      |
+| **Database & environment**     | The Work has a deployed website                    | Database backend and the allow-listed runtime environment variables.          |
 
 ### Run a deploy
 
@@ -184,10 +194,10 @@ A deploy is treated as "in flight" by the page while the state is `INITIALIZING`
 
 ### Update the Work repository
 
-**Update Work Repository → Update Repository** re-syncs the Work repository from its template without deploying — the description links straight to the repository when its name is known. Use it when the template has moved on and you want the code refreshed before the next deploy. In **Automatic Template Updates** you can instead turn on **Update automatically** (checks hourly and applies), or **Use beta version of template** to track the template's `stage` branch instead of `main`.
+**Update Work Repository → Update Repository** re-syncs the Work repository from its template without deploying — the description links straight to the repository when its name is known. Use it when the template has moved on and you want the code refreshed before the next deploy. In **Automatic Template Updates** you can instead turn on **Update automatically** (checks hourly and applies), or **Use beta version of template** to track the template's `stage` branch instead of `main`. With **Update automatically** on, and when a redeploy can apply to this site, **Redeploy after template updates** also appears: each template update then redeploys the site; left off, the site gets the new template with its next deploy.
 
 :::warning Switching template rewrites the repository
-**Switch template** in the same card replaces the Work repository's contents from the newly selected template if that repository already exists. Custom code in it is lost. The confirmation dialog says so; switch before you hand-edit code, or expect to re-apply your edits.
+Picking another **Work template** in the same card and pressing **Apply template to Work repository** (confirmed with **Switch template**) replaces the Work repository's contents from the newly selected template if that repository already exists. Custom code in it is lost. The confirmation dialog says so; switch before you hand-edit code, or expect to re-apply your edits.
 :::
 
 ## 4. Add and verify a custom domain
@@ -221,7 +231,7 @@ flowchart LR
 | Subdomain — `blog.example.com` | `CNAME` | Your provider's target. On Kubernetes this is the cluster ingress load balancer. |
 | Apex — `example.com`           | `A`     | Your provider's IP. On Kubernetes this is the ingress load balancer's IP.        |
 
-The exact values always come from the verification records the card shows, not from this table — on Vercel they are whatever the Vercel API returns for that domain (often a `TXT` ownership record alongside the routing record), and on Kubernetes the plugin builds them itself from your cluster's ingress load-balancer host.
+The exact values always come from the verification records the card shows, not from this table — on Vercel they are whatever the Vercel API returns for that domain (often a `TXT` ownership record alongside the routing record), and on Kubernetes the plugin builds them itself from your cluster's ingress load-balancer host. On Cloudflare Workers there is nothing to create by hand: the domain's zone must be on Cloudflare, in the same account as the Worker, and Cloudflare creates the record and the certificate. Adding a domain whose zone is not in that account fails with a message that says so.
 
 :::note Multi-level suffixes
 The Kubernetes guidance treats "exactly two labels" as an apex, so `example.co.uk` and `example.com.br` are suggested a `CNAME` when they need an `A` record. Override the record type by hand when the suggestion is wrong for your suffix.
@@ -231,7 +241,7 @@ The Kubernetes guidance treats "exactly two labels" as an apex, so `example.co.u
 
 - **It can become the Work's primary URL.** If the Work's current website URL is provider-assigned — a `*.vercel.app` host, or a `*.ever.works` host — it is promoted to `https://<your-domain>`. A URL you already promoted to your own domain is left alone.
 - **The managed subdomain keeps working.** A `*.ever.works` address and a custom domain are not alternatives; every active custom domain is merged in as an **additional** ingress host on the next deploy.
-- **TLS**: on Kubernetes, cert-manager issues the certificate once DNS resolves, provided you set a **TLS issuer**. On the managed path HTTPS is already terminated for you. On Vercel, Vercel handles it.
+- **TLS**: on Kubernetes, cert-manager issues the certificate once DNS resolves, provided you set a **cert-manager issuer**. On the managed path HTTPS is already terminated for you. On Vercel and on Cloudflare Workers, the provider handles it.
 
 ### Remove a domain
 
@@ -255,7 +265,7 @@ The platform's **managed** `*.ever.works` mode is what creates and removes the C
 
 ## 5. The managed subdomain card
 
-For Works on `ever-works` — and on `k8s` when the operator has turned on `K8S_MANAGED_SUBDOMAIN` — a **Site URL / Subdomain** card sits directly above **Custom Domains**. It is the Work's primary address; custom domains are additive on top.
+For Works on `ever-works`, `cloudflare` and `k8s`, a **Site URL / Subdomain** card sits directly above **Custom Domains**; on `k8s` it can only be changed when the operator has turned on `K8S_MANAGED_SUBDOMAIN`. It is the Work's primary address; custom domains are additive on top.
 
 | What you see                                                          | What it means                                                                         |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -271,14 +281,14 @@ Renaming validates the label (lowercase letters, digits and hyphens; no leading 
 
 Changing `deployProvider` is a one-field change, but the consequences are worth knowing before you make it.
 
-| Thing                      | What happens on a switch                                                                                                                           |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Custom domain rows**     | **Persist.** They live in the platform database, which is the source of truth, and are re-synced to the new provider on the next deploy.           |
-| **DNS records**            | Do not move themselves. The new provider's target is different — re-open the domain's DNS panel and update the records, then **Verify DNS** again. |
-| **The old deployment**     | **Is not torn down.** Delete the Vercel project or the Kubernetes resources yourself.                                                              |
-| **The `*.vercel.app` row** | Becomes removable once the Work is no longer on Vercel, so you can delete the now-stale row.                                                       |
-| **The managed subdomain**  | Only meaningful on `ever-works` and `k8s`. Switching to Vercel hides the card; the claim stays on the Work.                                        |
-| **Going _to_ Ever Works**  | Not possible from the Deploy tab — the managed provider is set at Work creation, and `PATCH /api/works/:id` accepts only `vercel` and `k8s`.       |
+| Thing                      | What happens on a switch                                                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Custom domain rows**     | **Persist.** They live in the platform database, which is the source of truth, and are re-synced to the new provider on the next deploy.                   |
+| **DNS records**            | Do not move themselves. The new provider's target is different — re-open the domain's DNS panel and update the records, then **Verify DNS** again.         |
+| **The old deployment**     | **Is not torn down.** Delete the Vercel project, the Cloudflare Worker or the Kubernetes resources yourself.                                               |
+| **The `*.vercel.app` row** | Becomes removable once the Work is no longer on Vercel, so you can delete the now-stale row.                                                               |
+| **The managed subdomain**  | Only meaningful on `ever-works`, `cloudflare` and `k8s`. Switching to Vercel hides the card; the claim stays on the Work.                                  |
+| **Going _to_ Ever Works**  | Not possible from the Deploy tab — the managed provider is set at Work creation, and `PATCH /api/works/:id` accepts only `vercel`, `cloudflare` and `k8s`. |
 
 The practical sequence for moving a live Work between Vercel and Kubernetes:
 
@@ -297,7 +307,7 @@ The practical sequence for moving a live Work between Vercel and Kubernetes:
 | The Deploy tab 404s                                                       | Your role on the Work is below **editor**.                                                                                                                                                                                                                                                      |
 | **{provider} Token Required**                                             | No token for that provider on your account. **Configure in Plugin Settings** takes you to `/plugins/<provider-id>`.                                                                                                                                                                             |
 | **Deployment Not Available** on a shared Work                             | The Work's owner has not configured deployment. Only the owner's credentials are used.                                                                                                                                                                                                          |
-| _"No deployment providers available. Install a deployment plugin first."_ | No `deployment`-category plugin is enabled on this installation. Enable Vercel or Kubernetes under **Settings → Plugins → Deployment**.                                                                                                                                                         |
+| _"No deployment providers available. Install a deployment plugin first."_ | No `deployment`-category plugin is enabled on this installation. Enable Vercel, Cloudflare Workers or Kubernetes under **Settings → Plugins → Deployment**.                                                                                                                                     |
 | `400 Unsupported deploy provider: ever-works`                             | The managed provider cannot be selected after creation. Create the Work with the Ever Works deploy option instead.                                                                                                                                                                              |
 | `400 No deployment exists for this work…` on any domain call              | The Work has never deployed successfully. Deploy first — all four domain verbs are gated on a recorded website.                                                                                                                                                                                 |
 | Deploy stuck at `BUILDING` / `QUEUED`                                     | The workflow runner has not finished. On Kubernetes, check the pod: `kubectl -n <ns> describe pod -l app.kubernetes.io/name=<slug>`. The deploy verifier gives up after about 13 minutes and records `TIMEOUT`; the Deploy tab stops treating the run as in flight after 10 minutes regardless. |
@@ -315,7 +325,7 @@ The practical sequence for moving a live Work between Vercel and Kubernetes:
 
 Being precise about the edges saves you an afternoon:
 
-- **Only three targets exist.** Vercel, Kubernetes and the managed Ever Works provider. There is no Docker deploy target, no generic cloud (AWS / GCP / Azure) deploy target, and no static-host target. Adding one means adding a plugin in the `deployment` category.
+- **Only four targets exist.** Vercel, Cloudflare Workers, Kubernetes and the managed Ever Works provider. There is no Docker deploy target and no generic cloud (AWS / GCP / Azure) deploy target. Adding one means adding a plugin in the `deployment` category.
 - **No preview or per-branch deployments.** Every deploy replaces the Work's live site; there is no preview URL to promote from.
 - **No rollback or deployment-history UI.** The API has `GET /api/deploy/works/:id/deployments` and `POST /api/deploy/works/:id/rollback` (which takes a `deploymentId` UUID), but the Deploy tab does not render either yet.
 - **Domains are managed, not bought.** The platform writes records in zones that already exist. It does not register or transfer domains, does not add `www` redirects for you, does not route several Works under paths of one hostname, and does not merge their sitemaps.
@@ -326,29 +336,30 @@ Being precise about the edges saves you an afternoon:
 
 Every endpoint requires a session token or an API key. Per-Work endpoints require view rights to read and edit rights to change.
 
-| Method   | Endpoint                                       | Purpose                                                            |
-| -------- | ---------------------------------------------- | ------------------------------------------------------------------ |
-| `GET`    | `/api/deploy/providers`                        | List the deploy plugins available to you.                          |
-| `GET`    | `/api/deploy/providers/:providerId/configured` | Whether that provider has credentials for you.                     |
-| `GET`    | `/api/deploy/cluster-sources`                  | The Kubernetes cluster sources you may select.                     |
-| `POST`   | `/api/deploy/validate-token`                   | Validate your configured deployment token.                         |
-| `POST`   | `/api/deploy/works/:id`                        | Deploy the Work (optional `teamScope`).                            |
-| `POST`   | `/api/deploy/works/:id/check`                  | Whether this Work can deploy, and whose token would be used.       |
-| `POST`   | `/api/deploy/works/:id/lookup`                 | Adopt an existing provider deployment for the Work.                |
-| `POST`   | `/api/deploy/works/:id/teams`                  | Provider teams available for this Work.                            |
-| `POST`   | `/api/deploy/batch`                            | Deploy several Works at once.                                      |
-| `GET`    | `/api/deploy/works/:id/deployments`            | Deployment history.                                                |
-| `POST`   | `/api/deploy/works/:id/rollback`               | Roll back to a previous `deploymentId`.                            |
-| `GET`    | `/api/deploy/works/:id/domains`                | List the Work's custom domains.                                    |
-| `POST`   | `/api/deploy/works/:id/domains`                | Add a domain; the response carries the DNS records to create.      |
-| `DELETE` | `/api/deploy/works/:id/domains/:domain`        | Remove a domain from the database and the provider.                |
-| `POST`   | `/api/deploy/works/:id/domains/:domain/verify` | Trigger DNS verification.                                          |
-| `GET`    | `/api/deploy/works/:id/subdomain`              | The managed subdomain, its FQDN, URL and DNS health.               |
-| `PUT`    | `/api/deploy/works/:id/subdomain`              | Re-allocate the managed subdomain.                                 |
-| `GET`    | `/api/deploy/works/:id/runtime-env`            | Database mode and the allow-listed runtime environment variables.  |
-| `PUT`    | `/api/deploy/works/:id/runtime-env`            | Set the database mode, connection string or environment variables. |
-| `POST`   | `/api/deploy/works/:id/db/test`                | Validate a custom Postgres connection string without saving it.    |
-| `POST`   | `/api/works/:id/update-website`                | Re-sync the Work repository from its template.                     |
+| Method   | Endpoint                                       | Purpose                                                             |
+| -------- | ---------------------------------------------- | ------------------------------------------------------------------- |
+| `GET`    | `/api/deploy/providers`                        | List the deploy plugins available to you.                           |
+| `GET`    | `/api/deploy/providers/:providerId/configured` | Whether that provider has credentials for you.                      |
+| `GET`    | `/api/deploy/cluster-sources`                  | The Kubernetes cluster sources you may select.                      |
+| `POST`   | `/api/deploy/validate-token`                   | Validate your configured deployment token.                          |
+| `POST`   | `/api/deploy/works/:id`                        | Deploy the Work (optional `teamScope`).                             |
+| `POST`   | `/api/deploy/works/:id/check`                  | Whether this Work can deploy, and whose token would be used.        |
+| `POST`   | `/api/deploy/works/:id/lookup`                 | Adopt an existing provider deployment for the Work.                 |
+| `POST`   | `/api/deploy/works/:id/teams`                  | Provider teams available for this Work.                             |
+| `POST`   | `/api/deploy/batch`                            | Deploy several Works at once.                                       |
+| `GET`    | `/api/deploy/works/:id/deployments`            | Deployment history.                                                 |
+| `POST`   | `/api/deploy/works/:id/rollback`               | Roll back to a previous `deploymentId`.                             |
+| `GET`    | `/api/deploy/works/:id/domains`                | List the Work's custom domains.                                     |
+| `POST`   | `/api/deploy/works/:id/domains`                | Add a domain; the response carries the DNS records to create.       |
+| `DELETE` | `/api/deploy/works/:id/domains/:domain`        | Remove a domain from the database and the provider.                 |
+| `POST`   | `/api/deploy/works/:id/domains/:domain/verify` | Trigger DNS verification.                                           |
+| `GET`    | `/api/deploy/works/:id/subdomain`              | The managed subdomain, its FQDN, URL and DNS health.                |
+| `PUT`    | `/api/deploy/works/:id/subdomain`              | Re-allocate the managed subdomain.                                  |
+| `GET`    | `/api/deploy/works/:id/runtime-env`            | Database mode and the allow-listed runtime environment variables.   |
+| `PUT`    | `/api/deploy/works/:id/runtime-env`            | Set the database mode, connection string or environment variables.  |
+| `POST`   | `/api/deploy/works/:id/db/test`                | Validate a custom Postgres connection string without saving it.     |
+| `GET`    | `/api/deploy/works/:id/template-redeploy`      | Whether **Redeploy after template updates** can apply to this Work. |
+| `POST`   | `/api/works/:id/update-website`                | Re-sync the Work repository from its template.                      |
 
 ```bash
 # Add a domain and read back the records to create
@@ -367,6 +378,7 @@ curl -X POST http://localhost:3100/api/deploy/works/<work-id>/domains/tools.exam
 - [Custom Domains](../features/custom-domains.md) — the domain feature and its full REST surface.
 - [Managed Hosting](../features/managed-hosting.md) — `*.ever.works` subdomains, the Ever Works DB, and managed DNS.
 - [Kubernetes Deployment](../features/k8s-deployment.md) — registries, ingress classes, cert-manager and the cluster matrix.
+- [Cloudflare Workers Deployment](../features/cloudflare-deployment.md): static sites on Workers, your own account or the platform's, and their custom domains.
 - [Managed Deployment & Cluster Sources](../advanced/managed-deployment.md) — per-tenant namespaces and the fail-closed cluster rules.
 - [Work Kinds & Capabilities](../features/work-kinds.md) — which kinds have a Deploy tab at all.
 - [Website Templates](../features/website-templates.md) — what the Work repository is built from.

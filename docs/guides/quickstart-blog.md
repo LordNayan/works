@@ -9,13 +9,13 @@ description: Create a Blog Work, seed its Memory with your brand voice, generate
 
 This guide takes a blog from an empty account to a deployed site on your own domain, and then hands it to an [Agent](../features/agents.md) that keeps working on it. Every screen, button and route named below is the one you will actually see.
 
-Routes are written without the locale prefix — the address bar shows `/en/works`, this guide says `/works`.
+Routes are written as the address bar shows them, with no locale prefix: `/works`, never `/en/works` (the locale is kept in a cookie).
 
-Read [What is early about the blog kind](#what-is-early-about-the-blog-kind) at the end before you plan a content calendar around it. The short version: the platform half of a Blog Work ships in full, the **content** half still runs on the shared items pipeline, and there is no dedicated post-writer yet.
+Read [What is early about the blog kind](#what-is-early-about-the-blog-kind) at the end before you plan a content calendar around it. The short version: a Blog Work has a writer of its own, which writes the home-page copy and a batch of posts on each run, but it reads only your prompt and the Work's name and description (not the Memory tab), and most of the blog `spec` settings are stored without effect yet.
 
 ```mermaid
 flowchart LR
-    A["+ New → Blog chip<br/>/new"] --> B["Blog Work created<br/>web template by default"]
+    A["+ → More… → Blog chip<br/>/new"] --> B["Blog Work created<br/>web template by default"]
     B --> C["Memory tab<br/>/works/:id/kb"]
     C --> D["Worker tab<br/>/works/:id/generator"]
     D --> E["Posts tab<br/>/works/:id/items"]
@@ -35,29 +35,29 @@ flowchart LR
 
 ## Step 1 — Create the Blog Work
 
-1. Click **+ New** in the sidebar (`/new`). The chip row reads Mission · Idea · Agent · Task · **Website** · **Landing Page** · **Blog** · **Directory** · **Awesome Repo** · Company, followed by a **Store** chip, which on the hosted service is marked **Soon** (its `works-store` flag is off) and is inert either way — the chips row never emits `store`.
+1. Click the round **+** at the top of the sidebar and choose **More…** (`/new`). The chip row reads Mission · Idea · Agent · Task · **Website** · **Landing Page** · **Blog** · **Directory** · **Awesome Repo** · **Knowledge Base** · Repository · Company, followed by a **Store** chip, which shows **Soon** while its `works-store` flag is off and creates a Store Work when it is on. An **App** chip joins the row, before Company, only where App Works are switched on.
 2. Click the **Blog** chip. Two things happen at once. Its one-line description appears under the row — _"A blog with categories, RSS, code highlighting, and SEO-ready content."_ — and the chip's **first** example is written into the composer as real, editable text: _"Personal blog about indie game development with postmortems and tooling tags"_. Focus returns to the box with the caret at the end, so you can send it as-is or rewrite it.
 
     The chip will not overwrite your own words. A seed lands in an empty box, or replaces a seed the page put there itself when you flip to a different chip; anything you typed, pasted or dictated is left alone (`apps/web/src/components/common/composer/use-prompt-seed.ts`). The chip's four other examples never enter the box — they cycle as grey placeholder hints while the composer is empty and unfocused, and they are worth reading as a menu of what this kind is for: _"Engineering blog with RSS, code-highlighting, author pages, and OG previews"_, _"AI research summaries blog — daily 200-word paper rundowns with citations"_, _"Founder journal — weekly progress logs tagged for revenue, hiring, product"_, _"Recipe blog with structured data, ingredient scaler, and category filters"_.
 
-3. Replace the seeded example with your own brief. Say what the blog is about, who reads it, and what a typical post looks like — this text becomes the Work's `initial_prompt` and is the single biggest lever you have on the first run.
-4. Submit. You land on `/works/new?mode=ai&kind=blog` with the AI creator open and the **Blog** kind chip already selected. `/works/new?kind=blog&prompt=…` is a valid deep link if you want to skip `/new` entirely.
-5. Name the Work, check the Git provider and repository owner, and create it. Leave the **Website Template** selector on its default unless you have a reason not to — see below.
+3. Replace the seeded example with your own brief. Say what the blog is about, who reads it, and what a typical post looks like. Keep this text: besides the Work's name and description, it is all the blog writer knows about your blog, so it is the single biggest lever you have on every run.
+4. Submit. The brief opens a turn in the chat rail, and you land on `/works/new?mode=ai&kind=blog` with the AI creator form open and the kind set to Blog. The form's prompt starts empty, because the chat already carries the brief: paste your brief into it. `/works/new?kind=blog&prompt=…` is a valid deep link that skips `/new` and fills that prompt for you.
+5. Name the Work, check the Git provider and repository owner, and create it. Creating it starts the first generation at once; step 4 shows its progress. Leave the **Website Template** selector on its default unless you have a reason not to (see below).
 
 :::note The Blog chip can be turned off, and it fails open
-Every kind chip is gated by a `works-<kind>` feature flag — `works-blog` here — evaluated **server-side** through PostHog so no analytics token reaches the browser (`apps/web/src/lib/feature-flags/work-kinds.ts`). The gate fails **open**: no PostHog key, a missing flag, an error or a 1.5-second timeout all leave the chip enabled, which is why self-hosted and OSS installs get every kind. Only a flag that resolves strictly to `false` turns the chip into "Soon", and in that state `?kind=blog` cannot be deep-linked either.
+Every kind chip is gated by a `works-<kind>` feature flag — `works-blog` here — evaluated **server-side** through PostHog so no analytics token reaches the browser (`apps/web/src/lib/feature-flags/work-kinds.ts`). The gate fails **open**: no PostHog key, a missing flag, an error or a 1.5-second timeout all leave the chip enabled, which is why self-hosted and OSS installs get every kind except App, the one kind whose chip fails closed. Only a flag that resolves strictly to `false` turns the chip into "Soon", and in that state `?kind=blog` cannot be deep-linked either.
 :::
 
 ### Which template a Blog Work gets
 
 A Blog Work defaults to the **`web`** website template — [`ever-works/web-template`](https://github.com/ever-works/web-template), a general-purpose Next.js site (App Router, React 19, Tailwind CSS v4) that ships a full landing page, About / Pricing / Contact pages and a Markdown blog. It is not the directory template, and it has no item lists or faceted filters.
 
-| Situation                                                     | Template used                                                                   |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| You leave the selector alone                                  | `web` — the kind default for `blog`, `website` and `landing-page`               |
-| You have saved a default website template in your preferences | Your saved preference wins over the kind default                                |
-| You pick one explicitly on the create form                    | Exactly what you picked — `classic`, `minimal`, `web` or `web-minimal`          |
-| You want the static Astro variant                             | `web-minimal` — always opt-in, the same way `minimal` is opt-in for directories |
+| Situation                                                     | Template used                                                                       |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| You leave the selector alone                                  | `web` — the kind default for `blog`, `website`, `landing-page` and `knowledge-base` |
+| You have saved a default website template in your preferences | Your saved preference wins over the kind default                                    |
+| You pick one explicitly on the create form                    | Exactly what you picked — `classic`, `minimal`, `web` or `web-minimal`              |
+| You want the static Astro variant                             | `web-minimal` — always opt-in, the same way `minimal` is opt-in for directories     |
 
 The default is **resolved late**: creating a Blog Work leaves `websiteTemplateId` as `null` in the create response and on every later `GET`, and `web` is applied only when the website repository is first generated. That is deliberate, so a preference you save _after_ creation still wins. Full catalogue in [Website Templates](../features/website-templates.md).
 
@@ -107,6 +107,7 @@ A post is a row in the dashboard and a folder in your data repository (`<slug>-d
 
 ```text
 .works/works.yml          Work configuration (schema v2: version, kind, spec)
+site.yml                  Site copy (the home page), written by the first run
 categories.yml            Categories
 tags.yml                  Tags
 collections.yml           Collections
@@ -129,20 +130,20 @@ You need the **editor** role or higher on the Work.
 1. Open the **Posts** tab (`/works/:id/items`) and stay on **Browse Items**.
 2. Click **Add Item**. The **Add New Item** modal opens.
 3. Fill in **Source URL**, **Name**, **Description** and at least one **Category** — all four are required by the form. Optionally paste the source URL and click **Retrieve** to have the platform fetch the page and pre-fill the rest.
-4. Write the body in **Content (Markdown, optional)** — up to 100,000 characters, with a **Preview** button that renders GitHub-Flavoured Markdown. Leave it empty and a stub body is generated from the name, description and source URL.
+4. Write the body in **Content (Markdown, optional)**, up to 100,000 characters. Its **Rich text** / **Markdown** switch picks the editor; either way the body is saved as Markdown. Leave it empty and a stub body is generated from the name, description and source URL.
 5. Leave **Create Pull Request** off to commit straight to the data repository, or switch it on to propose the post as a PR instead.
 6. Click **Add Item**.
 
 The **Source URL is mandatory**, which is the sharpest edge of using the items workbench as a blog editor today: a post written from scratch still needs a URL to point at. To rewrite a body later, use the **⋮** row menu → **Edit content**; it writes `data/<slug>/<slug>.md` and mirrors the text onto the item's YAML `markdown` field. Full reference in [Items (Posts, Pages)](../features/items.md).
 
-## Step 3 — Seed the Memory tab before you generate
+## Step 3 — Seed the Memory tab
 
-This is the step people skip and then regret. The [Knowledge Base](../features/knowledge-base.md) is what makes the difference between a run that produces generic copy and a run that sounds like you — and it is read on **every** run, including every scheduled one. Seed it **before** the first generation, not after.
+The [Knowledge Base](../features/knowledge-base.md) is where the Work's voice and rules are written down once. Know who reads it on a Blog Work today: the agent's review of the Work's pull requests has it injected and Agent workflows can search it, but the blog writer does not, so a generation run sees only the Worker Prompt and the Work's name and description. Seed it anyway, and copy the rules that matter most into the Worker Prompt (step 4).
 
 1. Open the **Memory** tab — `/works/:id/kb`.
 2. Write the document as a `.md` file in your editor, then drag it anywhere onto the workbench — or use **Browse files**. The **Classify upload** dialog asks for the **Document class**, an optional description and tags before anything is written. Markdown is passed through verbatim; HTML, PDF, DOCX, XLSX, CSV/TSV and PPTX are extracted automatically. The original is stored in the Work's storage plugin; Agents read the clean extract, never the binary.
 3. Prefer to dictate it? Ask the chat rail on any page of that Work: _"create a KB document at `brand/voice` in the brand class titled Brand voice"_ — it calls `create_kb_document`. Include the word "knowledge" or "document" so the KB tools are gated into that turn. Either way, open the document from the tree to edit it and let it autosave — the editor status line moves through **Unsaved changes…** → **Saving…** → **Saved**.
-4. Repeat for each class you care about. For a blog, four documents are usually enough to change the output noticeably.
+4. Repeat for each class you care about.
 5. Lock anything that must not drift. The **Lock** control offers `full` (nothing may change it) or `additions-only` (appending is fine; edits and deletions to existing lines are rejected by the server) — this protects a document from scheduled regeneration and from Agent runs.
 
 The classes that matter most for a blog, and how the runtime treats each:
@@ -156,7 +157,7 @@ The classes that matter most for a blog, and how the runtime treats each:
 | `glossary` | Product and domain terms, with the spelling you insist on                                   | Term substitution — never invent synonyms               |
 | `legal`    | Disclaimers, licence text, required attributions                                            | Verbatim-or-omitted — copied exactly, never paraphrased |
 
-`brand`, `legal`, `glossary`, `style`, `personas` and page-matched `seo` documents are **deterministically injected** into every relevant run under a token budget with class-precedence truncation; `research`, `freeform` and `output` documents are retrieved by similarity, and every use is recorded as a citation you can audit afterwards.
+In a run that reads the knowledge base, `brand`, `legal`, `style` and `glossary` documents are **deterministically injected** under a size budget (the last document is cut when the block overflows); every other class, `personas` and `seo` included, is retrieved by similarity to the run's prompt, and every use is recorded as a citation you can audit afterwards.
 
 There is no "new document" button in the workbench today. Uploading and the chat rail are the two browser paths; from a script, MCP `kb.create` and `POST /api/works/:id/kb/documents` do the same job — see [How to: create a document without uploading a file](knowledge-base-and-memory.md#how-to-create-a-document-without-uploading-a-file).
 
@@ -167,12 +168,12 @@ Everything you write here is committed to `.content/kb/` in the Work's data repo
 ### Run the first generation
 
 1. Open the **Worker** tab — `/works/:id/generator`. Its sub-tabs are **Work · Schedule · History · Comparisons**. The two conditional ones are gated on your **role**, not on the kind: **Schedule** appears once the Work has configuration and you can manage schedules, and **Comparisons** appears for editors on _every_ Work kind (`GeneratorSubTabs.tsx` checks `permissions.canEdit`). On a Blog Work that Comparisons tab is an unused affordance — comparisons are off for `blog` in the capability registry, as the table above says.
-2. Check the **Worker Prompt**. It is pre-filled from the brief you typed on `/new`; this is where you refine it. Be specific about what a post should cover — the helper text says so plainly: _"Be specific about the type of content you want to generate."_
-3. Under **Show Advanced Options**, optionally set an **AI Model Override** (for example `openai/gpt-6.1-sol`) and **Company Information** for branded content. Leave the model empty to use the account default.
-4. Click **Start Work**. Progress streams on the same screen, and runs are cancellable — see [Generation Cancellation](../features/generation-cancellation.md).
-5. When it finishes, open the **Posts** tab to see what landed, and **History** for the run record.
+2. Check the **Worker Prompt**. It is pre-filled with the prompt of the last run; this is where you refine it, and it is the one brief the blog writer reads. Be specific about what a post should cover — the helper text says so plainly: _"Be specific about the type of content you want to generate."_
+3. **Show Advanced Options**, offered once the Work has generated, reveals the selected pipeline's own settings (source URLs, initial categories, target keywords and the like). A blog run does not read them: it goes to the blog writer whatever pipeline is set.
+4. Creating the Work from the form already started its first run, and its progress streams on this screen. On a Work that has never generated (one created over the API, for example), click **Start Work** to begin. Runs are cancellable: see [Generation Cancellation](../features/generation-cancellation.md).
+5. When it finishes, open the **Posts** tab to see what landed, and **History** for the run record. The first run writes the home-page copy and, by default, five posts.
 
-Later runs offer **Run Generation** (`create-update` — merges taxonomy, rewrites any post whose slug matches, leaves everything else alone) and **Recreate Work** (`recreate` — clears the generated files first). Recreate is destructive to hand-written entries, and the UI warns you: _"This Work has already been generated. Starting a new generation will replace existing items."_ Give a hand-written post a slug the generator is unlikely to reproduce if you want it left alone.
+Later runs offer **Run Generation** (`create-update`: the blog writer adds three new posts, or `spec.generation.posts_per_run`, under titles the blog does not use yet, and leaves the existing posts, hand-written ones included, and the home-page copy alone) and **Recreate Work** (`recreate`: clears the generated files first, then writes the home-page copy and a first run's posts from scratch). Recreate is destructive to hand-written entries, and the UI warns you: _"This Work has already been generated. Starting a new generation will replace existing items."_
 
 From a terminal the same pipeline is `ever-works work generate` — see [CLI Generation Commands](../cli/generation-commands.md).
 
@@ -184,9 +185,9 @@ From a terminal the same pipeline is `ever-works work generate` — see [CLI Gen
 2. Turn **Automation** on and pick a **Cadence**: Every hour, Every 3 hours, Every 8 hours, Every 12 hours, Every day, Every week, Every month. Which cadences are included depends on your plan; the rest are available on pay-per-use.
 3. Set the **Failure limit** — after this many consecutive failures the schedule auto-pauses and you are notified. Default 3, range 1–10.
 4. Turn on **Create Pull Requests** if you want every scheduled run proposed as a PR instead of committed directly. For a blog with a human editor in the loop, this is usually the right setting.
-5. Optionally override the pipeline, or the AI / search / screenshot / content-extractor plugins, for scheduled runs only — independent of your manual settings.
+5. Optionally override the pipeline, or the AI / search / screenshot / content-extractor plugins, for scheduled runs only — independent of your manual settings. A Blog Work's runs go to the blog writer whatever pipeline is set.
 
-Two prerequisites: the Work must have completed **at least one** generation, and at least one AI provider plugin must be active. Failed runs retry after 15 minutes, and a run stuck in "generating" for over an hour is marked failed automatically.
+Two prerequisites: the Work must have completed **at least one** generation, and at least one AI provider plugin must be active. Failed runs retry after 15 minutes, and a run stuck in "generating" for over three hours (180 minutes, the default) is marked failed automatically.
 
 The API equivalent:
 
@@ -203,7 +204,7 @@ curl -X PUT http://localhost:3100/api/works/<work-id>/schedule \
 ```
 
 :::caution What the cadence actually does
-A cadence re-runs the **same content pipeline** the Worker tab runs — it refreshes the Work's generated content on a schedule. It is not a publishing calendar, and it does not commission one post per interval. See [What is early about the blog kind](#what-is-early-about-the-blog-kind).
+A cadence re-runs the **same blog writer** the Worker tab runs, as a **Run Generation**: each scheduled run adds new posts (three by default) and leaves the existing ones and the home-page copy alone. It is not a publishing calendar. See [What is early about the blog kind](#what-is-early-about-the-blog-kind).
 :::
 
 ## Step 5 — Deploy, and put it on your domain
@@ -227,9 +228,9 @@ Template updates and branch syncs **force-push** `main`, `stage` and `develop` o
 A deployed blog that nobody tends goes stale. A **Work-scoped** [Agent](../features/agents.md) is a named worker that only ever acts on this one Work — a "Blog Editor" that files tasks, drafts, comments and improves things between your visits.
 
 1. From the Work header, open the **Agents** dropdown and choose **New Agent**. It opens `/works/:id/agents/new` with the scope pinned to this Work, so you cannot accidentally create a tenant-wide Agent from here.
-2. Give it a name and title ("Blog Editor") and describe its `capabilities` — what it is for, in plain language.
-3. Pick a provider and model, or keep the account default.
-4. Create it. The Agent starts in `draft`; open its **Dashboard** tab and click **Start**.
+2. Pick a template or **Start from scratch**, give it a **Name** ("Blog Editor"), optionally set **Team** and **Reports to**, and press **Create Agent**.
+3. The Agent starts in `draft`. On its **Settings** tab, set its **Title** and describe its **Capabilities** (what it is for, in plain language), pick an **AI provider** and model or keep the account default, and press **Save settings**.
+4. Press **Activate** on the same tab.
 5. Write its brain in the **Instructions** tab — five markdown files with autosave, stored in the Work's data repository so you own and version them:
 
     | File           | What to put in it for a blog editor                                              |
@@ -246,7 +247,7 @@ A deployed blog that nobody tends goes stale. A **Work-scoped** [Agent](../featu
 
 Already have a roster? Use **Assign existing** in the same dropdown instead — an Agent from elsewhere can be put on this Work without creating another one, and taken back off from its hover action. Agents pinned to the Work cannot be unassigned, because their placement _is_ their scope.
 
-Because the knowledge base is per Work, a Work-scoped Agent reads the brand voice you seeded in step 3 automatically, on every run.
+The Memory tab is not added to an Agent's prompt. Its documents are committed to `.content/kb/` in the data repository, the repository a Task on a Blog Work acts on, so point the Agent at the ones it must follow in its `AGENTS.md`.
 
 ## What is early about the blog kind
 
@@ -265,7 +266,8 @@ The blog kind is **partial**. Here is the exact line between what ships and what
 
 **What does not exist yet:**
 
-- **Most blog `spec` fields are stored, not yet consumed.** `spec.generation.topics_prompt`, `spec.generation.cadence`, `spec.feed.enabled` and `spec.content_dir` are validated by `packages/agent/src/works-config/schema/works-config.schema.ts` and round-trip intact in your repository, but no runtime reads them yet. `spec.generation.posts_per_run` is the one that is read (above); `posts_per_run: "three"` is rejected by `works validate` and ignored by a run.
+- **Most blog `spec` fields are stored, not yet consumed.** `spec.generation.topics_prompt`, `spec.generation.cadence`, `spec.feed.enabled` and `spec.content_dir` are validated by `packages/agent/src/works-config/schema/works-config.schema.ts` and round-trip intact in your repository, but no runtime reads them yet. `spec.generation.posts_per_run` is the one that is read (above); `posts_per_run: "three"` fails the schema check, which only writes a warning to the server log, and a run ignores it.
+- **The blog writer does not read the Memory tab.** A blog run's prompts carry the Worker Prompt and the Work's name and description only; `brand`, `style` and the other classes reach pull-request reviews and Agent workflows, not the posts.
 - **The blog blueprint is a placeholder.** In the Work Templates catalog the `blog` entry is non-selectable and hidden by the picker; Blog Works use the `web` Website Template instead. See [Work Blueprints](../features/work-blueprints.md).
 - **A scheduled cadence refreshes content; it does not publish on a calendar.** It re-runs the blog's generation, which adds new posts.
 - **Adding a post by hand requires a Source URL**, because the Add Item form is the directory form.
@@ -275,7 +277,7 @@ The blog kind is **partial**. Here is the exact line between what ships and what
 
 | You want                             | Do this now                                                                                                                                                          |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Posts that sound like you            | Seed `brand`, `style`, `personas` and `glossary` in the Memory tab (step 3) — they are injected into every run.                                                      |
+| Posts that sound like you            | Write the voice, audience and post shape into the **Worker Prompt** (step 4), the one brief the blog writer reads; keep the same rules in Memory for reviews.        |
 | A specific post, written well        | Create a **Task** on the Work and assign it to your Work-scoped Agent, or write it yourself in the Posts tab and let the Agent edit it.                              |
 | Editorial review before it goes live | Turn on **Create Pull Requests** on the schedule and per post, then review in the **Pull requests** tab.                                                             |
 | A fully supported build today        | A **Directory** or **Awesome Repo** Work is the mature path — the items pipeline was built for them. See [Quickstart: Build a Directory](./quickstart-directory.md). |

@@ -11,9 +11,9 @@ The **Ever Works CLI** is a published npm package (`ever-works-cli`, `0.1.5` at 
 
 | Group        | Command                                   | What it covers                                                                                |
 | ------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `auth`       | `ever-works auth …`                       | Browser (OAuth) or manual login, session status, logout                                       |
+| `auth`       | `ever-works auth …`                       | Browser (OAuth), Ever ID code or manual login, session status, logout                         |
 | `work`       | `ever-works work …`                       | Create, generate, update, deploy, delete a Work; submit/remove items                          |
-| `plugins`    | `ever-works plugins …`                    | Enable, configure and (in dynamic mode) install plugins for your user                         |
+| `plugins`    | `ever-works plugins …`                    | Enable, configure and (in dynamic mode) install plugins for your user; inspect Agent Plugins  |
 | `kb`         | `ever-works kb …`                         | List, read, upload and lock Knowledge Base documents on a Work                                |
 | `fleet`      | `ever-works fleet …`                      | Your computers: status, nodes, sessions, commands, checkouts, logs, services, Docker and more |
 | `completion` | `ever-works completion <bash\|zsh\|fish>` | Shell completion for every command above                                                      |
@@ -23,7 +23,7 @@ Two things to know before you start, because they shape everything below:
 - **Most `work` commands are interactive.** They prompt with `inquirer` and take no flags. That makes them excellent for a terminal session and unsuitable for a cron job — see [Scripting the CLI](#scripting-the-cli) for the subset that is non-interactive.
 - **The CLI is a client, not a second platform.** Everything it does exists over REST too, so anything the CLI has not grown a command for yet is still reachable with `curl`, the MCP server ([what it is](../features/mcp-server.md), [how to connect a client](./mcp-server-setup.md)), or the dashboard chat rail.
 
-Dashboard routes in this guide are written the way you would type them, without the locale prefix — the address bar shows `/en/settings/plugins`, this guide says `/settings/plugins`.
+Dashboard routes in this guide are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/settings/plugins` has no locale prefix.
 
 ```mermaid
 flowchart LR
@@ -66,12 +66,13 @@ npx ever-works-cli work list
 ever-works auth login --api-url https://api.ever.works
 ```
 
-| Option            | Default                               | What it does                                                  |
-| ----------------- | ------------------------------------- | ------------------------------------------------------------- |
-| `--api-url <url>` | The `API_URL` compiled into the build | API base URL to authenticate against and store in credentials |
-| `--manual`        | off                                   | Skip the browser flow and paste a token instead               |
+| Option            | Default                               | What it does                                                                                |
+| ----------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `--api-url <url>` | The `API_URL` compiled into the build | API base URL to authenticate against and store in credentials                               |
+| `--manual`        | off                                   | Skip the browser flow and paste a token instead                                             |
+| `--ever-id`       | off                                   | Sign in with Ever ID using a code shown in the terminal; cannot be combined with `--manual` |
 
-Pass the **origin only** — `https://api.ever.works`, not `https://api.ever.works/api`. The HTTP client appends `/api` itself (`ensureApiEndpoint` in `apps/cli/src/services/http-client.ts`), and doubling it produces 404s.
+Pass the **origin**: `https://api.ever.works`. The HTTP client appends `/api` itself when the URL does not already end with it (`ensureApiEndpoint` in `apps/cli/src/services/http-client.ts`), so `https://api.ever.works/api` works too, but a trailing slash after `/api` gets a second `/api` and 404s.
 
 ### What the browser flow actually does
 
@@ -99,6 +100,14 @@ ever-works auth login --manual
 You are prompted for the API URL and then for a token (input hidden). The CLI writes the token to a temporary credentials file, calls the profile endpoint to prove it works, and **rolls back your previous login** if verification fails — so a mistyped token never clobbers a working session.
 
 The token can be a session token or an `ew_live_…` [API key](../features/api-keys.md). An API key does not end after 7 days, so it suits a CI runner.
+
+### The Ever ID flow
+
+```bash
+ever-works auth login --ever-id --api-url https://api.ever.works
+```
+
+For a terminal with no browser. The CLI prints Ever ID's verification address and a user code (_"To sign in, open … and enter the code: …"_), waits while you enter the code there and approve the sign-in, then stores the session in the same `~/.ever-works/.credentials.json` as the browser flow. Only the address and the code are printed; the device code and the tokens never are. Ever ID has to be connected to your Ever Works account first (**Settings → Security**), and the server has to offer it; otherwise the command says so. Every failure prints one line and exits `1`.
 
 ### Check and end the session
 
@@ -228,12 +237,12 @@ The interactive view is a type-ahead search grouped by category, with a filled d
 
 These four are non-interactive and map 1:1 onto the plugin REST surface:
 
-| Command                             | Flags                                                                         | Endpoint                                |
-| ----------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------- |
-| `plugins catalog`                   | —                                                                             | `GET /plugins/catalog`                  |
-| `plugins install <pluginId>`        | `--version <semver>`, `--integrity <sha512>`, `--source npm\|github-packages` | `POST /plugins/:pluginId/install`       |
-| `plugins uninstall <pluginId>`      | —                                                                             | `DELETE /plugins/:pluginId/install`     |
-| `plugins install-status <pluginId>` | —                                                                             | `GET /plugins/:pluginId/install-status` |
+| Command                             | Flags                                                                         | Endpoint                                    |
+| ----------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
+| `plugins catalog`                   | —                                                                             | `GET /api/plugins/catalog`                  |
+| `plugins install <pluginId>`        | `--version <semver>`, `--integrity <sha512>`, `--source npm\|github-packages` | `POST /api/plugins/:pluginId/install`       |
+| `plugins uninstall <pluginId>`      | —                                                                             | `DELETE /api/plugins/:pluginId/install`     |
+| `plugins install-status <pluginId>` | —                                                                             | `GET /api/plugins/:pluginId/install-status` |
 
 ```bash
 ever-works plugins catalog
@@ -242,6 +251,19 @@ ever-works plugins install-status notion-extractor
 ```
 
 Each row prints the install state (`available`, `installing`, `installed`, `error`), the source, and the installed version. A deployment running in bundled mode returns an **empty catalog** rather than an error — the commands are safe to call anywhere, but only a platform started with `PLUGIN_DISTRIBUTION_MODE=dynamic` has anything to install. A degraded catalog prints its reason before the rows.
+
+### Agent Plugins packages
+
+`ever-works plugins agent-plugins …` inspects the [Agent Plugins](../features/agent-plugins.md) packages (the open skills + MCP package format) installed on the deployment. All four subcommands are non-interactive:
+
+| Command                            | Flags                           | What it does                                                                         |
+| ---------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------ |
+| `plugins agent-plugins list`       | `--search <text>`               | Installed packages (`GET /api/agent-plugins`)                                        |
+| `plugins agent-plugins findings`   | none                            | Every validation finding across installed packages                                   |
+| `plugins agent-plugins catalog`    | `--search <text>`               | The skills these packages contribute to the catalog                                  |
+| `plugins agent-plugins descriptor` | `--output <dir>`, `--url <url>` | Writes the Ever Works MCP server as a package folder (`./ever-works-mcp` by default) |
+
+When the deployment has the feature off, each command says so and names the setting (`FEATURE_AGENT_PLUGINS=true`).
 
 ## 8. Drive the Knowledge Base
 
@@ -323,12 +345,13 @@ The CLI can do step 2 as well: `ever-works plugins --category pipeline` opens th
 
 Only some commands are safe in a script. The rest open prompts and will hang on a non-TTY.
 
-| Scriptable today                                                                    | Interactive (prompts, no flags)                                                                                                                     |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth status`, `auth logout`                                                        | `auth login` (browser or manual)                                                                                                                    |
-| `work list`, `work register`                                                        | `work create`, `generate`, `update`, `update-website`, `deploy`, `status`, `submit-item`, `remove-item`, `regenerate-markdown`, `plugins`, `delete` |
-| `plugins catalog`, `plugins install`, `plugins uninstall`, `plugins install-status` | `plugins` (the browser view)                                                                                                                        |
-| `kb list`, `kb get`, `kb upload`, `kb lock`, `kb unlock`                            | —                                                                                                                                                   |
+| Scriptable today                                                                                               | Interactive (prompts, no flags)                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth status`, `auth logout`                                                                                   | `auth login` (browser or manual)                                                                                                                    |
+| `work list`, `work register`                                                                                   | `work create`, `generate`, `update`, `update-website`, `deploy`, `status`, `submit-item`, `remove-item`, `regenerate-markdown`, `plugins`, `delete` |
+| `plugins catalog`, `plugins install`, `plugins uninstall`, `plugins install-status`, `plugins agent-plugins …` | `plugins` (the browser view)                                                                                                                        |
+| `kb list`, `kb get`, `kb upload`, `kb lock`, `kb unlock`                                                       | —                                                                                                                                                   |
+| `fleet …` (pass `--yes`, `--confirm-name` or `--confirm` where a command asks)                                 | `fleet session attach`                                                                                                                              |
 
 Register a repo and wait for it, entirely unattended:
 
@@ -366,11 +389,12 @@ ever-works kb get "$WORK" brand/voice --json | jq -r '.tags[]'
 
 ### Exit codes and errors
 
-| Code | Meaning                                                                                                       |
-| ---- | ------------------------------------------------------------------------------------------------------------- |
-| `0`  | Success                                                                                                       |
-| `1`  | Validation error, file not found, server 4xx/5xx, an expired session, or a request that never reached the API |
-| `2`  | `work register` only: missing GitHub token, unsafe `--api-url`, or a non-HTTPS `--webhook-url`                |
+| Code  | Meaning                                                                                                                                     |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | Success                                                                                                                                     |
+| `1`   | Validation error, file not found, server 4xx/5xx, an expired session, or a request that never reached the API                               |
+| `2`   | `work register`: missing GitHub token, unsafe `--api-url`, or a non-HTTPS `--webhook-url`. `fleet`: a usage error or a missing confirmation |
+| `124` | `fleet` only: a command timed out                                                                                                           |
 
 API failures are printed by a shared handler that shows the server's message, and a `404` on a Work adds _"Work not found"_. A `401` on any request prints `Authentication failed. Please login again with "ever-works auth login".` and exits `1` at once — re-run `ever-works auth login`.
 
@@ -379,7 +403,7 @@ API failures are printed by a shared handler that shows the server's message, an
 Honest gaps, all of which have another supported route today:
 
 - **No `work import`.** Importing a data repository, an awesome-list README, or linking an existing repo is dashboard and API only — see [Work Import](../features/work-import.md).
-- **No Agents, Tasks, Missions, Ideas, Teams or Memory commands.** The command tree is `auth`, `work`, `plugins`, `kb`, `fleet` and `completion`, and nothing else. Drive those over REST ([Agents API](../api/agents.md), [Tasks API](../api/tasks.md)) or from the dashboard chat rail — see [Do Everything From Chat](./do-everything-from-chat.md).
+- **No Agents, Tasks, Missions, Ideas, Teams or Memory commands.** The command tree is `auth`, `work`, `plugins`, `kb`, `fleet` and `completion`, and nothing else; Tasks appear only where Fleet hands one to a computer (`fleet tasks handoff-options`, `fleet session start --task`). Drive those over REST ([Agents API](../api/agents.md), [Tasks API](../api/tasks.md)) or from the dashboard chat rail — see [Do Everything From Chat](./do-everything-from-chat.md).
 - **No `kb create` / `kb update`.** Body editing lives in the workbench and the MCP tools; `kb upload` covers file-driven creation.
 - **No device-auth subcommand.** Connect Codex — the one pipeline that uses the device-code flow — in `/settings/plugins/pipeline`
   or through `/api/device-auth/codex/*`. The other coding-agent pipelines take a token or API key on the same settings page.

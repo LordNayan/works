@@ -14,7 +14,7 @@ An import does one of two things, and the difference matters:
 - **Copy.** The source is read once and written into three new repositories created under your account or organization. The source is never modified.
 - **Link.** The repository you already own becomes the Work's data repository. Nothing is copied, nothing is moved, and the platform commits back into it — which is why linking requires write access.
 
-Routes are written the way you type them, without the locale prefix — the address bar shows `/en/works/new`, this guide says `/works/new`.
+Routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/works/new` has no locale prefix.
 
 ```mermaid
 flowchart TD
@@ -219,11 +219,11 @@ POST /api/works/:id/sync
 
 The manual escape valve. It bypasses the dispatcher cadence and returns `202` with the same three-gate outcome the dispatcher would have produced:
 
-| Response                                         | Meaning                                                                            |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `{ "status": "enqueued", "outcome": "success" }` | The run started and the render completed.                                          |
-| `{ "status": "skipped", "reason": … }`           | A gate declined: `retry-backoff`, `sync-in-progress`, or `generation-in-progress`. |
-| `{ "status": "failed", "errorClass": … }`        | The run failed; the class tells you whether retrying is worthwhile.                |
+| Response                                         | Meaning                                                                                                                                                                                 |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ "status": "enqueued", "outcome": "success" }` | The run started and the render completed.                                                                                                                                               |
+| `{ "status": "skipped", "reason": … }`           | A gate declined: `retry-backoff`, `sync-in-progress`, or `generation-in-progress`; or the render gate found nothing to sync: `data-repo-too-large`, `no-data-dir` or `data-repo-empty`. |
+| `{ "status": "failed", "errorClass": … }`        | The run failed; the class tells you whether retrying is worthwhile.                                                                                                                     |
 
 Editor role or higher on the Work is required — an unknown Work returns `404`, a Work you cannot edit returns `403`.
 

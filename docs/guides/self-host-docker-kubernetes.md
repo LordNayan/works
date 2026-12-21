@@ -17,7 +17,7 @@ There are two supported paths, and one honest gap:
 | **Kubernetes**     | Plain manifests for three environments, applied with `envsubst` + `kubectl apply`.                          | `.deploy/k8s/`        |
 | **Helm**           | **There is no Helm chart.** No `Chart.yaml` exists anywhere in the repository — copy the manifests instead. | —                     |
 
-Routes in this guide are written without the locale prefix: the address bar shows `/en/settings/job-runtime`, this guide says `/settings/job-runtime`.
+Routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/settings/job-runtime` has no locale prefix.
 
 ## What a full install runs
 
@@ -109,10 +109,11 @@ The demo stack has no Postgres, no Redis and no background-job runtime. It exist
     ```
 
 3. Watch the API come up: `docker compose -f docker-compose.demo.yml logs -f ever-works-api`.
-4. Check readiness. The API answers three health routes (`apps/api/src/api.controller.ts`, `apps/api/src/health/health.controller.ts`):
+4. Check readiness. The API answers four status routes (`apps/api/src/api.controller.ts`, `apps/api/src/health/health.controller.ts`):
 
     ```bash
-    curl http://localhost:3100/api/health        # status + timestamp
+    curl http://localhost:3100/api/health        # status + message
+    curl http://localhost:3100/api/health/live   # liveness, checks no dependency
     curl http://localhost:3100/api/health/ready  # readiness + which integrations are configured
     curl http://localhost:3100/api/version       # build version, commit, build time
     ```
@@ -125,7 +126,7 @@ The API container writes its database to `/app/apps/api/data/database.db` on the
 
 This is the shape to run for anything past evaluation.
 
-1. Edit `.env.compose`: the two secrets above, then `WEB_URL`, `NEXT_PUBLIC_WEB_URL` and `ALLOWED_ORIGINS` for your real hostname, then `DATABASE_PASSWORD` (the template ships `ever_works_password`).
+1. Edit `.env.compose`: the two secrets above, then `WEB_URL`, `NEXT_PUBLIC_WEB_URL`, `NEXT_PUBLIC_API_URL` (where a browser reaches the API) and `ALLOWED_ORIGINS` for your real hostname, then `DATABASE_PASSWORD` (the template ships `ever_works_password`). Then copy it to `.env` (`cp .env.compose .env`; `.env` is git-ignored): the containers read `.env.compose`, while Compose itself takes the Postgres name, user, password and port, and the `WEB_URL` behind the web container's `NEXT_PUBLIC_WEB_URL`, from `.env` (`docker-compose.infra.yml`, `docker-compose.yml`). Copy it again after you change any of them. Without it, Postgres starts with `ever_works_password` while the API sends your new password, and the API cannot connect.
 2. Bring the stack up. No `-f` flag is needed — `docker-compose.yml` is the default file and it includes the infra file:
 
     ```bash
@@ -142,7 +143,7 @@ This is the shape to run for anything past evaluation.
 
     The response reports `configured` and a coarse `mode` for the AI provider, Sentry, PostHog, Trigger.dev, the job runtime, Stripe, email and storage. It deliberately never names the vendor behind each one (`apps/api/src/health/service-detection.ts`).
 
-5. Add at least one AI provider key before you create a Work — `PLUGIN_OPENROUTER_API_KEY`, `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` — or configure the provider in the dashboard under **Settings → Plugins** (`/settings/plugins`). There is no separate provider preflight: without one, the first generation step that asks the AI facade for a provider fails with `No ai provider configured or available`, and a Work or Agent pinned to a provider that is not loaded or not enabled fails with `ai provider not found: <id>` (`packages/agent/src/facades/base.facade.ts`).
+5. Add an AI provider key before you create a Work: `PLUGIN_OPENROUTER_API_KEY` in `.env.compose`, or configure a provider in the dashboard under **Settings → Plugins** (`/settings/plugins`). `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` in the environment do not set up the OpenAI or Anthropic plugins, which read their key from the dashboard settings, even though the readiness check counts them as a configured AI provider. There is no separate provider preflight: without one, the first generation step that asks the AI facade for a provider fails with `No ai-provider provider configured or available`, and a Work or Agent pinned to a provider that is not loaded or not enabled fails with `ai-provider provider not found: <id>` (`packages/agent/src/facades/base.facade.ts`).
 
 ### Repointing at managed Postgres and Redis
 
@@ -181,11 +182,11 @@ docker compose -f docker-compose.yml -f docker-compose.trigger.yml --profile tri
 
 :::warning This file runs the webapp only — jobs will queue and never execute
 
-A complete Trigger.dev v4 self-host also needs a supervisor, runner containers, a Docker socket proxy and object storage. None of those are vendored here. With the webapp alone you can browse the management UI and exercise the connection and auth path, but submitted jobs sit in the queue indefinitely. Use Trigger.dev Cloud (set `TRIGGER_SECRET_KEY` and leave `TRIGGER_API_URL` at `https://api.trigger.dev`), follow the upstream production self-host template, or pick a different job runtime — see [Job runtime, storage and vector store](#job-runtime-storage-and-vector-store).
+A complete Trigger.dev v4 self-host also needs a supervisor, runner containers, a Docker socket proxy and object storage. None of those are vendored here. With the webapp alone you can browse the management UI and exercise the connection and auth path, but submitted jobs sit in the queue indefinitely. Use Trigger.dev Cloud (set `TRIGGER_ENABLED=true`, `TRIGGER_SECRET_KEY` and `TRIGGER_INTERNAL_SECRET`, and leave `TRIGGER_API_URL` at `https://api.trigger.dev`), follow the upstream production self-host template, or pick a different job runtime: see [Job runtime, storage and vector store](#job-runtime-storage-and-vector-store).
 
 :::
 
-Before starting the profile, fill in the four placeholder secrets in `.env.compose` (`TRIGGER_SESSION_SECRET`, `TRIGGER_MAGIC_LINK_SECRET`, `TRIGGER_ENCRYPTION_KEY`, `TRIGGER_MANAGED_WORKER_SECRET`) with `openssl rand -hex 32` output. They ship empty on purpose, so the webapp refuses to start rather than booting with predictable values. Then set `TRIGGER_ENABLED=true` and `TRIGGER_API_URL=http://ever-works-trigger-webapp:3000`, and pin `TRIGGER_IMAGE_TAG` to a specific v4 release instead of the floating `v4`.
+Before starting the profile, fill in the four placeholder secrets in `.env.compose` (`TRIGGER_SESSION_SECRET`, `TRIGGER_MAGIC_LINK_SECRET`, `TRIGGER_ENCRYPTION_KEY`, `TRIGGER_MANAGED_WORKER_SECRET`) with `openssl rand -hex 32` output, then copy the file to `.env` again: the webapp gets them only through the `${...}` placeholders of `docker-compose.trigger.yml`, which Compose fills from `.env`. They ship empty, and an empty or unset value does not stop the webapp: it starts with a fixed `change-me-...` value instead. Check the result with `docker compose -f docker-compose.yml -f docker-compose.trigger.yml --profile trigger config` before you start it. Then set `TRIGGER_ENABLED=true`, `TRIGGER_API_URL=http://ever-works-trigger-webapp:3000`, `TRIGGER_SECRET_KEY` (a key you create in the local webapp) and `TRIGGER_INTERNAL_SECRET`, and pin `TRIGGER_IMAGE_TAG` to a specific v4 release instead of the floating `v4`.
 
 ## Environment files and secrets
 
@@ -251,11 +252,11 @@ Every application image is built and pushed by GitHub Actions, and every image i
 docker pull everco/ever-works-api:0.134.8
 ```
 
-**GHCR** additionally carries `:latest`, built separately by `.github/workflows/docker-build-publish-prod.yml` (which also pushes to a DigitalOcean registry when that legacy path is enabled). The Compose files pull that `:latest` from GHCR, and that tag moves. For a deployment you intend to keep, pin something immutable: `.github/workflows/k8s-build.yml` also pushes a `sha-<commit>` tag for all four images to GHCR and then retags a moving `:prod` / `:stage` / `:dev` alias onto it, so `ghcr.io/ever-works/ever-works-api:sha-<commit>` is a stable target. Pinning by digest works too.
+**GHCR** additionally carries `:latest` for the API, web and MCP images, built separately by `.github/workflows/docker-build-publish-prod.yml` (API and web) and `.github/workflows/docker-build-publish-mcp-prod.yml` (MCP), which also push to a DigitalOcean registry when that legacy path is enabled. The Compose files pull that `:latest` from GHCR, and that tag moves. No workflow moves `:latest` on the docs image, so the `ghcr.io/ever-works/ever-works-docs:latest` they pull can be an old build. For a deployment you intend to keep, pin something immutable: `.github/workflows/k8s-build.yml` also pushes a `sha-<commit>` tag for all four images to GHCR and then retags a moving `:prod` / `:stage` / `:dev` alias onto it, so `ghcr.io/ever-works/ever-works-api:sha-<commit>` is a stable target. Pinning by digest works too.
 
 No published image carries an analytics key, so browser analytics (PostHog) is off in every pre-built web image. Next.js bakes `NEXT_PUBLIC_*` values into the client bundle at build time, so a runtime environment variable cannot switch it on. To use your own PostHog project, build the web image from source with `--build-arg NEXT_PUBLIC_POSTHOG_KEY=phc_...` (see `.deploy/docker/web/Dockerfile`). Server-side PostHog (`POSTHOG_API_KEY`) is read at runtime as usual.
 
-One non-obvious detail: the dev and stage environments use _separate image names_ (`ever-works-api-dev`, `ever-works-mcp-stage`, …), not different tags on the prod image.
+One non-obvious detail: the dev and stage `:latest` builds of `docker-build-publish-*.yml`, the in-repo manifests and the Docker Hub copies use _separate image names_ (`ever-works-api-dev`, `ever-works-mcp-stage`, …). `k8s-build.yml` keeps one name per image on GHCR and moves its `:dev` / `:stage` / `:prod` tags on it.
 
 ### The MCP server container
 
@@ -287,8 +288,9 @@ The repository ships plain manifests, not a chart. They are applied by GitHub Ac
 | `.deploy/k8s/k8s-manifest.prod.yaml`    | API + web, 2 replicas each, pod anti-affinity, prod hostnames     |
 | `.deploy/k8s/k8s-manifest.mcp.*.yaml`   | The MCP Service, Deployment and Ingress, one file per environment |
 | `.deploy/k8s/agentmemory.optional.yaml` | Opt-in self-hosted memory service, applied manually               |
+| `.deploy/k8s/memanto.optional.yaml`     | Opt-in server for the Memanto Memory plugin, applied manually     |
 
-Each environment manifest contains a Service and a Deployment for `ever-works-api` and `ever-works-web`, an nginx Ingress per hostname with `force-ssl-redirect`, and — in prod — a Secret holding the kubeconfigs the platform's own Kubernetes deploy plugin uses when it deploys **your Works** to a cluster. That Secret is unrelated to running the platform itself; drop it if you do not use that provider.
+Each environment manifest contains a Service and a Deployment for `ever-works-api` and `ever-works-web`, an nginx Ingress per hostname with `force-ssl-redirect`, and a Secret holding the kubeconfigs the platform's own Kubernetes deploy plugin uses when it deploys **your Works** to a cluster. That Secret is unrelated to running the platform itself; drop it if you do not use that provider.
 
 ### Applying them to your own cluster
 
@@ -325,7 +327,7 @@ Each environment manifest contains a Service and a Deployment for `ever-works-ap
 
 :::danger Never mount a volume at `/app/plugins` in bundled mode
 
-The API image bakes every bundled plugin into `/app/plugins`. An `emptyDir` mounted there shadows them: the plugin loader discovers zero plugins, the registry stays empty, and every AI, search and deploy capability fails with `<capability> provider not found` — including the chat assistant. That is a real outage this project has already had, and the warning is carried in the manifest itself. If you switch to dynamic distribution, point `PLUGIN_INSTALL_DIR` at a separate path such as `/app/plugins-runtime` and mount the writable volume **there**.
+The API image bakes every bundled plugin into `/app/plugins`. An `emptyDir` mounted there shadows them: the plugin loader discovers zero plugins, the registry stays empty, and every AI, search and deploy capability fails with a provider error such as `No ai-provider provider configured or available`, the chat assistant included. That is a real outage this project has already had, and the warning is carried in the manifest itself. If you switch to dynamic distribution, point `PLUGIN_INSTALL_DIR` at a separate path such as `/app/plugins-runtime` and mount the writable volume **there**.
 
 :::
 
@@ -364,8 +366,8 @@ The alternative pulls distributable plugins from an npm-compatible registry on f
 | Variable                                  | Default                      | Notes                                                                                                |
 | ----------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `PLUGIN_DISTRIBUTION_MODE`                | `bundled`                    | Anything other than `dynamic` coerces to `bundled` — fail-safe.                                      |
-| `FEATURE_DYNAMIC_PLUGINS`                 | `false`                      | Gates the catalog, the install/uninstall API and the admin allowlist.                                |
-| `PLUGIN_REGISTRY_URL`                     | `https://registry.npmjs.org` | Point at your own mirror if you run one.                                                             |
+| `FEATURE_DYNAMIC_PLUGINS`                 | `false`                      | Nothing reads it yet; installs follow `PLUGIN_DISTRIBUTION_MODE` alone. Set it with the mode.        |
+| `PLUGIN_REGISTRY_URL`                     | `https://registry.npmjs.org` | Set it explicitly in dynamic mode, even to this default, or point it at your mirror.                 |
 | `PLUGIN_REGISTRY_GITHUB_URL`              | `https://npm.pkg.github.com` | Used when an allowlist row's `source` is `github-packages`.                                          |
 | `PLUGIN_REGISTRY_TOKEN`                   | unset                        | Bearer token. Secret — never logged.                                                                 |
 | `PLUGIN_INSTALL_DIR`                      | `/app/plugins`               | **Must be writable in dynamic mode.** Use a separate path in Kubernetes.                             |
@@ -376,7 +378,7 @@ The alternative pulls distributable plugins from an npm-compatible registry on f
 | `PLUGIN_FACADE_INSTALL_ON_USE`            | `false`                      | Dynamic mode only. A replica fetches and registers a plugin another replica installed, on first use. |
 | `PLUGIN_SANDBOX_SESSIONS_VIA_JOB_RUNTIME` | `false`                      | Both modes. Sandbox sessions run inside the API (`false`) or as a background job (`true`).           |
 
-Selecting `dynamic` with both registry URLs explicitly cleared fails at boot with a message naming the fix, rather than surfacing later as a confusing 502 on the first install. The image is built differently too: `--build-arg PLUGIN_DISTRIBUTION_MODE=dynamic` keeps only the core plugins inside it, and everything else is fetched at runtime.
+Selecting `dynamic` while neither registry URL is set, unset or empty alike, fails at boot with a message naming the fix, rather than surfacing later as a confusing 502 on the first install: the defaults in the table do not count for this check. The image is built differently too: `--build-arg PLUGIN_DISTRIBUTION_MODE=dynamic` keeps only the core plugins inside it, and everything else is fetched at runtime.
 
 The last three rows are read by the API. For its two switches, `PLUGIN_FACADE_INSTALL_ON_USE` and `PLUGIN_SANDBOX_SESSIONS_VIA_JOB_RUNTIME`, only `true` (any letter case) turns them on; anything else, including unset, leaves them off. `PLUGIN_LAZY_LOAD` and `PLUGIN_EAGER_BUILTINS` are case-sensitive: only the exact lower-case value counts, so `FALSE` or `True` is ignored. `PLUGIN_LAZY_LOAD=false` covers only the plugins on disk at startup: in dynamic mode, a plugin installed later is still registered lazily, and in this mode its `onLoad` does not run.
 
@@ -435,8 +437,6 @@ The web deployment decides what the pages show, and it reads its own environment
 
 When Trigger.dev runs your background jobs, the Trigger.dev worker reads `EVER_WORKS_APP_WORKS_ENABLED` from its own environment as well (its Trigger.dev project's environment variables, not the API's). Set it there too: without it, the scheduled `app-health-poll` and `app-build-sweep` tasks skip every tick, so no App Work is health-checked and no stuck Build is retried.
 
-One reader of `EVER_WORKS_APP_WORKS_ENABLED` is looser than the rest. The App Launcher's `meta.appWorksAvailable` (`packages/agent/src/app-launcher/app-launcher.service.ts`) also accepts `1` and `yes`, in any letter case. So `EVER_WORKS_APP_WORKS_ENABLED=1` leaves the App Work kind off while the launcher reports App Works as available. Use `true`.
-
 ## Upgrades
 
 ```bash
@@ -490,8 +490,8 @@ Worth remembering: the platform database is not the only copy of your work. Each
 | API log shows `PLATFORM_ENCRYPTION_KEY is set but not 32 bytes` or `must be a hex string` (API stays up; creating secrets fails) | Wrong encoding or length                                                 | Use 64 hex characters (`openssl rand -hex 32`), then keep that value: other keys cannot read old secrets |
 | API exits with `ALLOWED_ORIGINS must be configured in production`                                                                | Empty CORS allow-list under `NODE_ENV=production`                        | Set it to your dashboard and API origins                                                                 |
 | MCP container crash-loops on its auth mode                                                                                       | The default `hybrid` is refused when `NODE_ENV=production`               | `EVER_WORKS_MCP_AUTH_MODE=per-user-jwt`, or `shared-key-jwt` plus `EVER_WORKS_API_KEY`                   |
-| Chat and generation fail with `<capability> provider not found`                                                                  | A volume is mounted over `/app/plugins`, shadowing the bundled plugins   | Remove the mount; in dynamic mode use a separate `PLUGIN_INSTALL_DIR`                                    |
-| API refuses to boot citing `PLUGIN_DISTRIBUTION_MODE=dynamic requires…`                                                          | Dynamic mode with both registry URLs cleared                             | Set `PLUGIN_REGISTRY_URL`, or the GitHub Packages fallback                                               |
+| Chat and generation fail with `No ai-provider provider configured or available` although a key is set                            | A volume is mounted over `/app/plugins`, shadowing the bundled plugins   | Remove the mount; in dynamic mode use a separate `PLUGIN_INSTALL_DIR`                                    |
+| API refuses to boot citing `PLUGIN_DISTRIBUTION_MODE=dynamic requires…`                                                          | Dynamic mode with neither registry URL set                               | Set `PLUGIN_REGISTRY_URL`, or the GitHub Packages fallback                                               |
 | API stops at start with `Table "activity_log" does not exist`                                                                    | Migrations alone on an empty database                                    | Start a new database with `DATABASE_AUTOMIGRATE=true`, see [Upgrades](#upgrades)                         |
 | API stops at start with `relation "..." already exists`                                                                          | A database made by `DATABASE_AUTOMIGRATE` was switched to the migrations | Turn `DATABASE_AUTOMIGRATE` back on for that database                                                    |
 | API cannot reach Redis (`ECONNREFUSED 127.0.0.1:6379`)                                                                           | A stale `REDIS_URL` pointing at localhost inside the container           | `REDIS_URL=redis://ever-works-redis:6379`                                                                |

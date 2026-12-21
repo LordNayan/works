@@ -18,7 +18,7 @@ Four decisions make the loop:
 | **How far it may go**        | Budgets at account, Mission and Work scope       | The spend ceiling, and what pauses when it is reached.                   |
 | **When you get pulled in**   | Guardrails, the Inbox and the approvals queue    | The moments a human still decides.                                       |
 
-Routes are written the way you type them, without the locale prefix — the address bar shows `/en/templates`, this guide says `/templates`.
+Routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/templates` has no locale prefix.
 
 ```mermaid
 flowchart LR
@@ -38,7 +38,7 @@ Once the loop is configured, these steps run without you:
 | ---------------------------------------------- | ------------------------------------------------------------- | ------------------------------- |
 | Spawn new Ideas for a Mission                  | The Mission's cron, evaluated every minute by the tick worker | `/missions/:id` → **Ideas**     |
 | Suggest account-wide Ideas                     | The **Auto-generate Ideas** cadence                           | `/ideas`                        |
-| Turn an Idea into a Work                       | **Auto-build Works from spawned Ideas**, inside the caps      | `/agents/sessions`, `/activity` |
+| Turn an Idea into a Work                       | **Auto-build Works from spawned Ideas**, inside the caps      | `/agents/activity`, `/activity` |
 | Retry a build that failed on a transient error | The **Auto-retry policy**                                     | `/ideas` (the card's status)    |
 | Refresh a published Work                       | The Work's [schedule](../features/scheduled-updates.md)       | `/activity` → **Schedules**     |
 | Keep template code current                     | Branch sync from the template's base                          | `/templates`                    |
@@ -60,16 +60,16 @@ The catalog at `/templates` holds three kinds behind one pill switch. The page o
 | --------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Website Templates** | `/templates?kind=website` | The repository a Work's `<slug>-website` repo is cloned from, and kept in sync with.                    | **Classic** (Next.js, `directory-web-template`), **Minimal** (Astro), **Website** (Next.js, `web-template`), **Website (Minimal)** (Astro) |
 | **Work Templates**    | `/templates?kind=work`    | Starter boilerplates a new Work begins from, labelled with their framework.                             | **Starter Directory** (Next.js), **Starter Directory (Minimal)** (Astro)                                                                   |
-| **Mission Templates** | `/templates?kind=mission` | Pre-baked Mission setups — cadence, guardrails, auto-build flag and KB seeds in a `.works/mission.yml`. | **Starter Business**, **Starter Content Site**                                                                                             |
+| **Mission Templates** | `/templates?kind=mission` | Pre-baked Mission setups — cadence, guardrails, auto-build flag and KB seeds in a `.works/mission.yml`. | **Starter Business**, **Starter Content Site**, **Build on an open-source app**                                                            |
 
-Which website template a Work gets, unless you override it: `website`, `landing-page` and `blog` Works default to **Website** (`web`); `directory`, `awesome-repo` and the legacy `default` kind fall through to **Classic**. Full matrix in [Work Kinds & Capabilities](../features/work-kinds.md) and [Website Templates](../features/website-templates.md).
+Which website template a Work gets, unless you override it: `website`, `landing-page`, `blog` and `knowledge-base` Works default to **Website** (`web`); `directory`, `awesome-repo` and the legacy `default` kind fall through to **Classic**. Full matrix in [Work Kinds & Capabilities](../features/work-kinds.md) and [Website Templates](../features/website-templates.md).
 
 ### How to: make a template your own default
 
 1. Open `/templates` and pick the pill for the kind you want. Use the **All / Built-in / Custom** filters and the search box (_"Search templates, frameworks, or repositories..."_) to find a card.
 2. On a **built-in** card, press **Fork**. The **Fork standard template** dialog asks for a destination — your personal account or a GitHub organization you belong to — and the button reads **Fork and make default**. The toast confirms: _"Forked {repository}, added it to your catalog, and set it as your default."_
 3. To bring in a repository you already have, press **Add custom template** in the page header and fill the dialog: **GitHub repository URL**, optional **Template name**, **Framework**, **Short description**, **Default branch** (empty means `main`) and an optional **Beta branch**. Press **Save template**.
-4. On a custom card, **Make default** pins it for that kind. Your current choice shows in the **Active default** tile at the top of the page, with the hint _"New works start from this template unless you override it per work."_
+4. On any card, built-in or custom, open the ⋮ (**More actions**) menu and choose **Make default** to pin it for that kind. Your current choice shows by name in the chip at the top of the page (**No default** when none is set). New Works start from it unless you override it per Work.
 5. Press **Refresh templates** after changing a template repository on GitHub, so the catalog re-reads its metadata.
 
 The default applies to **new** Works. An existing Work can be moved onto a different website template later — `POST /api/works/:id/switch-website-template`; see [Website Templates](../features/website-templates.md).
@@ -79,8 +79,8 @@ The default applies to **new** Works. An existing Work can be moved onto a diffe
 **Create with AI** duplicates a base template into a fresh repository in your GitHub account and runs a code-edit plugin against it.
 
 1. Press **Create with AI** in the header of `/templates`.
-2. Fill the dialog: **Template name** (it also names the new repo), **Base template** — _"Only bases marked AI-customizable are listed"_ — **Code-edit agent** (one of your installed code-edit plugins), **AI provider**, **GitHub destination**, and **Describe the UI you want**.
-3. Press **Create custom template** and watch the status line: _Queued → Provisioning the new repo → Agent is applying your changes → Pushing → Customization completed successfully._ The toast warns it _"typically takes a few minutes."_
+2. Fill the dialog: **Template name** (it also names the new repo), **Base template** — _"Only bases marked AI-customizable are listed"_ — **Code-edit agent** (one of your installed code-edit plugins), **AI provider** (shown only when that agent runs against an external model), **GitHub destination**, and **Describe the UI you want**.
+3. Press **Create custom template** and watch the status line: _Queued → Provisioning the new repo → Agent is applying your changes → Pushing changes → Customization completed successfully._ The toast warns it _"typically takes a few minutes."_
 4. Later, **Customize again** on the same card runs another round and pushes a new commit; **Sync from base** pulls the built-in base's updates back into your fork.
 
 :::note What an AI customization may change
@@ -106,10 +106,10 @@ Skip this step and the loop looks armed but never builds. **Build** can only tak
 
 ### How to: start a scheduled Mission with auto-build on
 
-1. Click **+ New** in the sidebar to open `/new`, keep the **Mission** chip selected, describe the ongoing goal, and submit. For a deterministic, no-AI path use **Create manually** → `/missions/new`, which asks for **Title**, **Description**, **Type** (_One-shot — run once_ / _Scheduled — run repeatedly_) and **Schedule**. The hint under the field is exact: _"Five-field cron expression. Example: 0 9 \* \* \* runs every day at 09:00."_
+1. Click the round **+** at the top of the sidebar and pick **Mission**: it opens `/new` with the **Mission** chip picked. Describe the ongoing goal, say it should run on a schedule, and submit; the chat creates a one-shot Mission unless you ask for a recurring one. For a deterministic, no-AI path use **Create manually** → `/missions/new`, which asks for **Title**, **Description**, **Type** (_One-shot — run once_ / _Scheduled — run repeatedly_) and **Schedule**. The hint under the field is exact: _"Five-field cron expression. Example: 0 9 \* \* \* runs every day at 09:00."_
 2. Prefer to start from a template? On `/templates?kind=mission` press **Use** (**Use this Template**) — Mission cards are the only ones that carry it. You land on `/new?type=mission&template=<id>` with the prompt seeded from the template's name and description, and the spawned Mission inherits the template's cadence, auto-build flag, outstanding-Ideas cap and guardrails. Anything you set yourself overrides them. See [Mission Templates](../features/mission-templates.md).
 3. Open the Mission at `/missions/:id` and fill the **Mission settings** block:
-    - **Schedule (cron, UTC)** — leave it empty for a one-shot Mission.
+    - **Schedule (cron, UTC)** appears only on a scheduled Mission, where it edits the cron. A one-shot Mission has no such field, and this page cannot turn it into a scheduled one: ask the chat.
     - **Auto-build Works from spawned Ideas** — the switch that removes the human step between an Idea and a Work.
     - **Inherit user-level default cap**, or an explicit **Outstanding-Ideas cap (-1 = unlimited)**.
     - Press **Save settings** (_"Mission settings saved"_).
@@ -143,14 +143,16 @@ Cap resolution, in order:
 
 Every tick reports one outcome, and **Run now** surfaces it as a toast:
 
-| Outcome         | Toast                                          | What happened                                                               |
-| --------------- | ---------------------------------------------- | --------------------------------------------------------------------------- |
-| `spawned`       | New Ideas spawned                              | One or more Ideas were created (and queued, if auto-build is on).           |
-| `cap-hit`       | Outstanding-Ideas cap reached; nothing spawned | Un-built Ideas are at or above the cap. Build or dismiss some, or raise it. |
-| `no-ideas`      | Tick ran but generated no Ideas                | The generator returned nothing this cycle.                                  |
-| `cron-no-match` | Tick ran (cron skipped)                        | The schedule did not fire on this minute. **Run now** bypasses the cron.    |
-| `queued`        | Tick queued                                    | The tick was handed to a background worker.                                 |
-| `failed`        | Run now failed                                 | The generator threw. Existing Ideas and Works are untouched.                |
+| Outcome         | Toast                                                        | What happened                                                                                                                |
+| --------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `spawned`       | New Ideas spawned                                            | One or more Ideas were created (and queued, if auto-build is on).                                                            |
+| `cap-hit`       | Outstanding-Ideas cap reached; nothing spawned               | Un-built Ideas are at or above the cap. Build or dismiss some, or raise it.                                                  |
+| `no-ideas`      | Tick ran but generated no Ideas                              | The generator returned nothing this cycle.                                                                                   |
+| `cron-no-match` | Tick ran (cron skipped)                                      | The schedule did not fire on this minute. **Run now** bypasses the cron.                                                     |
+| `tasks-filed`   | Tasks filed on the Mission's App or Repository Works         | The tick filed one or more Tasks on the Mission's App or Repository Works. When Ideas were spawned too, the toast says both. |
+| `no-tasks`      | Nothing new to file on the Mission's App or Repository Works | The Task step ran and filed nothing.                                                                                         |
+| `queued`        | Tick queued                                                  | The tick was handed to a background worker.                                                                                  |
+| `failed`        | Run now failed                                               | The generator threw. Existing Ideas and Works are untouched.                                                                 |
 
 **Run now** is gated by status the same way every other transition is: on a COMPLETED Mission it answers `400` with _"...cannot be run from status 'completed'"_, and on a Mission that is not yours, `404 "Mission not found"`.
 
@@ -173,12 +175,12 @@ Each block saves on its own **Save** button, and each has a **Use default** butt
 
 ### What still lands on you
 
-Even with all three gears on, some Ideas need a decision. On `/ideas` the **Status** filter opens on **All**, which lists every Idea including the accepted and dismissed ones; choose **Actionable** to narrow it to Pending, Queued, Building and Failed, then act on the cards:
+Even with all three gears on, some Ideas need a decision. On `/ideas` the **Status** filter opens on **All**, which lists every Idea including the accepted and dismissed ones; choose **Actionable** to narrow it to Pending, Queued, Building and Failed, then act on the cards (**Build**, **Dismiss**) or on each Idea's own page (**Retry**, **Rebuild**):
 
 - **Build** takes an Idea the auto-builder skipped — because the daily cap was reached, or because you typed the Idea in yourself. Its [dialog](../features/ideas.md#the-build-dialog) asks for the Work type, the plugins, and whether to improve a Work you already have.
-- **Retry** re-runs a `FAILED` build with the previous attempt's context; **Rebuild** starts a fresh one with no carry-over.
+- **Retry** re-runs a `FAILED` Idea's build from the same brief and clears the failure. **Rebuild** is offered only on a Done (accepted) Idea that already has a Work: it builds a new Work, points the Idea at it once the build completes, and keeps the existing Work.
 - **Dismiss** takes an Idea out of circulation so refreshes stop resurfacing it.
-- **Accept** links an Idea to a Work you built outside the queue, so the catalog reflects reality.
+- **Accept** links an Idea to a Work you built outside the queue, so the catalog reflects reality. It has no button: creating the Work from the Idea's form links it for you, and otherwise it goes through the chat or `POST /api/me/work-proposals/:id/accept` with the `workId`.
 
 Retry has a precondition worth knowing before you script against it: `POST /api/me/work-proposals/:id/retry` on an Idea that is not `FAILED` answers `400 "Retry is only valid for FAILED Ideas."` The failure-kind table lives in [Ideas](../features/ideas.md).
 
@@ -206,7 +208,7 @@ Mechanics of counting, owner types and the refusal path: [Budgets & Usage](../fe
 
 ### Sessions — what an agent is doing right now
 
-`/agents/sessions` (**Teams → Sessions**) is every agent run across your Agents and Works: _"live activity, tokens, cost and quality gates in one place."_
+`/agents/activity` (**Teams → Agents → Activity**; the old `/agents/sessions` address redirects there) is every agent run across your Agents and Works: _"live activity, tokens, cost and quality gates in one place."_
 
 - Filter by status (**All statuses**, Queued, Running, Completed, Failed, Cancelled) or by Work, and tick **Group by Work** to collapse the list per site.
 - A queued row explains itself — _"Waiting for a concurrency slot"_ — and a parked one shows **Awaiting input**, which means a human answer is blocking it.
@@ -215,9 +217,9 @@ Mechanics of counting, owner types and the refusal path: [Budgets & Usage](../fe
 
 ### Schedules — what is going to happen
 
-`/activity`, then the **Schedules** toggle, is every scheduled thing in one list, gathered from seven sources: **Mission tick**, **Work schedule**, **Agent heartbeat**, **Recurring task**, **Source validation**, **Data sync** and **Inbound trigger**. Each row shows **Owner**, **Cadence**, **Next run** and **Status**; filter chips carry a count per source, and **Active only** hides what is switched off.
+`/activity`, then the **Schedules** toggle, is every scheduled thing in one list, gathered from nine sources: **Mission tick**, **Work schedule**, **Agent heartbeat**, **Recurring task**, **Source validation**, **Data sync**, **Inbound trigger**, **Computer** and **Upstream sync**. Each row shows **Schedule**, **Agent**, **Cadence**, **Next**, **Last**, **Health** and **Status**; source chips carry a count per source, and **Active only** hides what is switched off.
 
-This is the screen that answers "is the loop actually armed?" — a Mission with no **Mission tick** row is a Mission that is one-shot or paused. The view is read-only: follow the Owner link to change anything, and reopen the view to refresh it (it is fetched once, with no polling).
+This is the screen that answers "is the loop actually armed?" — a Mission with no **Mission tick** row is one-shot, and a paused one keeps its row with the status **Paused**. Each row has an actions menu: **Run now**, **Pause** or **Resume** and **Edit** where its source allows them, and a link to the task, Agent, Mission or Work behind it. The list refreshes itself every minute and when you come back to the tab; **Load more** fetches the next page.
 
 ### Log — what already happened
 
@@ -231,7 +233,7 @@ The **Log** view on the same page lists every generation, deployment, import and
 | An agent proposes a side-effectful action     | The **Action approvals** block on the dashboard home (`/`) | **Approve** or **Reject** per row, or **Approve all** for the visible queue.                                   |
 | The queue fills faster than you can review it | `/missions/:id`                                            | Lower the **Outstanding-Ideas cap**, or turn **Auto-build Works from spawned Ideas** off.                      |
 | Spend is climbing                             | `/settings/work-agent#account-budgets`                     | Set the monthly cap. Idea generation and auto-build pause when it is reached.                                  |
-| One agent run is going wrong                  | `/agents/sessions` → **Attach**                            | Steer it with a message, or **Interrupt** it.                                                                  |
+| One agent run is going wrong                  | `/agents/activity` → **Attach**                            | Steer it with a message, or **Interrupt** it.                                                                  |
 | A generation is going wrong                   | `/works/:id/generator`, or `/activity` → Log               | **Stop generation** / **Stop**. See [Generation Cancellation](../features/generation-cancellation.md).         |
 | You want the whole Mission to stand down      | `/missions/:id`                                            | **Pause**. Ticks stop; existing Ideas and Works are untouched. **Resume** picks it back up.                    |
 | The Mission has served its purpose            | `/missions/:id`                                            | **Complete**, optionally recording an outcome. Terminal — it stops spawning for good.                          |
@@ -246,7 +248,7 @@ The loop is fully wired when all five of these are true:
 2. **It is deployed.** The **Deploy** tab shows a **Live** badge on the managed subdomain card, or your Vercel / Kubernetes target. Do this once by hand: **Deploy to {provider}**, `POST /api/deploy/works/:id`, or `ever-works work deploy`.
 3. **Its schedule is armed.** `/works/:id/generator/schedule` reports **Status**, **Next run**, **Last run** and **Failures**, and the Work appears in `/activity` → Schedules as a **Work schedule** row with a next-run time. (The form unlocks only after one successful manual generation: _"Run a manual generation first."_)
 4. **The Mission is still ticking.** Its card reads **Scheduled** with the cron, and the Schedules view carries a **Mission tick** row for it.
-5. **The changelog is filling.** The Work's **History** tab records item- and taxonomy-level changes per run, so you can read what each unattended refresh actually changed — see [Work Changelog](../features/work-changelog.md).
+5. **The changelog is filling.** The **History** sub-tab of the Work's **Worker** tab (`/works/:id/generator/history`) records item- and taxonomy-level changes per run, so you can read what each unattended refresh actually changed — see [Work Changelog](../features/work-changelog.md).
 
 At that point your day job is the Inbox, the approvals block, and the occasional **Dismiss** on an Idea that missed the point.
 
@@ -259,7 +261,7 @@ At that point your day job is the Inbox, the approvals block, and the occasional
 | **Retry** or the API answers _"Work agent is disabled."_                                          | **Enable Work agent** is off on `/settings/work-agent` — it is off on every new account. The Idea still commits its `PENDING → QUEUED` transition, but no build request is created. Switch the agent on, **Save settings**, then build a fresh Idea: `QUEUED` is not a status **Build** accepts (`PENDING` or `FAILED` only). |
 | An Idea sits in `QUEUED` for ever, with no session and no error                                   | The Work agent is on and the build request exists, but the Idea-build executor is off on this deployment (`EVER_WORKS_IDEA_BUILD_EXECUTOR_ENABLED`). Nothing executes until an operator flips it — on managed hosting, ask them.                                                                                              |
 | A Work was "built" but has no content                                                             | The executor is running in dry-run mode: it drives the full completion state machine with zero AI and zero deploy spend.                                                                                                                                                                                                      |
-| A `FAILED` Idea never retries by itself                                                           | Auto-retry only covers transient failure kinds. `permanent-invalid-input` and `permanent-unknown` never retry — edit the Idea, **Rebuild**, or dismiss it.                                                                                                                                                                    |
+| A `FAILED` Idea never retries by itself                                                           | Auto-retry only covers transient failure kinds. `permanent-invalid-input` and `permanent-unknown` never retry. Press **Build** on its card to change the build choices (the Work form it opens is pre-filled from the Idea and editable), use **Retry** on its page to repeat the last choices, or dismiss it.                |
 | Forking is blocked with _"Connect GitHub and load your organizations before forking a template."_ | No GitHub fork destination is resolvable. Connect GitHub under Settings, then reopen `/templates`.                                                                                                                                                                                                                            |
 | **Create with AI** does not list the base you want                                                | Only bases marked AI-customizable are offered. **Classic** is not one of them.                                                                                                                                                                                                                                                |
 | A customization fails with _"Sync this template from its base before customizing."_               | Your fork predates the `theme.css` override surface, so styling edits would not load. Press **Sync from base**, then customize again.                                                                                                                                                                                         |

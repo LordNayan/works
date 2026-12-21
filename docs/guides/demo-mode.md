@@ -24,7 +24,7 @@ Two of Ever Works' own sites are easy to confuse:
 - The sandbox is seeded with a Project Work and a draft directory Work. Pressing Generate on the draft provisions a repository.
 - The seeded starter-kit Agents are active, so "Run now" runs them. None has a heartbeat, so none runs on a schedule or spends AI quota until the visitor asks.
 - A strip on every page reads "You are using a demo account. Finding our software useful? Click here to Sign Up and start using for free!", linking to `DEMO_SIGN_UP_URL`.
-- AI runs on OpenRouter models whose id ends in `:free`, nothing else. Any other model id is refused and fails closed.
+- AI runs on OpenRouter models whose id ends in `:free`, nothing else. A call that asks for another model gets the configured free model instead; with no free model configured it fails closed.
 
 ## Environment variables
 
@@ -38,9 +38,9 @@ Set these on the **API**. The web app reads the demo state from `GET /api/config
 | `DEMO_GITHUB_ORG`              | none                              | GitHub org that holds demo repositories. Required when git storage is on; must equal `EVER_WORKS_CUSTOMERS_GITHUB_ORG`.           |
 | `DEMO_REPO_PREFIX`             | `demo-`                           | Every demo repository name starts with it; the sweeper refuses to delete a repository without it.                                 |
 | `DEMO_AI_REQUESTS_PER_SANDBOX` | `120`                             | AI requests one sandbox may make in its life. Over it: `DEMO_AI_QUOTA` (429).                                                     |
-| `DEMO_AI_REQUESTS_PER_DAY`     | `900`                             | AI requests for the whole instance per UTC day. Keep it below OpenRouter's free daily cap.                                        |
+| `DEMO_AI_REQUESTS_PER_DAY`     | `900`                             | AI requests for the whole instance per UTC day. Keep it below OpenRouter's free daily cap. Over it: `DEMO_AI_QUOTA` (429).        |
 | `DEMO_AI_REQUESTS_PER_MINUTE`  | `18`                              | AI requests for the whole instance per minute (OpenRouter's free limit is 20). Over it: `DEMO_AI_BUSY` (429) with `retryAfterMs`. |
-| `DEMO_MAX_WORKS_PER_SANDBOX`   | `3`                               | Works with a repository that one sandbox may create.                                                                              |
+| `DEMO_MAX_WORKS_PER_SANDBOX`   | `3`                               | Works with a repository that one sandbox may create. Over it: `DEMO_DISABLED` (403).                                              |
 | `DEMO_MAX_ACTIVE_SANDBOXES`    | `300`                             | Instance cap on live sandboxes. Over it: `DEMO_FULL` (503).                                                                       |
 | `DEMO_CREATE_PER_IP_PER_HOUR`  | `5`                               | Sandboxes one IP may create per hour (the `long` throttler).                                                                      |
 
@@ -67,7 +67,7 @@ A blocked request answers `DEMO_DISABLED` (403). Two scopes exist:
 
 The full list is `DEMO_BLOCKED_ROUTES` in `apps/api/src/demo/demo-restrictions.ts`.
 
-AI is also restricted. Only models whose id ends in `:free` run; paid ids answer `DEMO_MODEL_NOT_ALLOWED` (500, fail closed), and a free model that is down answers `DEMO_MODEL_UNAVAILABLE` (503). Generation uses the standard pipeline.
+AI is also restricted. Only models whose id ends in `:free` run. A call that names another model gets the free model configured for its tier, else the free default model; when none of them is free it answers `DEMO_MODEL_NOT_ALLOWED` (500, fail closed). A free model that is down answers `DEMO_MODEL_UNAVAILABLE` (503). Embeddings and speech-to-text are refused with `DEMO_DISABLED`. Generation uses the standard pipeline.
 
 The assistant chat stays open: it calls the OpenAI-compatible `POST /api/v1/chat/completions`, which runs every call through the same AI policy (OpenRouter, `:free` models, the quotas). A refused chat call answers with its demo code (`DEMO_AI_QUOTA`, `DEMO_AI_BUSY`, `DEMO_MODEL_UNAVAILABLE`) and the chat shows the matching message. A `DEMO_AI_QUOTA` answer also says which limit was hit (`quotaScope`: `sandbox` for `DEMO_AI_REQUESTS_PER_SANDBOX`, `day` for `DEMO_AI_REQUESTS_PER_DAY`), and the message points visitors to the host of `DEMO_SIGN_UP_URL`. A sandbox cannot create an API key, so it reaches that endpoint only with its own session.
 
@@ -95,7 +95,7 @@ The Ever Works git provider creates every repository in `EVER_WORKS_CUSTOMERS_GI
 ## Known limits
 
 - **One API replica.** Run the demo API as a single replica with the `Recreate` strategy. The per-sandbox Works cap uses an in-process lock, and SQLite is one file.
-- **Trigger.dev.** The Trigger.dev project used by the demo must set `DEMO=true` in its own environment, so background workers apply the same AI policy as the API. If the Trigger env lacks `DEMO=true`, the API refuses the worker's calls: a demo API answers every call to its internal worker channel (`/internal/trigger/*`) that does not carry the worker's `x-ever-works-demo: 1` header with `409 DEMO_WORKER_MISMATCH`, and logs the refused target once, so those workers fail instead of making unmetered AI calls or creating repositories the sweeper cannot find. Set `DEMO=true` in the Trigger.dev project and redeploy the workers. The reverse (a worker with `DEMO=true` calling an API without it) is served, with a warning in the API log.
+- **Trigger.dev.** The Trigger.dev project used by the demo must set `DEMO=true` in its own environment, so background workers apply the same AI policy as the API. If the Trigger env lacks `DEMO=true`, the API refuses the worker's calls: a demo API answers every call to its internal worker channel (`/internal/trigger/*`) that does not carry the worker's `x-ever-works-demo: 1` header with `409 DEMO_WORKER_MISMATCH`, and logs each refused target at most once an hour, so those workers fail instead of making unmetered AI calls or creating repositories the sweeper cannot find. Set `DEMO=true` in the Trigger.dev project and redeploy the workers. The reverse (a worker with `DEMO=true` calling an API without it) is served, with a warning in the API log.
 - **Turnstile.** If you use Cloudflare Turnstile, the site's hostname allowlist must include the demo hosts.
 - **No pgvector on SQLite.** Knowledge search is lexical.
 - **Not available on a demo:** workflow-run AI nodes, and the Ideas and User research features.

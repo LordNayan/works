@@ -16,7 +16,7 @@ There are four different mechanisms behind the word "integration", and mixing th
 - **Notification channels** are an outbound-only family for alerts, digests and agent pings, with their own settings screen and a test button.
 - **The event spine** is the single pipeline underneath all of them: dedupe, Activity, Memory, Meetings.
 
-Dashboard routes are written the way you type them, without the locale prefix — the address bar shows `/en/plugins`, this guide says `/plugins`. API examples use `https://api.ever.works`; on a self-hosted install, swap in your own API origin.
+Dashboard routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/plugins` has no locale prefix. API examples use `https://api.ever.works`; on a self-hosted install, swap in your own API origin.
 
 ```mermaid
 flowchart LR
@@ -44,7 +44,7 @@ flowchart LR
 | Turn recorded calls into summaries your Agents remember             | The **Zoom** or **Google Workspace** connector | `/plugins` — [§6](#6-meetings-from-recorded-calls)                                |
 
 :::note There is no Settings → Integrations page
-`/settings/integrations` has no index page and soft-404s — the settings navigation deliberately omits a bare **Integrations** tab. Only its two children exist: **Channels** (`/settings/integrations/channels`) and **Email Addresses** (`/settings/integrations/emails`). Everything connector-shaped lives under **Plugins**: `/plugins` for the catalog, `/settings/plugins/connector` for the connector category. Bare `/settings/plugins` redirects to the AI Providers category, so link the category explicitly when you mean connectors.
+`/settings/integrations` has no index page and soft-404s — the settings navigation deliberately omits a bare **Integrations** tab. Only its children exist: **Channels** (`/settings/integrations/channels`), **Email Addresses** (`/settings/integrations/emails`), **Webhooks** (`/settings/integrations/webhooks`) and **Ever Gauzy** (`/settings/integrations/ever-gauzy`). Everything connector-shaped lives under **Plugins**: `/plugins` for the catalog, `/settings/plugins/connector` for the connector category. Bare `/settings/plugins` redirects to the AI Providers category, so link the category explicitly when you mean connectors.
 :::
 
 ## 1. Slack
@@ -117,14 +117,14 @@ Per Slack's own scope rules that is `chat:write` for posting, `channels:history`
 
 GitHub has two URLs and **one** receiver behind them. Whichever URL a delivery arrives at, the same code verifies it once and fans it out to every consumer: GitHub App installation sync, the event spine, and the AI pull-request reviewer.
 
-|                                    | `POST /api/ingest/github/events`                                              | `POST /api/github-app/webhooks`                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Who points at it**               | A repository or organization webhook you configure yourself                   | The platform GitHub App — the URL is baked into the App's settings |
-| **Verified with**                  | The per-user `github` plugin's **Webhook secret**, or the platform App secret | The same two credentials                                           |
-| **What runs**                      | Installation sync **+** event ingest **+** AI review                          | Identical                                                          |
-| **Unattributable delivery**        | `200` no-op, so GitHub stops retrying                                         | `401`                                                              |
-| **Which leg can fail the request** | The review leg — GitHub's retry is how a transient ingest failure recovers    | The sync leg — retry is load-bearing for installation sync         |
-| **Rate limit**                     | 300 deliveries / min                                                          | —                                                                  |
+|                                    | `POST /api/ingest/github/events`                                                                                              | `POST /api/github-app/webhooks`                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Who points at it**               | A repository or organization webhook you configure yourself                                                                   | The platform GitHub App — the URL is baked into the App's settings            |
+| **Verified with**                  | The per-user `github` plugin's **Webhook secret**, or the platform App secret                                                 | The same two credentials                                                      |
+| **What runs**                      | Installation sync **+** event ingest **+** AI review                                                                          | Identical                                                                     |
+| **Unattributable delivery**        | `200` no-op, so GitHub stops retrying                                                                                         | `401`                                                                         |
+| **Which leg can fail the request** | The review leg and the intake legs (issues, pull requests, checks): GitHub's retry is how a transient ingest failure recovers | The sync leg and the intake legs: retry is load-bearing for installation sync |
+| **Rate limit**                     | 300 deliveries / min                                                                                                          | 300 deliveries / min                                                          |
 
 :::tip Installing the App is enough
 The two receivers used to be independent, which is why installing the GitHub App did not turn pull-request reviews on. They are now one receiver: an App installation drives installation sync **and** the ingest spine **and** the AI review, with no second webhook to configure.
@@ -204,20 +204,21 @@ The setup and callback routes redirect the browser to the web app's public origi
     - **Payload URL**: `https://api.ever.works/api/ingest/github/events`
     - **Content type**: `application/json`
     - **Secret**: the exact value from step 2
-    - **Events**: pull requests, issue comments, pull request review comments, pushes, and — for the [CI auto-fix loop](../features/ci-auto-resume.md) — check runs, check suites and workflow runs
+    - **Events**: pull requests, issue comments, pull request review comments, pushes, issues, and — for the [CI auto-fix loop](../features/ci-auto-resume.md) — check runs, check suites and workflow runs
 4. Save, open a pull request, and check **Recent Deliveries** on the webhook for a `200`.
 
 Deliveries with a missing or mismatched `X-Hub-Signature-256` are rejected.
 
 ### What triggers a review, and what only gets recorded
 
-| Delivery                                                           | Result                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pull_request` **opened** / **synchronize**                        | Ingested as `github.pr`, then reviewed. The review is keyed on the head SHA, so each pushed revision is reviewed exactly once.                                                                                                            |
-| `@ever-works` in an issue comment or a pull-request review comment | Ingested as `github.mention`. The comment text rides along as the review instruction and the reply lands in that thread.                                                                                                                  |
-| `push`                                                             | Ingested as `github.push` and `github.commit` — Activity only. The code has already landed, so there is nothing to review.                                                                                                                |
-| `pull_request` **closed** with `merged: true`                      | Ingested as `github.merge`. Also Activity only.                                                                                                                                                                                           |
-| `check_run` / `check_suite` / `workflow_run`                       | Ingested as `github.check`, and the Task's `ciHeadSha` (plus a RED `ciState`) is written from it. A completed **failure** can auto-resume the Task's run under a bounded retry budget — see [CI Auto-Fix](../features/ci-auto-resume.md). |
+| Delivery                                                                 | Result                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pull_request` **opened** / **synchronize**                              | Ingested as `github.pr`, then reviewed. The review is keyed on the head SHA, so each pushed revision is reviewed exactly once.                                                                                                                                                                                                                 |
+| `@ever-works` in an issue comment or a pull-request review comment       | Ingested as `github.mention`. The comment text rides along as the review instruction and the reply lands in that thread.                                                                                                                                                                                                                       |
+| `push`                                                                   | Ingested as `github.push` and `github.commit` — Activity only. The code has already landed, so there is nothing to review.                                                                                                                                                                                                                     |
+| `pull_request` **closed** with `merged: true`                            | Ingested as `github.merge`. Also Activity only.                                                                                                                                                                                                                                                                                                |
+| `issues` opened, reopened, closed, retitled, (un)labeled or (un)assigned | Ingested as `github.issue`. When the repository routes to one of your Works, the issue becomes one Task in that Work, and later deliveries for it comment on that Task. An issue opened by someone who is not an owner, member or collaborator of the repository files no Task unless your operator sets `GITHUB_ISSUE_INTAKE_OUTSIDERS=true`. |
+| `check_run` / `check_suite` / `workflow_run`                             | Ingested as `github.check`, and the Task's `ciHeadSha` (plus a RED `ciState`) is written from it. A completed **failure** can auto-resume the Task's run under a bounded retry budget — see [CI Auto-Fix](../features/ci-auto-resume.md).                                                                                                      |
 
 For each review the platform matches the repository to a Work across all three repository roles, builds a byte-capped diff, adds [Knowledge Base](../features/knowledge-base.md) context and memory recall, makes one structured AI call, and posts the result. See [Community PR Processing](../features/community-pr-processing.md) for the review loop in depth.
 
@@ -261,7 +262,7 @@ Channels are the opposite direction from connectors: they carry alerts, digests 
 ### How to: add a channel and test it
 
 1. Open **Settings → Channels** (`/settings/integrations/channels`).
-2. Press **Add channel** — _"Pick a provider and enter its delivery details. You can send a test after."_
+2. Press **Add channel** — _"Pick a provider and enter its delivery details. You can send a test after saving."_
 3. Pick a provider and fill its fields:
 
     | Provider     | Plugin id          | Fields                                                      |
@@ -294,7 +295,7 @@ curl -X POST https://api.ever.works/api/notification-channels/<id>/test \
 
 Two things to know once channels exist:
 
-- **Which events reach which channel** is configured at **Settings → Notifications**. The event × channel grid renders read-only in this version — use the preferences API to change it. Full behaviour, including quiet hours and category mutes, is in [Notifications](../features/notifications.md).
+- **Which events reach which channel** is configured at **Settings → Notifications**. The event × channel grid has one switch per channel, and each switch is saved as you flip it. Full behaviour, including quiet hours and category mutes, is in [Notifications](../features/notifications.md).
 - **Agents can ping a channel directly** with the `notifyChannel` tool, given a channel id and plain text. It requires the Agent's `canCallExternalTools` permission and at least one enabled channel. Use it for proactive status pings; leave routine event delivery to the subscription fan-out.
 
 ### Turn the digest on
@@ -356,15 +357,15 @@ Attaching a transcript — by connector or by hand at `/meetings/new` — kicks 
 
 Work down this list; each row fails in a distinctive way.
 
-| Check                                                  | Where                                                        | Healthy looks like                                                                  |
-| ------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| The plugin is **enabled**, not just configured         | `/plugins`                                                   | The card reads **Disable**, meaning it is currently on.                             |
-| It is enabled **for your Works**, not only the account | `/works/:id/plugins`                                         | The plugin is on for the Work. Account-level _on_ does not cascade.                 |
-| Required credentials are filled in                     | The plugin's settings page                                   | No unfilled required field; no warning dot on the category in the Settings sidebar. |
-| Webhook deliveries are being accepted                  | Slack **Event Subscriptions** / GitHub **Recent Deliveries** | `200`, not `401`.                                                                   |
-| Events are landing                                     | `GET /api/ingest/events` or `/activity`                      | Rows appear within one 5-minute tick.                                               |
-| They are filed under the right Work                    | `/works/:id/activity`                                        | The **External activity** panel is populated, not empty.                            |
-| Outbound delivery works                                | `/settings/integrations/channels`                            | **Test** marks the row ✓.                                                           |
+| Check                                                  | Where                                                        | Healthy looks like                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| The plugin is **enabled**, not just configured         | `/plugins`                                                   | The card reads **Disable**, meaning it is currently on.                                                             |
+| It is enabled **for your Works**, not only the account | `/works/:id/plugins`                                         | The plugin is on for the Work. Account-level _on_ does not cascade unless **Also enable for all works** was ticked. |
+| Required credentials are filled in                     | The plugin's settings page                                   | No unfilled required field; no warning dot on the category in the Settings sidebar.                                 |
+| Webhook deliveries are being accepted                  | Slack **Event Subscriptions** / GitHub **Recent Deliveries** | `200`, not `401`.                                                                                                   |
+| Events are landing                                     | `GET /api/ingest/events` or `/activity`                      | Rows appear within one 5-minute tick.                                                                               |
+| They are filed under the right Work                    | `/works/:id/activity`                                        | The **External activity** panel is populated, not empty.                                                            |
+| Outbound delivery works                                | `/settings/integrations/channels`                            | **Test** marks the row ✓.                                                                                           |
 
 Two failure modes are silent on purpose and worth remembering: a connector missing a required setting **skips its sweep quietly** rather than erroring every five minutes, and an inbound receiver with nothing configured **rejects everything** rather than guessing an owner. Neither writes anything you would notice without looking.
 

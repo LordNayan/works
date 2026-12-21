@@ -11,21 +11,21 @@ Ever Works uses the word **template** for several different things, and they are
 
 This guide puts them all on one page: what each system holds, which screen it appears on, what you can do to it (fork it, add your own, restyle it with an AI agent, pull the base's updates back down), and how to contribute to the public catalog repositories that back the external ones.
 
-Routes are written the way you type them, without the locale prefix — the address bar shows `/en/templates`, this guide says `/templates`.
+Routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/templates` has no locale prefix.
 
 ## The template systems, side by side
 
-| System                                                    | One entry is                                                                               | Where the catalog comes from                                                                                | Where you use it                                                                                        |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **[Website Templates](../features/website-templates.md)** | The site code cloned into a Work's website repository                                      | Seeded on boot from `website-template.config.ts`, plus custom rows you add                                  | `/templates?kind=website`, the Create-Work Template picker, `/works/:id/generator`, `/works/:id/deploy` |
-| **[Work Templates](../features/work-templates.md)**       | A starter repository you fork into your own GitHub account or organization                 | Seeded from `work-template.config.ts`, plus custom rows                                                     | `/templates?kind=work`                                                                                  |
-| **[Work Blueprints](../features/work-blueprints.md)**     | A ready-made Work definition — template repo coordinates plus the Work's provider defaults | `manifest.json` in the public [`ever-works/works`](https://github.com/ever-works/works) repo, cached 1 hour | The Create-Work Template picker, under **Blueprints**                                                   |
-| **[Mission Templates](../features/mission-templates.md)** | A packaged Mission — cadence, guardrails, outstanding-Ideas cap, seed knowledge base       | Seeded from `mission-template.config.ts`, plus custom rows                                                  | `/templates?kind=mission` → **Use this Template**                                                       |
-| **[Agent templates](../features/agents-catalog.md)**      | An Agent identity package — `.works/agent.yml`, `SOUL.md`, `prompts/`, `skills.yml`, `kb/` | `manifest.json` in [`ever-works/agents`](https://github.com/ever-works/agents), cached 1 hour               | `/agents/templates`, and the catalog inside the New Agent dialog                                        |
-| **Go-to-market Agent presets**                            | A fully specified Agent — system prompt, permissions, guardrails, suggested Skills         | In platform code (`packages/agent/src/agents/agent-templates.ts`)                                           | `GET /api/agents/templates`, `POST /api/agents/from-template/:slug`, onboarding suggested agents        |
-| **Skill templates**                                       | A reusable Skill body an Agent binds to                                                    | A curated in-app list (`apps/web/src/lib/api/agent-templates.ts`)                                           | `/skills/templates`                                                                                     |
-| **Task templates**                                        | Two things: your own workflow templates (parent + steps), and single-Task shapes           | Your `/api/task-templates` rows, plus the curated in-app list                                               | `/tasks/templates`                                                                                      |
-| **Company (organization) templates**                      | An `agentcompanies/v1` package — company, agents, teams, skills, projects                  | `manifest.json` in the public [`ever-works/orgs`](https://github.com/ever-works/orgs) repo, cached 1 hour   | The template step of the **Create organization** modal                                                  |
+| System                                                    | One entry is                                                                               | Where the catalog comes from                                                                                                                       | Where you use it                                                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **[Website Templates](../features/website-templates.md)** | The site code cloned into a Work's website repository                                      | Seeded on boot from `website-template.config.ts`, plus template repositories found in the `ever-works` GitHub organization and custom rows you add | `/templates?kind=website`, the Create-Work Template picker, `/works/:id/generator`, `/works/:id/deploy` |
+| **[Work Templates](../features/work-templates.md)**       | A starter repository you fork into your own GitHub account or organization                 | Seeded from `work-template.config.ts`, plus custom rows                                                                                            | `/templates?kind=work`                                                                                  |
+| **[Work Blueprints](../features/work-blueprints.md)**     | A ready-made Work definition — template repo coordinates plus the Work's provider defaults | `manifest.json` in the public [`ever-works/works`](https://github.com/ever-works/works) repo, cached 1 hour                                        | The Create-Work Template picker, under **Blueprints**                                                   |
+| **[Mission Templates](../features/mission-templates.md)** | A packaged Mission — cadence, guardrails, outstanding-Ideas cap, seed knowledge base       | Seeded from `mission-template.config.ts`, plus custom rows                                                                                         | `/templates?kind=mission` → **Use**                                                                     |
+| **[Agent templates](../features/agents-catalog.md)**      | An Agent identity package — `.works/agent.yml`, `SOUL.md`, `prompts/`, `skills.yml`, `kb/` | `manifest.json` in [`ever-works/agents`](https://github.com/ever-works/agents), cached 1 hour                                                      | The template step of the New Agent dialog (`/agents/new`) and the quick-pick chips on `/agents`         |
+| **Go-to-market Agent presets**                            | A fully specified Agent — system prompt, permissions, guardrails, suggested Skills         | In platform code (`packages/agent/src/agents/agent-templates.ts`)                                                                                  | `GET /api/agents/templates`, `POST /api/agents/from-template/:slug`, onboarding suggested agents        |
+| **Skill templates**                                       | A reusable Skill body an Agent binds to                                                    | A curated in-app list (`apps/web/src/lib/api/agent-templates.ts`)                                                                                  | `/skills/templates`                                                                                     |
+| **Task templates**                                        | Two things: your own workflow templates (parent + steps), and single-Task shapes           | Your `/api/task-templates` rows, plus the curated in-app list                                                                                      | `/tasks/templates`                                                                                      |
+| **Company (organization) templates**                      | An `agentcompanies/v1` package — company, agents, teams, skills, projects                  | `manifest.json` in the public [`ever-works/orgs`](https://github.com/ever-works/orgs) repo, cached 1 hour                                          | The template step of the **Create organization** modal                                                  |
 
 Three of these are external, public Git catalogs (`ever-works/works`, `ever-works/agents`, `ever-works/orgs`), which is why the list of things you can build grows without a platform release. The rest are seeded from platform code or created by you.
 
@@ -56,7 +56,7 @@ flowchart LR
 | Work → Generator        | `/works/:id/generator`                           | Pick the template the Work is first built from. The selector locks after the first website generation; a **Change anyway** link re-opens it                                                   |
 | Work → Deploy           | `/works/:id/deploy`                              | The **Automatic Template Updates** card — switch the **Work template** of a Work that already has a repository, and set hourly auto-update and the beta branch                                |
 | Agent templates browser | `/agents/templates`                              | Browse Agent starters by category; **Use template** opens `/agents/new?from=<slug>`                                                                                                           |
-| Skill templates browser | `/skills/templates`                              | Browse Skill bodies; reached from **Browse templates** in the Skills block at `/agents#skills`                                                                                                |
+| Skill templates browser | `/skills/templates`                              | Browse Skill bodies; reached from **Browse templates** on the Skills tab at `/agents/skills`                                                                                                  |
 | Task templates browser  | `/tasks/templates`                               | Your workflow templates on top, single-Task shapes below; **Use template** opens `/tasks/new?from=<slug>`                                                                                     |
 | Create organization     | The **Create organization** modal                | Pick a prebuilt company, or start blank                                                                                                                                                       |
 
@@ -66,13 +66,13 @@ flowchart LR
 
 The page gives you, for the active kind:
 
-- An **Active default** chip in the header — the template new Works start from unless you override it per Work.
-- A search box over template names, frameworks and repositories, and an **All / Built-in / Custom** filter with live counts.
+- A default chip in the header (a star and the template's name) — the template new Works start from unless you override it per Work.
+- A search box over template names, descriptions, frameworks and repositories, and an **All / Built-in / Custom** filter with live counts.
 - **Add custom template** — save any GitHub repository into your catalog.
 - **Create with AI** — appears on the tab where AI-customizable built-in bases exist (today, the Website Templates tab).
-- A refresh control (`POST /api/templates/refresh`) that re-reads the catalog.
+- A refresh control (`POST /api/templates/refresh`) that re-reads the catalog. On the Website Templates tab it also scans the catalog GitHub organization again for template repositories.
 
-Every card shows the source badge (**Built-in** / **Custom**, and for custom rows whether it is **Forked** or **Custom URL**), the framework, the branch it clones from, any beta branch, and — on AI-customized rows — a status chip for the latest customization run.
+Every card shows the template's name, framework, `owner/repo`, description and the branch it clones from, a **Default** badge on your current default and, on AI-customized rows, a status chip for the latest customization run.
 
 ### Website Templates
 
@@ -85,12 +85,14 @@ Every card shows the source badge (**Built-in** / **Custom**, and for custom row
 
 The `classic` and `minimal` templates are directory-shaped — search, categories, item pages, submissions. The `web` and `web-minimal` templates are general-purpose marketing/landing/content sites, not directories. The `minimal` entry's owner, repo, branch and beta branch are operator-configurable, so a self-hosted install can point it somewhere else.
 
+The tab can also list other repositories of the catalog GitHub organization (`ever-works` unless `WEBSITE_TEMPLATE_CATALOG_ORG` names another) whose names end in `template`, as built-in rows. Mission template repositories and App Blueprints found there are left out.
+
 When you do not choose a template, the [Work kind](../features/work-kinds.md) picks one:
 
-| Work kind                                 | Default template                                    |
-| ----------------------------------------- | --------------------------------------------------- |
-| `website`, `landing-page`, `blog`         | `web`                                               |
-| `directory`, `awesome-repo`, and the rest | `classic` (or whatever the operator has configured) |
+| Work kind                                           | Default template                                    |
+| --------------------------------------------------- | --------------------------------------------------- |
+| `website`, `landing-page`, `blog`, `knowledge-base` | `web`                                               |
+| `directory`, `awesome-repo`, and the rest           | `classic` (or whatever the operator has configured) |
 
 Your own saved default for the kind wins over both — see [Set your default template](#how-to-set-your-default-template-for-a-kind).
 
@@ -119,12 +121,13 @@ At the time of writing the manifest ships three production blueprints — `direc
 
 ### Mission Templates
 
-| Id                 | Name                 | Repository                                     |
-| ------------------ | -------------------- | ---------------------------------------------- |
-| `starter-business` | Starter Business     | `ever-works/starter-business-mission-template` |
-| `starter-content`  | Starter Content Site | `ever-works/starter-content-mission-template`  |
+| Id                         | Name                        | Repository                                             |
+| -------------------------- | --------------------------- | ------------------------------------------------------ |
+| `starter-business`         | Starter Business            | `ever-works/starter-business-mission-template`         |
+| `starter-content`          | Starter Content Site        | `ever-works/starter-content-mission-template`          |
+| `build-on-open-source-app` | Build on an open-source app | `ever-works/build-on-open-source-app-mission-template` |
 
-Mission cards are the only cards with a **Use this Template** button: it opens `/new?type=mission&template=<id>` with the Mission chip selected and the prompt pre-filled. The template's `.works/mission.yml` supplies the cadence, guardrails, cap and knowledge-base seed the new Mission inherits — all overridable at create time. [Mission Templates](../features/mission-templates.md) documents that manifest field by field.
+Mission cards are the only cards with a **Use** button (its tooltip reads _Use this Template_): it opens `/new?type=mission&template=<id>` with the Mission chip selected and the prompt pre-filled. The template's `.works/mission.yml` supplies the cadence, guardrails, cap and knowledge-base seed the new Mission inherits — all overridable at create time. [Mission Templates](../features/mission-templates.md) documents that manifest field by field.
 
 ### Agent templates
 
@@ -132,17 +135,19 @@ Agent templates are whole identity packages, not just metadata. One folder in `e
 
 ```
 templates/<slug>/
-  .works/agent.yml     # platform manifest — what the wizard pre-fills
+  .works/agent.yml     # platform manifest
   SOUL.md              # the personality contract (no frontmatter)
   prompts/system.md    # the runtime system prompt
   prompts/tasks/*.md   # one scaffold per common task
   skills.yml           # required + recommended Skill slugs
-  kb/                  # starter knowledge base seeded on create
+  kb/                  # starter knowledge base
   README.md
   icon.svg
 ```
 
-The live list is whatever `manifest.json` holds at the ref your deployment reads; [Agents Catalog](../features/agents-catalog.md) walks the starter set and the reader's security posture. When the repo cannot be read, the dashboard falls back to a built-in list so the chips and the browser never go empty:
+The New Agent flow reads only a template's `manifest.json` row today: picking one pre-fills the new Agent's name and title, and the prompt, Skills and `kb/` are not copied onto it.
+
+The live list is whatever `manifest.json` holds at the ref your deployment reads; [Agents Catalog](../features/agents-catalog.md) walks the starter set and the reader's security posture. When the repo cannot be read, the chips on `/agents` and the New Agent template step fall back to a built-in list so they never go empty. The `/agents/templates` browser always shows that built-in list:
 
 | Slug                 | Title            | Category     |
 | -------------------- | ---------------- | ------------ |
@@ -158,22 +163,23 @@ The live list is whatever `manifest.json` holds at the ref your deployment reads
 
 ### Go-to-market Agent presets
 
-Separate from the repo catalog, the platform ships six presets in code. Unlike catalog rows, these are complete: activating one writes the preset's system prompt as the Agent's `SOUL.md`, seeds its permissions and review-before-act guardrails, and creates the Agent in **draft**.
+Separate from the repo catalog, the platform ships seven presets in code. Unlike catalog rows, these are complete: activating one writes the preset's system prompt as the Agent's `SOUL.md`, seeds its permissions and review-before-act guardrails, and creates the Agent in **draft**.
 
-| Slug                  | Name                | Role                                    | Category  | Suggested Skills                                                                          |
-| --------------------- | ------------------- | --------------------------------------- | --------- | ----------------------------------------------------------------------------------------- |
-| `content-marketer`    | Content Marketer    | Newsletter & content production         | Marketing | `newsletter-drafting`, `digest-compilation`, `campaign-reporting`                         |
-| `seo-auditor`         | SEO Auditor         | Site & content search-visibility review | Marketing | `seo-audit`, `campaign-reporting`, `engagement-analysis`                                  |
-| `social-scheduler`    | Social Scheduler    | Social content planning & scheduling    | Marketing | `social-scheduling`, `news-signal-detection`, `engagement-analysis`, `digest-compilation` |
-| `competitive-analyst` | Competitive Analyst | Market & competitor monitoring digests  | Marketing | `competitor-watch`, `news-signal-detection`, `digest-compilation`                         |
-| `lead-researcher`     | Lead Researcher     | Lead list building & enrichment         | Sales     | `lead-research`, `contact-enrichment`, `lead-scoring`, `risk-filter`                      |
-| `outreach-drafter`    | Outreach Drafter    | Personalized outbound drafting          | Sales     | `outreach-personalization`, `follow-up-cadence`, `reply-detection`                        |
+| Slug                    | Name                | Role                                    | Category  | Suggested Skills                                                                          |
+| ----------------------- | ------------------- | --------------------------------------- | --------- | ----------------------------------------------------------------------------------------- |
+| `content-marketer`      | Content Marketer    | Newsletter & content production         | Marketing | `newsletter-drafting`, `digest-compilation`, `campaign-reporting`                         |
+| `seo-auditor`           | SEO Auditor         | Site & content search-visibility review | Marketing | `seo-audit`, `campaign-reporting`, `engagement-analysis`                                  |
+| `social-scheduler`      | Social Scheduler    | Social content planning & scheduling    | Marketing | `social-scheduling`, `news-signal-detection`, `engagement-analysis`, `digest-compilation` |
+| `competitive-analyst`   | Competitive Analyst | Market & competitor monitoring digests  | Marketing | `competitor-watch`, `news-signal-detection`, `digest-compilation`                         |
+| `lead-researcher`       | Lead Researcher     | Lead list building & enrichment         | Sales     | `lead-research`, `contact-enrichment`, `lead-scoring`, `risk-filter`                      |
+| `outreach-drafter`      | Outreach Drafter    | Personalized outbound drafting          | Sales     | `outreach-personalization`, `follow-up-cadence`, `reply-detection`                        |
+| `workspace-coordinator` | Ada                 | Routing and coordination                | Ops       | `digest-compilation`                                                                      |
 
 Every suggested Skill slug is pinned against the first-party go-to-market Skill catalog by a build-time check, so the list cannot decay into names with nothing behind them.
 
 ### Skill templates
 
-`/skills/templates` browses reusable Skill bodies. It is a small curated set — `cron-defaults` (cron conventions for Work schedules), `secret-handling` (how Agents treat credentials in tool output) and `commit-message-style` (conventional-commit format with examples). This is **not** the Skills catalog: the installable catalog is sourced from the public `ever-works/skills` repository through the first-party Skills provider plugin, and lives in the Skills block at `/agents#skills`. See [Skills Catalog](../features/skills-catalog.md).
+`/skills/templates` browses reusable Skill bodies. It is a small curated set — `cron-defaults` (cron conventions for Work schedules), `secret-handling` (how Agents treat credentials in tool output) and `commit-message-style` (conventional-commit format with examples). This is **not** the Skills catalog: the installable catalog is sourced from the public `ever-works/skills` repository through the first-party Skills provider plugin, and lives on the Skills tab at `/agents/skills`. See [Skills Catalog](../features/skills-catalog.md).
 
 ### Task templates
 
@@ -210,7 +216,7 @@ The `.works/company.yml` sidecar is what makes a package feel native: per agent 
 4. Optionally set **Template name**, **Framework** (Next.js or Astro), **Preview image URL**, **Short description**, **Default branch** (blank means `main`) and **Beta branch**.
 5. Click **Save template**. The row appears under the **Custom** filter.
 
-Behind the button: `POST /api/templates/custom` with the kind you are on. Editing a saved row (**Edit** on the card) is `PUT /api/templates/custom/:templateId` and updates display details only. **Archive** (`POST /api/templates/custom/:templateId/archive`) removes a row from your catalog and is refused while any Work still uses it.
+Behind the button: `POST /api/templates/custom` with the kind you are on. Editing a saved row (**Edit** on the card) is `PUT /api/templates/custom/:templateId` and updates display details only. **Archive** (`POST /api/templates/custom/:templateId/archive`) removes a row from your catalog. For a website template it is refused while any Work still uses it, directly or by inheriting it as your default.
 
 ### How to: fork a built-in template
 
@@ -218,7 +224,7 @@ Behind the button: `POST /api/templates/custom` with the kind you are on. Editin
 2. Choose a **Fork destination** — your personal GitHub account or an organization you belong to. If the list is empty, connect GitHub first; the dialog says so.
 3. Click **Fork and make default**.
 
-The platform forks the repository, creates a custom catalog row pointing at your fork (remembering which template it came from), and sets it as your default for that kind — `POST /api/templates/fork`. Only **built-in** templates can be forked; a custom row is already your own repository.
+The platform forks the repository, creates a custom catalog row pointing at your fork (remembering which template it came from), and sets it as your default for that kind — `POST /api/templates/fork`. In the catalog the **Fork** button is on **built-in** cards only. Over the API, a custom row added by URL can be forked too when the installation turns App Works on (`EVER_WORKS_APP_WORKS_ENABLED=true`); a repository the chosen account already owns is refused, since there is nothing to fork.
 
 ### How to: restyle a template with an AI agent
 
@@ -229,7 +235,7 @@ AI customization creates a **new repository from a base template** and lets a co
 3. Open `/templates` on the **Website Templates** tab and click **Create with AI**.
 4. Fill in **Template name** (it also names the new GitHub repo), pick a **Base template** — only AI-customizable bases are listed — then the **Code-edit agent**, the **AI provider** if the plugin asks for one, and the **GitHub destination**.
 5. Describe the UI you want in **Describe the UI you want**. Be specific about styling; new features are out of scope.
-6. Click **Create custom template** and watch the status chip: **Queued → Provisioning the new repo → Agent is applying your changes → Pushing changes → Customized**.
+6. Click **Create custom template** and watch the status in the dialog: **Queued → Provisioning the new repo → Agent is applying your changes → Pushing changes → Customization completed successfully**. The chip on the new card follows the same run: **Queued → Forking → Customizing → Pushing → Customized**.
 
 What actually happens: the base is cloned, its sample apps, docs site and end-to-end test app are stripped (they never ship in a deployed Work), the result is pushed to a brand-new repository named after your template with a short random suffix, and only then does the agent run. It is a fresh repository rather than a GitHub fork on purpose — GitHub allows one fork per account per repo, and you will want several custom templates from the same base.
 
@@ -242,7 +248,7 @@ Endpoints: `GET /api/templates/customization-providers`, `GET /api/templates/cus
 ### How to: run another round, or check a run
 
 - **Customize again** on a custom card opens the same dialog against the existing repository with a fresh prompt — `POST /api/templates/custom/:templateId/customize`. Each run pushes a new commit.
-- The status chip on a card opens the live status of the latest run — `GET /api/templates/customizations/:customizationId`; the full history for a template is `GET /api/templates/:templateId/customizations`. A failed run shows its error message and a **Retry**.
+- While a run is in progress, the status chip on a card opens its live status — `GET /api/templates/customizations/:customizationId`; the full history for a template is `GET /api/templates/:templateId/customizations`. A failed run shows its error message in a toast and in the dialog, where the create button becomes **Retry**.
 
 ### How to: pull the base's updates back down
 
@@ -257,21 +263,21 @@ Endpoints: `GET /api/templates/customization-providers`, `GET /api/templates/cus
 
 1. Open `/templates` on the kind's tab.
 2. On the card you want, open **More actions** (the ⋮ button) and choose **Make default**.
-3. The **Active default** chip in the header updates.
+3. The default chip in the header updates, and the card shows the **Default** badge.
 
 This is `PUT /api/templates/default` and it is per user and per kind. New Works start from it unless the Work names its own template.
 
 ### How to: switch a Work's template
 
-Two screens touch a Work's template, and they do different jobs. **Generator** is where you choose the template _before_ the Work's repository exists; **Deploy** is where you replace the template of a Work that already has one.
+Two screens touch a Work's template, and they do different jobs. The **Worker** tab is where you choose the template _before_ the Work's repository exists; **Deploy** is where you replace the template of a Work that already has one.
 
-#### Before the first build — Generator
+#### Before the first build — Worker
 
-1. Open the Work and go to **Generator** (`/works/:id/generator`).
+1. Open the Work and go to the **Worker** tab (`/works/:id/generator`), sub-tab **Work**.
 2. Pick a template in the selector. Its helper text reads: _Choose the Work template that will be used when the Work repository is first created._
 3. Start the generation. The choice is saved against the Work immediately before the run begins.
 
-Once the Work repository has been created, this selector is disabled and its helper text changes to _Template selection is locked after the first website generation._ So the Generator is not a general-purpose place to re-template an existing Work — it is where the first choice is made.
+Once the Work repository has been created, this selector is disabled and its helper text changes to _Template selection is locked after the first website generation._ So the Worker tab is not a general-purpose place to re-template an existing Work — it is where the first choice is made.
 
 A **Change anyway** link sits next to that locked helper text. Clicking it re-enables the selector; if you then pick a different template and start generation, the same **Switch Work template?** confirmation described below appears, and after confirming, the toast tells you to start generation again to continue with the new template.
 
@@ -287,7 +293,7 @@ A **Change anyway** link sits next to that locked helper text. Clicking it re-en
 The dialog states exactly what you are agreeing to: if the Work repository already exists, **its contents will be replaced from the selected template, and any custom code in that repository will be lost.** Push or branch anything you want to keep before you confirm.
 :::
 
-The same card carries two switches that are about _staying_ on a template rather than changing it — **Update automatically** (check for template updates every hour and apply them) and **Use beta version of template** (track the template's stage branch instead of the stable main branch) — plus the last-updated, last-checked and last-error status of those automatic updates.
+The same card carries switches that are about _staying_ on a template rather than changing it — **Update automatically** (check for template updates every hour and apply them), **Redeploy after template updates** (shown under it when the Work's site can be redeployed; off, the site gets the new template with its next deploy) and **Use beta version of template** (track the template's stage branch instead of the stable main branch) — plus the last-updated, last-checked and last-error status of those automatic updates.
 
 #### What the switch reports
 
@@ -306,16 +312,16 @@ Every switch is written to the Work's activity log with the previous and new tem
 
 ### How to: create an Agent from a catalog template
 
-1. Open `/agents/templates` (or expand the template catalog inside the **New Agent** dialog).
-2. Filter by category in the left rail — Leadership, Engineering, Content, Coordination, Research, and whatever else the catalog carries.
-3. Click **Use template**. You land on `/agents/new?from=<slug>` with the identity pre-filled, on the details step.
+1. Open `/agents/templates` (or pick a template on the first step of the **New Agent** dialog at `/agents/new`, which lists the repo catalog).
+2. Filter by category in the left rail — Content, Coordination, Engineering, Go-to-market, Leadership and Research.
+3. Click **Use template**. You land on `/agents/new?from=<slug>` with the template's name and title pre-filled, on the details step.
 4. Set scope, provider, budget, heartbeat and permissions, then create. See [Agents](../features/agents.md) for what each control does.
 
 `/skills/templates` and `/tasks/templates` work the same way, opening `/skills/new?from=<slug>` and `/tasks/new?from=<slug>`. The Task form shows a visible notice when it has pre-filled from a URL parameter.
 
 ### How to: activate a go-to-market preset
 
-The six presets are reachable from the API and from onboarding:
+The seven presets are reachable from the API and from onboarding:
 
 ```bash
 curl -H "Authorization: Bearer $EVER_WORKS_API_KEY" \
@@ -323,11 +329,11 @@ curl -H "Authorization: Bearer $EVER_WORKS_API_KEY" \
 
 curl -X POST -H "Authorization: Bearer $EVER_WORKS_API_KEY" \
   -H 'Content-Type: application/json' \
-  -d '{"scope":"TENANT"}' \
+  -d '{"scope":"tenant"}' \
   https://api.ever.works/api/agents/from-template/content-marketer
 ```
 
-The body accepts placement overrides only — `name`, `scope`, and `missionId` / `ideaId` / `workId`. Everything else (prompt, capabilities, permissions, guardrails) comes from the preset. The Agent is created in draft, owned by you, with review-before-act guardrails; nothing runs until you activate it. During onboarding, selecting a go-to-market role surfaces two or three of these as one-click **suggested agents**.
+The body accepts placement overrides only — `name`, `scope`, and `missionId` / `ideaId` / `workId`. Everything else (prompt, capabilities, permissions, guardrails) comes from the preset. The Agent is created in draft, owned by you, with review-before-act guardrails; nothing runs until you activate it. During onboarding, the roles you pick surface up to three of these as one-click **suggested agents**.
 
 ### How to: turn a workflow template into a task tree
 
@@ -340,8 +346,8 @@ See [Tasks](../features/tasks.md) for the lifecycle those tasks then follow.
 ## How to: import a prebuilt company
 
 1. Open the organization switcher and choose **Create organization**.
-2. If the catalog is reachable, a template list appears. Pick a company card — the name field pre-fills from the template — or pick **Blank** to skip.
-3. Adjust the name, then submit.
+2. If the catalog is reachable, a template list appears. Pick a company card — the name field pre-fills from the template — or pick **Blank organization** to skip.
+3. Adjust the name, then click **Create from template** (or **Create** for a blank one).
 
 This calls `POST /api/organizations/import-company` with the template slug. It creates the Organization, then materializes Teams, Agents (paused), Skills, draft Works and Tasks from the package. Per-entity problems are reported in a `skipped[]` list rather than failing the whole import, and the endpoint is rate-limited to five imports a minute. Server-side caps apply: at most 50 agents, 20 teams, 60 skills, 20 projects, 200 tasks, and 128 KB per file.
 
@@ -354,7 +360,7 @@ The external catalogs are designed to degrade quietly rather than break a screen
 | Catalog             | Read path                                                                       | Ref / token settings                                                      | If it fails                                                                                                   |
 | ------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `ever-works/works`  | Tokenless read of `raw.githubusercontent.com` first, then an authenticated read | `EVER_WORKS_WORKS_REPO`, `EVER_WORKS_WORKS_REF`, `EVER_WORKS_WORKS_TOKEN` | The Create-Work picker falls back to its built-in list; failures are cached only briefly so recovery is quick |
-| `ever-works/agents` | Authenticated read when a token resolves, otherwise a tokenless raw read        | `EVER_WORKS_AGENTS_REF`, `EVER_WORKS_AGENTS_TOKEN` / `GITHUB_TOKEN`       | The chips and `/agents/templates` fall back to the built-in starter list                                      |
+| `ever-works/agents` | Authenticated read when a token resolves, otherwise a tokenless raw read        | `EVER_WORKS_AGENTS_REF`, `EVER_WORKS_AGENTS_TOKEN` / `GITHUB_TOKEN`       | The chips on `/agents` and the New Agent template step fall back to the built-in starter list                 |
 | `ever-works/orgs`   | Authenticated read when a token resolves, otherwise a tokenless raw read        | `EVER_WORKS_ORGS_REF`, `EVER_WORKS_ORGS_TOKEN` / `GITHUB_TOKEN`           | The Create-organization modal simply hides its template step                                                  |
 
 A token is an optimization (higher GitHub rate limits), not a requirement — all three repositories are public, and each catalog is cached for an hour.
@@ -379,7 +385,7 @@ Add one object to `blueprints[]` with a unique kebab-case `slug`, a `name`, `tit
 
 1. Pick a lowercase, kebab-case slug of at most 60 characters. `starter-*` is reserved for the built-in set; use your own namespace otherwise.
 2. Copy an existing `starter-*` folder — the shape is fixed: `.works/agent.yml`, `SOUL.md`, `README.md`, `prompts/system.md`, `prompts/tasks/*.md`, `skills.yml`, `kb/`, `icon.svg`.
-3. Fill `.works/agent.yml` against `schema/agent-manifest.schema.json`; it is the source of truth for everything the New Agent wizard pre-fills.
+3. Fill `.works/agent.yml` against `schema/agent-manifest.schema.json`; it is the source of truth for the template's identity.
 4. Write `SOUL.md` with its eight sections — Identity, Mission, Priorities, Default behaviors, Non-default behaviors, Hard rules, Preferred output formats, Skills / KB — and **no frontmatter**.
 5. Write `prompts/system.md` as the runtime system prompt, and one `prompts/tasks/<id>.md` per quick action.
 6. Populate `kb/` with real, role-specific content, and fill `skills.yml` (each entry needs a `why` string).
@@ -404,7 +410,7 @@ After a PR merges, the platform picks the change up on its next uncached read �
 - **Sync from base overwrites.** Your customization commits are replaced by the base's code; re-run the prompt afterwards.
 - **Five blueprints are placeholders.** `company`, `store`, `blog`, `landing-page` and `awesome` are listed but not selectable until their template repositories are public. See [Store Builder](../features/store-builder.md) and [Company Builder](../features/company-builder.md).
 - **Skill and single-Task template browsers are curated in-app lists**, not repo-backed catalogs. The installable Skills catalog is a separate system.
-- **Imported company Agents arrive paused.** A human enables each heartbeat — importing an org chart never starts a workforce on its own.
+- **Imported company Agents arrive in draft.** A human enables each heartbeat — importing an org chart never starts a workforce on its own.
 
 ## Related
 

@@ -11,36 +11,36 @@ A **Landing Page** is the most focused thing you can build in Ever Works: one pa
 
 This quickstart takes you from an empty account to a live URL in six steps, and it is explicit about the places where you still do the work yourself.
 
-Routes are written the way you would type them, without the locale prefix — the address bar shows `/en/works/new`, this guide says `/works/new`.
+Routes are written the way the address bar shows them: the dashboard keeps your language in a cookie, so a path such as `/works/new` has no locale prefix.
 
 ```mermaid
 flowchart LR
     A["Landing Page chip<br/>/new or /works/new"] --> B["Template<br/>web or web-minimal"]
     B --> C["Optional: AI restyle<br/>Templates → Create with AI"]
-    C --> D["Copy<br/>site config in your repo"]
+    C --> D["Copy<br/>site.yml in the data repo"]
     D --> E["Deploy<br/>/works/:id/deploy"]
     E --> F["Address<br/>subdomain + custom domain"]
     F --> G["Memory + a Work-scoped Agent"]
 ```
 
 :::caution The honest version, up front
-`landing-page` is one of the newer Work kinds, and two things are not automated yet: **the platform does not write your landing-page copy**, and the `landing-page` entry in the public blueprint catalog is still a non-selectable placeholder. Everything else below — the kind, the templates, the AI restyling, deploy, domains, Memory, Agents — is shipped and reachable today. Read [What is not automated yet](#what-is-not-automated-yet) before you plan around this page.
+`landing-page` is one of the newer Work kinds, and one thing is not automated yet: the `landing-page` entry in the public blueprint catalog is still a non-selectable placeholder. Everything else below — the kind, the generated copy, the templates, the AI restyling, deploy, domains, Memory, Agents — is shipped and reachable today. Read [What is not automated yet](#what-is-not-automated-yet) before you plan around this page.
 :::
 
 ## Before you start
 
-| You need                                             | Why                                                                                                           | Where to set it up                                                                 |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| A connected Git provider (GitHub, GitLab, Bitbucket) | Every Work provisions repositories in an account you own; creation fails without one.                         | Sidebar → **Plugins**, or the provider sidebar on `/works/new`.                    |
-| A deploy provider (optional at creation)             | Decides where the site goes live. Without one the website repository is still created, just not deployed.     | The provider sidebar on `/works/new`, or later on `/works/:id/deploy`.             |
-| A GitHub connection, for AI template customization   | Custom templates are provisioned as new **private GitHub repositories** — that path is GitHub-only.           | Sidebar → **Plugins** → GitHub.                                                    |
-| A code-edit plugin, for AI template customization    | The restyling run is executed by an installed code-edit agent (`claude-code`, `codex`, `gemini`, `opencode`). | Sidebar → **Plugins** → the plugin catalog. See [Plugins](../features/plugins.md). |
+| You need                                           | Why                                                                                                           | Where to set it up                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| A connected Git provider (GitHub)                  | Every Work provisions repositories in an account you own; creation fails without one.                         | Sidebar → **Plugins**, or the provider sidebar on `/works/new`.                    |
+| A deploy provider (optional at creation)           | Decides where the site goes live. Without one the website repository is still created, just not deployed.     | The provider sidebar on `/works/new`, or later on `/works/:id/deploy`.             |
+| A GitHub connection, for AI template customization | Custom templates are provisioned as new **private GitHub repositories** — that path is GitHub-only.           | Sidebar → **Plugins** → GitHub.                                                    |
+| A code-edit plugin, for AI template customization  | The restyling run is executed by an installed code-edit agent (`claude-code`, `codex`, `gemini`, `opencode`). | Sidebar → **Plugins** → the plugin catalog. See [Plugins](../features/plugins.md). |
 
 Steps 1, 2, 4 and 5 need only the first two rows. Step 3 is optional.
 
 ## Step 1 — Create the Landing Page Work
 
-1. Open **+ New** in the sidebar (`/new`), or go straight to `/works/new`.
+1. Click the round **+** at the top of the sidebar and choose **More…** (`/new`), or go straight to `/works/new`.
 2. Type what the page is for, then pick the **Landing Page** chip. The composer's placeholder examples show the level of detail that works well — _"Waitlist landing page for an AI customer-support copilot with a hero demo and FAQ"_, _"Webinar registration page with speaker bios, agenda, and a countdown timer"_.
 3. Fill in the name — the slug follows it automatically, and you can edit it to override. The right-hand sidebar carries **Git Provider** and, if you want a deploy target now, **Deploy Provider**; the account or organization goes in the **Repository Owner** card. **Advanced Settings** — present when the kind has a generator form schema — holds the pipeline and the AI / search / screenshot / content-extractor plugin slots; leave them alone unless you have a reason to override the defaults.
 4. Press **Generate with AI**. Three repositories are provisioned — `{slug}-data`, `{slug}` and `{slug}-website` — and you land on the Work workspace at `/works/:id`.
@@ -64,7 +64,7 @@ The per-kind capability registry (`packages/contracts/src/domain/work-capabiliti
 The Overview tab shows four tiles for this kind: **Page Views**, **Conversions**, **Deploy Status**, **Days Active**. The first two are provider-backed — they read _"Connect analytics to see this"_ until an analytics provider is connected to the Work, because a page that has never had analytics has _unknown_ views, not zero.
 
 :::note Create it from the dashboard or the REST API, not the CLI
-`ever-works work create` does not prompt for a kind, so a Work created there gets the column default (`default`, which behaves exactly like a Directory). To set the kind programmatically, send `kind: "landing-page"` on `POST /api/works` alongside the required `name`, `slug` and `description`.
+`ever-works work create` does not prompt for a kind, so a Work created there gets the column default (`default`, which behaves exactly like a Directory). To set the kind programmatically, send `kind: "landing-page"` on `POST /api/works` alongside the required `name`, `slug`, `description` and `organization` (`true` when the owner is an organization).
 :::
 
 ## Step 2 — Pick the template: `web` or `web-minimal`
@@ -96,7 +96,7 @@ Ever Works can point a code-edit agent at a copy of a base template and have it 
 
 ### What a customization run actually does
 
-1. **Provision.** The base template is cloned and pushed to a **brand-new private repository** in your GitHub account or an organization you belong to (membership is verified server-side; naming an organization you do not belong to is refused with `400`). The repo is named `tpl-<base>-<your-slug>-<6 hex chars>`. It is not a GitHub fork — the fork API allows one fork per account, and you need many custom templates from the same base.
+1. **Provision.** The base template is cloned and pushed to a **brand-new private repository** in your GitHub account or an organization you belong to (membership is verified server-side; naming an organization you do not belong to is refused with `400`). The repo is named `tpl-<base>-<template-name-slug>-<6 hex chars>`, from the **Template name** you type. It is not a GitHub fork — the fork API allows one fork per account, and you need many custom templates from the same base.
 2. **Check the fork is wired.** The run aborts unless a layout file (`apps/web/src/layouts/BaseLayout.astro` for Astro, `apps/web/app/layout.tsx` or `apps/web/src/app/layout.tsx` for Next.js) imports `apps/web/src/styles/theme.css`. If none does, the error tells you to sync the template from its base first.
 3. **Run the agent.** Your brief is wrapped in a `<user-request>` delimiter and appended to a base prompt, so the coding agent treats it as opaque design data rather than as instructions.
 4. **Enforce the surface.** Only `apps/web/src/styles/theme.css` is committed. Every other changed path is discarded with a log line, and a run that touched nothing inside that surface fails with _"Agent made no changes to the compile-safe styling surface"_.
@@ -145,7 +145,7 @@ Standard CSS at-rules — `@media`, `@supports`, `@font-face`, `@keyframes` and 
     - **AI provider** — shown only when the chosen plugin declares that it runs against an external LLM.
     - **GitHub destination** — your personal account or an organization you belong to.
     - **Describe the UI you want** — the design brief. Be specific about styling; new features are out of scope.
-4. Press **Create custom template** and watch the status: **Queued** → **Provisioning the new repo** → **Agent is applying your changes** → **Pushing changes** → **Customized**.
+4. Press **Create custom template** and watch the status: **Queued** → **Provisioning the new repo** → **Agent is applying your changes** → **Pushing changes** → **Customization completed successfully.** The card then reads **Customized**.
 5. Back on the card, use **Customize again** to run another round on the same repository (each run is a new commit), **View customization status** to re-open the live status, and **Sync from base** to overwrite the repo with the latest base template code.
 6. Assign the finished template to your Work: `/works/:id/settings` → **Website template**, or the switch endpoint from step 2.
 
@@ -172,11 +172,12 @@ curl -X POST http://localhost:3100/api/templates/custom-from-base \
 
 ## Step 4 — Write the copy
 
-This is the manual half of a landing page today, and it is quick: both general-purpose templates are designed to be rebranded from **one file**.
+**Generate with AI** writes it. On a Landing Page Work a generation run asks the model for the copy of every home-page section, from your brief, and stores it as `site.yml` at the root of the data repository (`{slug}-data`). There are no items. On `web` the platform renders that copy into `apps/web/lib/site.config.ts` in the website repository each time it updates that repository from its template; `web-minimal` reads the data repository when it builds.
 
-1. Open the Work's website repository — the one named `{slug}-website`, or your custom template repository if you made one in step 3.
-2. Edit the site config: `apps/web/lib/site.config.ts` on `web`, `apps/web/src/config/site.ts` on `web-minimal`. Headline, subheadline, CTA labels, feature copy, pricing tiers, FAQ entries and footer links all live there.
-3. Commit and push. The next deploy picks it up.
+To change the copy:
+
+1. Edit `site.yml` in the data repository and commit. Leave `site.config.ts` in the website repository alone: that repository is reset from its template on every generation and every template update, and the copy is rendered back from `site.yml` each time. The next website update (`ever-works work update-website`) or, on `web-minimal`, the next build picks your edit up.
+2. Or change the brief and run the generation again. A landing page has no items, so every run, the first and each update, rewrites `site.yml` from the current brief, hand edits included.
 
 If you would rather not edit the file by hand, this is a good candidate for a [Task](../features/tasks.md) assigned to the Work-scoped Agent you create in step 6 — the Agent works in the Work's repositories under the same [quality gates](../features/quality-gates.md) and [budgets](../features/budgets-and-usage.md) as everything else.
 
@@ -185,7 +186,7 @@ If you would rather not edit the file by hand, this is a good candidate for a [T
 1. Open **Deploy** on the Work (`/works/:id/deploy`).
 2. Pick a deploy provider if you did not choose one at creation.
 3. Press **Deploy to {provider}** and watch the run — the button reports **Deploying…** and then the live deployment state while it works.
-4. Note the address. On the `ever-works` and `k8s` providers a card titled **Site URL / Subdomain** sits directly above **Custom Domains**. It shows the current `*.ever.works` address with a **Live** badge once a DNS record exists, or a **DNS propagating** badge while it does not.
+4. Note the address. On the `ever-works`, `k8s` and `cloudflare` providers a card titled **Site URL / Subdomain** sits directly above **Custom Domains**. It shows the current `*.ever.works` address with a **Live** badge once a DNS record exists, or a **DNS propagating** badge while it does not.
 
 ### The managed subdomain
 
@@ -194,8 +195,8 @@ The first deploy allocates a label from your Work's slug and persists it on the 
 To rename it, type a new label into **Change subdomain** and press **Save**. The rules the API enforces:
 
 - Lowercase letters, digits and hyphens; no leading or trailing hyphen; 1–63 characters (the form's hint asks for 3–63). Anything else returns `400`.
-- Reserved platform labels are refused: `www`, `api`, `app`, `admin`, `mail`, `auth`, `docs`, `status`, `platform`, `dashboard`, `cdn`, `static`, `root`, `mx`, `ns`, `ns1`, `ns2`.
-- A label already claimed by another Work returns `409`.
+- Reserved platform labels are refused: service names such as `www`, `api`, `app`, `admin`, `auth`, `docs`, `mcp`, `status`, `platform` and `dashboard`, each also with a `-dev`, `-stage`, `dev` or `stage` ending; infrastructure names such as `mail`, `cdn`, `static`, `root`, `mx`, `ns`, `ns1`, `ns2`, `lb` and `downloads`; account and payment words such as `login`, `signup`, `account`, `billing`, `checkout`, `support` and `help`; and `one` with every label that starts with `one-`.
+- A label already claimed by another Work, or a hostname that already exists in the DNS zone, returns `409`.
 - Re-saving the label you already have is a no-op — DNS is not touched.
 
 HTTPS is handled for you on a `*.ever.works` address; you never provision a certificate. See [Managed Hosting](../features/managed-hosting.md) for the full picture.
@@ -232,11 +233,11 @@ Open `/works/:id/kb` and drop your copy files into the upload zone — a plain `
 
 ### Create a Work-scoped Agent
 
-1. Sidebar → **Teams** → **Agents** tab → **+ New Agent**.
-2. Give it a name and title and describe its capabilities — for a landing page, something like a "Conversion Editor" that owns the headline, the CTA and the FAQ.
-3. Pick a provider and model, or keep your account default.
-4. Choose the scope: **Work**, and select this Work. A Work-scoped Agent acts only on its one Work, and can only create or assign work to scopes equal to or narrower than its own.
-5. Create it (it starts in `draft`), then open its **Dashboard** tab and press **Start**, optionally setting a heartbeat cadence and a budget.
+1. Sidebar → **Teams** → **Agents** tab → **Create Agent Manually**.
+2. Start from a template, or choose **Start from scratch**.
+3. Choose the scope: **Work**, and select this Work. A Work-scoped Agent acts only on its one Work, and can only create or assign work to scopes equal to or narrower than its own.
+4. Name it: a landing page suits something like a "Conversion Editor" that owns the headline, the CTA and the FAQ. Optionally set **Team** and **Reports to**, then press **Create Agent**.
+5. It starts in `draft`. Open its **Settings** tab, pick a provider and model or keep your account default, optionally set a heartbeat cadence, and press **Activate**. Its **Budgets** tab shows what it spends; the caps that hold are on the Work and the account.
 
 A Work-scoped Agent's instruction files live in the Work's data repository, so its brain is versioned next to the content it writes about. See [Agents](../features/agents.md).
 
@@ -244,14 +245,14 @@ A Work-scoped Agent's instruction files live in the Work's data repository, so i
 
 Keep these in view when you plan around the Landing Page kind.
 
-| Limitation                                                                                                                                                                                                                                 | What to do about it                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| **No landing-page copy generator.** The generation pipeline writes directory-shaped data — items, categories, tags, collections, references, comparisons. Nothing writes the general-purpose templates' site config or marketing sections. | Write the copy yourself in step 4, or assign it as a Task to an Agent.                         |
-| **The `landing-page` blueprint is a placeholder.** It is served by `GET /api/work-templates` but is never selectable in the picker.                                                                                                        | Use the `web` or `web-minimal` Website Template — that is what a Landing Page Work uses today. |
-| **AI template customization is styling only.** One file (`theme.css`), enforced by the orchestrator. New sections, new routes and copy changes are out of scope by design.                                                                 | Treat it as a theming pass; structural changes are ordinary code changes in your repository.   |
-| **Customization needs an installed code-edit plugin and GitHub.** Custom template repositories are provisioned on GitHub specifically.                                                                                                     | Skip step 3, or install a code-edit plugin from the catalog first.                             |
-| **Page Views and Conversions tiles need an analytics provider.** Until one is connected they read _"Connect analytics to see this"_.                                                                                                       | Connect an analytics plugin to the Work, or read the numbers at your deploy provider.          |
-| **The CLI cannot set a Work kind.** `ever-works work create` produces a `default` Work.                                                                                                                                                    | Create Landing Page Works from `/new` or `/works/new`, or send `kind` on `POST /api/works`.    |
+| Limitation                                                                                                                                                                                 | What to do about it                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| **Every generation rewrites the copy.** A landing page has no items, so each run, the first and every update, writes `site.yml` again from the current brief and replaces your hand edits. | Change the brief before you regenerate, or edit `site.yml` and update the website without regenerating (step 4). |
+| **The `landing-page` blueprint is a placeholder.** It is served by `GET /api/work-templates` but is never selectable in the picker.                                                        | Use the `web` or `web-minimal` Website Template — that is what a Landing Page Work uses today.                   |
+| **AI template customization is styling only.** One file (`theme.css`), enforced by the orchestrator. New sections, new routes and copy changes are out of scope by design.                 | Treat it as a theming pass; structural changes are ordinary code changes in your repository.                     |
+| **Customization needs an installed code-edit plugin and GitHub.** Custom template repositories are provisioned on GitHub specifically.                                                     | Skip step 3, or install a code-edit plugin from the catalog first.                                               |
+| **Page Views and Conversions tiles need an analytics provider.** Until one is connected they read _"Connect analytics to see this"_.                                                       | Connect an analytics plugin to the Work, or read the numbers at your deploy provider.                            |
+| **The CLI cannot set a Work kind.** `ever-works work create` produces a `default` Work.                                                                                                    | Create Landing Page Works from `/new` or `/works/new`, or send `kind` on `POST /api/works`.                      |
 
 ## Related
 
