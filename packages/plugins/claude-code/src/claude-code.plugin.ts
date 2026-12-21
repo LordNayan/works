@@ -26,7 +26,8 @@ import type {
 	FormFieldGroup,
 	ItemData,
 	AiModel,
-	ConnectionValidationResult
+	ConnectionValidationResult,
+	PluginSettings
 } from '@ever-works/plugin';
 import { buildSuccessPipelineResult, substituteVariables } from '@ever-works/plugin';
 import * as fs from 'fs/promises';
@@ -60,6 +61,8 @@ import {
 } from './prompt/system-prompt.js';
 import { PROMPT_KEYS } from './prompt-keys.js';
 import { startTaxonomyWatcher } from './utils/taxonomy-watcher.js';
+import { describeRunCredential } from './utils/run-credential.js';
+import type { ClaudeAuthMode } from './utils/subprocess-env.js';
 import { captureScreenshots } from './utils/screenshot-capture.js';
 import {
 	initializeState,
@@ -67,7 +70,9 @@ import {
 	reportProgress,
 	reportItemProgress,
 	resolveSettings,
+	resolveSettingSources,
 	resolveAuthEnv,
+	resolveAuthMode,
 	authModeForEnv,
 	buildMetrics,
 	buildErrorResult,
@@ -629,6 +634,8 @@ export class ClaudeCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaPr
 			const userPrompt = substituteVariables(userTemplate, buildUserPromptVariables(promptOptions));
 
 			const authEnv = resolveAuthEnv(settings);
+			const servedBy = authModeForEnv(authEnv);
+			await this.recordRunCredential(settings, servedBy, { userId, workId: work.id }, onLogEntry);
 			const targetItems = ((request.config || {}).target_items as number) || DEFAULT_TARGET_ITEMS;
 
 			const taxonomyWatcher = startTaxonomyWatcher({
@@ -652,7 +659,7 @@ export class ClaudeCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaPr
 						...authEnv,
 						CLAUDE_CONFIG_DIR: configDir
 					},
-					authMode: authModeForEnv(authEnv),
+					authMode: servedBy,
 					maxTurns,
 					maxBudgetUsd,
 					model,
@@ -1051,6 +1058,32 @@ export class ClaudeCodePlugin implements IPlugin, IPipelinePlugin, IFormSchemaPr
 			event: 'step_skipped',
 			level: 'info',
 			message: this.truncateLogMessage(message)
+		});
+	}
+
+	/**
+	 * Says in the run log which credential serves this run and where it was
+	 * set (Work, member, admin, environment or Ever Platform), never the
+	 * secret itself.
+	 */
+	private async recordRunCredential(
+		settings: PluginSettings,
+		servedBy: ClaudeAuthMode | undefined,
+		scope: { readonly userId: string; readonly workId: string },
+		onLogEntry?: PipelineExecutionOptions['onLogEntry']
+	): Promise<void> {
+		if (!onLogEntry) {
+			return;
+		}
+
+		const sources = await resolveSettingSources(this.context, scope.userId, scope.workId);
+		const credentialLog = describeRunCredential({ servedBy, billingMode: resolveAuthMode(settings), sources });
+		this.emitClaudeCodeLog({
+			onLogEntry,
+			stepId: 'generate-items',
+			event: 'message',
+			level: credentialLog.level,
+			message: credentialLog.message
 		});
 	}
 

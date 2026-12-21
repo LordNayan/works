@@ -15,6 +15,7 @@ export const updateStepState = runtime.updateStepState;
 export const reportProgress = runtime.reportProgress;
 export const reportItemProgress = runtime.reportItemProgress;
 export const resolveSettings = runtime.resolveSettings;
+export const resolveSettingSources = runtime.resolveSettingSources;
 export const buildMetrics = runtime.buildMetrics;
 export const finalizeCompletedState = runtime.finalizeCompletedState;
 export const buildErrorResult = runtime.buildErrorResult;

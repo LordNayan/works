@@ -6,6 +6,7 @@ import type {
 	PluginContext,
 	PluginSettings,
 	PipelineStepDefinition,
+	SettingSource,
 	StepState,
 	StepStatus
 } from '../../index.js';
@@ -35,6 +36,7 @@ export interface PipelineRuntimeHelpers<TStepId extends string> {
 		stepName?: string
 	) => void;
 	readonly resolveSettings: typeof resolveScopedSettings;
+	readonly resolveSettingSources: typeof resolveScopedSettingSources;
 	readonly buildMetrics: (startTime: number, duration: number, itemCount: number, custom?: object) => PipelineMetrics;
 	readonly finalizeCompletedState: (state: PipelineState<TStepId>) => PipelineState<TStepId>;
 	readonly buildErrorResult: (
@@ -148,6 +150,11 @@ export function reportPipelineItemProgress(
 	});
 }
 
+/** A value resolved for the Work replaces the member's whenever it is set. */
+function isWorkScopedOverride(workValue: unknown): boolean {
+	return workValue !== undefined && workValue !== null;
+}
+
 export async function resolveScopedSettings(
 	context: PluginContext | null,
 	userId: string,
@@ -163,7 +170,7 @@ export async function resolveScopedSettings(
 
 		const merged: PluginSettings = { ...userSettings };
 		for (const key in workSettings) {
-			if (workSettings[key] !== undefined && workSettings[key] !== null) {
+			if (isWorkScopedOverride(workSettings[key])) {
 				merged[key] = workSettings[key];
 			}
 		}
@@ -189,6 +196,46 @@ export async function resolveScopedSettings(
 			`resolveScopedSettings: failed to load settings for user=${userId} work=${workId}: ${err instanceof Error ? err.message : String(err)}`
 		);
 
+		return {};
+	}
+}
+
+/**
+ * Where each value {@link resolveScopedSettings} answers came from (`work`,
+ * `user`, `admin`, `env`, `platform` or `default`), by the same merge. Only
+ * sources come back, never a value. Best effort: a host without source
+ * information, or a failed read, answers an empty map.
+ */
+export async function resolveScopedSettingSources(
+	context: PluginContext | null,
+	userId: string,
+	workId: string
+): Promise<Readonly<Record<string, SettingSource>>> {
+	if (typeof context?.getResolvedSettings !== 'function') {
+		return {};
+	}
+
+	try {
+		const [userResolved, workResolved] = await Promise.all([
+			context.getResolvedSettings('user', userId),
+			context.getResolvedSettings('work', workId)
+		]);
+
+		const sources: Record<string, SettingSource> = Object.create(null);
+		for (const [key, setting] of Object.entries(userResolved)) {
+			sources[key] = setting.source;
+		}
+		for (const [key, setting] of Object.entries(workResolved)) {
+			if (isWorkScopedOverride(setting.value)) {
+				sources[key] = setting.source;
+			}
+		}
+		return sources;
+	} catch (err) {
+		// A partial map could name the wrong source, so a failed read answers none.
+		context.logger?.warn(
+			`resolveScopedSettingSources: failed to load setting sources for user=${userId} work=${workId}: ${err instanceof Error ? err.message : String(err)}`
+		);
 		return {};
 	}
 }
@@ -343,6 +390,7 @@ export function createPipelineRuntimeHelpers<TStepId extends string>(
 		reportProgress,
 		reportItemProgress,
 		resolveSettings: resolveScopedSettings,
+		resolveSettingSources: resolveScopedSettingSources,
 		buildMetrics,
 		finalizeCompletedState,
 		buildErrorResult,

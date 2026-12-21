@@ -380,6 +380,56 @@ describe('ClaudeCodePlugin', () => {
 			);
 		});
 
+		it('records in the run log which credential served the run and where it was set', async () => {
+			const settings = { authMode: 'api-key', oauthToken: 'installation-oauth-secret', version: '2.1.37' };
+			const ctx = createMockContext(settings);
+			vi.mocked(ctx.getResolvedSettings).mockImplementation((scope) => {
+				if (scope === 'work') {
+					return Promise.resolve({
+						oauthToken: { key: 'oauthToken', value: settings.oauthToken, source: 'env', isFallback: true },
+						authMode: { key: 'authMode', value: undefined, source: 'default', isFallback: true }
+					});
+				}
+				return Promise.resolve({
+					authMode: { key: 'authMode', value: 'api-key', source: 'user', isFallback: false }
+				});
+			});
+			await plugin.onLoad(ctx);
+
+			const logs: { event: string; level: string; message: string; stepName?: string | null }[] = [];
+			await plugin.execute(work, request, existing, { onLogEntry: (log) => logs.push(log) });
+
+			expect(ctx.getResolvedSettings).toHaveBeenCalledWith('user', 'user1');
+			expect(ctx.getResolvedSettings).toHaveBeenCalledWith('work', 'dir1');
+			expect(logs).toContainEqual(
+				expect.objectContaining({
+					event: 'message',
+					level: 'warn',
+					stepName: 'Generate Items',
+					message:
+						"This run uses the Claude subscription token (OAuth), set in the installation's environment. " +
+						'Billing Mode is "api-key", but no API key is set, so the run is billed to that token\'s Claude plan instead of per token.'
+				})
+			);
+			expect(logs.some((log) => log.message.includes('secret'))).toBe(false);
+		});
+
+		it('still names the credential when the host gives no setting sources', async () => {
+			const ctx = createMockContext();
+			await plugin.onLoad(ctx);
+
+			const logs: { level: string; message: string }[] = [];
+			const result = await plugin.execute(work, request, existing, { onLogEntry: (log) => logs.push(log) });
+
+			expect(result.success).toBe(true);
+			expect(logs).toContainEqual(
+				expect.objectContaining({
+					level: 'info',
+					message: 'This run uses the Claude subscription token (OAuth), source not known.'
+				})
+			);
+		});
+
 		it('should include a warning when CLI exits with non-zero code', async () => {
 			const { executeClaudeCode } = await import('../utils/process-runner');
 			vi.mocked(executeClaudeCode).mockReturnValueOnce({
