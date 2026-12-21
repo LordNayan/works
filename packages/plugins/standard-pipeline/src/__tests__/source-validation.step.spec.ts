@@ -135,6 +135,29 @@ describe('SourceValidationStep', () => {
 			expect(result.finalItems.length).toBe(0);
 		});
 
+		it('should report a warning when every item is removed', async () => {
+			global.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
+			mockExecContext.searchFacade.search = vi.fn().mockResolvedValue([]);
+			mockContext.finalItems = [
+				createMockItem('Stoneware Mug', 'https://example.com/mug'),
+				createMockItem('Speckled Bowl', 'https://example.com/bowl')
+			];
+
+			const result = await step.run(mockContext, mockExecContext);
+
+			expect(result.finalItems).toEqual([]);
+			expect(result.warnings).toContain(
+				'Source validation removed all 2 items: no valid source page was found for any of them.'
+			);
+		});
+
+		it('should not add a warning when some items are kept', async () => {
+			const result = await step.run(mockContext, mockExecContext);
+
+			expect(result.finalItems.length).toBe(1);
+			expect(result.warnings).toEqual([]);
+		});
+
 		it('should filter out Google search URLs', async () => {
 			mockContext.finalItems = [createMockItem('Item', 'https://google.com/search?q=test')];
 

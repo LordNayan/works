@@ -109,6 +109,14 @@ export class SourceValidationStep extends BasePipelineStep {
 			promptFacade
 		);
 
+		const removedEveryItem = finalItems.length > 0 && validatedItems.length === 0;
+		if (removedEveryItem) {
+			this.addWarning(
+				context,
+				`Source validation removed all ${finalItems.length} items: no valid source page was found for any of them.`
+			);
+		}
+
 		context.finalItems = validatedItems;
 
 		return context;
