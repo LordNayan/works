@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 import { useWorkspaceScope } from '@/lib/hooks/use-workspace-scope';
 import { withUploadServeScope } from '@/lib/api/upload-serve-url';
 import Image from 'next/image';
@@ -18,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
 import { uploadFile, UploadError } from '@/lib/api/uploads';
+import { useUploadErrorMessage } from '@/lib/hooks/use-upload-error-message';
 
 /**
  * Generic per-entity attachment panel — shared by the Mission, Idea,
@@ -210,6 +212,8 @@ export function EntityAttachmentsSection<TRow extends EntityAttachmentRow>({
     // Thumbnails and the open link are browser requests, so the tab's
     // workspace rides on the serve URL at render time.
     const workspace = useWorkspaceScope();
+    const tComposer = useTranslations('common.promptComposer');
+    const uploadErrorMessage = useUploadErrorMessage();
     const [error, setError] = useState<string | null>(initialError);
     const [busy, setBusy] = useState(false);
     const inputRef = useRef<HTMLInputElement | null>(null);
@@ -235,12 +239,12 @@ export function EntityAttachmentsSection<TRow extends EntityAttachmentRow>({
                             },
                         }));
                     } catch (err) {
-                        const message =
-                            err instanceof UploadError
-                                ? err.message
-                                : err instanceof Error
-                                  ? err.message
-                                  : 'Upload failed';
+                        let message = tComposer('uploadFailed');
+                        if (err instanceof UploadError) {
+                            message = uploadErrorMessage(err);
+                        } else if (err instanceof Error) {
+                            message = err.message;
+                        }
                         setError(message);
                     }
                 }

@@ -2503,6 +2503,14 @@
                 "uploading": "Hãy chờ tệp đính kèm tải lên xong trước khi bắt đầu trò chuyện.",
                 "uploadFailed": "Hãy xóa các tệp đính kèm tải lên thất bại trước khi bắt đầu trò chuyện.",
                 "startInChat": "Bắt đầu trong trò chuyện",
+                "examples": {
+                    "aiCodingAgents": "vd. “Danh sách tuyển chọn những agent lập trình AI tốt nhất ra mắt năm nay”",
+                    "fintechLanding": "vd. “Trang đích cho startup fintech của tôi với phần hero, bảng giá và CTA”",
+                    "reactState": "vd. “Danh sách awesome: các thư viện quản lý state tốt nhất cho React kèm benchmark”",
+                    "mcpDirectory": "vd. “Danh bạ máy chủ MCP: tính năng, ngôn ngữ, lệnh cài đặt, kho mã nguồn”",
+                    "sdkKnowledgeBase": "vd. “Cơ sở tri thức cho SDK mã nguồn mở của chúng tôi, có tìm kiếm và quản lý phiên bản”",
+                    "indieGameBlog": "vd. “Blog về phát triển game indie với các chuyên mục về postmortem và công cụ”"
+                },
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -11766,7 +11774,59 @@
                 "invalidUrl": "Nhập URL dạng https://github.com/owner/repo",
                 "cancel": "Hủy",
                 "add": "Thêm"
+            },
+            "dictation": {
+                "start": "Bắt đầu đọc chính tả",
+                "title": "Đọc lời nhắc của bạn",
+                "listening": "Đang nghe…",
+                "discard": "Hủy đọc chính tả",
+                "stopAndKeep": "Dừng đọc và giữ văn bản"
+            },
+            "attachment": {
+                "list": "Tệp đính kèm",
+                "preview": "Xem trước {name}",
+                "download": "Tải xuống",
+                "downloadName": "Tải xuống {name}",
+                "retry": "Thử tải lên lại",
+                "retryName": "Thử tải {name} lên lại",
+                "remove": "Xóa {name}",
+                "githubRepo": "Kho GitHub"
+            },
+            "folder": {
+                "files": "Các tệp trong {name}",
+                "expand": "Mở rộng thư mục {name}",
+                "collapse": "Thu gọn thư mục {name}",
+                "expandTitle": "{name}: nhấp để mở rộng",
+                "collapseTitle": "{name}: nhấp để thu gọn",
+                "remove": "Xóa thư mục {name}",
+                "failed": "Thất bại: {failed}/{count}",
+                "uploading": "{progress}% · {count, plural, other {# tệp}}",
+                "ready": "{count, plural, other {# tệp}} · {size}"
+            },
+            "preview": {
+                "dialog": "Xem trước tệp đính kèm: {name}",
+                "position": "{index}/{count}",
+                "close": "Đóng bản xem trước tệp đính kèm",
+                "closeTitle": "Đóng (Esc)",
+                "previous": "Tệp đính kèm trước",
+                "next": "Tệp đính kèm tiếp theo",
+                "reading": "Đang đọc tệp…",
+                "truncated": "Đang hiển thị {size} đầu tiên của tệp này.",
+                "unreadable": "Không thể đọc tệp này."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Đã hủy tải lên",
+            "invalidScope": "Phạm vi không gian làm việc không hợp lệ",
+            "network": "Lỗi mạng khi tải lên",
+            "timeout": "Tải lên quá thời gian",
+            "malformed": "Tải lên thành công nhưng phản hồi bị lỗi định dạng",
+            "invalidResponse": "Phản hồi tải lên không phải JSON hợp lệ",
+            "rejected": "Tải lên thất bại ({status})",
+            "tooLarge": "Tệp này vượt quá giới hạn tải lên.",
+            "typeNotAllowed": "Không thể tải lên loại tệp này.",
+            "typeMismatch": "Nội dung tệp không khớp với loại tệp.",
+            "empty": "Tệp này trống."
         },
         "recordEdit": {
             "titleLabel": "Title",

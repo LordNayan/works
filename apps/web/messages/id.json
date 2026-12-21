@@ -2503,6 +2503,14 @@
                 "uploading": "Tunggu hingga lampiran selesai diunggah sebelum memulai obrolan.",
                 "uploadFailed": "Hapus lampiran yang gagal diunggah sebelum memulai obrolan.",
                 "startInChat": "Mulai di obrolan",
+                "examples": {
+                    "aiCodingAgents": "mis. \"Daftar pilihan agen coding AI terbaik yang dirilis tahun ini\"",
+                    "fintechLanding": "mis. \"Halaman landing untuk startup fintech saya dengan hero, harga, dan CTA\"",
+                    "reactState": "mis. \"Awesome list: pustaka manajemen state React terbaik beserta benchmark\"",
+                    "mcpDirectory": "mis. \"Direktori server MCP: kemampuan, bahasa, perintah instalasi, repositori sumber\"",
+                    "sdkKnowledgeBase": "mis. \"Basis pengetahuan untuk SDK open source kami dengan pencarian dan versi\"",
+                    "indieGameBlog": "mis. \"Blog tentang pengembangan game indie dengan kategori untuk postmortem dan tooling\""
+                },
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -11766,7 +11774,59 @@
                 "invalidUrl": "Masukkan URL seperti https://github.com/owner/repo",
                 "cancel": "Batal",
                 "add": "Tambahkan"
+            },
+            "dictation": {
+                "start": "Mulai dikte",
+                "title": "Diktekan prompt Anda",
+                "listening": "Mendengarkan…",
+                "discard": "Buang dikte",
+                "stopAndKeep": "Hentikan dikte dan simpan teks"
+            },
+            "attachment": {
+                "list": "Lampiran",
+                "preview": "Pratinjau {name}",
+                "download": "Unduh",
+                "downloadName": "Unduh {name}",
+                "retry": "Coba unggah lagi",
+                "retryName": "Coba unggah {name} lagi",
+                "remove": "Hapus {name}",
+                "githubRepo": "Repositori GitHub"
+            },
+            "folder": {
+                "files": "Berkas di {name}",
+                "expand": "Buka folder {name}",
+                "collapse": "Tutup folder {name}",
+                "expandTitle": "{name}: klik untuk membuka",
+                "collapseTitle": "{name}: klik untuk menutup",
+                "remove": "Hapus folder {name}",
+                "failed": "Gagal: {failed} dari {count}",
+                "uploading": "{progress}% · {count, plural, other {# berkas}}",
+                "ready": "{count, plural, other {# berkas}} · {size}"
+            },
+            "preview": {
+                "dialog": "Pratinjau lampiran: {name}",
+                "position": "{index} dari {count}",
+                "close": "Tutup pratinjau lampiran",
+                "closeTitle": "Tutup (Esc)",
+                "previous": "Lampiran sebelumnya",
+                "next": "Lampiran berikutnya",
+                "reading": "Membaca berkas…",
+                "truncated": "Menampilkan {size} pertama dari berkas ini.",
+                "unreadable": "Berkas ini tidak dapat dibaca."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Unggahan dibatalkan",
+            "invalidScope": "Cakupan ruang kerja tidak valid",
+            "network": "Kesalahan jaringan saat mengunggah",
+            "timeout": "Waktu unggah habis",
+            "malformed": "Unggahan berhasil tetapi responsnya rusak",
+            "invalidResponse": "Respons unggahan bukan JSON yang valid",
+            "rejected": "Unggahan gagal ({status})",
+            "tooLarge": "Berkas ini melebihi batas unggahan.",
+            "typeNotAllowed": "Jenis berkas ini tidak dapat diunggah.",
+            "typeMismatch": "Isi berkas ini tidak sesuai dengan jenisnya.",
+            "empty": "Berkas ini kosong."
         },
         "recordEdit": {
             "titleLabel": "Title",

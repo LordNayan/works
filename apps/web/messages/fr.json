@@ -2534,7 +2534,15 @@
                 "minLength": "Description must be at least 10 characters.",
                 "uploading": "Attendez la fin de l'envoi des pièces jointes avant de démarrer le chat.",
                 "uploadFailed": "Retirez les pièces jointes dont l'envoi a échoué avant de démarrer le chat.",
-                "startInChat": "Démarrer dans le chat"
+                "startInChat": "Démarrer dans le chat",
+                "examples": {
+                    "aiCodingAgents": "ex. « Une sélection des meilleurs agents de code IA sortis cette année »",
+                    "fintechLanding": "ex. « Page d'accueil pour ma start-up fintech avec bandeau, tarifs et appel à l'action »",
+                    "reactState": "ex. « Liste awesome : les meilleures bibliothèques de gestion d'état pour React, avec benchmarks »",
+                    "mcpDirectory": "ex. « Annuaire de serveurs MCP : fonctionnalités, langage, commande d'installation, dépôt source »",
+                    "sdkKnowledgeBase": "ex. « Base de connaissances pour notre SDK open source, avec recherche et gestion des versions »",
+                    "indieGameBlog": "ex. « Blog sur le développement de jeux indépendants, avec des catégories pour les post-mortems et les outils »"
+                }
             },
             "toggles": {
                 "showAccepted": "Show accepted",
@@ -11765,7 +11773,59 @@
                 "invalidUrl": "Saisissez une URL comme https://github.com/owner/repo",
                 "cancel": "Annuler",
                 "add": "Ajouter"
+            },
+            "dictation": {
+                "start": "Démarrer la dictée",
+                "title": "Dictez votre prompt",
+                "listening": "Écoute…",
+                "discard": "Abandonner la dictée",
+                "stopAndKeep": "Arrêter la dictée et garder le texte"
+            },
+            "attachment": {
+                "list": "Pièces jointes",
+                "preview": "Aperçu de {name}",
+                "download": "Télécharger",
+                "downloadName": "Télécharger {name}",
+                "retry": "Relancer l'envoi",
+                "retryName": "Relancer l'envoi de {name}",
+                "remove": "Retirer {name}",
+                "githubRepo": "Dépôt GitHub"
+            },
+            "folder": {
+                "files": "Fichiers dans {name}",
+                "expand": "Déplier le dossier {name}",
+                "collapse": "Replier le dossier {name}",
+                "expandTitle": "{name} : cliquez pour déplier",
+                "collapseTitle": "{name} : cliquez pour replier",
+                "remove": "Retirer le dossier {name}",
+                "failed": "Échecs : {failed} sur {count}",
+                "uploading": "{progress} % · {count, plural, one {# fichier} other {# fichiers}}",
+                "ready": "{count, plural, one {# fichier} other {# fichiers}} · {size}"
+            },
+            "preview": {
+                "dialog": "Aperçu de la pièce jointe : {name}",
+                "position": "{index} sur {count}",
+                "close": "Fermer l'aperçu de la pièce jointe",
+                "closeTitle": "Fermer (Échap)",
+                "previous": "Pièce jointe précédente",
+                "next": "Pièce jointe suivante",
+                "reading": "Lecture du fichier…",
+                "truncated": "Seuls les {size} premiers de ce fichier sont affichés.",
+                "unreadable": "Impossible de lire ce fichier."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Envoi annulé",
+            "invalidScope": "Espace de travail non valide",
+            "network": "Erreur réseau pendant l'envoi",
+            "timeout": "Délai d'envoi dépassé",
+            "malformed": "Envoi réussi, mais la réponse était mal formée",
+            "invalidResponse": "La réponse de l'envoi n'était pas un JSON valide",
+            "rejected": "Échec de l'envoi ({status})",
+            "tooLarge": "Ce fichier dépasse la taille maximale autorisée.",
+            "typeNotAllowed": "Ce type de fichier ne peut pas être envoyé.",
+            "typeMismatch": "Le contenu de ce fichier ne correspond pas à son type.",
+            "empty": "Ce fichier est vide."
         },
         "recordEdit": {
             "titleLabel": "Title",

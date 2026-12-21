@@ -2534,7 +2534,15 @@
                 "minLength": "Description must be at least 10 characters.",
                 "uploading": "המתינו לסיום העלאת הקבצים המצורפים לפני התחלת הצ'אט.",
                 "uploadFailed": "הסירו קבצים מצורפים שהעלאתם נכשלה לפני התחלת הצ'אט.",
-                "startInChat": "התחל בצ'אט"
+                "startInChat": "התחל בצ'אט",
+                "examples": {
+                    "aiCodingAgents": "לדוגמה \"רשימה נבחרת של סוכני התכנות הטובים ביותר מבוססי AI שיצאו השנה\"",
+                    "fintechLanding": "לדוגמה \"דף נחיתה לסטארט-אפ הפינטק שלי עם אזור פתיחה, תמחור וקריאה לפעולה\"",
+                    "reactState": "לדוגמה \"רשימת awesome: ספריות ניהול המצב הטובות ביותר ל-React עם מדדי ביצועים\"",
+                    "mcpDirectory": "לדוגמה \"מדריך של שרתי MCP: יכולות, שפה, פקודת התקנה ומאגר קוד\"",
+                    "sdkKnowledgeBase": "לדוגמה \"מאגר ידע ל-SDK בקוד פתוח שלנו עם חיפוש וניהול גרסאות\"",
+                    "indieGameBlog": "לדוגמה \"בלוג על פיתוח משחקי אינדי עם קטגוריות לתחקירים ולכלים\""
+                }
             },
             "toggles": {
                 "showAccepted": "Show accepted",
@@ -11765,7 +11773,59 @@
                 "invalidUrl": "יש להזין כתובת URL כמו https://github.com/owner/repo",
                 "cancel": "ביטול",
                 "add": "הוספה"
+            },
+            "dictation": {
+                "start": "התחלת הכתבה",
+                "title": "הכתבת הבקשה",
+                "listening": "מאזין…",
+                "discard": "ביטול ההכתבה",
+                "stopAndKeep": "עצירת ההכתבה ושמירת הטקסט"
+            },
+            "attachment": {
+                "list": "קבצים מצורפים",
+                "preview": "תצוגה מקדימה של {name}",
+                "download": "הורדה",
+                "downloadName": "הורדת {name}",
+                "retry": "ניסיון חוזר להעלאה",
+                "retryName": "ניסיון חוזר להעלאת {name}",
+                "remove": "הסרת {name}",
+                "githubRepo": "מאגר GitHub"
+            },
+            "folder": {
+                "files": "קבצים ב-{name}",
+                "expand": "הרחבת התיקייה {name}",
+                "collapse": "כיווץ התיקייה {name}",
+                "expandTitle": "{name} — יש ללחוץ להרחבה",
+                "collapseTitle": "{name} — יש ללחוץ לכיווץ",
+                "remove": "הסרת התיקייה {name}",
+                "failed": "נכשלו: {failed} מתוך {count}",
+                "uploading": "{progress}% · {count, plural, one {קובץ אחד} other {# קבצים}}",
+                "ready": "{count, plural, one {קובץ אחד} other {# קבצים}} · {size}"
+            },
+            "preview": {
+                "dialog": "תצוגה מקדימה של קובץ מצורף: {name}",
+                "position": "{index} מתוך {count}",
+                "close": "סגירת התצוגה המקדימה",
+                "closeTitle": "סגירה (Esc)",
+                "previous": "הקובץ המצורף הקודם",
+                "next": "הקובץ המצורף הבא",
+                "reading": "קורא את הקובץ…",
+                "truncated": "מוצגים {size} הראשונים של הקובץ.",
+                "unreadable": "לא ניתן לקרוא את הקובץ."
             }
+        },
+        "uploadErrors": {
+            "aborted": "ההעלאה בוטלה",
+            "invalidScope": "היקף סביבת העבודה אינו תקין",
+            "network": "שגיאת רשת במהלך ההעלאה",
+            "timeout": "תם הזמן להעלאה",
+            "malformed": "ההעלאה הצליחה אבל התגובה פגומה",
+            "invalidResponse": "תגובת ההעלאה אינה JSON תקין",
+            "rejected": "ההעלאה נכשלה ({status})",
+            "tooLarge": "הקובץ גדול ממגבלת ההעלאה.",
+            "typeNotAllowed": "לא ניתן להעלות קובץ מסוג זה.",
+            "typeMismatch": "תוכן הקובץ אינו תואם את הסוג שלו.",
+            "empty": "הקובץ ריק."
         },
         "recordEdit": {
             "titleLabel": "Title",

@@ -2503,6 +2503,14 @@
                 "uploading": "Attendi il termine del caricamento degli allegati prima di avviare la chat.",
                 "uploadFailed": "Rimuovi gli allegati non caricati prima di avviare la chat.",
                 "startInChat": "Avvia nella chat",
+                "examples": {
+                    "aiCodingAgents": "es. \"Un elenco selezionato dei migliori agenti di programmazione con IA usciti quest'anno\"",
+                    "fintechLanding": "es. \"Landing page per la mia startup fintech con hero, prezzi e call to action\"",
+                    "reactState": "es. \"Awesome list: le migliori librerie di gestione dello stato per React, con benchmark\"",
+                    "mcpDirectory": "es. \"Directory di server MCP: funzionalità, linguaggio, comando di installazione, repository sorgente\"",
+                    "sdkKnowledgeBase": "es. \"Knowledge base per il nostro SDK open source con ricerca e versioni\"",
+                    "indieGameBlog": "es. \"Blog sullo sviluppo di videogiochi indie con categorie per postmortem e strumenti\""
+                },
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -11766,7 +11774,59 @@
                 "invalidUrl": "Inserisci un URL come https://github.com/owner/repo",
                 "cancel": "Annulla",
                 "add": "Aggiungi"
+            },
+            "dictation": {
+                "start": "Avvia dettatura",
+                "title": "Detta il tuo prompt",
+                "listening": "In ascolto…",
+                "discard": "Annulla dettatura",
+                "stopAndKeep": "Interrompi la dettatura e mantieni il testo"
+            },
+            "attachment": {
+                "list": "Allegati",
+                "preview": "Anteprima di {name}",
+                "download": "Scarica",
+                "downloadName": "Scarica {name}",
+                "retry": "Riprova caricamento",
+                "retryName": "Riprova il caricamento di {name}",
+                "remove": "Rimuovi {name}",
+                "githubRepo": "Repository GitHub"
+            },
+            "folder": {
+                "files": "File in {name}",
+                "expand": "Espandi cartella {name}",
+                "collapse": "Comprimi cartella {name}",
+                "expandTitle": "{name}: fai clic per espandere",
+                "collapseTitle": "{name}: fai clic per comprimere",
+                "remove": "Rimuovi cartella {name}",
+                "failed": "Non riusciti: {failed} su {count}",
+                "uploading": "{progress}% · {count, plural, one {# file} other {# file}}",
+                "ready": "{count, plural, one {# file} other {# file}} · {size}"
+            },
+            "preview": {
+                "dialog": "Anteprima dell'allegato: {name}",
+                "position": "{index} di {count}",
+                "close": "Chiudi l'anteprima dell'allegato",
+                "closeTitle": "Chiudi (Esc)",
+                "previous": "Allegato precedente",
+                "next": "Allegato successivo",
+                "reading": "Lettura del file…",
+                "truncated": "Sono mostrati i primi {size} di questo file.",
+                "unreadable": "Impossibile leggere questo file."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Caricamento annullato",
+            "invalidScope": "Ambito dello spazio di lavoro non valido",
+            "network": "Errore di rete durante il caricamento",
+            "timeout": "Tempo di caricamento scaduto",
+            "malformed": "Caricamento riuscito, ma la risposta non era valida",
+            "invalidResponse": "La risposta del caricamento non era un JSON valido",
+            "rejected": "Caricamento non riuscito ({status})",
+            "tooLarge": "Questo file supera il limite di caricamento.",
+            "typeNotAllowed": "Questo tipo di file non può essere caricato.",
+            "typeMismatch": "Il contenuto di questo file non corrisponde al suo tipo.",
+            "empty": "Questo file è vuoto."
         },
         "recordEdit": {
             "titleLabel": "Title",

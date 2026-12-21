@@ -2503,6 +2503,14 @@
                 "uploading": "Wacht tot de bijlagen zijn geüpload voordat je de chat start.",
                 "uploadFailed": "Verwijder mislukte bijlagen voordat je de chat start.",
                 "startInChat": "Starten in de chat",
+                "examples": {
+                    "aiCodingAgents": "bijv. \"Een selectie van de beste AI-codeeragents die dit jaar zijn verschenen\"",
+                    "fintechLanding": "bijv. \"Landingspagina voor mijn fintech-startup met hero, prijzen en call-to-action\"",
+                    "reactState": "bijv. \"Awesome-lijst: de beste state-managementbibliotheken voor React, met benchmarks\"",
+                    "mcpDirectory": "bijv. \"Overzicht van MCP-servers: mogelijkheden, taal, installatieopdracht, bronrepository\"",
+                    "sdkKnowledgeBase": "bijv. \"Kennisbank voor onze open-source-SDK met zoeken en versies\"",
+                    "indieGameBlog": "bijv. \"Blog over indiegameontwikkeling met categorieën voor postmortems en tools\""
+                },
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -11766,7 +11774,59 @@
                 "invalidUrl": "Voer een URL in zoals https://github.com/owner/repo",
                 "cancel": "Annuleren",
                 "add": "Toevoegen"
+            },
+            "dictation": {
+                "start": "Dicteren starten",
+                "title": "Je prompt dicteren",
+                "listening": "Luistert…",
+                "discard": "Dictaat verwijderen",
+                "stopAndKeep": "Dicteren stoppen en tekst houden"
+            },
+            "attachment": {
+                "list": "Bijlagen",
+                "preview": "Voorbeeld van {name}",
+                "download": "Downloaden",
+                "downloadName": "{name} downloaden",
+                "retry": "Upload opnieuw proberen",
+                "retryName": "Upload van {name} opnieuw proberen",
+                "remove": "{name} verwijderen",
+                "githubRepo": "GitHub-repository"
+            },
+            "folder": {
+                "files": "Bestanden in {name}",
+                "expand": "Map {name} uitklappen",
+                "collapse": "Map {name} inklappen",
+                "expandTitle": "{name}: klik om uit te klappen",
+                "collapseTitle": "{name}: klik om in te klappen",
+                "remove": "Map {name} verwijderen",
+                "failed": "Mislukt: {failed} van {count}",
+                "uploading": "{progress}% · {count, plural, one {# bestand} other {# bestanden}}",
+                "ready": "{count, plural, one {# bestand} other {# bestanden}} · {size}"
+            },
+            "preview": {
+                "dialog": "Voorbeeld van bijlage: {name}",
+                "position": "{index} van {count}",
+                "close": "Voorbeeld van bijlage sluiten",
+                "closeTitle": "Sluiten (Esc)",
+                "previous": "Vorige bijlage",
+                "next": "Volgende bijlage",
+                "reading": "Bestand lezen…",
+                "truncated": "De eerste {size} van dit bestand worden getoond.",
+                "unreadable": "Dit bestand kan niet worden gelezen."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Upload afgebroken",
+            "invalidScope": "Ongeldige werkruimte",
+            "network": "Netwerkfout tijdens uploaden",
+            "timeout": "Uploaden duurde te lang",
+            "malformed": "Upload gelukt, maar het antwoord was ongeldig",
+            "invalidResponse": "Het antwoord van de upload was geen geldige JSON",
+            "rejected": "Uploaden mislukt ({status})",
+            "tooLarge": "Dit bestand is groter dan de uploadlimiet.",
+            "typeNotAllowed": "Dit bestandstype kan niet worden geüpload.",
+            "typeMismatch": "De inhoud van dit bestand past niet bij het type.",
+            "empty": "Dit bestand is leeg."
         },
         "recordEdit": {
             "titleLabel": "Title",

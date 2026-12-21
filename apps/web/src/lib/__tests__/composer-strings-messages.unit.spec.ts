@@ -3,24 +3,34 @@ import { describe, expect, it } from 'vitest';
 import { localeNames, readLocaleBundle } from './locale-messages';
 
 /**
- * The Missions quick-add checks, the Missions and Agents example prompts, and the prompt
- * composer's upload announcements and attach menu were English literals. Every locale must carry
- * them translated, with the same placeholders as English, and each plural must format for one, a
- * few and many files.
+ * The Missions quick-add checks, the Ideas, Missions and Agents example prompts, the prompt
+ * composer's upload announcements, attach menu, attachment strip, preview and dictation, and the
+ * upload errors were English literals. Every locale must carry them translated, with the same
+ * placeholders as English, and each plural must format for one, a few and many files.
  */
 const PATHS = [
     'dashboard.missionsPage.quickAdd.uploading',
     'dashboard.missionsPage.quickAdd.uploadFailed',
     'dashboard.missionsPage.quickAdd.startInChat',
     'dashboard.missionsPage.quickAdd.examples',
+    'dashboard.ideasPage.quickAdd.examples',
     'dashboard.agentsPage.prompt.examples',
     'common.promptComposer',
+    'common.uploadErrors',
 ] as const;
 
 const COUNTS = [1, 2, 5, 21];
+const SAMPLE_VALUES = {
+    progress: 40,
+    name: 'notes.txt',
+    size: '128 KB',
+    failed: 1,
+    index: 2,
+    status: 413,
+};
 
 type Tree = { [key: string]: string | Tree };
-type Format = (key: string, values: { count: number; progress: number }) => string;
+type Format = (key: string, values: typeof SAMPLE_VALUES & { count: number }) => string;
 
 function at(root: Tree, path: string): string | Tree | undefined {
     let node: string | Tree | undefined = root;
@@ -55,7 +65,7 @@ const enLeaves = PATHS.flatMap((path) => leaves(en, path));
 describe('Missions quick-add and composer upload strings', () => {
     it('covers every path in en.json', () => {
         expect(localeNames()).toHaveLength(21);
-        expect(enLeaves).toHaveLength(34);
+        expect(enLeaves).toHaveLength(82);
     });
 
     it.each(localeNames())('is complete, valid and translated in %s', (locale) => {
@@ -78,7 +88,7 @@ describe('Missions quick-add and composer upload strings', () => {
                 expect(message, `${locale}: ${path} is the English text`).not.toBe(english);
             }
             for (const count of COUNTS) {
-                format(path, { count, progress: 40 });
+                format(path, { ...SAMPLE_VALUES, count });
             }
         }
 

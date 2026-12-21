@@ -27,6 +27,7 @@ import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils/cn';
 import { uploadFile, UploadError } from '@/lib/api/uploads';
+import { useUploadErrorMessage } from '@/lib/hooks/use-upload-error-message';
 import { AttachmentStrip } from './composer/AttachmentStrip';
 import { AttachmentPreview } from './composer/AttachmentPreview';
 import { VoiceBar } from './composer/VoiceBar';
@@ -426,6 +427,7 @@ export function PromptComposer({
     onAttachmentsChange,
 }: PromptComposerProps) {
     const tComposer = useTranslations('common.promptComposer');
+    const uploadErrorMessage = useUploadErrorMessage();
     const [focused, setFocused] = useState(false);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -566,16 +568,16 @@ export function PromptComposer({
                     });
                 })
                 .catch((err: unknown) => {
-                    const message =
-                        err instanceof UploadError
-                            ? err.message
-                            : err instanceof Error
-                              ? err.message
-                              : tComposer('uploadFailed');
+                    let message = tComposer('uploadFailed');
+                    if (err instanceof UploadError) {
+                        message = uploadErrorMessage(err);
+                    } else if (err instanceof Error) {
+                        message = err.message;
+                    }
                     patchFile(localId, { uploading: false, progress: 0, error: message });
                 });
         },
-        [patchFile, tComposer],
+        [patchFile, tComposer, uploadErrorMessage],
     );
 
     const ingestFiles = useCallback(
@@ -1310,8 +1312,8 @@ export function PromptComposer({
                             <button
                                 type="button"
                                 onClick={startDictation}
-                                aria-label="Start dictation"
-                                title="Dictate your prompt"
+                                aria-label={tComposer('dictation.start')}
+                                title={tComposer('dictation.title')}
                                 disabled={inputDisabled}
                                 className={toolbarButtonClass}
                                 data-testid={testId ? `${testId}-mic` : undefined}

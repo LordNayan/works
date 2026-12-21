@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslations } from 'next-intl';
 import { useWorkspaceScope } from '@/lib/hooks/use-workspace-scope';
 import { withUploadServeScope } from '@/lib/api/upload-serve-url';
 import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
@@ -33,13 +34,15 @@ const NO_FILE = typeof File === 'undefined' ? null : new File([], '');
  * Reads the head of a text file for display. The resolved text is stored
  * *with* the file it came from, so stepping from one document to the next
  * never shows the previous file's contents while the new read is in flight.
+ * A failed read is a flag, so the viewer can say so in the page language.
  */
 function useTextPreview(file: File | null, enabled: boolean) {
     const [loaded, setLoaded] = useState<{
         readonly file: File | null;
         readonly text: string;
         readonly truncated: boolean;
-    }>({ file: null, text: '', truncated: false });
+        readonly unreadable: boolean;
+    }>({ file: null, text: '', truncated: false, unreadable: false });
 
     useEffect(() => {
         if (!enabled || !file) return;
@@ -51,11 +54,10 @@ function useTextPreview(file: File | null, enabled: boolean) {
             .slice(0, TEXT_PREVIEW_BYTES)
             .text()
             .then((text) => {
-                if (!cancelled) setLoaded({ file, text, truncated });
+                if (!cancelled) setLoaded({ file, text, truncated, unreadable: false });
             })
             .catch(() => {
-                if (!cancelled)
-                    setLoaded({ file, text: 'Could not read this file.', truncated: false });
+                if (!cancelled) setLoaded({ file, text: '', truncated: false, unreadable: true });
             });
         return () => {
             cancelled = true;
@@ -66,6 +68,7 @@ function useTextPreview(file: File | null, enabled: boolean) {
     return {
         text: ready ? loaded.text : '',
         truncated: ready && loaded.truncated,
+        unreadable: ready && loaded.unreadable,
         loading: enabled && !ready,
     };
 }
@@ -86,6 +89,7 @@ export function AttachmentPreview({
     onClose,
     testId,
 }: AttachmentPreviewProps) {
+    const t = useTranslations('common.promptComposer');
     const closeButtonRef = useRef<HTMLButtonElement | null>(null);
     const restoreFocusRef = useRef<Element | null>(null);
 
@@ -140,12 +144,17 @@ export function AttachmentPreview({
     if (typeof document === 'undefined' || !current) return null;
 
     const downloadHref = current.previewUrl ?? withUploadServeScope(current.url, workspace);
+    const hasSeveral = count > 1;
+    let shownText = preview.text;
+    if (preview.unreadable) {
+        shownText = t('preview.unreadable');
+    }
 
     return createPortal(
         <div
             role="dialog"
             aria-modal="true"
-            aria-label={`Attachment preview: ${current.displayName}`}
+            aria-label={t('preview.dialog', { name: current.displayName })}
             data-testid={testId ? `${testId}-lightbox` : undefined}
             className="fixed inset-0 z-100 flex flex-col bg-black/80 backdrop-blur-sm"
             // Only a click on the backdrop itself closes; clicks that started
@@ -162,15 +171,15 @@ export function AttachmentPreview({
                     <p className="text-[11px] text-white/60">
                         {fileTypeLabel(current.displayName, current.file.type)} ·{' '}
                         {formatBytes(current.file.size)}
-                        {count > 1 ? ` · ${index + 1} of ${count}` : ''}
+                        {hasSeveral && ` · ${t('preview.position', { index: index + 1, count })}`}
                     </p>
                 </div>
                 {downloadHref ? (
                     <a
                         href={downloadHref}
                         download={current.displayName}
-                        aria-label={`Download ${current.displayName}`}
-                        title="Download"
+                        aria-label={t('attachment.downloadName', { name: current.displayName })}
+                        title={t('attachment.download')}
                         className="rounded-lg p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
                     >
                         <Download className="size-4" aria-hidden="true" />
@@ -180,8 +189,8 @@ export function AttachmentPreview({
                     ref={closeButtonRef}
                     type="button"
                     onClick={onClose}
-                    aria-label="Close attachment preview"
-                    title="Close (Esc)"
+                    aria-label={t('preview.close')}
+                    title={t('preview.closeTitle')}
                     className="rounded-lg p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
                     data-testid={testId ? `${testId}-lightbox-close` : undefined}
                 >
@@ -199,7 +208,7 @@ export function AttachmentPreview({
                     <button
                         type="button"
                         onClick={() => step(-1)}
-                        aria-label="Previous attachment"
+                        aria-label={t('preview.previous')}
                         className={cn(
                             'absolute left-2 z-10 rounded-full p-2.5 sm:left-4',
                             'bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20',
@@ -228,16 +237,16 @@ export function AttachmentPreview({
                     >
                         {preview.loading ? (
                             <p className="p-4 text-sm text-text-muted dark:text-text-muted-dark">
-                                Reading file…
+                                {t('preview.reading')}
                             </p>
                         ) : (
                             <pre className="min-h-0 flex-1 overflow-auto p-4 text-xs leading-relaxed text-text dark:text-text-dark">
-                                {preview.text}
+                                {shownText}
                             </pre>
                         )}
                         {preview.truncated ? (
                             <p className="border-t border-border/60 px-4 py-2 text-[11px] text-text-muted dark:border-white/10 dark:text-text-muted-dark">
-                                Showing the first {formatBytes(TEXT_PREVIEW_BYTES)} of this file.
+                                {t('preview.truncated', { size: formatBytes(TEXT_PREVIEW_BYTES) })}
                             </p>
                         ) : null}
                     </div>
@@ -247,7 +256,7 @@ export function AttachmentPreview({
                     <button
                         type="button"
                         onClick={() => step(1)}
-                        aria-label="Next attachment"
+                        aria-label={t('preview.next')}
                         className={cn(
                             'absolute right-2 z-10 rounded-full p-2.5 sm:right-4',
                             'bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20',

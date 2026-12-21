@@ -9,7 +9,9 @@ vi.mock('next-intl', () => ({
         vars ? `${key}:${JSON.stringify(vars)}` : key,
 }));
 
-vi.mock('@/lib/api/uploads', () => ({
+// The real UploadError, so a refusal carries its reason and code as in the app.
+vi.mock('@/lib/api/uploads', async (importOriginal) => ({
+    UploadError: (await importOriginal<typeof import('@/lib/api/uploads')>()).UploadError,
     uploadFile: vi.fn(() =>
         Promise.resolve({
             id: 'sha256-abc',
@@ -20,9 +22,9 @@ vi.mock('@/lib/api/uploads', () => ({
             hash: 'sha256-abc',
         }),
     ),
-    UploadError: class UploadError extends Error {},
 }));
 
+import { uploadFile, UploadError } from '@/lib/api/uploads';
 import { ChatAttachButton, ChatAttachmentChips, useChatAttachments } from './ChatAttachments';
 
 function imageFile(name = 'shot.png') {
@@ -155,6 +157,18 @@ describe('ChatAttachmentChips', () => {
 
         expect(await screen.findByTestId('chat-attachment-chip')).toHaveTextContent('brief.pdf');
         expect(screen.queryByTestId('chat-attachment-preview')).toBeNull();
+    });
+
+    it("words the API's refusal through the upload error keys", async () => {
+        vi.mocked(uploadFile).mockRejectedValueOnce(
+            new UploadError('File exceeds 26214400 byte cap', 413, 'server', 'FileTooLarge'),
+        );
+        render(<Harness />);
+        pick(imageFile('big.png'));
+
+        await waitFor(() =>
+            expect(screen.getByTestId('chat-attachment-chip')).toHaveAttribute('title', 'tooLarge'),
+        );
     });
 
     it('revokes the object URL when an attachment is removed', async () => {

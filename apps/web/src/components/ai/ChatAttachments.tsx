@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { FileText, Loader2, Paperclip, X } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { uploadFile, UploadError } from '@/lib/api/uploads';
+import { useUploadErrorMessage } from '@/lib/hooks/use-upload-error-message';
 import { AttachmentPreview } from '@/components/common/composer/AttachmentPreview';
 import {
     isImageFile,
@@ -63,6 +64,7 @@ const nextLocalId = () => `att-${Date.now()}-${(seq += 1)}`;
 
 export function useChatAttachments() {
     const t = useTranslations('dashboard.aiChat.attachments');
+    const uploadErrorMessage = useUploadErrorMessage();
     const [items, setItems] = useState<ChatAttachment[]>([]);
 
     // An object URL pins the whole file in memory until revoked, so every one
@@ -139,14 +141,15 @@ export function useChatAttachments() {
                         });
                     })
                     .catch((err: unknown) => {
-                        patch(entry.localId, {
-                            uploading: false,
-                            error: err instanceof UploadError ? err.message : t('failed'),
-                        });
+                        let message = t('failed');
+                        if (err instanceof UploadError) {
+                            message = uploadErrorMessage(err);
+                        }
+                        patch(entry.localId, { uploading: false, error: message });
                     });
             });
         },
-        [patch, t],
+        [patch, t, uploadErrorMessage],
     );
 
     const remove = useCallback(

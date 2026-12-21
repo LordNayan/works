@@ -2503,6 +2503,14 @@
                 "uploading": "รอให้อัปโหลดไฟล์แนบเสร็จก่อนเริ่มแชต",
                 "uploadFailed": "นำไฟล์แนบที่อัปโหลดไม่สำเร็จออกก่อนเริ่มแชต",
                 "startInChat": "เริ่มในแชต",
+                "examples": {
+                    "aiCodingAgents": "เช่น “รายการคัดสรรเอเจนต์เขียนโค้ด AI ที่ดีที่สุดที่เปิดตัวในปีนี้”",
+                    "fintechLanding": "เช่น “หน้า Landing สำหรับสตาร์ทอัพฟินเทคของฉัน มีส่วนฮีโร่ ราคา และ CTA”",
+                    "reactState": "เช่น “Awesome list: ไลบรารีจัดการสถานะของ React ที่ดีที่สุดพร้อมผลเบนช์มาร์ก”",
+                    "mcpDirectory": "เช่น “ไดเรกทอรีเซิร์ฟเวอร์ MCP: ความสามารถ ภาษา คำสั่งติดตั้ง และรีโพสิทอรีต้นทาง”",
+                    "sdkKnowledgeBase": "เช่น “ฐานความรู้สำหรับ SDK โอเพนซอร์สของเรา พร้อมการค้นหาและการจัดการเวอร์ชัน”",
+                    "indieGameBlog": "เช่น “บล็อกเกี่ยวกับการพัฒนาเกมอินดี้ มีหมวดหมู่สำหรับบทสรุปหลังโปรเจกต์และเครื่องมือ”"
+                },
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -11766,7 +11774,59 @@
                 "invalidUrl": "ป้อน URL เช่น https://github.com/owner/repo",
                 "cancel": "ยกเลิก",
                 "add": "เพิ่ม"
+            },
+            "dictation": {
+                "start": "เริ่มการพูดเพื่อพิมพ์",
+                "title": "พูดพรอมต์ของคุณ",
+                "listening": "กำลังฟัง…",
+                "discard": "ทิ้งข้อความที่พูด",
+                "stopAndKeep": "หยุดพูดและเก็บข้อความไว้"
+            },
+            "attachment": {
+                "list": "ไฟล์แนบ",
+                "preview": "ดูตัวอย่าง {name}",
+                "download": "ดาวน์โหลด",
+                "downloadName": "ดาวน์โหลด {name}",
+                "retry": "ลองอัปโหลดอีกครั้ง",
+                "retryName": "ลองอัปโหลด {name} อีกครั้ง",
+                "remove": "นำ {name} ออก",
+                "githubRepo": "รีโพสิทอรี GitHub"
+            },
+            "folder": {
+                "files": "ไฟล์ใน {name}",
+                "expand": "ขยายโฟลเดอร์ {name}",
+                "collapse": "ยุบโฟลเดอร์ {name}",
+                "expandTitle": "{name}: คลิกเพื่อขยาย",
+                "collapseTitle": "{name}: คลิกเพื่อยุบ",
+                "remove": "นำโฟลเดอร์ {name} ออก",
+                "failed": "ล้มเหลว {failed} จาก {count}",
+                "uploading": "{progress}% · {count, plural, other {# ไฟล์}}",
+                "ready": "{count, plural, other {# ไฟล์}} · {size}"
+            },
+            "preview": {
+                "dialog": "ตัวอย่างไฟล์แนบ: {name}",
+                "position": "{index} จาก {count}",
+                "close": "ปิดตัวอย่างไฟล์แนบ",
+                "closeTitle": "ปิด (Esc)",
+                "previous": "ไฟล์แนบก่อนหน้า",
+                "next": "ไฟล์แนบถัดไป",
+                "reading": "กำลังอ่านไฟล์…",
+                "truncated": "แสดง {size} แรกของไฟล์นี้",
+                "unreadable": "อ่านไฟล์นี้ไม่ได้"
             }
+        },
+        "uploadErrors": {
+            "aborted": "ยกเลิกการอัปโหลดแล้ว",
+            "invalidScope": "ขอบเขตพื้นที่ทำงานไม่ถูกต้อง",
+            "network": "เครือข่ายขัดข้องระหว่างอัปโหลด",
+            "timeout": "อัปโหลดหมดเวลา",
+            "malformed": "อัปโหลดสำเร็จแต่การตอบกลับผิดรูปแบบ",
+            "invalidResponse": "การตอบกลับจากการอัปโหลดไม่ใช่ JSON ที่ถูกต้อง",
+            "rejected": "อัปโหลดไม่สำเร็จ ({status})",
+            "tooLarge": "ไฟล์นี้ใหญ่เกินขีดจำกัดการอัปโหลด",
+            "typeNotAllowed": "อัปโหลดไฟล์ประเภทนี้ไม่ได้",
+            "typeMismatch": "เนื้อหาของไฟล์นี้ไม่ตรงกับประเภทไฟล์",
+            "empty": "ไฟล์นี้ว่างเปล่า"
         },
         "recordEdit": {
             "titleLabel": "Title",

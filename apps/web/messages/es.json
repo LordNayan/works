@@ -2534,7 +2534,15 @@
                 "minLength": "Description must be at least 10 characters.",
                 "uploading": "Espera a que terminen de subirse los archivos adjuntos antes de iniciar el chat.",
                 "uploadFailed": "Quita los archivos adjuntos que no se pudieron subir antes de iniciar el chat.",
-                "startInChat": "Iniciar en el chat"
+                "startInChat": "Iniciar en el chat",
+                "examples": {
+                    "aiCodingAgents": "p. ej. «Una lista seleccionada de los mejores agentes de programación con IA lanzados este año»",
+                    "fintechLanding": "p. ej. «Página de aterrizaje para mi startup fintech con portada, precios y llamada a la acción»",
+                    "reactState": "p. ej. «Lista awesome: las mejores bibliotecas de gestión de estado para React, con benchmarks»",
+                    "mcpDirectory": "p. ej. «Directorio de servidores MCP: capacidades, lenguaje, comando de instalación y repositorio»",
+                    "sdkKnowledgeBase": "p. ej. «Base de conocimiento para nuestro SDK de código abierto, con búsqueda y versiones»",
+                    "indieGameBlog": "p. ej. «Blog sobre desarrollo de videojuegos indie con categorías para postmortems y herramientas»"
+                }
             },
             "toggles": {
                 "showAccepted": "Show accepted",
@@ -11765,7 +11773,59 @@
                 "invalidUrl": "Introduce una URL como https://github.com/owner/repo",
                 "cancel": "Cancelar",
                 "add": "Añadir"
+            },
+            "dictation": {
+                "start": "Iniciar dictado",
+                "title": "Dicta tu prompt",
+                "listening": "Escuchando…",
+                "discard": "Descartar dictado",
+                "stopAndKeep": "Detener el dictado y conservar el texto"
+            },
+            "attachment": {
+                "list": "Archivos adjuntos",
+                "preview": "Vista previa de {name}",
+                "download": "Descargar",
+                "downloadName": "Descargar {name}",
+                "retry": "Reintentar subida",
+                "retryName": "Reintentar la subida de {name}",
+                "remove": "Quitar {name}",
+                "githubRepo": "Repositorio de GitHub"
+            },
+            "folder": {
+                "files": "Archivos en {name}",
+                "expand": "Expandir carpeta {name}",
+                "collapse": "Contraer carpeta {name}",
+                "expandTitle": "{name}: haz clic para expandir",
+                "collapseTitle": "{name}: haz clic para contraer",
+                "remove": "Quitar carpeta {name}",
+                "failed": "Fallidos: {failed} de {count}",
+                "uploading": "{progress} % · {count, plural, one {# archivo} other {# archivos}}",
+                "ready": "{count, plural, one {# archivo} other {# archivos}} · {size}"
+            },
+            "preview": {
+                "dialog": "Vista previa del adjunto: {name}",
+                "position": "{index} de {count}",
+                "close": "Cerrar vista previa del adjunto",
+                "closeTitle": "Cerrar (Esc)",
+                "previous": "Adjunto anterior",
+                "next": "Adjunto siguiente",
+                "reading": "Leyendo archivo…",
+                "truncated": "Se muestran los primeros {size} de este archivo.",
+                "unreadable": "No se pudo leer este archivo."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Subida cancelada",
+            "invalidScope": "Ámbito del espacio de trabajo no válido",
+            "network": "Error de red durante la subida",
+            "timeout": "La subida superó el tiempo de espera",
+            "malformed": "La subida se completó, pero la respuesta no era válida",
+            "invalidResponse": "La respuesta de la subida no era un JSON válido",
+            "rejected": "Error al subir ({status})",
+            "tooLarge": "Este archivo supera el límite de subida.",
+            "typeNotAllowed": "Este tipo de archivo no se puede subir.",
+            "typeMismatch": "El contenido de este archivo no coincide con su tipo.",
+            "empty": "Este archivo está vacío."
         },
         "recordEdit": {
             "titleLabel": "Title",

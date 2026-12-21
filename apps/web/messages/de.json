@@ -2534,7 +2534,15 @@
                 "minLength": "Description must be at least 10 characters.",
                 "uploading": "Warten Sie, bis die Anhänge hochgeladen sind, bevor Sie den Chat starten.",
                 "uploadFailed": "Entfernen Sie fehlgeschlagene Anhänge, bevor Sie den Chat starten.",
-                "startInChat": "Im Chat starten"
+                "startInChat": "Im Chat starten",
+                "examples": {
+                    "aiCodingAgents": "z. B. „Eine kuratierte Liste der besten KI-Coding-Agenten, die dieses Jahr erschienen sind“",
+                    "fintechLanding": "z. B. „Landingpage für mein Fintech-Start-up mit Hero-Bereich, Preisen und Call-to-Action“",
+                    "reactState": "z. B. „Awesome-Liste: die besten State-Management-Bibliotheken für React mit Benchmarks“",
+                    "mcpDirectory": "z. B. „Verzeichnis von MCP-Servern: Funktionen, Sprache, Installationsbefehl, Quell-Repository“",
+                    "sdkKnowledgeBase": "z. B. „Wissensdatenbank für unser Open-Source-SDK mit Suche und Versionierung“",
+                    "indieGameBlog": "z. B. „Blog über Indie-Spieleentwicklung mit Kategorien für Postmortems und Tools“"
+                }
             },
             "toggles": {
                 "showAccepted": "Show accepted",
@@ -11765,7 +11773,59 @@
                 "invalidUrl": "Geben Sie eine URL wie https://github.com/owner/repo ein",
                 "cancel": "Abbrechen",
                 "add": "Hinzufügen"
+            },
+            "dictation": {
+                "start": "Diktat starten",
+                "title": "Prompt diktieren",
+                "listening": "Hört zu…",
+                "discard": "Diktat verwerfen",
+                "stopAndKeep": "Diktat beenden und Text behalten"
+            },
+            "attachment": {
+                "list": "Anhänge",
+                "preview": "Vorschau von {name}",
+                "download": "Herunterladen",
+                "downloadName": "{name} herunterladen",
+                "retry": "Upload wiederholen",
+                "retryName": "Upload von {name} wiederholen",
+                "remove": "{name} entfernen",
+                "githubRepo": "GitHub-Repository"
+            },
+            "folder": {
+                "files": "Dateien in {name}",
+                "expand": "Ordner {name} aufklappen",
+                "collapse": "Ordner {name} zuklappen",
+                "expandTitle": "{name}: zum Aufklappen klicken",
+                "collapseTitle": "{name}: zum Zuklappen klicken",
+                "remove": "Ordner {name} entfernen",
+                "failed": "{failed} von {count} fehlgeschlagen",
+                "uploading": "{progress} % · {count, plural, one {# Datei} other {# Dateien}}",
+                "ready": "{count, plural, one {# Datei} other {# Dateien}} · {size}"
+            },
+            "preview": {
+                "dialog": "Anhangsvorschau: {name}",
+                "position": "{index} von {count}",
+                "close": "Anhangsvorschau schließen",
+                "closeTitle": "Schließen (Esc)",
+                "previous": "Vorheriger Anhang",
+                "next": "Nächster Anhang",
+                "reading": "Datei wird gelesen…",
+                "truncated": "Die ersten {size} dieser Datei werden angezeigt.",
+                "unreadable": "Diese Datei konnte nicht gelesen werden."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Upload abgebrochen",
+            "invalidScope": "Ungültiger Arbeitsbereich",
+            "network": "Netzwerkfehler beim Upload",
+            "timeout": "Zeitüberschreitung beim Upload",
+            "malformed": "Upload erfolgreich, aber die Antwort war fehlerhaft",
+            "invalidResponse": "Die Upload-Antwort war kein gültiges JSON",
+            "rejected": "Upload fehlgeschlagen ({status})",
+            "tooLarge": "Diese Datei ist größer als das Upload-Limit.",
+            "typeNotAllowed": "Dieser Dateityp kann nicht hochgeladen werden.",
+            "typeMismatch": "Der Inhalt dieser Datei passt nicht zu ihrem Typ.",
+            "empty": "Diese Datei ist leer."
         },
         "recordEdit": {
             "titleLabel": "Title",

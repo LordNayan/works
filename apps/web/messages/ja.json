@@ -2503,6 +2503,14 @@
                 "uploading": "チャットを開始する前に、添付ファイルのアップロードが完了するまでお待ちください。",
                 "uploadFailed": "チャットを開始する前に、アップロードに失敗した添付ファイルを削除してください。",
                 "startInChat": "チャットで開始",
+                "examples": {
+                    "aiCodingAgents": "例: 「今年リリースされた最高のAIコーディングエージェントを厳選したリスト」",
+                    "fintechLanding": "例: 「ヒーロー、料金、CTAを備えた、私のフィンテック系スタートアップのランディングページ」",
+                    "reactState": "例: 「Awesomeリスト：ベンチマーク付きのReact状態管理ライブラリのおすすめ」",
+                    "mcpDirectory": "例: 「MCPサーバーのディレクトリ：機能、言語、インストールコマンド、ソースリポジトリ」",
+                    "sdkKnowledgeBase": "例: 「検索とバージョン管理を備えた、オープンソースSDKのナレッジベース」",
+                    "indieGameBlog": "例: 「ポストモーテムとツールのカテゴリを設けたインディーゲーム開発のブログ」"
+                },
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -11766,7 +11774,59 @@
                 "invalidUrl": "https://github.com/owner/repo のようなURLを入力してください",
                 "cancel": "キャンセル",
                 "add": "追加"
+            },
+            "dictation": {
+                "start": "音声入力を開始",
+                "title": "プロンプトを音声入力",
+                "listening": "聞き取り中…",
+                "discard": "音声入力を破棄",
+                "stopAndKeep": "音声入力を停止してテキストを残す"
+            },
+            "attachment": {
+                "list": "添付ファイル",
+                "preview": "{name} をプレビュー",
+                "download": "ダウンロード",
+                "downloadName": "{name} をダウンロード",
+                "retry": "アップロードを再試行",
+                "retryName": "{name} のアップロードを再試行",
+                "remove": "{name} を削除",
+                "githubRepo": "GitHubリポジトリ"
+            },
+            "folder": {
+                "files": "{name} 内のファイル",
+                "expand": "フォルダー {name} を展開",
+                "collapse": "フォルダー {name} を折りたたむ",
+                "expandTitle": "{name}：クリックで展開",
+                "collapseTitle": "{name}：クリックで折りたたむ",
+                "remove": "フォルダー {name} を削除",
+                "failed": "{count} 件中 {failed} 件が失敗",
+                "uploading": "{progress}% · {count, plural, other {# 件のファイル}}",
+                "ready": "{count, plural, other {# 件のファイル}} · {size}"
+            },
+            "preview": {
+                "dialog": "添付ファイルのプレビュー: {name}",
+                "position": "{index} / {count}",
+                "close": "添付ファイルのプレビューを閉じる",
+                "closeTitle": "閉じる (Esc)",
+                "previous": "前の添付ファイル",
+                "next": "次の添付ファイル",
+                "reading": "ファイルを読み込み中…",
+                "truncated": "このファイルの最初の {size} を表示しています。",
+                "unreadable": "このファイルを読み込めませんでした。"
             }
+        },
+        "uploadErrors": {
+            "aborted": "アップロードを中止しました",
+            "invalidScope": "ワークスペースの指定が無効です",
+            "network": "アップロード中にネットワークエラーが発生しました",
+            "timeout": "アップロードがタイムアウトしました",
+            "malformed": "アップロードは成功しましたが、応答の形式が不正でした",
+            "invalidResponse": "アップロードの応答が有効なJSONではありませんでした",
+            "rejected": "アップロードに失敗しました ({status})",
+            "tooLarge": "このファイルはアップロードの上限を超えています。",
+            "typeNotAllowed": "この種類のファイルはアップロードできません。",
+            "typeMismatch": "このファイルの内容が種類と一致しません。",
+            "empty": "このファイルは空です。"
         },
         "recordEdit": {
             "titleLabel": "Title",

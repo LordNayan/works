@@ -2503,6 +2503,14 @@
                 "uploading": "Aguarde o fim do envio dos anexos antes de iniciar o chat.",
                 "uploadFailed": "Remova os anexos com falha antes de iniciar o chat.",
                 "startInChat": "Iniciar no chat",
+                "examples": {
+                    "aiCodingAgents": "ex.: “Uma lista selecionada dos melhores agentes de programação com IA lançados este ano”",
+                    "fintechLanding": "ex.: “Página de destino para a minha startup de fintech com destaque, preços e CTA”",
+                    "reactState": "ex.: “Awesome list: as melhores bibliotecas de gerenciamento de estado para React, com benchmarks”",
+                    "mcpDirectory": "ex.: “Diretório de servidores MCP: recursos, linguagem, comando de instalação, repositório de origem”",
+                    "sdkKnowledgeBase": "ex.: “Base de conhecimento para o nosso SDK open source, com busca e versionamento”",
+                    "indieGameBlog": "ex.: “Blog sobre desenvolvimento de jogos indie com categorias para postmortems e ferramentas”"
+                },
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -11766,7 +11774,59 @@
                 "invalidUrl": "Digite uma URL como https://github.com/owner/repo",
                 "cancel": "Cancelar",
                 "add": "Adicionar"
+            },
+            "dictation": {
+                "start": "Iniciar ditado",
+                "title": "Dite seu prompt",
+                "listening": "Ouvindo…",
+                "discard": "Descartar ditado",
+                "stopAndKeep": "Parar o ditado e manter o texto"
+            },
+            "attachment": {
+                "list": "Anexos",
+                "preview": "Pré-visualizar {name}",
+                "download": "Baixar",
+                "downloadName": "Baixar {name}",
+                "retry": "Tentar enviar de novo",
+                "retryName": "Tentar enviar {name} de novo",
+                "remove": "Remover {name}",
+                "githubRepo": "Repositório do GitHub"
+            },
+            "folder": {
+                "files": "Arquivos em {name}",
+                "expand": "Expandir pasta {name}",
+                "collapse": "Recolher pasta {name}",
+                "expandTitle": "{name}: clique para expandir",
+                "collapseTitle": "{name}: clique para recolher",
+                "remove": "Remover pasta {name}",
+                "failed": "Com falha: {failed} de {count}",
+                "uploading": "{progress}% · {count, plural, one {# arquivo} other {# arquivos}}",
+                "ready": "{count, plural, one {# arquivo} other {# arquivos}} · {size}"
+            },
+            "preview": {
+                "dialog": "Pré-visualização do anexo: {name}",
+                "position": "{index} de {count}",
+                "close": "Fechar pré-visualização do anexo",
+                "closeTitle": "Fechar (Esc)",
+                "previous": "Anexo anterior",
+                "next": "Próximo anexo",
+                "reading": "Lendo arquivo…",
+                "truncated": "Mostrando os primeiros {size} deste arquivo.",
+                "unreadable": "Não foi possível ler este arquivo."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Envio cancelado",
+            "invalidScope": "Escopo do espaço de trabalho inválido",
+            "network": "Erro de rede durante o envio",
+            "timeout": "O envio excedeu o tempo limite",
+            "malformed": "O envio deu certo, mas a resposta veio malformada",
+            "invalidResponse": "A resposta do envio não era um JSON válido",
+            "rejected": "Falha no envio ({status})",
+            "tooLarge": "Este arquivo é maior que o limite de envio.",
+            "typeNotAllowed": "Este tipo de arquivo não pode ser enviado.",
+            "typeMismatch": "O conteúdo deste arquivo não corresponde ao tipo dele.",
+            "empty": "Este arquivo está vazio."
         },
         "recordEdit": {
             "titleLabel": "Title",

@@ -2534,7 +2534,15 @@
                 "minLength": "Description must be at least 10 characters.",
                 "uploading": "انتظر حتى يكتمل رفع المرفقات قبل بدء المحادثة.",
                 "uploadFailed": "أزل المرفقات التي فشل رفعها قبل بدء المحادثة.",
-                "startInChat": "ابدأ في المحادثة"
+                "startInChat": "ابدأ في المحادثة",
+                "examples": {
+                    "aiCodingAgents": "مثال: «قائمة منتقاة بأفضل وكلاء البرمجة بالذكاء الاصطناعي الصادرة هذا العام»",
+                    "fintechLanding": "مثال: «صفحة هبوط لشركتي الناشئة في التقنية المالية فيها قسم رئيسي وأسعار ودعوة لاتخاذ إجراء»",
+                    "reactState": "مثال: «قائمة awesome: أفضل مكتبات إدارة الحالة في React مع قياسات الأداء»",
+                    "mcpDirectory": "مثال: «دليل خوادم MCP: القدرات واللغة وأمر التثبيت ومستودع المصدر»",
+                    "sdkKnowledgeBase": "مثال: «قاعدة معرفة لحزمة SDK مفتوحة المصدر لدينا مع بحث وإصدارات»",
+                    "indieGameBlog": "مثال: «مدونة عن تطوير الألعاب المستقلة مع تصنيفات لمراجعات ما بعد الإطلاق والأدوات»"
+                }
             },
             "toggles": {
                 "showAccepted": "Show accepted",
@@ -11765,7 +11773,59 @@
                 "invalidUrl": "أدخل عنوان URL مثل https://github.com/owner/repo",
                 "cancel": "إلغاء",
                 "add": "إضافة"
+            },
+            "dictation": {
+                "start": "بدء الإملاء",
+                "title": "أملِ طلبك",
+                "listening": "جارٍ الاستماع…",
+                "discard": "تجاهل الإملاء",
+                "stopAndKeep": "إيقاف الإملاء والاحتفاظ بالنص"
+            },
+            "attachment": {
+                "list": "المرفقات",
+                "preview": "معاينة {name}",
+                "download": "تنزيل",
+                "downloadName": "تنزيل {name}",
+                "retry": "إعادة محاولة الرفع",
+                "retryName": "إعادة محاولة رفع {name}",
+                "remove": "إزالة {name}",
+                "githubRepo": "مستودع GitHub"
+            },
+            "folder": {
+                "files": "الملفات في {name}",
+                "expand": "توسيع المجلد {name}",
+                "collapse": "طي المجلد {name}",
+                "expandTitle": "{name} — انقر للتوسيع",
+                "collapseTitle": "{name} — انقر للطي",
+                "remove": "إزالة المجلد {name}",
+                "failed": "فشل {failed} من {count}",
+                "uploading": "{progress}% · {count, plural, one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}}",
+                "ready": "{count, plural, one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}} · {size}"
+            },
+            "preview": {
+                "dialog": "معاينة المرفق: {name}",
+                "position": "{index} من {count}",
+                "close": "إغلاق معاينة المرفق",
+                "closeTitle": "إغلاق (Esc)",
+                "previous": "المرفق السابق",
+                "next": "المرفق التالي",
+                "reading": "جارٍ قراءة الملف…",
+                "truncated": "يُعرض أول {size} من هذا الملف.",
+                "unreadable": "تعذّرت قراءة هذا الملف."
             }
+        },
+        "uploadErrors": {
+            "aborted": "أُلغي الرفع",
+            "invalidScope": "نطاق مساحة العمل غير صالح",
+            "network": "خطأ في الشبكة أثناء الرفع",
+            "timeout": "انتهت مهلة الرفع",
+            "malformed": "نجح الرفع لكن الاستجابة كانت مشوّهة",
+            "invalidResponse": "استجابة الرفع ليست JSON صالحًا",
+            "rejected": "فشل الرفع ({status})",
+            "tooLarge": "هذا الملف أكبر من حد الرفع.",
+            "typeNotAllowed": "لا يمكن رفع هذا النوع من الملفات.",
+            "typeMismatch": "محتوى هذا الملف لا يطابق نوعه.",
+            "empty": "هذا الملف فارغ."
         },
         "recordEdit": {
             "titleLabel": "Title",

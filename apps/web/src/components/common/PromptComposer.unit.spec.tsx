@@ -5,11 +5,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
-import { uploadFile } from '@/lib/api/uploads';
+import { uploadFile, UploadError } from '@/lib/api/uploads';
 import { localeMessages } from '@/lib/__tests__/locale-messages';
 import { PromptComposer, buildAttachmentRefs, type ComposerAttachment } from './PromptComposer';
 
-vi.mock('@/lib/api/uploads', () => ({
+// The real UploadError, so a refusal carries its reason and code as in the app.
+vi.mock('@/lib/api/uploads', async (importOriginal) => ({
+    UploadError: (await importOriginal<typeof import('@/lib/api/uploads')>()).UploadError,
     uploadFile: vi.fn(() =>
         Promise.resolve({
             id: 'sha256-abc',
@@ -20,7 +22,6 @@ vi.mock('@/lib/api/uploads', () => ({
             hash: 'sha256-abc',
         }),
     ),
-    UploadError: class UploadError extends Error {},
 }));
 
 const TEST_ID = 'pc';
@@ -106,6 +107,20 @@ describe('PromptComposer upload announcements', () => {
         await waitFor(() => {
             expect(uploadAnnouncement()).toBe('1 Datei angehängt');
         });
+    });
+
+    it("words the API's refusal of a file in the page language", async () => {
+        vi.mocked(uploadFile).mockRejectedValueOnce(
+            new UploadError('File exceeds 26214400 byte cap', 413, 'server', 'FileTooLarge'),
+        );
+        render(<Harness locale="de" />);
+        fireEvent.change(screen.getByTestId(`${TEST_ID}-file-input`), {
+            target: { files: [pdfFile()] },
+        });
+
+        expect(
+            await screen.findByText('Diese Datei ist größer als das Upload-Limit.'),
+        ).toBeInTheDocument();
     });
 
     it('keeps the English announcements as they read before', async () => {
@@ -390,6 +405,22 @@ describe('PromptComposer dictation', () => {
         // No getUserMedia in jsdom, so the live meter degrades to static bars.
         expect(screen.getByTestId(`${TEST_ID}-voice-static`)).toBeInTheDocument();
         expect(screen.getByText('Listening…')).toHaveClass('sr-only');
+    });
+
+    it('names the dictation controls in the page language', async () => {
+        render(<Harness locale="de" />);
+        const mic = await screen.findByRole('button', { name: 'Diktat starten' });
+        expect(mic).toHaveAttribute('title', 'Prompt diktieren');
+
+        fireEvent.click(mic);
+
+        expect(await screen.findByText('Hört zu…')).toHaveClass('sr-only');
+        expect(screen.getByTestId(`${TEST_ID}-voice-cancel`)).toHaveAccessibleName(
+            'Diktat verwerfen',
+        );
+        expect(screen.getByTestId(`${TEST_ID}-voice-done`)).toHaveAccessibleName(
+            'Diktat beenden und Text behalten',
+        );
     });
 
     it('appends final transcripts and puts the prompt back on discard', async () => {

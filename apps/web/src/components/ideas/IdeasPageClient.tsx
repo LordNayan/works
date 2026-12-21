@@ -1,7 +1,7 @@
 'use client';
 
 import { RECORD_TAB_PARAM, withRecordTab, type RecordListView } from '@/lib/record-visibility';
-import { useState, useTransition, useEffect, type ReactNode } from 'react';
+import { useState, useTransition, useEffect, useMemo, type ReactNode } from 'react';
 import { HelpLink } from '@/components/help/HelpLink';
 import { Lightbulb, Settings as SettingsIcon, Search, PenLine } from 'lucide-react';
 import { Select } from '@/components/ui/select';
@@ -62,14 +62,15 @@ function ideaMatchesFilter(idea: WorkProposal, filter: IdeasStatusFilter = 'all'
     return idea.status === filter;
 }
 
-const IDEA_PLACEHOLDERS: ReadonlyArray<string> = [
-    'e.g. "A curated list of the best AI coding agents released this year"',
-    'e.g. "Landing page for my fintech startup with hero, pricing, and CTA"',
-    'e.g. "Awesome list: best React state-management libraries with benchmarks"',
-    'e.g. "Directory of MCP servers — capabilities, language, install command, source repo"',
-    'e.g. "Knowledge base for our open-source SDK with search and versioning"',
-    'e.g. "Blog about indie game development with categories for postmortems and tooling"',
-];
+/** Example prompts the composer types out, under `dashboard.ideasPage.quickAdd.examples`. */
+const IDEA_EXAMPLE_KEYS = [
+    'aiCodingAgents',
+    'fintechLanding',
+    'reactState',
+    'mcpDirectory',
+    'sdkKnowledgeBase',
+    'indieGameBlog',
+] as const;
 
 interface IdeasPageClientProps {
     /** Record visibility (EW-P1-3): the active tab, kept by the filter form and Reset. */
@@ -109,6 +110,11 @@ export function IdeasPageClient({
     pagination,
 }: IdeasPageClientProps) {
     const t = useTranslations('dashboard.ideasPage');
+    // The composer restarts its typing animation whenever this list changes, so it is kept stable.
+    const placeholderExamples = useMemo(
+        () => IDEA_EXAMPLE_KEYS.map((key) => t(`quickAdd.examples.${key}`)),
+        [t],
+    );
     const [ideas, setIdeas] = useState(initialIdeas);
     const [draft, setDraft] = useState('');
     const [attachments, setAttachments] = useState<ReadonlyArray<ComposerAttachment>>([]);
@@ -242,7 +248,7 @@ export function IdeasPageClient({
                     onChange={setDraft}
                     onSubmit={handleQuickAdd}
                     submitting={isCreating}
-                    placeholderExamples={IDEA_PLACEHOLDERS}
+                    placeholderExamples={placeholderExamples}
                     ariaLabel={t('quickAdd.label')}
                     submitTitle={t('quickAdd.startInChat')}
                     testId="ideas-quick-add"

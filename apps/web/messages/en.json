@@ -3887,7 +3887,15 @@
                 "minLength": "Description must be at least 10 characters.",
                 "uploading": "Wait for attachments to finish uploading before starting the chat.",
                 "uploadFailed": "Remove failed attachments before starting the chat.",
-                "startInChat": "Start in chat"
+                "startInChat": "Start in chat",
+                "examples": {
+                    "aiCodingAgents": "e.g. \"A curated list of the best AI coding agents released this year\"",
+                    "fintechLanding": "e.g. \"Landing page for my fintech startup with hero, pricing, and CTA\"",
+                    "reactState": "e.g. \"Awesome list: best React state-management libraries with benchmarks\"",
+                    "mcpDirectory": "e.g. \"Directory of MCP servers — capabilities, language, install command, source repo\"",
+                    "sdkKnowledgeBase": "e.g. \"Knowledge base for our open-source SDK with search and versioning\"",
+                    "indieGameBlog": "e.g. \"Blog about indie game development with categories for postmortems and tooling\""
+                }
             },
             "toggles": {
                 "showAccepted": "Show accepted",
@@ -14678,7 +14686,59 @@
                 "invalidUrl": "Enter a URL like https://github.com/owner/repo",
                 "cancel": "Cancel",
                 "add": "Add"
+            },
+            "dictation": {
+                "start": "Start dictation",
+                "title": "Dictate your prompt",
+                "listening": "Listening…",
+                "discard": "Discard dictation",
+                "stopAndKeep": "Stop dictation and keep text"
+            },
+            "attachment": {
+                "list": "Attachments",
+                "preview": "Preview {name}",
+                "download": "Download",
+                "downloadName": "Download {name}",
+                "retry": "Retry upload",
+                "retryName": "Retry upload of {name}",
+                "remove": "Remove {name}",
+                "githubRepo": "GitHub repo"
+            },
+            "folder": {
+                "files": "Files in {name}",
+                "expand": "Expand folder {name}",
+                "collapse": "Collapse folder {name}",
+                "expandTitle": "{name} — click to expand",
+                "collapseTitle": "{name} — click to collapse",
+                "remove": "Remove folder {name}",
+                "failed": "{failed} of {count} failed",
+                "uploading": "{progress}% · {count, plural, one {# file} other {# files}}",
+                "ready": "{count, plural, one {# file} other {# files}} · {size}"
+            },
+            "preview": {
+                "dialog": "Attachment preview: {name}",
+                "position": "{index} of {count}",
+                "close": "Close attachment preview",
+                "closeTitle": "Close (Esc)",
+                "previous": "Previous attachment",
+                "next": "Next attachment",
+                "reading": "Reading file…",
+                "truncated": "Showing the first {size} of this file.",
+                "unreadable": "Could not read this file."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Upload aborted",
+            "invalidScope": "Invalid workspace scope",
+            "network": "Network error during upload",
+            "timeout": "Upload timed out",
+            "malformed": "Upload succeeded but response was malformed",
+            "invalidResponse": "Upload response was not valid JSON",
+            "rejected": "Upload failed ({status})",
+            "tooLarge": "This file is larger than the upload limit.",
+            "typeNotAllowed": "This file type can't be uploaded.",
+            "typeMismatch": "This file's content doesn't match its type.",
+            "empty": "This file is empty."
         },
         "recordEdit": {
             "titleLabel": "Title",

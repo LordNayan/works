@@ -141,12 +141,13 @@ function RetryButton({
     readonly onClick: () => void;
     readonly className?: string;
 }) {
+    const t = useTranslations('common.promptComposer');
     return (
         <button
             type="button"
             onClick={onClick}
             aria-label={label}
-            title="Retry upload"
+            title={t('attachment.retry')}
             className={className}
         >
             <RotateCcw className="size-3" aria-hidden="true" />
@@ -212,6 +213,7 @@ function FileTile({
     readonly onRetry: () => void;
     readonly testId?: string;
 }) {
+    const t = useTranslations('common.promptComposer');
     const { displayName, uploading, progress, error, file } = attachment;
     const label = fileTypeLabel(displayName, file.type);
     const meta = error
@@ -240,7 +242,7 @@ function FileTile({
                 <button
                     type="button"
                     onClick={onOpen}
-                    aria-label={`Preview ${displayName}`}
+                    aria-label={t('attachment.preview', { name: displayName })}
                     title={
                         error
                             ? `${displayName} — ${error}`
@@ -264,7 +266,7 @@ function FileTile({
             {/* Outside the tile button so a badge click never also opens the preview. */}
             {error ? (
                 <RetryButton
-                    label={`Retry upload of ${displayName}`}
+                    label={t('attachment.retryName', { name: displayName })}
                     onClick={onRetry}
                     className={cn(BADGE, '-bottom-1 -left-1')}
                 />
@@ -274,8 +276,8 @@ function FileTile({
                 <a
                     href={downloadHref}
                     download={displayName}
-                    aria-label={`Download ${displayName}`}
-                    title="Download"
+                    aria-label={t('attachment.downloadName', { name: displayName })}
+                    title={t('attachment.download')}
                     className={cn(BADGE, '-bottom-1 -right-1', BADGE_REVEAL)}
                 >
                     <Download className="size-3" aria-hidden="true" />
@@ -283,12 +285,25 @@ function FileTile({
             ) : null}
 
             <RemoveButton
-                label={`Remove ${displayName}`}
+                label={t('attachment.remove', { name: displayName })}
                 onClick={onRemove}
                 className={cn(BADGE, '-right-1.5 -top-1.5', BADGE_REVEAL)}
             />
         </li>
     );
+}
+
+/** The folder card's caption: failures first, then upload progress, then size. */
+function useFolderMeta(group: ComposerFolderGroup): string {
+    const t = useTranslations('common.promptComposer.folder');
+    const count = group.files.length;
+    if (group.failedCount > 0) {
+        return t('failed', { failed: group.failedCount, count });
+    }
+    if (group.uploadingCount > 0) {
+        return t('uploading', { progress: group.progress, count });
+    }
+    return t('ready', { count, size: formatBytes(group.totalBytes) });
 }
 
 function FolderTile({
@@ -304,15 +319,17 @@ function FolderTile({
     readonly onRemoveFolder: () => void;
     readonly testId?: string;
 }) {
-    const { name, files, totalBytes, uploadingCount, failedCount, progress } = group;
+    const t = useTranslations('common.promptComposer.folder');
+    const { name, files, uploadingCount, failedCount, progress } = group;
     const count = files.length;
+    const meta = useFolderMeta(group);
 
-    const meta =
-        failedCount > 0
-            ? `${failedCount} of ${count} failed`
-            : uploadingCount > 0
-              ? `${progress}% · ${count} files`
-              : `${count} file${count === 1 ? '' : 's'} · ${formatBytes(totalBytes)}`;
+    let toggleLabel = t('expand', { name });
+    let toggleTitle = t('expandTitle', { name });
+    if (expanded) {
+        toggleLabel = t('collapse', { name });
+        toggleTitle = t('collapseTitle', { name });
+    }
 
     return (
         <li className={ITEM} data-testid={testId ? `${testId}-attachment-folder` : undefined}>
@@ -320,8 +337,8 @@ function FolderTile({
                 type="button"
                 onClick={onToggle}
                 aria-expanded={expanded}
-                aria-label={`${expanded ? 'Collapse' : 'Expand'} folder ${name}`}
-                title={`${name} — click to ${expanded ? 'collapse' : 'expand'}`}
+                aria-label={toggleLabel}
+                title={toggleTitle}
                 className={cn(
                     TILE_BASE,
                     failedCount > 0 ? TILE_ERROR : TILE_QUIET,
@@ -352,7 +369,7 @@ function FolderTile({
             <Caption name={name} meta={meta} />
 
             <RemoveButton
-                label={`Remove folder ${name}`}
+                label={t('remove', { name })}
                 onClick={onRemoveFolder}
                 className={cn(BADGE, '-right-1.5 -top-1.5', BADGE_REVEAL)}
             />
@@ -367,6 +384,7 @@ function RepoTile({
     readonly attachment: Extract<ComposerAttachment, { kind: 'github-repo' }>;
     readonly onRemove: () => void;
 }) {
+    const t = useTranslations('common.promptComposer.attachment');
     const { displayName, url } = attachment;
     return (
         <li className={ITEM}>
@@ -376,9 +394,9 @@ function RepoTile({
                     aria-hidden="true"
                 />
             </span>
-            <Caption name={displayName} meta="GitHub repo" />
+            <Caption name={displayName} meta={t('githubRepo')} />
             <RemoveButton
-                label={`Remove ${displayName}`}
+                label={t('remove', { name: displayName })}
                 onClick={onRemove}
                 className={cn(BADGE, '-right-1.5 -top-1.5', BADGE_REVEAL)}
             />
@@ -401,12 +419,16 @@ function FolderFileList({
     readonly onRetryFile: (localId: string) => void;
     readonly onOpenFile: (localId: string) => void;
 }) {
+    const t = useTranslations('common.promptComposer');
     return (
         <div className="rounded-lg border border-border/40 bg-foreground/[0.02] p-1 dark:border-white/[0.07] dark:bg-white/[0.02]">
             <p className="px-1.5 py-1 text-[10px] font-medium uppercase tracking-wide text-text-muted dark:text-text-muted-dark">
                 {group.name}
             </p>
-            <ul className="flex flex-col gap-px" aria-label={`Files in ${group.name}`}>
+            <ul
+                className="flex flex-col gap-px"
+                aria-label={t('folder.files', { name: group.name })}
+            >
                 {group.files.map((f) => {
                     const relative = folderRelativePath(f.displayName);
                     const previewable = isPreviewableAttachment(f);
@@ -436,7 +458,7 @@ function FolderFileList({
                                     type="button"
                                     onClick={() => onOpenFile(f.localId)}
                                     className="min-w-0 flex-1 truncate text-left text-[11px] text-text underline-offset-2 hover:underline dark:text-text-dark"
-                                    title={`Preview ${relative}`}
+                                    title={t('attachment.preview', { name: relative })}
                                 >
                                     {relative}
                                 </button>
@@ -453,13 +475,13 @@ function FolderFileList({
                             </span>
                             {f.error ? (
                                 <RetryButton
-                                    label={`Retry upload of ${relative}`}
+                                    label={t('attachment.retryName', { name: relative })}
                                     onClick={() => onRetryFile(f.localId)}
                                     className={ROW_ACTION}
                                 />
                             ) : null}
                             <RemoveButton
-                                label={`Remove ${relative}`}
+                                label={t('attachment.remove', { name: relative })}
                                 onClick={() => onRemoveFile(f.localId)}
                                 className={ROW_ACTION}
                             />
@@ -487,6 +509,7 @@ export function AttachmentStrip({
     onPreview,
     testId,
 }: AttachmentStripProps) {
+    const t = useTranslations('common.promptComposer.attachment');
     // Held here rather than in the tile because the file list renders outside the row.
     const [expandedFolder, setExpandedFolder] = useState<string | null>(null);
 
@@ -504,7 +527,7 @@ export function AttachmentStrip({
             className="flex flex-col gap-2 px-4 pb-2.5 pt-1"
             data-testid={testId ? `${testId}-attachments` : undefined}
         >
-            <ul className="flex flex-wrap items-start gap-3" aria-label="Attachments">
+            <ul className="flex flex-wrap items-start gap-3" aria-label={t('list')}>
                 {loose.map((a) => (
                     <FileTile
                         key={a.localId}

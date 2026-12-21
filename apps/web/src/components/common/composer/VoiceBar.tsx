@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Check, Mic, X } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
@@ -97,6 +98,7 @@ export function VoiceBar({
     compact,
     testId,
 }: VoiceBarProps) {
+    const t = useTranslations('common.promptComposer.dictation');
     return (
         <div
             className={cn(
@@ -145,7 +147,7 @@ export function VoiceBar({
 
             {/* The meter carries this visually; screen readers get it in words. */}
             <span className="sr-only" aria-live="polite">
-                Listening…
+                {t('listening')}
             </span>
 
             <span className={cn('ml-auto flex items-center', compact ? 'gap-1' : 'gap-2')}>
@@ -154,8 +156,8 @@ export function VoiceBar({
                 <button
                     type="button"
                     onClick={onCancel}
-                    aria-label="Discard dictation"
-                    title="Discard dictation"
+                    aria-label={t('discard')}
+                    title={t('discard')}
                     className={cn(
                         'rounded-lg text-text-muted transition-colors hover:bg-foreground/[0.06] hover:text-text dark:text-text-muted-dark dark:hover:bg-white/[0.06] dark:hover:text-text-dark',
                         compact ? 'p-1.5' : 'p-2',
@@ -167,8 +169,8 @@ export function VoiceBar({
                 <button
                     type="button"
                     onClick={onDone}
-                    aria-label="Stop dictation and keep text"
-                    title="Stop dictation and keep text"
+                    aria-label={t('stopAndKeep')}
+                    title={t('stopAndKeep')}
                     className={cn(
                         'inline-flex items-center justify-center rounded-full',
                         compact ? 'p-1.5' : 'p-2.5',

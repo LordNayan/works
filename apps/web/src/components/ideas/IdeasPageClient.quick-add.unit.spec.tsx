@@ -18,12 +18,19 @@ vi.mock('@/components/common/PromptComposer', () => ({
         onChange,
         onSubmit,
         onAttachmentsChange,
+        placeholderExamples,
     }: {
         onChange: (value: string) => void;
         onSubmit: () => void;
         onAttachmentsChange?: (attachments: ReadonlyArray<ComposerAttachment>) => void;
+        placeholderExamples?: ReadonlyArray<string>;
     }) => (
         <div>
+            <ul aria-label="examples">
+                {placeholderExamples?.map((example) => (
+                    <li key={example}>{example}</li>
+                ))}
+            </ul>
             <button type="button" onClick={() => onChange('A long enough idea description')}>
                 type
             </button>
@@ -76,6 +83,20 @@ describe('IdeasPageClient quick-add: attachments before the chat starts', () => 
     beforeEach(() => {
         vi.mocked(toast.error).mockClear();
         startFromPrompt.mockClear();
+    });
+
+    it('hands the composer its example prompts in the page language', () => {
+        render(
+            <NextIntlClientProvider locale="de" messages={localeMessages('de')}>
+                <IdeasPageClient initialIdeas={[]} />
+            </NextIntlClientProvider>,
+        );
+
+        const examples = screen.getAllByRole('listitem');
+        expect(examples).toHaveLength(6);
+        expect(examples[0]).toHaveTextContent(
+            'z. B. „Eine kuratierte Liste der besten KI-Coding-Agenten, die dieses Jahr erschienen sind“',
+        );
     });
 
     it('asks to wait for an upload in the page language', () => {

@@ -2503,6 +2503,14 @@
                 "uploading": "Sohbeti başlatmadan önce eklerin yüklenmesinin bitmesini bekleyin.",
                 "uploadFailed": "Sohbeti başlatmadan önce yüklenemeyen ekleri kaldırın.",
                 "startInChat": "Sohbette başlat",
+                "examples": {
+                    "aiCodingAgents": "örn. “Bu yıl çıkan en iyi yapay zekâ kodlama ajanlarının seçilmiş listesi”",
+                    "fintechLanding": "örn. “Fintek girişimim için hero bölümü, fiyatlandırma ve CTA içeren bir açılış sayfası”",
+                    "reactState": "örn. “Awesome listesi: kıyaslamalarıyla birlikte en iyi React durum yönetimi kütüphaneleri”",
+                    "mcpDirectory": "örn. “MCP sunucuları dizini: yetenekler, dil, kurulum komutu, kaynak deposu”",
+                    "sdkKnowledgeBase": "örn. “Açık kaynak SDK’mız için arama ve sürümleme içeren bir bilgi bankası”",
+                    "indieGameBlog": "örn. “Bağımsız oyun geliştirme üzerine, postmortem ve araç kategorileri olan bir blog”"
+                },
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -11766,7 +11774,59 @@
                 "invalidUrl": "https://github.com/owner/repo gibi bir URL girin",
                 "cancel": "İptal",
                 "add": "Ekle"
+            },
+            "dictation": {
+                "start": "Dikteyi başlat",
+                "title": "İsteminizi dikte edin",
+                "listening": "Dinleniyor…",
+                "discard": "Dikteyi at",
+                "stopAndKeep": "Dikteyi durdur ve metni koru"
+            },
+            "attachment": {
+                "list": "Ekler",
+                "preview": "{name} önizlemesi",
+                "download": "İndir",
+                "downloadName": "{name} dosyasını indir",
+                "retry": "Yüklemeyi yeniden dene",
+                "retryName": "{name} yüklemesini yeniden dene",
+                "remove": "{name} öğesini kaldır",
+                "githubRepo": "GitHub deposu"
+            },
+            "folder": {
+                "files": "{name} içindeki dosyalar",
+                "expand": "{name} klasörünü genişlet",
+                "collapse": "{name} klasörünü daralt",
+                "expandTitle": "{name}: genişletmek için tıklayın",
+                "collapseTitle": "{name}: daraltmak için tıklayın",
+                "remove": "{name} klasörünü kaldır",
+                "failed": "Başarısız: {failed} / {count}",
+                "uploading": "%{progress} · {count, plural, other {# dosya}}",
+                "ready": "{count, plural, other {# dosya}} · {size}"
+            },
+            "preview": {
+                "dialog": "Ek önizlemesi: {name}",
+                "position": "{index} / {count}",
+                "close": "Ek önizlemesini kapat",
+                "closeTitle": "Kapat (Esc)",
+                "previous": "Önceki ek",
+                "next": "Sonraki ek",
+                "reading": "Dosya okunuyor…",
+                "truncated": "Bu dosyanın ilk {size} kısmı gösteriliyor.",
+                "unreadable": "Bu dosya okunamadı."
             }
+        },
+        "uploadErrors": {
+            "aborted": "Yükleme iptal edildi",
+            "invalidScope": "Geçersiz çalışma alanı kapsamı",
+            "network": "Yükleme sırasında ağ hatası",
+            "timeout": "Yükleme zaman aşımına uğradı",
+            "malformed": "Yükleme başarılı oldu ancak yanıt bozuk",
+            "invalidResponse": "Yükleme yanıtı geçerli bir JSON değildi",
+            "rejected": "Yükleme başarısız oldu ({status})",
+            "tooLarge": "Bu dosya yükleme sınırını aşıyor.",
+            "typeNotAllowed": "Bu dosya türü yüklenemez.",
+            "typeMismatch": "Bu dosyanın içeriği türüyle eşleşmiyor.",
+            "empty": "Bu dosya boş."
         },
         "recordEdit": {
             "titleLabel": "Title",

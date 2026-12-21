@@ -103,6 +103,7 @@ describe('uploadFile — workspace selector on the XHR', () => {
         await expect(uploadFile(new File(['x'], 'a.md'))).rejects.toMatchObject({
             name: 'UploadError',
             message: 'Invalid workspace scope',
+            reason: 'invalidScope',
         });
         expect(instances).toHaveLength(0);
     });
@@ -115,5 +116,87 @@ describe('uploadFile — workspace selector on the XHR', () => {
 
         await expect(pending).rejects.toBeInstanceOf(UploadError);
         await expect(pending).rejects.toMatchObject({ message: 'File too large', status: 413 });
+    });
+});
+
+/** Settles the XHR without a JSON body, as a proxy error page or a broken answer would. */
+function answer(xhr: FakeXHR, status: number, responseText: string) {
+    xhr.status = status;
+    xhr.responseText = responseText;
+    xhr.onload?.();
+}
+
+describe('uploadFile — why an upload failed', () => {
+    beforeEach(() => {
+        window.history.replaceState(null, '', '/missions');
+    });
+
+    it("keeps the API's refusal code next to its English message", async () => {
+        const pending = uploadFile(new File(['x'], 'a.md'));
+        instances[0].complete(
+            { status: 'error', code: 'FileTooLarge', message: 'File exceeds 26214400 byte cap' },
+            413,
+        );
+
+        await expect(pending).rejects.toMatchObject({
+            message: 'File exceeds 26214400 byte cap',
+            status: 413,
+            reason: 'server',
+            code: 'FileTooLarge',
+        });
+    });
+
+    it('marks a refusal with no readable body as rejected', async () => {
+        const pending = uploadFile(new File(['x'], 'a.md'));
+        answer(instances[0], 502, '<html>Bad gateway</html>');
+
+        await expect(pending).rejects.toMatchObject({
+            message: 'Upload failed (502)',
+            status: 502,
+            reason: 'rejected',
+        });
+    });
+
+    it('names its own failures and keeps their English messages for logs', async () => {
+        const cases: ReadonlyArray<{
+            settle: (xhr: FakeXHR) => void;
+            message: string;
+            reason: string;
+        }> = [
+            {
+                settle: (xhr) => xhr.onerror?.(),
+                message: 'Network error during upload',
+                reason: 'network',
+            },
+            { settle: (xhr) => xhr.ontimeout?.(), message: 'Upload timed out', reason: 'timeout' },
+            { settle: (xhr) => xhr.abort(), message: 'Upload aborted', reason: 'aborted' },
+            {
+                settle: (xhr) => xhr.complete({ url: '/api/uploads/u1/x.md' }),
+                message: 'Upload succeeded but response was malformed',
+                reason: 'malformed',
+            },
+            {
+                settle: (xhr) => answer(xhr, 201, 'not json'),
+                message: 'Upload response was not valid JSON',
+                reason: 'invalidResponse',
+            },
+        ];
+        for (const { settle, message, reason } of cases) {
+            const pending = uploadFile(new File(['x'], 'a.md'));
+            settle(instances[instances.length - 1]);
+            await expect(pending).rejects.toMatchObject({ name: 'UploadError', message, reason });
+        }
+    });
+
+    it('marks an upload cancelled before it starts as aborted', async () => {
+        const controller = new AbortController();
+        controller.abort();
+
+        await expect(
+            uploadFile(new File(['x'], 'a.md'), { signal: controller.signal }),
+        ).rejects.toMatchObject({
+            message: 'Upload aborted',
+            reason: 'aborted',
+        });
     });
 });

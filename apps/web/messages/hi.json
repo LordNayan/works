@@ -2503,6 +2503,14 @@
                 "uploading": "चैट शुरू करने से पहले अटैचमेंट का अपलोड पूरा होने तक प्रतीक्षा करें।",
                 "uploadFailed": "चैट शुरू करने से पहले विफल अटैचमेंट हटाएँ।",
                 "startInChat": "चैट में शुरू करें",
+                "examples": {
+                    "aiCodingAgents": "उदा. \"इस साल आए सबसे अच्छे AI कोडिंग एजेंट की चुनी हुई सूची\"",
+                    "fintechLanding": "उदा. \"मेरे फ़िनटेक स्टार्टअप के लिए हीरो, प्राइसिंग और CTA वाला लैंडिंग पेज\"",
+                    "reactState": "उदा. \"Awesome list: बेंचमार्क के साथ React की सबसे अच्छी स्टेट-मैनेजमेंट लाइब्रेरी\"",
+                    "mcpDirectory": "उदा. \"MCP सर्वर की डायरेक्टरी: क्षमताएँ, भाषा, इंस्टॉल कमांड, सोर्स रिपॉज़िटरी\"",
+                    "sdkKnowledgeBase": "उदा. \"हमारे ओपन-सोर्स SDK के लिए सर्च और वर्ज़निंग वाला नॉलेज बेस\"",
+                    "indieGameBlog": "उदा. \"इंडी गेम डेवलपमेंट पर ब्लॉग, जिसमें पोस्टमॉर्टम और टूलिंग की श्रेणियाँ हों\""
+                },
                 "submitTitle": "Add Idea"
             },
             "toggles": {
@@ -11766,7 +11774,59 @@
                 "invalidUrl": "https://github.com/owner/repo जैसा URL डालें",
                 "cancel": "रद्द करें",
                 "add": "जोड़ें"
+            },
+            "dictation": {
+                "start": "डिक्टेशन शुरू करें",
+                "title": "अपना प्रॉम्प्ट बोलकर लिखवाएँ",
+                "listening": "सुन रहा है…",
+                "discard": "डिक्टेशन रद्द करें",
+                "stopAndKeep": "डिक्टेशन रोकें और टेक्स्ट रखें"
+            },
+            "attachment": {
+                "list": "अटैचमेंट",
+                "preview": "{name} का पूर्वावलोकन",
+                "download": "डाउनलोड करें",
+                "downloadName": "{name} डाउनलोड करें",
+                "retry": "अपलोड फिर से आज़माएँ",
+                "retryName": "{name} का अपलोड फिर से आज़माएँ",
+                "remove": "{name} हटाएँ",
+                "githubRepo": "GitHub रिपॉज़िटरी"
+            },
+            "folder": {
+                "files": "{name} में फ़ाइलें",
+                "expand": "फ़ोल्डर {name} खोलें",
+                "collapse": "फ़ोल्डर {name} बंद करें",
+                "expandTitle": "{name} — खोलने के लिए क्लिक करें",
+                "collapseTitle": "{name} — बंद करने के लिए क्लिक करें",
+                "remove": "फ़ोल्डर {name} हटाएँ",
+                "failed": "{count} में से {failed} विफल",
+                "uploading": "{progress}% · {count, plural, one {# फ़ाइल} other {# फ़ाइलें}}",
+                "ready": "{count, plural, one {# फ़ाइल} other {# फ़ाइलें}} · {size}"
+            },
+            "preview": {
+                "dialog": "अटैचमेंट का पूर्वावलोकन: {name}",
+                "position": "{count} में से {index}",
+                "close": "अटैचमेंट पूर्वावलोकन बंद करें",
+                "closeTitle": "बंद करें (Esc)",
+                "previous": "पिछला अटैचमेंट",
+                "next": "अगला अटैचमेंट",
+                "reading": "फ़ाइल पढ़ी जा रही है…",
+                "truncated": "इस फ़ाइल के पहले {size} दिखाए जा रहे हैं।",
+                "unreadable": "यह फ़ाइल पढ़ी नहीं जा सकी।"
             }
+        },
+        "uploadErrors": {
+            "aborted": "अपलोड रद्द हुआ",
+            "invalidScope": "वर्कस्पेस का दायरा अमान्य है",
+            "network": "अपलोड के दौरान नेटवर्क त्रुटि",
+            "timeout": "अपलोड का समय समाप्त हो गया",
+            "malformed": "अपलोड सफल रहा, पर जवाब गड़बड़ था",
+            "invalidResponse": "अपलोड का जवाब मान्य JSON नहीं था",
+            "rejected": "अपलोड विफल रहा ({status})",
+            "tooLarge": "यह फ़ाइल अपलोड सीमा से बड़ी है।",
+            "typeNotAllowed": "इस तरह की फ़ाइल अपलोड नहीं की जा सकती।",
+            "typeMismatch": "इस फ़ाइल की सामग्री उसके प्रकार से मेल नहीं खाती।",
+            "empty": "यह फ़ाइल खाली है।"
         },
         "recordEdit": {
             "titleLabel": "Title",
