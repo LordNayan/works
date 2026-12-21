@@ -2532,6 +2532,48 @@
                     "matched": "일치"
                 }
             },
+            "buildDialog": {
+                "title": "이 아이디어 빌드",
+                "loading": "빌드 옵션 불러오는 중…",
+                "loadFailed": "빌드 옵션을 불러오지 못했습니다.",
+                "tryAgain": "다시 시도",
+                "openForm": "Work 양식 열기",
+                "into": {
+                    "label": "이 아이디어로 무엇을 할까요?",
+                    "new-work": "새 Work 만들기",
+                    "existing-work": "기존 Work 개선하기"
+                },
+                "kind": {
+                    "label": "Work 유형",
+                    "suggested": "추천",
+                    "soon": "출시 예정",
+                    "repositoryNote": "저장소는 다음 단계에서 선택합니다. 이 아이디어는 해당 Work에 연결되지 않습니다."
+                },
+                "work": {
+                    "label": "개선할 Work",
+                    "hint": "이 아이디어로 콘텐츠가 업데이트됩니다. 한 번 이상 생성된 Work여야 합니다.",
+                    "empty": "이 아이디어로 개선할 수 있는 Work가 아직 없습니다.",
+                    "search": "Works 검색…",
+                    "noMatch": "검색과 일치하는 Work가 없습니다.",
+                    "more": "최근에 변경한 Works만 표시됩니다."
+                },
+                "plugins": {
+                    "label": "플러그인",
+                    "hint": "이 Work에만 켜집니다.",
+                    "alwaysOn": "항상 켜짐",
+                    "needs": {
+                        "key": "키 필요",
+                        "account": "연결된 계정 필요"
+                    },
+                    "setUp": "설정하기"
+                },
+                "cancel": "취소",
+                "continue": "Work 양식으로 계속",
+                "build": "빌드",
+                "improve": "이 Work 개선하기",
+                "improving": "이 아이디어로 {name} 업데이트 중",
+                "failed": "빌드가 시작되지 않았습니다. 다시 시도해 주세요."
+            },
             "detail": {
                 "live": "실시간",
                 "fromMission": "미션에서 생성",

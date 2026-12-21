@@ -211,12 +211,26 @@ describe('ideas chat tools — Lifecycle', () => {
             buildRequestId: string;
             idea: { id: string; status: string };
         }>(buildIdea, { ideaId: 'i-1', confirmed: true });
-        expect(buildIdeaActionMock).toHaveBeenCalledWith('i-1');
+        expect(buildIdeaActionMock).toHaveBeenCalledWith('i-1', {});
         expect(result).toMatchObject({
             queued: true,
             buildRequestId: 'g-1',
             idea: expect.objectContaining({ id: 'i-1', status: 'queued' }),
         });
+    });
+
+    it('buildIdea shows the choices on the confirmation card, then sends exactly them', async () => {
+        const choices = { kind: 'blog', pluginIds: ['web-search'], targetWorkId: 'w-1' };
+        const card = await run<{ args: Record<string, unknown> }>(buildIdea, {
+            ideaId: 'i-1',
+            ...choices,
+        });
+        expect(card.args).toEqual({ ideaId: 'i-1', ...choices });
+        expect(buildIdeaActionMock).not.toHaveBeenCalled();
+
+        buildIdeaActionMock.mockResolvedValueOnce({ idea: sampleIdea, buildRequestId: 'g-1' });
+        await run(buildIdea, { ideaId: 'i-1', ...choices, confirmed: true });
+        expect(buildIdeaActionMock).toHaveBeenCalledWith('i-1', choices);
     });
 
     it('dismissIdea returns a tombstone envelope', async () => {

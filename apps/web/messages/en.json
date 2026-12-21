@@ -3916,6 +3916,48 @@
                     "matched": "Matched"
                 }
             },
+            "buildDialog": {
+                "title": "Build this Idea",
+                "loading": "Loading build options…",
+                "loadFailed": "Couldn't load the build options.",
+                "tryAgain": "Try again",
+                "openForm": "Open the Work form",
+                "into": {
+                    "label": "What should this Idea do?",
+                    "new-work": "Create a new Work",
+                    "existing-work": "Improve an existing Work"
+                },
+                "kind": {
+                    "label": "Work type",
+                    "suggested": "Suggested",
+                    "soon": "Soon",
+                    "repositoryNote": "You choose the repository in the next step. This Idea is not linked to that Work."
+                },
+                "work": {
+                    "label": "Work to improve",
+                    "hint": "Its content is updated with this Idea. It must have been generated at least once.",
+                    "empty": "You have no Work this Idea can improve yet.",
+                    "search": "Search Works…",
+                    "noMatch": "No Work matches that search.",
+                    "more": "Only your most recently changed Works are listed."
+                },
+                "plugins": {
+                    "label": "Plugins",
+                    "hint": "Turned on for this Work only.",
+                    "alwaysOn": "Always on",
+                    "needs": {
+                        "key": "Needs a key",
+                        "account": "Needs a connected account"
+                    },
+                    "setUp": "Set up"
+                },
+                "cancel": "Cancel",
+                "continue": "Continue to the Work form",
+                "build": "Build",
+                "improve": "Improve this Work",
+                "improving": "Updating {name} with this Idea",
+                "failed": "The build did not start. Please try again."
+            },
             "detail": {
                 "live": "Live",
                 "fromMission": "From a Mission",

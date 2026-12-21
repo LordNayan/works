@@ -53,6 +53,8 @@ export type IdeaBuildPluginSetup = 'key' | 'account';
 export interface IdeaBuildPluginOption {
     pluginId: string;
     name: string;
+    /** The settings page that holds the plugin. */
+    category: string;
     reason: string;
     /** On for every new Work already, whatever the build asks for. */
     alwaysOn: boolean;
@@ -78,7 +80,7 @@ export interface IdeaBuildOptions {
     hasMoreWorks: boolean;
 }
 
-type PluginState = Pick<IdeaBuildPluginOption, 'name' | 'alwaysOn' | 'setup'>;
+type PluginState = Pick<IdeaBuildPluginOption, 'name' | 'category' | 'alwaysOn' | 'setup'>;
 
 /**
  * The three choices of an Idea build: the type of the new Work, the plugins to
@@ -306,6 +308,7 @@ export class IdeaBuildChoicesService {
 
         return {
             name: manifest.name ?? pluginId,
+            category: manifest.category,
             alwaysOn,
             setup: await this.missingSetup(loaded, userId),
         };

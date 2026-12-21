@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { tool } from 'ai';
+import { IDEA_BUILDABLE_WORK_KINDS } from '@ever-works/contracts';
 import { ROUTES } from '@/lib/constants';
 import { workProposalsAPI, type WorkProposal } from '@/lib/api/work-proposals';
 import {
@@ -92,6 +93,7 @@ export const getIdeaDetails = tool({
             ...summarizeIdea(idea),
             suggestedCategories: idea.suggestedCategories,
             suggestedFields: idea.suggestedFields,
+            suggestedKind: idea.suggestedKind ?? null,
             recommendedPlugins: idea.recommendedPlugins,
             reasoning: idea.reasoning,
         };
@@ -195,19 +197,40 @@ export function createBuildIdeaTool(userConfirmed?: UserConfirmationCheck) {
         ].join(' '),
         inputSchema: z.object({
             ideaId: z.string().describe('Idea ID to queue for build'),
+            kind: z
+                .enum(IDEA_BUILDABLE_WORK_KINDS)
+                .optional()
+                .describe(
+                    'Type of the new Work. Omit to keep the recorded one; getIdeaDetails returns the suggested type.',
+                ),
+            pluginIds: z
+                .array(z.string())
+                .optional()
+                .describe(
+                    'Plugins to turn on for the Work. One that still needs a key or an account is refused.',
+                ),
+            targetWorkId: z
+                .string()
+                .optional()
+                .describe('Improve this existing Work instead of creating a new one.'),
             confirmed: z.boolean().optional().describe(CONFIRMED_FIELD_DESCRIPTION),
         }),
-        execute: async ({ ideaId, confirmed }) => {
+        execute: async ({ ideaId, kind, pluginIds, targetWorkId, confirmed }) => {
+            const choices = {
+                ...(kind !== undefined && { kind }),
+                ...(pluginIds !== undefined && { pluginIds }),
+                ...(targetWorkId !== undefined && { targetWorkId }),
+            };
             const card = requireUserConfirmation({
                 toolName: 'buildIdea',
                 action: 'Queue an Idea for build',
                 target: ideaId,
-                args: { ideaId },
+                args: { ideaId, ...choices },
                 confirmed,
                 userConfirmed,
             });
             if (card) return card;
-            const result = await buildIdeaAction(ideaId);
+            const result = await buildIdeaAction(ideaId, choices);
             return {
                 queued: true,
                 idea: summarizeIdea(result.idea),

@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { toIdeaBuildableWorkKind } from '@ever-works/contracts';
@@ -13,7 +13,10 @@ import { WorkProposalService, type AutoRetryPolicy } from '../user-research/work
 import { UserRepository } from '../database/repositories/user.repository';
 import { WorkRepository } from '../database/repositories/work.repository';
 import { WorkLifecycleService } from '../services/work-lifecycle.service';
-import { WorkGenerationService } from '../services/work-generation.service';
+import {
+    WorkGenerationService,
+    type UpdateItemsGeneratorOptions,
+} from '../services/work-generation.service';
 import { slugifyText } from '../utils/text.utils';
 import { IdeaBuildChoicesService } from './idea-build-choices.service';
 import { WorkAgentService } from './work-agent.service';
@@ -274,14 +277,8 @@ export class IdeaBuildExecutorService {
      * `failure` outcome for the completion state machine.
      */
     private async produceWork(idea: WorkProposal, user: User): Promise<string> {
-        const prompt = this.composeBuildPrompt(idea);
-
         if (idea.targetWorkId) {
-            await this.turnOnChosenPlugins(idea, user, idea.targetWorkId);
-            await this.workGeneration!.updateItemsGenerator({
-                workId: idea.targetWorkId,
-                updateDto: { prompt } as never,
-                user,
+            await this.improveWork(idea, user, idea.targetWorkId, {
                 awaitCompletion: true,
                 context: { triggeredBy: 'api' },
             });
@@ -306,12 +303,45 @@ export class IdeaBuildExecutorService {
         await this.turnOnChosenPlugins(idea, user, workId);
         await this.workGeneration!.generateItems(
             workId,
-            { name: idea.title.slice(0, 120), prompt } as never,
+            {
+                name: idea.title.slice(0, 120),
+                prompt: this.composeBuildPrompt(idea),
+            } as never,
             user,
             true,
             { triggeredBy: 'api' },
         );
         return workId;
+    }
+
+    /**
+     * Improve an existing Work with this Idea right now, for a person who asked for
+     * it: no build queue, so it works with the executor switched off. Resolves once
+     * the update run has started; a run that cannot start throws.
+     */
+    async startImprovement(idea: WorkProposal, user: User, workId: string): Promise<void> {
+        if (!this.workGeneration) {
+            throw new ServiceUnavailableException('Updating a Work is not available here.');
+        }
+        await this.improveWork(idea, user, workId, {
+            awaitCompletion: false,
+            context: { triggeredBy: 'user' },
+        });
+    }
+
+    private async improveWork(
+        idea: WorkProposal,
+        user: User,
+        workId: string,
+        run: Pick<UpdateItemsGeneratorOptions, 'awaitCompletion' | 'context'>,
+    ): Promise<void> {
+        await this.turnOnChosenPlugins(idea, user, workId);
+        await this.workGeneration!.updateItemsGenerator({
+            workId,
+            updateDto: { prompt: this.composeBuildPrompt(idea) } as never,
+            user,
+            ...run,
+        });
     }
 
     /** Before generation starts, so the run can use them. Nothing recorded = nothing touched. */

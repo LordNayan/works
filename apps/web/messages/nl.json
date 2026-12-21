@@ -2532,6 +2532,48 @@
                     "matched": "Overeenkomst"
                 }
             },
+            "buildDialog": {
+                "title": "Dit Idee bouwen",
+                "loading": "Bouwopties laden…",
+                "loadFailed": "De bouwopties konden niet worden geladen.",
+                "tryAgain": "Opnieuw proberen",
+                "openForm": "Work-formulier openen",
+                "into": {
+                    "label": "Wat moet dit Idee doen?",
+                    "new-work": "Een nieuw Work maken",
+                    "existing-work": "Een bestaand Work verbeteren"
+                },
+                "kind": {
+                    "label": "Work-type",
+                    "suggested": "Aanbevolen",
+                    "soon": "Binnenkort",
+                    "repositoryNote": "Je kiest de repository in de volgende stap. Dit Idee wordt niet aan dat Work gekoppeld."
+                },
+                "work": {
+                    "label": "Te verbeteren Work",
+                    "hint": "De inhoud wordt bijgewerkt met dit Idee. Het Work moet minstens één keer gegenereerd zijn.",
+                    "empty": "Je hebt nog geen Work dat dit Idee kan verbeteren.",
+                    "search": "Works zoeken…",
+                    "noMatch": "Geen Work gevonden voor die zoekopdracht.",
+                    "more": "Alleen je laatst gewijzigde Works worden getoond."
+                },
+                "plugins": {
+                    "label": "Plugins",
+                    "hint": "Alleen voor dit Work ingeschakeld.",
+                    "alwaysOn": "Altijd aan",
+                    "needs": {
+                        "key": "Heeft een sleutel nodig",
+                        "account": "Heeft een gekoppeld account nodig"
+                    },
+                    "setUp": "Instellen"
+                },
+                "cancel": "Annuleren",
+                "continue": "Verder naar het Work-formulier",
+                "build": "Bouwen",
+                "improve": "Dit Work verbeteren",
+                "improving": "{name} wordt bijgewerkt met dit Idee",
+                "failed": "De build is niet gestart. Probeer het opnieuw."
+            },
             "detail": {
                 "live": "Live",
                 "fromMission": "Uit een Missie",

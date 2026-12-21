@@ -132,6 +132,7 @@ describe('WorkProposalsApiService', () => {
             resolve: jest.fn().mockResolvedValue({ buildKind: 'blog' }),
             turnOnPlugins: jest.fn().mockResolvedValue([]),
         };
+        const ideaBuilds = { startImprovement: jest.fn().mockResolvedValue(undefined) };
         const svc = new WorkProposalsApiService(
             research as never,
             proposals as never,
@@ -145,6 +146,7 @@ describe('WorkProposalsApiService', () => {
             dispatcher as never,
             undefined,
             buildChoices as never,
+            ideaBuilds as never,
         );
         return {
             svc,
@@ -159,6 +161,7 @@ describe('WorkProposalsApiService', () => {
             taskLock,
             dispatcher,
             buildChoices,
+            ideaBuilds,
         };
     };
 
@@ -486,6 +489,104 @@ describe('WorkProposalsApiService', () => {
             moves.acceptInternal.mockResolvedValue(false);
             await expect(svc.accept('u1', 'p1', 'w1')).resolves.toBe(false);
             expect(buildChoices.turnOnPlugins).not.toHaveBeenCalled();
+        });
+
+        describe('improveWork', () => {
+            const input = { targetWorkId: 'w1', pluginIds: ['web-search'] };
+            const makeImprove = (status = 'pending') => {
+                const deps = makeBuild(status);
+                deps.users.findById.mockResolvedValue({ id: 'u1' });
+                deps.buildChoices.resolve.mockResolvedValue({
+                    targetWorkId: 'w1',
+                    buildPluginIds: ['web-search'],
+                });
+                return deps;
+            };
+
+            it('checks and records, starts the update, then links the Idea', async () => {
+                const { svc, moves, buildChoices, ideaBuilds, workAgent } = makeImprove();
+                await expect(svc.improveWork('u1', 'p1', input)).resolves.toMatchObject({
+                    id: 'p1',
+                });
+
+                expect(buildChoices.resolve).toHaveBeenCalledWith(
+                    'u1',
+                    expect.objectContaining({ id: 'p1' }),
+                    input,
+                );
+                expect(ideaBuilds.startImprovement).toHaveBeenCalledWith(
+                    expect.objectContaining({ id: 'p1' }),
+                    { id: 'u1' },
+                    'w1',
+                );
+                const order = [
+                    moves.recordBuildChoices,
+                    ideaBuilds.startImprovement,
+                    moves.acceptInternal,
+                ].map((mock) => mock.mock.invocationCallOrder[0]);
+                expect(order).toEqual([...order].sort((a, b) => a - b));
+                expect(workAgent.createBuildRequest).not.toHaveBeenCalled();
+            });
+
+            it('leaves the Idea unlinked when the update cannot start', async () => {
+                const { svc, moves, ideaBuilds } = makeImprove();
+                ideaBuilds.startImprovement.mockRejectedValue(
+                    new ConflictException('Already generating'),
+                );
+                await expect(svc.improveWork('u1', 'p1', input)).rejects.toThrow(
+                    'Already generating',
+                );
+                expect(moves.acceptInternal).not.toHaveBeenCalled();
+            });
+
+            it('reports a failed link after the update started', async () => {
+                const { svc, moves, ideaBuilds } = makeImprove();
+                moves.acceptInternal.mockRejectedValue(new Error('Database unavailable'));
+                await expect(svc.improveWork('u1', 'p1', input)).rejects.toThrow(
+                    'Database unavailable',
+                );
+                expect(ideaBuilds.startImprovement).toHaveBeenCalledTimes(1);
+            });
+
+            it('starts nothing on a Work the person may not edit', async () => {
+                const { svc, moves, buildChoices, ideaBuilds } = makeImprove();
+                buildChoices.resolve.mockRejectedValue(new ForbiddenException());
+                await expect(svc.improveWork('u1', 'p1', input)).rejects.toBeInstanceOf(
+                    ForbiddenException,
+                );
+                expect(moves.recordBuildChoices).not.toHaveBeenCalled();
+                expect(ideaBuilds.startImprovement).not.toHaveBeenCalled();
+            });
+
+            it('refuses an Idea that is being built', async () => {
+                const { svc, ideaBuilds } = makeImprove('building');
+                await expect(svc.improveWork('u1', 'p1', input)).rejects.toThrow(
+                    'This Idea is being built',
+                );
+                expect(ideaBuilds.startImprovement).not.toHaveBeenCalled();
+            });
+
+            it('takes a queued Idea only while no build runs on its own', async () => {
+                const { svc, ideaBuilds, workAgent } = makeImprove('queued');
+                await svc.improveWork('u1', 'p1', input);
+                expect(ideaBuilds.startImprovement).toHaveBeenCalledTimes(1);
+
+                const previous = { ...process.env };
+                process.env.EVER_WORKS_IDEA_BUILD_EXECUTOR_ENABLED = 'true';
+                process.env.EVER_WORKS_IDEA_BUILD_EXECUTOR_DRY_RUN = 'false';
+                workAgent.getPreferences.mockResolvedValue({
+                    enabled: true,
+                    guardrails: { dryRunByDefault: false },
+                } as never);
+                try {
+                    await expect(svc.improveWork('u1', 'p1', input)).rejects.toThrow(
+                        'already queued for a build',
+                    );
+                } finally {
+                    process.env = previous;
+                }
+                expect(ideaBuilds.startImprovement).toHaveBeenCalledTimes(1);
+            });
         });
 
         describe('automaticBuilds', () => {

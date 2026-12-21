@@ -2532,6 +2532,48 @@
                     "matched": "Cocok"
                 }
             },
+            "buildDialog": {
+                "title": "Bangun Ide ini",
+                "loading": "Memuat opsi pembangunan…",
+                "loadFailed": "Opsi pembangunan tidak dapat dimuat.",
+                "tryAgain": "Coba lagi",
+                "openForm": "Buka formulir Work",
+                "into": {
+                    "label": "Apa yang harus dilakukan Ide ini?",
+                    "new-work": "Buat Work baru",
+                    "existing-work": "Tingkatkan Work yang ada"
+                },
+                "kind": {
+                    "label": "Tipe Work",
+                    "suggested": "Disarankan",
+                    "soon": "Segera",
+                    "repositoryNote": "Anda memilih repositori di langkah berikutnya. Ide ini tidak ditautkan ke Work tersebut."
+                },
+                "work": {
+                    "label": "Work yang ditingkatkan",
+                    "hint": "Kontennya diperbarui dengan Ide ini. Work harus pernah dibuat kontennya setidaknya sekali.",
+                    "empty": "Anda belum punya Work yang bisa ditingkatkan Ide ini.",
+                    "search": "Cari Works…",
+                    "noMatch": "Tidak ada Work yang cocok dengan pencarian itu.",
+                    "more": "Hanya Works yang terakhir Anda ubah yang ditampilkan."
+                },
+                "plugins": {
+                    "label": "Plugin",
+                    "hint": "Diaktifkan hanya untuk Work ini.",
+                    "alwaysOn": "Selalu aktif",
+                    "needs": {
+                        "key": "Perlu kunci",
+                        "account": "Perlu akun yang terhubung"
+                    },
+                    "setUp": "Siapkan"
+                },
+                "cancel": "Batal",
+                "continue": "Lanjut ke formulir Work",
+                "build": "Bangun",
+                "improve": "Tingkatkan Work ini",
+                "improving": "Memperbarui {name} dengan Ide ini",
+                "failed": "Pembangunan tidak dimulai. Silakan coba lagi."
+            },
             "detail": {
                 "live": "Langsung",
                 "fromMission": "Dari Misi",

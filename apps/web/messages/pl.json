@@ -2532,6 +2532,48 @@
                     "matched": "Dopasowany"
                 }
             },
+            "buildDialog": {
+                "title": "Zbuduj ten Pomysł",
+                "loading": "Ładowanie opcji budowania…",
+                "loadFailed": "Nie udało się wczytać opcji budowania.",
+                "tryAgain": "Spróbuj ponownie",
+                "openForm": "Otwórz formularz Work",
+                "into": {
+                    "label": "Co ma zrobić ten Pomysł?",
+                    "new-work": "Utworzyć nowy Work",
+                    "existing-work": "Ulepszyć istniejący Work"
+                },
+                "kind": {
+                    "label": "Typ Work",
+                    "suggested": "Sugerowany",
+                    "soon": "Wkrótce",
+                    "repositoryNote": "Repozytorium wybierzesz w następnym kroku. Ten Pomysł nie zostanie powiązany z tym Work."
+                },
+                "work": {
+                    "label": "Work do ulepszenia",
+                    "hint": "Jego treść zostanie zaktualizowana na podstawie tego Pomysłu. Musi być wygenerowany co najmniej raz.",
+                    "empty": "Nie masz jeszcze Work, który ten Pomysł może ulepszyć.",
+                    "search": "Szukaj Works…",
+                    "noMatch": "Żaden Work nie pasuje do tego wyszukiwania.",
+                    "more": "Widoczne są tylko ostatnio zmieniane Works."
+                },
+                "plugins": {
+                    "label": "Wtyczki",
+                    "hint": "Włączane tylko dla tego Work.",
+                    "alwaysOn": "Zawsze włączona",
+                    "needs": {
+                        "key": "Wymaga klucza",
+                        "account": "Wymaga połączonego konta"
+                    },
+                    "setUp": "Skonfiguruj"
+                },
+                "cancel": "Anuluj",
+                "continue": "Przejdź do formularza Work",
+                "build": "Zbuduj",
+                "improve": "Ulepsz ten Work",
+                "improving": "Aktualizowanie {name} na podstawie tego Pomysłu",
+                "failed": "Budowanie się nie rozpoczęło. Spróbuj ponownie."
+            },
             "detail": {
                 "live": "Na żywo",
                 "fromMission": "Z Misji",

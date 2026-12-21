@@ -42,6 +42,7 @@ describe('WorkProposalsController — fleet-run token Organization pin', () => {
         build: jest.Mock;
         buildOptions: jest.Mock;
         recordBuildChoices: jest.Mock;
+        improveWork: jest.Mock;
     };
     let budgets: { summarizeForOwner: jest.Mock };
     let works: { findByIdForAccess: jest.Mock };
@@ -58,6 +59,7 @@ describe('WorkProposalsController — fleet-run token Organization pin', () => {
             build: jest.fn().mockResolvedValue({ proposal: idea('a', 'org-a'), goal: {} }),
             buildOptions: jest.fn().mockResolvedValue({ works: [] }),
             recordBuildChoices: jest.fn().mockResolvedValue(idea('a', 'org-a')),
+            improveWork: jest.fn().mockResolvedValue(idea('a', 'org-a')),
         };
         budgets = { summarizeForOwner: jest.fn().mockResolvedValue({}) };
         works = { findByIdForAccess: jest.fn().mockResolvedValue(null) };
@@ -119,7 +121,7 @@ describe('WorkProposalsController — fleet-run token Organization pin', () => {
         expect(service.createUserManual).toHaveBeenCalledTimes(1);
     });
 
-    it('refuses a build, or recorded choices, aimed at a Work of another Organization', async () => {
+    it('refuses a build, recorded choices or an improvement aimed at a Work of another Organization', async () => {
         service.getForUser.mockResolvedValue(idea('a', 'org-a'));
         works.findByIdForAccess.mockResolvedValue({ id: 'w', organizationId: 'org-b' });
         const body = { targetWorkId: 'w' };
@@ -129,8 +131,12 @@ describe('WorkProposalsController — fleet-run token Organization pin', () => {
         await expect(
             controller.recordBuildChoices(auth, 'a', body, runReq('org-a')),
         ).rejects.toBeInstanceOf(NotFoundException);
+        await expect(controller.improve(auth, 'a', body, runReq('org-a'))).rejects.toBeInstanceOf(
+            NotFoundException,
+        );
         expect(service.build).not.toHaveBeenCalled();
         expect(service.recordBuildChoices).not.toHaveBeenCalled();
+        expect(service.improveWork).not.toHaveBeenCalled();
 
         works.findByIdForAccess.mockResolvedValue({ id: 'w', organizationId: 'org-a' });
         await controller.build(auth, 'a', body, runReq('org-a'));

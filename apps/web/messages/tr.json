@@ -2532,6 +2532,48 @@
                     "matched": "Eşleşen"
                 }
             },
+            "buildDialog": {
+                "title": "Bu Fikri yap",
+                "loading": "Yapım seçenekleri yükleniyor…",
+                "loadFailed": "Yapım seçenekleri yüklenemedi.",
+                "tryAgain": "Tekrar dene",
+                "openForm": "Work formunu aç",
+                "into": {
+                    "label": "Bu Fikir ne yapsın?",
+                    "new-work": "Yeni bir Work oluştur",
+                    "existing-work": "Mevcut bir Work'ü geliştir"
+                },
+                "kind": {
+                    "label": "Work türü",
+                    "suggested": "Önerilen",
+                    "soon": "Yakında",
+                    "repositoryNote": "Depoyu sonraki adımda seçersiniz. Bu Fikir o Work'e bağlanmaz."
+                },
+                "work": {
+                    "label": "Geliştirilecek Work",
+                    "hint": "İçeriği bu Fikirle güncellenir. En az bir kez oluşturulmuş olmalıdır.",
+                    "empty": "Bu Fikrin geliştirebileceği bir Work'ünüz henüz yok.",
+                    "search": "Works ara…",
+                    "noMatch": "Bu aramayla eşleşen Work yok.",
+                    "more": "Yalnızca en son değiştirilen Works listelenir."
+                },
+                "plugins": {
+                    "label": "Eklentiler",
+                    "hint": "Yalnızca bu Work için açılır.",
+                    "alwaysOn": "Her zaman açık",
+                    "needs": {
+                        "key": "Anahtar gerekiyor",
+                        "account": "Bağlı bir hesap gerekiyor"
+                    },
+                    "setUp": "Ayarla"
+                },
+                "cancel": "İptal",
+                "continue": "Work formuna geç",
+                "build": "Yap",
+                "improve": "Bu Work'ü geliştir",
+                "improving": "{name} bu Fikirle güncelleniyor",
+                "failed": "Yapım başlamadı. Lütfen tekrar deneyin."
+            },
             "detail": {
                 "live": "Canlı",
                 "fromMission": "Bir Görevden",

@@ -204,6 +204,29 @@ export class IdeaBuildChoicesDto {
     targetWorkId?: string | null;
 }
 
+/** Body of `POST :id/improve`. */
+export class ImproveWorkDto {
+    @ApiProperty({
+        format: 'uuid',
+        description: 'The Work to improve. The caller must be allowed to edit it.',
+    })
+    @IsUUID()
+    targetWorkId: string;
+
+    @ApiProperty({
+        required: false,
+        nullable: true,
+        type: [String],
+        description: 'Plugins to turn on for the Work first. Left out, the recorded ones are used.',
+    })
+    @IsOptional()
+    @IsArray()
+    @ArrayMaxSize(50)
+    @IsString({ each: true })
+    @MaxLength(100, { each: true })
+    pluginIds?: string[] | null;
+}
+
 export class AddWorkProposalAttachmentDto {
     @ApiProperty({
         description: 'Upload id returned by POST /api/uploads/file.',
@@ -381,12 +404,24 @@ export class BuildWorkProposalResponseDto {
     };
 }
 
+/** Response of `POST /me/work-proposals/:id/improve`. */
+export class ImproveWorkResponseDto {
+    @ApiProperty({ type: WorkProposalResponseDto })
+    proposal: WorkProposalResponseDto;
+
+    @ApiProperty({ description: 'The Work whose update has started.' })
+    workId: string;
+}
+
 export class IdeaBuildPluginOptionDto {
     @ApiProperty()
     pluginId: string;
 
     @ApiProperty()
     name: string;
+
+    @ApiProperty({ description: 'The settings page (Settings → Plugins) that holds it.' })
+    category: string;
 
     @ApiProperty({ description: 'Why the AI recommends it for this Idea.' })
     reason: string;

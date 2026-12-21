@@ -2532,6 +2532,48 @@
                     "matched": "Correspondência"
                 }
             },
+            "buildDialog": {
+                "title": "Construir esta Ideia",
+                "loading": "Carregando as opções…",
+                "loadFailed": "Não foi possível carregar as opções de construção.",
+                "tryAgain": "Tentar novamente",
+                "openForm": "Abrir o formulário de Work",
+                "into": {
+                    "label": "O que esta Ideia deve fazer?",
+                    "new-work": "Criar um novo Work",
+                    "existing-work": "Melhorar um Work existente"
+                },
+                "kind": {
+                    "label": "Tipo de Work",
+                    "suggested": "Sugerido",
+                    "soon": "Em breve",
+                    "repositoryNote": "Você escolhe o repositório na próxima etapa. Esta Ideia não fica ligada a esse Work."
+                },
+                "work": {
+                    "label": "Work a melhorar",
+                    "hint": "O conteúdo é atualizado com esta Ideia. Ele precisa ter sido gerado pelo menos uma vez.",
+                    "empty": "Você ainda não tem um Work que esta Ideia possa melhorar.",
+                    "search": "Buscar Works…",
+                    "noMatch": "Nenhum Work corresponde a essa busca.",
+                    "more": "Só aparecem os Works alterados mais recentemente."
+                },
+                "plugins": {
+                    "label": "Plugins",
+                    "hint": "Ativados apenas para este Work.",
+                    "alwaysOn": "Sempre ativo",
+                    "needs": {
+                        "key": "Precisa de uma chave",
+                        "account": "Precisa de uma conta conectada"
+                    },
+                    "setUp": "Configurar"
+                },
+                "cancel": "Cancelar",
+                "continue": "Continuar para o formulário de Work",
+                "build": "Construir",
+                "improve": "Melhorar este Work",
+                "improving": "Atualizando {name} com esta Ideia",
+                "failed": "A construção não começou. Tente novamente."
+            },
             "detail": {
                 "live": "Ao vivo",
                 "fromMission": "De uma Missão",

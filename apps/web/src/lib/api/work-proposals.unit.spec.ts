@@ -104,3 +104,41 @@ describe('workProposalsAPI.build — reshape from server DTO to client shape', (
         await expect(workProposalsAPI.build('p1')).rejects.toThrow('upstream-failed');
     });
 });
+
+describe('workProposalsAPI — what a build is asked for', () => {
+    const choices = { kind: 'blog' as const, pluginIds: ['web-search'], targetWorkId: null };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        serverMutationMock.mockResolvedValue({ proposal: {}, goal: { id: 'g-1' }, workId: 'w1' });
+    });
+
+    it('sends the choices with the build', async () => {
+        await workProposalsAPI.build('p1', choices);
+        expect(serverMutationMock).toHaveBeenCalledWith(
+            expect.objectContaining({ endpoint: '/me/work-proposals/p1/build', data: choices }),
+        );
+    });
+
+    it('records the choices without a build', async () => {
+        await workProposalsAPI.recordBuildChoices('p1', choices);
+        expect(serverMutationMock).toHaveBeenCalledWith({
+            endpoint: '/me/work-proposals/p1/build-choices',
+            data: choices,
+            method: 'PUT',
+            wrapInData: false,
+        });
+    });
+
+    it('starts the update of an existing Work', async () => {
+        const input = { targetWorkId: 'w1', pluginIds: [] };
+        const result = await workProposalsAPI.improveWork('p1', input);
+        expect(result.workId).toBe('w1');
+        expect(serverMutationMock).toHaveBeenCalledWith({
+            endpoint: '/me/work-proposals/p1/improve',
+            data: input,
+            method: 'POST',
+            wrapInData: false,
+        });
+    });
+});

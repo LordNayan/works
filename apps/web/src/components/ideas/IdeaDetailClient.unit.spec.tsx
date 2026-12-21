@@ -57,6 +57,27 @@ vi.mock('@/app/actions/agents', () => ({
     listAssignableIdeaAgentsAction: (...a: unknown[]) => listAssignableAgentsMock(...a),
 }));
 
+// Its own spec covers what the dialog offers; here only that the page opens it.
+vi.mock('./BuildIdeaDialog', () => ({
+    BuildIdeaDialog: ({
+        idea,
+        open,
+        onQueued,
+    }: {
+        idea: WorkProposal;
+        open: boolean;
+        onQueued?: (queued: WorkProposal) => void;
+    }) =>
+        open ? (
+            <button
+                data-testid="build-idea-dialog"
+                onClick={() => onQueued?.({ ...idea, status: 'queued' })}
+            >
+                {idea.id}
+            </button>
+        ) : null,
+}));
+
 import { IdeaDetailClient } from './IdeaDetailClient';
 import type { IdeaWorkLink, WorkProposal } from '@/lib/api/work-proposals';
 import type { Agent } from '@/lib/api/agents';
@@ -137,17 +158,25 @@ describe('IdeaDetailClient', () => {
         expect(screen.queryByTestId('idea-not-built-badge')).not.toBeInTheDocument();
     });
 
-    it('Build opens the same /works/new flow the Idea card uses', () => {
+    it('Build opens the same dialog the Idea card uses', () => {
         // The card and the page it opens must build an Idea the same way.
-        // Queueing through the build endpoint from here errored for
-        // un-configured accounts; only the /works/new form collects the
-        // git/provider config a build needs.
         render(<IdeaDetailClient idea={baseIdea} />);
 
         fireEvent.click(screen.getByTestId('idea-build-button'));
 
-        expect(routerPushMock).toHaveBeenCalledWith('/works/new?proposal=idea-1');
+        expect(screen.getByTestId('build-idea-dialog')).toHaveTextContent('idea-1');
+        expect(routerPushMock).not.toHaveBeenCalled();
         expect(buildIdeaMock).not.toHaveBeenCalled();
+    });
+
+    it('follows a build the dialog queued', () => {
+        render(<IdeaDetailClient idea={baseIdea} />);
+
+        fireEvent.click(screen.getByTestId('idea-build-button'));
+        fireEvent.click(screen.getByTestId('build-idea-dialog'));
+
+        expect(screen.getByTestId('idea-status-badge')).toHaveTextContent('filters.queued');
+        expect(routerRefreshMock).toHaveBeenCalled();
     });
 
     it('reads as built off the idea_works link, and swaps Build for Rebuild', () => {

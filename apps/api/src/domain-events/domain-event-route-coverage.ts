@@ -284,6 +284,7 @@ export const DOMAIN_EVENT_ROUTE_COVERAGE: Readonly<Record<string, RouteCoverage>
     'POST /api/me/work-proposals/:id/accept': { events: ['idea.status_changed'] },
     // Only when the target Work changes; the type and the plugins are not in the idea DTO.
     'PUT /api/me/work-proposals/:id/build-choices': { events: ['idea.updated'] },
+    'POST /api/me/work-proposals/:id/improve': { events: ['idea.updated', 'idea.status_changed'] },
     'POST /api/me/work-proposals/:id/attachments': {
         exempt: 'Idea attachments are not part of the idea integration DTO.',
     },

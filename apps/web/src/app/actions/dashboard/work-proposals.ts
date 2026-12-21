@@ -2,11 +2,18 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import {
     workProposalsAPI,
     type CreateIdeaInput,
+    type IdeaBuildChoices,
+    type IdeaBuildOptions,
+    type WorkProposal,
     type WorkProposalStatus,
 } from '@/lib/api/work-proposals';
+import { ApiResponseError } from '@/lib/api/server-api';
+import { getDisabledWorkKinds } from '@/lib/feature-flags/work-kinds';
+import { ALL_WORK_KIND_CHIP_VALUES } from '@/lib/work-kinds/chip-values';
 // Security: server actions must independently verify authentication at the
 // Next.js layer before proxying to backend mutation/read endpoints. Server
 // actions are reachable as POST endpoints via the `Next-Action` header, so we
@@ -113,17 +120,116 @@ export async function createIdeaAction(input: CreateIdeaInput) {
     return idea;
 }
 
+/** The refusal for a Work type this person's flags switch off; `null` when it is on. */
+async function switchedOffKindError(
+    kind: IdeaBuildChoices['kind'],
+    userId: string,
+): Promise<string | null> {
+    if (!kind) return null;
+    const disabledKinds = await getDisabledWorkKinds([kind], userId);
+    if (!disabledKinds.has(kind)) return null;
+    const t = await getTranslations('actions.works');
+    return t('kindUnavailable');
+}
+
 // Phase 5 PR N — queue an Idea for build from the IdeaCard's
 // Build CTA. Returns the goal id so the future Mission detail
 // page can pivot to it for live-run details.
-export async function buildIdeaAction(proposalId: string) {
+export async function buildIdeaAction(proposalId: string, choices: IdeaBuildChoices = {}) {
+    const user = await getAuthFromCookie();
+    if (!user) {
+        redirect(ROUTES.AUTH_LOGIN);
+    }
+    const refusal = await switchedOffKindError(choices.kind, user.id);
+    if (refusal) throw new Error(refusal);
+
+    const result = await workProposalsAPI.build(proposalId, choices);
+    revalidateIdeaSurfaces();
+    return result;
+}
+
+/**
+ * What the Build dialog's actions answer. A refusal comes back as a value: Next.js
+ * hides the message of an error thrown by a server action in production, and the
+ * person has to read why ("already generating", "you may not edit this Work").
+ */
+export type IdeaBuildResult<T> = ({ ok: true } & T) | { ok: false; error: string | null };
+
+async function answerRefusal<T extends object>(
+    work: () => Promise<T>,
+): Promise<IdeaBuildResult<T>> {
+    try {
+        return { ok: true, ...(await work()) };
+    } catch (error) {
+        const isRefusal = error instanceof ApiResponseError && error.statusCode < 500;
+        return { ok: false, error: isRefusal ? error.message : null };
+    }
+}
+
+/** What the Build dialog offers, with the Work types this person's flags switch off. */
+export async function getIdeaBuildOptionsAction(
+    proposalId: string,
+): Promise<IdeaBuildResult<{ options: IdeaBuildOptions; disabledKinds: string[] }>> {
     const user = await getAuthFromCookie();
     if (!user) {
         redirect(ROUTES.AUTH_LOGIN);
     }
 
-    const result = await workProposalsAPI.build(proposalId);
-    revalidateIdeaSurfaces();
+    return answerRefusal(async () => {
+        const [options, disabledKinds] = await Promise.all([
+            workProposalsAPI.buildOptions(proposalId),
+            getDisabledWorkKinds(ALL_WORK_KIND_CHIP_VALUES, user.id),
+        ]);
+        return { options, disabledKinds: [...disabledKinds] };
+    });
+}
+
+/**
+ * Build dialog, "New Work". `queue` starts the build; without it the choices are only
+ * recorded and the person creates the Work in the form. The type's flag is checked
+ * again here: hiding it in the dialog does not stop a hand-made request.
+ */
+export async function chooseIdeaBuildAction(
+    proposalId: string,
+    choices: IdeaBuildChoices,
+    { queue }: { queue: boolean },
+): Promise<IdeaBuildResult<{ idea: WorkProposal }>> {
+    const user = await getAuthFromCookie();
+    if (!user) {
+        redirect(ROUTES.AUTH_LOGIN);
+    }
+
+    const refusal = await switchedOffKindError(choices.kind, user.id);
+    if (refusal) return { ok: false, error: refusal };
+
+    const result = await answerRefusal(async () => {
+        if (!queue) return { idea: await workProposalsAPI.recordBuildChoices(proposalId, choices) };
+        const { idea } = await workProposalsAPI.build(proposalId, choices);
+        return { idea };
+    });
+    if (result.ok) {
+        revalidateIdeaSurfaces();
+        revalidatePath(`/[locale]/(dashboard)/ideas/${proposalId}`, 'page');
+    }
+    return result;
+}
+
+/** Build dialog, "Improve an existing Work". */
+export async function improveWorkWithIdeaAction(
+    proposalId: string,
+    input: { targetWorkId: string; pluginIds: string[] },
+): Promise<IdeaBuildResult<{ workId: string }>> {
+    const user = await getAuthFromCookie();
+    if (!user) {
+        redirect(ROUTES.AUTH_LOGIN);
+    }
+
+    const result = await answerRefusal(() => workProposalsAPI.improveWork(proposalId, input));
+    if (result.ok) {
+        revalidateIdeaSurfaces();
+        revalidatePath(`/[locale]/(dashboard)/ideas/${proposalId}`, 'page');
+        revalidatePath(`/[locale]/(dashboard)/works/${result.workId}`, 'page');
+    }
     return result;
 }
 

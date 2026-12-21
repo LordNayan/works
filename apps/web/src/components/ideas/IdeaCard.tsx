@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { AlertTriangle, Bot, CheckCircle2, ChevronRight, X } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
@@ -12,6 +12,7 @@ import type { WorkProposal } from '@/lib/api/work-proposals';
 import { dismissProposalAction } from '@/app/actions/dashboard/work-proposals';
 import { BUILT_BADGE_STYLE, STATUS_STYLES, deriveIdeaBadge } from './idea-status';
 import { deriveIdeaBuiltState } from './idea-built';
+import { BuildIdeaDialog } from './BuildIdeaDialog';
 import { markdownExcerpt } from '@/lib/markdown/markdown-excerpt';
 
 /**
@@ -45,6 +46,7 @@ export function IdeaCard({ proposal, onDismissed, matchedWorkId = null }: IdeaCa
     const tPage = useTranslations('dashboard.ideasPage');
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
+    const [buildOpen, setBuildOpen] = useState(false);
 
     // "View Work" CTA. Whenever the Idea already produced a Work —
     // regardless of its status — the "Build" CTA is swapped for
@@ -71,20 +73,19 @@ export function IdeaCard({ proposal, onDismissed, matchedWorkId = null }: IdeaCa
 
     const handleAccept = () => {
         // If a Work already exists for this Idea, jump straight to it.
-        // Every other status opens the manual build flow at /works/new
-        // (pre-filled from this Idea).
-        //
-        // We deliberately do NOT call the build endpoint directly from
-        // the card. That endpoint (a) rejects any status other than
-        // pending/failed and (b) needs git/provider config that only the
-        // /works/new form collects — so an in-place queue attempt errors
-        // for un-configured accounts and for queued/building Ideas.
-        // Routing to /works/new is reliable for every status.
+        // Every other status opens the Build dialog, which ends in the Work
+        // form at /works/new (pre-filled from this Idea) unless the server
+        // can run the build on its own.
         if (hasWork && workId) {
             router.push(ROUTES.DASHBOARD_WORK(workId));
             return;
         }
-        router.push(`/works/new?proposal=${proposal.id}`);
+        // A running build already read its choices: there is nothing to choose.
+        if (isBuilding) {
+            router.push(`/works/new?proposal=${proposal.id}`);
+            return;
+        }
+        setBuildOpen(true);
     };
 
     const handleDismiss = () => {
@@ -257,7 +258,7 @@ export function IdeaCard({ proposal, onDismissed, matchedWorkId = null }: IdeaCa
                         // stretches. Every other status (pending/queued/
                         // building/failed) keeps the filled Build styling
                         // and stays clickable — clicking opens the
-                        // /works/new build flow.
+                        // Build dialog.
                         hasWork
                             ? 'mr-auto text-xs text-success hover:text-success/80'
                             : 'flex-1 justify-center rounded-md px-3 py-2 text-sm text-white bg-black hover:bg-black/80 dark:bg-white/6 dark:hover:bg-white/10',
@@ -297,6 +298,8 @@ export function IdeaCard({ proposal, onDismissed, matchedWorkId = null }: IdeaCa
                     <Bot className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>
             </div>
+
+            <BuildIdeaDialog idea={proposal} open={buildOpen} onOpenChange={setBuildOpen} />
         </div>
     );
 }

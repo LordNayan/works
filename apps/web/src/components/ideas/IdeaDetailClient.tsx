@@ -61,6 +61,7 @@ import { ShowDateTime } from '@/components/ui/show-datetime';
 import { BUILT_BADGE_STYLE, STATUS_STYLES, deriveIdeaBadge } from './idea-status';
 import { deriveIdeaBuiltState } from './idea-built';
 import { AssignIdeaAgentDialog } from './AssignIdeaAgentDialog';
+import { BuildIdeaDialog } from './BuildIdeaDialog';
 import { CollapsibleMarkdown } from '@/components/markdown/CollapsibleMarkdown';
 
 /**
@@ -361,6 +362,7 @@ export function IdeaDetailClient({
     const [deleteError, setDeleteError] = useState<string | null>(null);
     const [pendingBuild, startBuild] = useTransition();
     const [pendingDelete, startDelete] = useTransition();
+    const [buildOpen, setBuildOpen] = useState(false);
     const [assignOpen, setAssignOpen] = useState(false);
     // The Agent whose unassign is in flight, so only its own row spins.
     const [unassigningId, setUnassigningId] = useState<string | null>(null);
@@ -504,19 +506,12 @@ export function IdeaDetailClient({
 
     // ── Actions ───────────────────────────────────────────────────────
 
-    // Build — identical behaviour to the `IdeaCard` CTA on /ideas: open
-    // the manual build flow at `/works/new?proposal=…` rather than
-    // queueing through the build endpoint.
-    //
-    // Why not call the endpoint from here: it (a) rejects any status
-    // other than pending/failed and (b) needs the git/provider config
-    // that only the /works/new form collects — so an in-place queue
-    // attempt errors for un-configured accounts. Routing to the form is
-    // reliable for every status, and it's already what the card does, so
-    // a card and the page it opens no longer build an Idea two different
-    // ways. Retry and Rebuild keep their dedicated endpoints.
-    const handleBuild = () => {
-        router.push(`/works/new?proposal=${idea.id}`);
+    // Build — the same dialog as the `IdeaCard` CTA on /ideas, so a card
+    // and the page it opens build an Idea the same way. Retry and Rebuild
+    // keep their dedicated endpoints and repeat the last choices.
+    const followQueuedBuild = (queued: WorkProposal) => {
+        setIdea(queued);
+        router.refresh();
     };
 
     const runBuildAction = (
@@ -595,7 +590,7 @@ export function IdeaDetailClient({
                             <button
                                 type="button"
                                 data-testid="idea-build-button"
-                                onClick={handleBuild}
+                                onClick={() => setBuildOpen(true)}
                                 className={cn(btnPrimary, 'shrink-0')}
                             >
                                 <Hammer className="w-3.5 h-3.5" />
@@ -1187,6 +1182,13 @@ export function IdeaDetailClient({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <BuildIdeaDialog
+                idea={idea}
+                open={buildOpen}
+                onOpenChange={setBuildOpen}
+                onQueued={followQueuedBuild}
+            />
 
             <AssignIdeaAgentDialog
                 ideaId={idea.id}

@@ -42,6 +42,8 @@ import {
     CreateWorkProposalDto,
     IdeaBuildChoicesDto,
     IdeaBuildOptionsResponseDto,
+    ImproveWorkDto,
+    ImproveWorkResponseDto,
     ListWorkProposalsQueryDto,
     UpdateWorkProposalPreferencesDto,
     type RefreshResponseDto,
@@ -379,6 +381,28 @@ export class WorkProposalsController {
         const proposal = await this.service.recordBuildChoices(auth.userId, id, choices);
         if (!proposal) throw new NotFoundException('Proposal not found');
         return toResponseDto(proposal);
+    }
+
+    /**
+     * The Build dialog's "Improve an existing Work": starts the update at once, so it
+     * needs no build executor. Answers as soon as the update has started; the Idea is
+     * linked to the Work only then.
+     */
+    @Post(':id/improve')
+    @ApiOperation({ summary: 'Improve an existing Work with this Idea, now' })
+    @ApiResponse({ status: 202, type: ImproveWorkResponseDto })
+    @HttpCode(HttpStatus.ACCEPTED)
+    @Throttle({ long: { limit: 10, ttl: 60_000 } })
+    async improve(
+        @CurrentUser() auth: AuthenticatedUser,
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: ImproveWorkDto,
+        @Req() req?: MachinePrincipalRequest,
+    ): Promise<ImproveWorkResponseDto> {
+        await this.buildChoicesInsidePin(auth.userId, id, body, req);
+        const proposal = await this.service.improveWork(auth.userId, id, body);
+        if (!proposal) throw new NotFoundException('Proposal not found');
+        return { proposal: toResponseDto(proposal), workId: body.targetWorkId };
     }
 
     @Patch(':id/dismiss')

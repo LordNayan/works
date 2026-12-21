@@ -410,6 +410,51 @@ describe('IdeaBuildExecutorService', () => {
             );
         });
 
+        describe('startImprovement', () => {
+            const OLD_ENV = { ...process.env };
+            afterEach(() => {
+                process.env = { ...OLD_ENV };
+            });
+            const user = { id: 'user-1' } as never;
+
+            it('starts the update run at once, with the executor switched off', async () => {
+                delete process.env.EVER_WORKS_IDEA_BUILD_EXECUTOR_ENABLED;
+                const idea = makeIdea({
+                    buildPluginIds: ['web-search'],
+                    extraPrompt: 'Also add pricing pages.',
+                });
+                const h = buildReal(makeGoal(), idea);
+
+                await h.service.startImprovement(idea as never, user, 'work-existing');
+
+                expect(h.buildChoices.turnOnPlugins).toHaveBeenCalledWith(
+                    'user-1',
+                    'work-existing',
+                    ['web-search'],
+                );
+                expect(h.workGeneration.updateItemsGenerator).toHaveBeenCalledWith({
+                    workId: 'work-existing',
+                    updateDto: { prompt: expect.stringContaining('Also add pricing pages.') },
+                    user,
+                    awaitCompletion: false,
+                    context: { triggeredBy: 'user' },
+                });
+                expect(h.goals.save).not.toHaveBeenCalled();
+            });
+
+            it('lets the reason through when the run cannot start', async () => {
+                const idea = makeIdea();
+                const h = buildReal(makeGoal(), idea);
+                h.workGeneration.updateItemsGenerator.mockRejectedValue(
+                    new Error('Already generating'),
+                );
+
+                await expect(
+                    h.service.startImprovement(idea as never, user, 'work-existing'),
+                ).rejects.toThrow('Already generating');
+            });
+        });
+
         it('sends no type and touches no plugin for an Idea with nothing recorded', async () => {
             const h = buildReal(makeGoal({ dryRun: false }), makeIdea({ suggestedKind: 'blog' }));
 

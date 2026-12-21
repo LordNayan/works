@@ -298,6 +298,7 @@ export const HELP_ARTICLES = [
         headings: [
             { id: 'idea-lifecycle', text: 'Idea lifecycle', level: 2 },
             { id: 'build-vs-accept', text: 'Build vs Accept', level: 2 },
+            { id: 'the-build-dialog', text: 'The Build dialog', level: 2 },
             { id: 'refreshing-ideas', text: 'Refreshing Ideas', level: 2 },
             { id: 'failed-ideas', text: 'Failed Ideas', level: 2 },
             { id: 'mission-spawned-ideas', text: 'Mission-spawned Ideas', level: 2 },

@@ -2532,6 +2532,48 @@
                     "matched": "匹配"
                 }
             },
+            "buildDialog": {
+                "title": "构建该想法",
+                "loading": "正在加载构建选项…",
+                "loadFailed": "无法加载构建选项。",
+                "tryAgain": "重试",
+                "openForm": "打开 Work 表单",
+                "into": {
+                    "label": "这个想法要做什么？",
+                    "new-work": "创建新的 Work",
+                    "existing-work": "改进现有的 Work"
+                },
+                "kind": {
+                    "label": "Work 类型",
+                    "suggested": "推荐",
+                    "soon": "即将推出",
+                    "repositoryNote": "下一步再选择仓库。该想法不会关联到那个 Work。"
+                },
+                "work": {
+                    "label": "要改进的 Work",
+                    "hint": "将按该想法更新其内容。该 Work 必须至少生成过一次。",
+                    "empty": "您还没有该想法可以改进的 Work。",
+                    "search": "搜索 Works…",
+                    "noMatch": "没有与该搜索匹配的 Work。",
+                    "more": "仅列出您最近更改的 Works。"
+                },
+                "plugins": {
+                    "label": "插件",
+                    "hint": "仅为该 Work 启用。",
+                    "alwaysOn": "始终启用",
+                    "needs": {
+                        "key": "需要密钥",
+                        "account": "需要已连接的账户"
+                    },
+                    "setUp": "去设置"
+                },
+                "cancel": "取消",
+                "continue": "继续填写 Work 表单",
+                "build": "构建",
+                "improve": "改进该 Work",
+                "improving": "正在按该想法更新 {name}",
+                "failed": "构建未能开始，请重试。"
+            },
             "detail": {
                 "live": "实时",
                 "fromMission": "来自任务",

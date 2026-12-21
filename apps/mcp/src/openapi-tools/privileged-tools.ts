@@ -49,6 +49,7 @@ export const MCP_PRIVILEGED_TOOLS: Readonly<Record<string, string>> = Object.fre
 	build_idea: 'starts a paid build',
 	retry_idea: 'starts a paid build',
 	rebuild_idea: 'starts a paid build',
+	improve_work_with_idea: 'starts paid AI generation',
 	accept_idea: 'closes an Idea against a Work',
 	run_tasks_batch: 'starts agent runs',
 	run_task: 'starts an agent run',

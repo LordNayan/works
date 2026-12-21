@@ -57,7 +57,18 @@ const IDEA_ENTRIES: Array<{ method: string; path: string; toolName: string }> = 
 		path: '/api/me/work-proposals/{id}/dismiss',
 		toolName: 'dismiss_idea'
 	},
+	{
+		method: 'GET',
+		path: '/api/me/work-proposals/{id}/build-options',
+		toolName: 'get_idea_build_options'
+	},
+	{
+		method: 'PUT',
+		path: '/api/me/work-proposals/{id}/build-choices',
+		toolName: 'set_idea_build_choices'
+	},
 	{ method: 'POST', path: '/api/me/work-proposals/{id}/build', toolName: 'build_idea' },
+	{ method: 'POST', path: '/api/me/work-proposals/{id}/improve', toolName: 'improve_work_with_idea' },
 	{ method: 'POST', path: '/api/me/work-proposals/{id}/retry', toolName: 'retry_idea' },
 	{ method: 'POST', path: '/api/me/work-proposals/{id}/rebuild', toolName: 'rebuild_idea' },
 	{ method: 'POST', path: '/api/me/work-proposals/{id}/accept', toolName: 'accept_idea' }

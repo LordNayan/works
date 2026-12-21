@@ -65,6 +65,7 @@ const REFUSED_FOR_RUN_TOKENS: Record<string, string> = {
 	retry_idea: 'starts a build',
 	rebuild_idea: 'starts a build',
 	accept_idea: 'starts a build',
+	improve_work_with_idea: 'AI generation (spend)',
 	get_idea_build_options: 'only serves a build the token may not start',
 	set_idea_build_choices: 'decides the plugins and the target Work of the next build',
 	run_tasks_batch: 'starts runs',

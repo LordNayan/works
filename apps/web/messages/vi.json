@@ -2532,6 +2532,48 @@
                     "matched": "Khớp"
                 }
             },
+            "buildDialog": {
+                "title": "Dựng Ý tưởng này",
+                "loading": "Đang tải tùy chọn dựng…",
+                "loadFailed": "Không tải được tùy chọn dựng.",
+                "tryAgain": "Thử lại",
+                "openForm": "Mở biểu mẫu Work",
+                "into": {
+                    "label": "Ý tưởng này sẽ làm gì?",
+                    "new-work": "Tạo Work mới",
+                    "existing-work": "Cải thiện Work hiện có"
+                },
+                "kind": {
+                    "label": "Loại Work",
+                    "suggested": "Đề xuất",
+                    "soon": "Sắp có",
+                    "repositoryNote": "Bạn chọn kho mã ở bước tiếp theo. Ý tưởng này sẽ không liên kết với Work đó."
+                },
+                "work": {
+                    "label": "Work cần cải thiện",
+                    "hint": "Nội dung được cập nhật theo Ý tưởng này. Work phải được tạo nội dung ít nhất một lần.",
+                    "empty": "Bạn chưa có Work nào mà Ý tưởng này có thể cải thiện.",
+                    "search": "Tìm Works…",
+                    "noMatch": "Không có Work nào khớp với tìm kiếm đó.",
+                    "more": "Chỉ hiển thị các Works bạn thay đổi gần đây nhất."
+                },
+                "plugins": {
+                    "label": "Plugin",
+                    "hint": "Chỉ bật cho Work này.",
+                    "alwaysOn": "Luôn bật",
+                    "needs": {
+                        "key": "Cần khóa",
+                        "account": "Cần tài khoản đã kết nối"
+                    },
+                    "setUp": "Thiết lập"
+                },
+                "cancel": "Hủy",
+                "continue": "Tiếp tục đến biểu mẫu Work",
+                "build": "Dựng",
+                "improve": "Cải thiện Work này",
+                "improving": "Đang cập nhật {name} theo Ý tưởng này",
+                "failed": "Quá trình dựng chưa bắt đầu. Vui lòng thử lại."
+            },
             "detail": {
                 "live": "Trực tiếp",
                 "fromMission": "Từ một Nhiệm vụ",

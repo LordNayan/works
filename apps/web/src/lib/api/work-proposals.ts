@@ -1,5 +1,5 @@
 import 'server-only';
-import type { RecordListView } from '@ever-works/contracts';
+import type { IdeaBuildableWorkKind, RecordListView } from '@ever-works/contracts';
 import { ApiResponseError, serverFetch, serverMutation } from './server-api';
 
 // Phase 1 PR A — three new statuses (`queued`/`building`/`failed`)
@@ -59,7 +59,54 @@ export interface WorkProposal {
     linkedWorksCount?: number;
     /** Most recent linked Work — the "View Work" target when `acceptedWorkId` is null. */
     latestLinkedWorkId?: string | null;
+    /** The Work type the AI suggests for this Idea, when it named one. */
+    suggestedKind?: IdeaBuildableWorkKind | null;
     generatedAt: string;
+}
+
+/**
+ * What a build is asked for. A field left out keeps what the Idea recorded last
+ * time; `null` (or an empty list) clears it.
+ */
+export interface IdeaBuildChoices {
+    kind?: IdeaBuildableWorkKind | null;
+    pluginIds?: string[];
+    targetWorkId?: string | null;
+}
+
+export interface IdeaBuildPluginOption {
+    pluginId: string;
+    name: string;
+    /** Plugin category, also the settings page where the plugin is set up. */
+    category: string;
+    /** Why the AI recommends it for this Idea. */
+    reason: string;
+    /** On for every new Work already, whatever the build asks for. */
+    alwaysOn: boolean;
+    /** What is missing before it can be used; `null` = ready. */
+    setup: 'key' | 'account' | null;
+}
+
+export interface IdeaBuildTargetOption {
+    id: string;
+    name: string;
+    slug: string;
+    kind: string;
+}
+
+/** `GET /me/work-proposals/:id/build-options` — what the Build dialog offers. */
+export interface IdeaBuildOptions {
+    kinds: IdeaBuildableWorkKind[];
+    suggestedKind: IdeaBuildableWorkKind | null;
+    buildKind: IdeaBuildableWorkKind | null;
+    buildPluginIds: string[] | null;
+    targetWorkId: string | null;
+    plugins: IdeaBuildPluginOption[];
+    works: IdeaBuildTargetOption[];
+    /** The person has more Works than the list holds. */
+    hasMoreWorks: boolean;
+    /** Whether `build` produces the Work on its own, with no form to fill in. */
+    automaticBuilds: boolean;
 }
 
 export interface CreateIdeaInput {
@@ -250,14 +297,43 @@ export const workProposalsAPI = {
     // boundary here (rather than reshaping the API) so external API
     // consumers and the existing OpenAPI/MCP whitelist entries stay
     // untouched. (Codex review on PR #1013.)
-    async build(id: string): Promise<BuildIdeaResponse> {
+    async build(id: string, choices: IdeaBuildChoices = {}): Promise<BuildIdeaResponse> {
         const raw = await serverMutation<BuildApiResponse>({
             endpoint: `/me/work-proposals/${id}/build`,
-            data: {},
+            data: choices,
             method: 'POST',
             wrapInData: false,
         });
         return { idea: raw.proposal, buildRequestId: raw.goal.id };
+    },
+
+    async buildOptions(id: string): Promise<IdeaBuildOptions> {
+        return serverFetch<IdeaBuildOptions>(`/me/work-proposals/${id}/build-options`, {
+            method: 'GET',
+        });
+    },
+
+    /** Record what the next build is asked for, without starting one. */
+    async recordBuildChoices(id: string, choices: IdeaBuildChoices): Promise<WorkProposal> {
+        return serverMutation<WorkProposal>({
+            endpoint: `/me/work-proposals/${id}/build-choices`,
+            data: choices,
+            method: 'PUT',
+            wrapInData: false,
+        });
+    },
+
+    /** Start an update of an existing Work with this Idea, and link the two. */
+    async improveWork(
+        id: string,
+        input: { targetWorkId: string; pluginIds?: string[] },
+    ): Promise<{ workId: string }> {
+        return serverMutation<{ workId: string }>({
+            endpoint: `/me/work-proposals/${id}/improve`,
+            data: input,
+            method: 'POST',
+            wrapInData: false,
+        });
     },
 
     // Manually retry a FAILED Idea (`POST :id/retry`) — clears

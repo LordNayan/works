@@ -70,6 +70,7 @@ function makeService(
                 manifest: {
                     id,
                     name: plugin.name ?? id,
+                    category: 'search',
                     visibility: plugin.visibility,
                     systemPlugin: plugin.systemPlugin,
                     autoEnable: plugin.autoEnable,
@@ -174,6 +175,7 @@ describe('IdeaBuildChoicesService', () => {
                 {
                     pluginId: 'web-search',
                     name: 'Web Search',
+                    category: 'search',
                     reason: 'web-search helps',
                     alwaysOn: false,
                     setup: null,

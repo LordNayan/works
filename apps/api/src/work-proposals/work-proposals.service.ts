@@ -19,6 +19,7 @@ import { UserRepository } from '@ever-works/agent/database';
 import {
     IDEA_BUILD_EXECUTE_DISPATCHER,
     IdeaBuildChoicesService,
+    IdeaBuildExecutorService,
     type IdeaBuildChoicesInput,
     type IdeaBuildExecuteDispatcher,
     type IdeaBuildOptions,
@@ -86,6 +87,8 @@ export class WorkProposalsApiService {
         // The type, plugins and target Work of a build. Appended LAST + @Optional():
         // absent, a request that names none of them works as before.
         @Optional() private readonly buildChoices?: IdeaBuildChoicesService,
+        // Starts the update of `improveWork`. Appended LAST + @Optional().
+        @Optional() private readonly ideaBuilds?: IdeaBuildExecutorService,
     ) {}
 
     /**
@@ -223,6 +226,44 @@ export class WorkProposalsApiService {
         const choices = await this.resolveBuildChoices(userId, existing, input);
         if (Object.keys(choices).length === 0) return existing;
         return this.proposals.recordBuildChoices(userId, proposalId, choices);
+    }
+
+    /**
+     * Improve an existing Work with this Idea, without the build queue. The Idea is
+     * linked to the Work only once the update has started: a refused start (already
+     * generating, never generated) leaves it unbuilt, with the choices recorded.
+     */
+    async improveWork(
+        userId: string,
+        proposalId: string,
+        input: { targetWorkId: string; pluginIds?: string[] | null },
+    ): Promise<WorkProposal | null> {
+        const ideaBuilds = this.ideaBuilds;
+        if (!ideaBuilds) {
+            throw new ServiceUnavailableException('Updating a Work is not available.');
+        }
+        const existing = await this.proposals.getForUser(userId, proposalId);
+        if (!existing) return null;
+        // A queued build that runs on its own would improve the same Work a second time.
+        const isWaitingForItsBuild =
+            existing.status === WorkProposalStatus.QUEUED &&
+            (await this.buildsRunUnattended(userId));
+        if (isWaitingForItsBuild) {
+            throw new BadRequestException(
+                'This Idea is already queued for a build. Wait for the build to end.',
+            );
+        }
+        const idea = await this.recordBuildChoices(userId, proposalId, input);
+        if (!idea) return null;
+        const user = await this.users.findById(userId);
+        if (!user) return null;
+
+        await ideaBuilds.startImprovement(idea, user, input.targetWorkId);
+        await this.proposals.acceptInternal(userId, proposalId, input.targetWorkId, [
+            WorkProposalStatus.PENDING,
+            WorkProposalStatus.ACCEPTED,
+        ]);
+        return (await this.proposals.getForUser(userId, proposalId)) ?? idea;
     }
 
     private async resolveBuildChoices(
