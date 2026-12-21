@@ -56,6 +56,12 @@ import type { WebsiteTemplateOption } from '@/lib/api/work';
 import type { WorkBlueprintEntry } from '@/lib/api/work-templates';
 import type { WorkProposal } from '@/lib/api/work-proposals';
 import { getWorkCapabilities } from '@ever-works/contracts';
+import {
+    clearCreateWorkDraft,
+    draftFlag,
+    draftText,
+    type CreateWorkDraftProps,
+} from '@/lib/works/create-work-draft.shared';
 
 type InitialWorkKind =
     | 'website'
@@ -85,7 +91,7 @@ function aiCreatableKind(kind?: InitialWorkKind): AiCreatableWorkKind | undefine
     return kind && kind !== 'repo' && kind !== 'app' ? kind : undefined;
 }
 
-interface WorkAICreatorProps {
+interface WorkAICreatorProps extends CreateWorkDraftProps {
     gitProvider?: string;
     gitConnected?: boolean;
     /**
@@ -103,6 +109,15 @@ interface WorkAICreatorProps {
     initialKind?: InitialWorkKind;
 }
 
+function openingSlug(proposal?: WorkProposal): string {
+    // An Idea's AI slug suggestion can run up to 80 characters: cut it to
+    // what a typed slug may be, so the form never opens with an error.
+    if (proposal?.slugSuggestion) {
+        return truncateWorkSlug(proposal.slugSuggestion, TYPED_WORK_SLUG_MAX_LENGTH);
+    }
+    return workSlugFromName(proposal?.title ?? '');
+}
+
 export function WorkAICreator({
     gitProvider,
     gitConnected,
@@ -113,6 +128,8 @@ export function WorkAICreator({
     proposal,
     initialPrompt,
     initialKind,
+    draft = null,
+    onDraftChange,
 }: WorkAICreatorProps) {
     // Seed the prompt from the proposal so clicking "Build" on an Idea card
     // opens the form pre-filled. Prefer the AI-refined `generatedPrompt`, but
@@ -121,7 +138,7 @@ export function WorkAICreator({
     // the user's text in the textarea. `||` (not `??`) so an empty
     // `generatedPrompt` string falls through to the description.
     const handedOverPrompt = useHandedOverPrompt();
-    const [typedPrompt, setPrompt] = useState<string | null>(null);
+    const [typedPrompt, setPrompt] = useState<string | null>(draftText(draft, 'prompt') ?? null);
     const openingPrompt =
         proposal?.generatedPrompt || proposal?.description || initialPrompt || handedOverPrompt;
     const prompt = typedPrompt ?? openingPrompt;
@@ -132,27 +149,37 @@ export function WorkAICreator({
             promptRef.current?.scrollIntoView?.({ block: 'center' });
         }
     }, [handedOverPrompt]);
-    const [workName, setWorkName] = useState(proposal?.title ?? '');
+    const [workName, setWorkName] = useState(draftText(draft, 'workName') ?? proposal?.title ?? '');
     // Slug is auto-generated from the name (mirrors WorkManualForm's
     // generateSlug) but stays user-editable so the combined Create
     // form lets users override the repo / URL identifier without
     // having to re-name the Work. We track whether the slug has been
     // manually edited so name changes don't overwrite a custom slug.
-    const [slug, setSlug] = useState(
-        // An Idea's AI slug suggestion can run up to 80 characters: cut it to
-        // what a typed slug may be, so the form never opens with an error.
-        proposal?.slugSuggestion
-            ? truncateWorkSlug(proposal.slugSuggestion, TYPED_WORK_SLUG_MAX_LENGTH)
-            : workSlugFromName(proposal?.title ?? ''),
+    const [slug, setSlug] = useState(() => draftText(draft, 'slug') ?? openingSlug(proposal));
+    const [slugDirty, setSlugDirty] = useState(
+        draftFlag(draft, 'slugDirty') ?? Boolean(proposal?.slugSuggestion),
     );
-    const [slugDirty, setSlugDirty] = useState(Boolean(proposal?.slugSuggestion));
     const [slugResult, setSlugResult] = useState<SlugCheckResult | null>(null);
-    const [organization, setOrganization] = useState(false);
-    const [owner, setOwner] = useState('');
-    const [websiteTemplateId, setWebsiteTemplateId] = useState('');
+    const [organization, setOrganization] = useState(draftFlag(draft, 'organization') ?? false);
+    const [owner, setOwner] = useState(draftText(draft, 'owner') ?? '');
+    const [websiteTemplateId, setWebsiteTemplateId] = useState(
+        draftText(draft, 'websiteTemplateId') ?? '',
+    );
     const [isPending, startTransition] = useTransition();
     const router = useRouter();
     const t = useTranslations('dashboard.workCreation.ai');
+
+    useEffect(() => {
+        onDraftChange?.({
+            prompt,
+            workName,
+            slug,
+            slugDirty,
+            organization,
+            owner,
+            websiteTemplateId,
+        });
+    }, [onDraftChange, prompt, workName, slug, slugDirty, organization, owner, websiteTemplateId]);
 
     // Provider/pipeline selection state
     const [formSchema, setFormSchema] = useState<GeneratorFormSchema | null>(null);
@@ -326,6 +353,10 @@ export function WorkAICreator({
                 workKind: aiCreatableKind(initialKind),
             });
 
+            const createdWithoutGeneration = Boolean(result.generationNotStarted && result.work);
+            if (result.success || createdWithoutGeneration) {
+                clearCreateWorkDraft();
+            }
             if (result.success) {
                 toast.success(result.message || t('success.started'));
                 if (result.isGenerating) {

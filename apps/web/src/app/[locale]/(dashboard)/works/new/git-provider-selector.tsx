@@ -25,6 +25,12 @@ interface GitProviderSelectorProps {
      */
     managedGitStorage?: boolean;
     compact?: boolean;
+    /**
+     * Called as Connect is pressed: keeps what the page needs across the
+     * provider's sign-in and answers where the sign-in sends the person back.
+     * Without it they come back to the create page itself.
+     */
+    prepareConnect?: () => string;
 }
 
 function getProviderIcon(providerId: string) {
@@ -67,13 +73,15 @@ export function GitProviderSelector({
     onSelect,
     managedGitStorage = false,
     compact = false,
+    prepareConnect,
 }: GitProviderSelectorProps) {
     const [isPending, startTransition] = useTransition();
     const t = useTranslations('dashboard.gitProvider.selector');
 
     const handleConnect = (providerId: string) => {
+        const returnPath = prepareConnect?.() ?? ROUTES.DASHBOARD_WORKS_NEW;
         startTransition(async () => {
-            const result = await connectOAuthProvider(providerId, ROUTES.DASHBOARD_WORKS_NEW);
+            const result = await connectOAuthProvider(providerId, returnPath);
 
             if (result.success && result.url) {
                 window.location.href = result.url;

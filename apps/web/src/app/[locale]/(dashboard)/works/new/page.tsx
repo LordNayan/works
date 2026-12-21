@@ -69,6 +69,8 @@ interface NewWorkPageProps {
         blueprint?: string | string[];
         install?: string | string[];
         ever_org?: string | string[];
+        /** Added by the OAuth callback when the sidebar's Connect sign-in sends the person back. */
+        oauth_provider?: string | string[];
     }>;
 }
 
@@ -283,6 +285,7 @@ export default async function NewWorkPage({ searchParams }: NewWorkPageProps) {
             appBlueprintHandoff={appBlueprintHandoff}
             disabledKinds={disabledKinds}
             managedGitStorage={managedStorage.managedGitActive}
+            returnedFromConnect={Boolean(params.oauth_provider)}
         />
     );
 }

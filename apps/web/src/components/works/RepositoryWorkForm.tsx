@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { GitBranch } from 'lucide-react';
@@ -18,6 +18,12 @@ import {
     parseRepositoryUrl,
     slugifyForWork,
 } from '@/lib/work-kinds/repository-url';
+import {
+    clearCreateWorkDraft,
+    draftFlag,
+    draftText,
+    type CreateWorkDraftProps,
+} from '@/lib/works/create-work-draft.shared';
 
 /**
  * Create form for the `repo` Work kind (self-build slice D, EW-766).
@@ -42,7 +48,7 @@ import {
 // callers that already import it from the form keep working.
 export { parseRepositoryUrl };
 
-export interface RepositoryWorkFormProps {
+export interface RepositoryWorkFormProps extends CreateWorkDraftProps {
     /** Git provider plugin id selected in the sidebar (connection gate on the action). */
     gitProvider?: string;
     /**
@@ -52,7 +58,28 @@ export interface RepositoryWorkFormProps {
     initialRepositoryUrl?: string;
 }
 
-export function RepositoryWorkForm({ gitProvider, initialRepositoryUrl }: RepositoryWorkFormProps) {
+type RepositoryCoordinates = ReturnType<typeof parseRepositoryUrl>;
+
+function seedSlug(coords: RepositoryCoordinates): string {
+    if (!coords) {
+        return '';
+    }
+    return slugifyForWork(coords.repo);
+}
+
+function seedDescription(coords: RepositoryCoordinates): string {
+    if (!coords) {
+        return '';
+    }
+    return `${coords.owner}/${coords.repo}`;
+}
+
+export function RepositoryWorkForm({
+    gitProvider,
+    initialRepositoryUrl,
+    draft = null,
+    onDraftChange,
+}: RepositoryWorkFormProps) {
     const t = useTranslations('dashboard.workCreation.repo');
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
@@ -63,16 +90,39 @@ export function RepositoryWorkForm({ gitProvider, initialRepositoryUrl }: Reposi
             : '';
     const seedParsed = seed ? parseRepositoryUrl(seed) : null;
 
-    const [repositoryUrl, setRepositoryUrl] = useState(seed);
-    const [name, setName] = useState(seedParsed?.repo ?? '');
-    const [slug, setSlug] = useState(seedParsed ? slugifyForWork(seedParsed.repo) : '');
+    const [repositoryUrl, setRepositoryUrl] = useState(draftText(draft, 'repositoryUrl') ?? seed);
+    const [name, setName] = useState(draftText(draft, 'name') ?? seedParsed?.repo ?? '');
+    const [slug, setSlug] = useState(() => draftText(draft, 'slug') ?? seedSlug(seedParsed));
     const [description, setDescription] = useState(
-        seedParsed ? `${seedParsed.owner}/${seedParsed.repo}` : '',
+        () => draftText(draft, 'description') ?? seedDescription(seedParsed),
     );
     // Once the user edits a derived field it stops following the URL.
-    const [nameDirty, setNameDirty] = useState(false);
-    const [slugDirty, setSlugDirty] = useState(false);
-    const [descriptionDirty, setDescriptionDirty] = useState(false);
+    const [nameDirty, setNameDirty] = useState(draftFlag(draft, 'nameDirty') ?? false);
+    const [slugDirty, setSlugDirty] = useState(draftFlag(draft, 'slugDirty') ?? false);
+    const [descriptionDirty, setDescriptionDirty] = useState(
+        draftFlag(draft, 'descriptionDirty') ?? false,
+    );
+
+    useEffect(() => {
+        onDraftChange?.({
+            repositoryUrl,
+            name,
+            slug,
+            description,
+            nameDirty,
+            slugDirty,
+            descriptionDirty,
+        });
+    }, [
+        onDraftChange,
+        repositoryUrl,
+        name,
+        slug,
+        description,
+        nameDirty,
+        slugDirty,
+        descriptionDirty,
+    ]);
 
     const parsed = parseRepositoryUrl(repositoryUrl);
     const urlInvalid = repositoryUrl.trim().length > 0 && !parsed;
@@ -123,6 +173,7 @@ export function RepositoryWorkForm({ gitProvider, initialRepositoryUrl }: Reposi
                 repositoryUrl: canonicalRepositoryUrl(repositoryUrl) ?? repositoryUrl.trim(),
             });
             if (result.success && result.work) {
+                clearCreateWorkDraft();
                 toast.success(t('success'));
                 router.push(ROUTES.DASHBOARD_WORK(result.work.id));
                 return;
