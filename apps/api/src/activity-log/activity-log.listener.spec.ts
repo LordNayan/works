@@ -460,6 +460,32 @@ describe('ActivityLogListener', () => {
             );
         });
 
+        it('closes the in-progress row of the dispatch instead of adding a row', async () => {
+            activityLogService.findLatestByUserWorkActionStatus.mockResolvedValue({
+                id: 'a-dispatch',
+                details: { providerId: 'vercel', providerName: 'Vercel' },
+            });
+
+            await listener.onDeploymentCompleted(baseEvent);
+
+            expect(activityLogService.findLatestByUserWorkActionStatus).toHaveBeenCalledWith({
+                userId: 'u1',
+                workId: 'w1',
+                actionType: ActivityActionType.DEPLOYMENT,
+                status: ActivityStatus.IN_PROGRESS,
+            });
+            expect(activityLogService.updateStatus).toHaveBeenCalledWith(
+                'a-dispatch',
+                ActivityStatus.COMPLETED,
+                { providerId: 'vercel', providerName: 'Vercel', url: 'https://my-work.vercel.app' },
+                {
+                    action: 'deployment.succeeded',
+                    summary: 'Deployed My Work to https://my-work.vercel.app',
+                },
+            );
+            expect(activityLogService.log).not.toHaveBeenCalled();
+        });
+
         it('swallows service errors', async () => {
             activityLogService.log.mockRejectedValue(new Error('x'));
             await expect(listener.onDeploymentCompleted(baseEvent)).resolves.toBeUndefined();
@@ -500,6 +526,32 @@ describe('ActivityLogListener', () => {
                     summary: 'Deployment failed for My Work via Vercel',
                 }),
             );
+        });
+
+        it('closes the open row and keeps what it recorded, such as the deployment a rollback returned to', async () => {
+            activityLogService.findLatestByUserWorkActionStatus.mockResolvedValue({
+                id: 'a-rollback',
+                details: { rolledBackFromDeploymentId: 'd-7' },
+            });
+
+            await listener.onDeploymentFailed(buildEvent('FAILED'));
+
+            expect(activityLogService.updateStatus).toHaveBeenCalledWith(
+                'a-rollback',
+                ActivityStatus.FAILED,
+                {
+                    rolledBackFromDeploymentId: 'd-7',
+                    providerId: 'vercel',
+                    providerName: 'Vercel',
+                    terminalState: 'FAILED',
+                    error: 'Build failed',
+                },
+                {
+                    action: 'deployment.failed',
+                    summary: 'Deployment failed for My Work via Vercel',
+                },
+            );
+            expect(activityLogService.log).not.toHaveBeenCalled();
         });
 
         it('swallows service errors', async () => {

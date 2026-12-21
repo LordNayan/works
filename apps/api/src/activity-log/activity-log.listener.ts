@@ -18,6 +18,13 @@ import {
     DeploymentFailedEvent,
 } from '@ever-works/agent/events';
 
+interface DeploymentOutcome {
+    action: string;
+    status: ActivityStatus;
+    summary: string;
+    details: Record<string, unknown>;
+}
+
 @Injectable()
 export class ActivityLogListener {
     private readonly logger = new Logger(ActivityLogListener.name);
@@ -220,10 +227,7 @@ export class ActivityLogListener {
     async onDeploymentCompleted(event: DeploymentCompletedEvent) {
         try {
             const { work, userId, providerId, providerName, url } = event.payload;
-            await this.activityLogService.log({
-                userId,
-                workId: work.id,
-                actionType: ActivityActionType.DEPLOYMENT,
+            await this.recordDeploymentOutcome(userId, work.id, {
                 action: 'deployment.succeeded',
                 status: ActivityStatus.COMPLETED,
                 summary: url
@@ -244,10 +248,7 @@ export class ActivityLogListener {
                 terminalState === 'CANCELED' ? 'deployment.cancelled' : 'deployment.failed';
             const status =
                 terminalState === 'CANCELED' ? ActivityStatus.CANCELLED : ActivityStatus.FAILED;
-            await this.activityLogService.log({
-                userId,
-                workId: work.id,
-                actionType: ActivityActionType.DEPLOYMENT,
+            await this.recordDeploymentOutcome(userId, work.id, {
                 action,
                 status,
                 summary: `Deployment ${terminalState.toLowerCase()} for ${work.name} via ${providerName}`,
@@ -256,5 +257,41 @@ export class ActivityLogListener {
         } catch (err) {
             this.logger.error('Failed to log deployment failed activity:', err);
         }
+    }
+
+    /**
+     * The dispatch (or a rollback) logged an in-progress row, and the verifier
+     * sends exactly one outcome for it: the outcome closes that row, so the
+     * running count drops back once the deployment ends. With no open row to
+     * close (a rollback started by a member is logged under that member, not
+     * the owner the outcome names), the outcome gets a row of its own.
+     */
+    private async recordDeploymentOutcome(
+        userId: string,
+        workId: string,
+        outcome: DeploymentOutcome,
+    ): Promise<void> {
+        const openEntry = await this.activityLogService.findLatestByUserWorkActionStatus({
+            userId,
+            workId,
+            actionType: ActivityActionType.DEPLOYMENT,
+            status: ActivityStatus.IN_PROGRESS,
+        });
+
+        if (openEntry) {
+            const details = { ...openEntry.details, ...outcome.details };
+            await this.activityLogService.updateStatus(openEntry.id, outcome.status, details, {
+                action: outcome.action,
+                summary: outcome.summary,
+            });
+            return;
+        }
+
+        await this.activityLogService.log({
+            userId,
+            workId,
+            actionType: ActivityActionType.DEPLOYMENT,
+            ...outcome,
+        });
     }
 }
