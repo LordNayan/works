@@ -1182,6 +1182,11 @@
                     "reportsToNone": "マネージャーなし",
                     "save": "保存",
                     "saving": "保存中…"
+                },
+                "idleBehavior": {
+                    "propose": "作業を提案",
+                    "noop": "何もしない",
+                    "observe": "観察のみ"
                 }
             },
             "guardrails": {

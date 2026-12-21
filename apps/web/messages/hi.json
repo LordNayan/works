@@ -1182,6 +1182,11 @@
                     "reportsToNone": "कोई प्रबंधक नहीं",
                     "save": "सहेजें",
                     "saving": "सहेजा जा रहा है…"
+                },
+                "idleBehavior": {
+                    "propose": "काम प्रस्तावित करें",
+                    "noop": "कुछ न करें",
+                    "observe": "केवल निगरानी करें"
                 }
             },
             "guardrails": {

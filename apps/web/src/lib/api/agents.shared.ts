@@ -14,6 +14,19 @@
 
 import type { GateStatus, TaskAcceptanceCheck, TaskCheckResult } from '@ever-works/contracts';
 
+// ── Idle behavior ──
+// Mirrors `AgentIdleBehavior` (packages/agent/src/entities/agent.entity.ts),
+// the only values the API's `@IsEnum` accepts on create and update.
+
+export type AgentIdleBehavior = 'propose' | 'noop' | 'observe';
+
+export const AGENT_IDLE_BEHAVIORS: readonly AgentIdleBehavior[] = ['propose', 'noop', 'observe'];
+
+/** An imported envelope is not checked against the enum, so a stored value can be anything. */
+export function isAgentIdleBehavior(value: unknown): value is AgentIdleBehavior {
+    return AGENT_IDLE_BEHAVIORS.includes(value as AgentIdleBehavior);
+}
+
 // ── Agent Dispatch Guardrails ──
 // Mirrors `AgentGuardrails` (packages/agent/src/agents/guardrails.ts)
 // and the proposal action types

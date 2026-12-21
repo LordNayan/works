@@ -1231,6 +1231,11 @@
                     "reportsToNone": "بدون مدير",
                     "save": "حفظ",
                     "saving": "جارٍ الحفظ…"
+                },
+                "idleBehavior": {
+                    "propose": "اقتراح عمل",
+                    "noop": "عدم القيام بأي شيء",
+                    "observe": "المراقبة فقط"
                 }
             },
             "guardrails": {

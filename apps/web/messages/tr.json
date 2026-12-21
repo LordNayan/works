@@ -1182,6 +1182,11 @@
                     "reportsToNone": "Yönetici yok",
                     "save": "Kaydet",
                     "saving": "Kaydediliyor…"
+                },
+                "idleBehavior": {
+                    "propose": "İş öner",
+                    "noop": "Hiçbir şey yapma",
+                    "observe": "Yalnızca gözlemle"
                 }
             },
             "guardrails": {

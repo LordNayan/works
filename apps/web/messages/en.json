@@ -2049,6 +2049,11 @@
                     "reportsToNone": "No manager",
                     "save": "Save",
                     "saving": "Saving…"
+                },
+                "idleBehavior": {
+                    "propose": "Propose work",
+                    "noop": "Do nothing",
+                    "observe": "Observe only"
                 }
             },
             "guardrails": {

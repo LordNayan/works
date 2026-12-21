@@ -1182,6 +1182,11 @@
                     "reportsToNone": "Sem gerente",
                     "save": "Salvar",
                     "saving": "Salvando…"
+                },
+                "idleBehavior": {
+                    "propose": "Propor trabalho",
+                    "noop": "Não fazer nada",
+                    "observe": "Apenas observar"
                 }
             },
             "guardrails": {

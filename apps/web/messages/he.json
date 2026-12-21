@@ -1231,6 +1231,11 @@
                     "reportsToNone": "ללא מנהל",
                     "save": "שמור",
                     "saving": "שומר…"
+                },
+                "idleBehavior": {
+                    "propose": "הצעת עבודה",
+                    "noop": "לא לעשות דבר",
+                    "observe": "צפייה בלבד"
                 }
             },
             "guardrails": {

@@ -19,7 +19,6 @@ import { ApiResponseError, serverFetch, serverMutation } from './server-api';
 
 export type AgentScope = 'tenant' | 'mission' | 'work' | 'idea';
 export type AgentAvatarMode = 'initials' | 'icon' | 'image';
-export type AgentIdleBehavior = 'propose' | 'sleep' | 'self-improve';
 
 export type AgentFileName = 'SOUL.md' | 'AGENTS.md' | 'HEARTBEAT.md' | 'TOOLS.md' | 'agent.yml';
 
@@ -30,6 +29,9 @@ export type AgentFileName = 'SOUL.md' | 'AGENTS.md' | 'HEARTBEAT.md' | 'TOOLS.md
 // this server-only module into the client bundle. Re-exported here so
 // server-side callers keep one import site.
 export {
+    AGENT_IDLE_BEHAVIORS,
+    isAgentIdleBehavior,
+    type AgentIdleBehavior,
     AGENT_GUARDRAIL_ACTION_TYPES,
     type AgentGuardrailActionType,
     type AgentGuardrailsMode,
@@ -51,6 +53,7 @@ export {
     type SessionDetailQuery,
 } from './agents.shared';
 import type {
+    AgentIdleBehavior,
     AgentGuardrails,
     AgentStatus,
     AgentRunSession,

@@ -1231,6 +1231,11 @@
                     "reportsToNone": "Sin responsable",
                     "save": "Guardar",
                     "saving": "Guardando…"
+                },
+                "idleBehavior": {
+                    "propose": "Proponer trabajo",
+                    "noop": "No hacer nada",
+                    "observe": "Solo observar"
                 }
             },
             "guardrails": {

@@ -1182,6 +1182,11 @@
                     "reportsToNone": "Tanpa manajer",
                     "save": "Simpan",
                     "saving": "Menyimpan…"
+                },
+                "idleBehavior": {
+                    "propose": "Usulkan pekerjaan",
+                    "noop": "Tidak melakukan apa pun",
+                    "observe": "Hanya mengamati"
                 }
             },
             "guardrails": {

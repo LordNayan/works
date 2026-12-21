@@ -1182,6 +1182,11 @@
                     "reportsToNone": "Brak menedżera",
                     "save": "Zapisz",
                     "saving": "Zapisywanie…"
+                },
+                "idleBehavior": {
+                    "propose": "Proponuj pracę",
+                    "noop": "Nic nie rób",
+                    "observe": "Tylko obserwuj"
                 }
             },
             "guardrails": {

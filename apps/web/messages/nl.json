@@ -1182,6 +1182,11 @@
                     "reportsToNone": "Geen manager",
                     "save": "Opslaan",
                     "saving": "Opslaan…"
+                },
+                "idleBehavior": {
+                    "propose": "Werk voorstellen",
+                    "noop": "Niets doen",
+                    "observe": "Alleen observeren"
                 }
             },
             "guardrails": {

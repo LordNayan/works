@@ -1182,6 +1182,11 @@
                     "reportsToNone": "无管理者",
                     "save": "保存",
                     "saving": "保存中…"
+                },
+                "idleBehavior": {
+                    "propose": "提议工作",
+                    "noop": "不执行任何操作",
+                    "observe": "仅观察"
                 }
             },
             "guardrails": {

@@ -40,6 +40,7 @@ import type { MergePolicyOverride } from '@ever-works/contracts';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select';
 import { PluginModelSelect } from '@/components/plugins/form/PluginModelSelect';
 import type { Agent, AgentIdleBehavior, AgentPermissions } from '@/lib/api/agents';
+import { AGENT_IDLE_BEHAVIORS, isAgentIdleBehavior } from '@/lib/api/agents.shared';
 import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 /** `UpdateAgentDto.capabilities` @MaxLength. */
@@ -56,11 +57,16 @@ const permissionLabels: Array<{ key: keyof AgentPermissions; label: string }> = 
     { key: 'canCallExternalTools', label: 'Call external tools' },
 ];
 
-const idleBehaviorOptions: Array<{ value: AgentIdleBehavior; label: string }> = [
-    { value: 'propose', label: 'Propose work' },
-    { value: 'sleep', label: 'Sleep' },
-    { value: 'self-improve', label: 'Self improve' },
-];
+/**
+ * A stored value the API does not accept (one an imported envelope carried)
+ * is left out of the update, so the Agent's other settings still save.
+ */
+function idleBehaviorUpdate(value: string): { idleBehavior?: AgentIdleBehavior } {
+    if (isAgentIdleBehavior(value)) {
+        return { idleBehavior: value };
+    }
+    return {};
+}
 
 /**
  * Teams & Companies spec §4.3 — server-computed context for the
@@ -145,7 +151,8 @@ export function AgentSettingsClient({
     const [modelId, setModelId] = useState(agent.modelId ?? '');
     const [environmentId, setEnvironmentId] = useState(agent.environmentId ?? '');
     const [heartbeatCadence, setHeartbeatCadence] = useState(agent.heartbeatCadence ?? 'manual');
-    const [idleBehavior, setIdleBehavior] = useState<AgentIdleBehavior>(agent.idleBehavior);
+    const [idleBehavior, setIdleBehavior] = useState<string>(agent.idleBehavior);
+    const tIdleBehavior = useTranslations('dashboard.agentsPage.settings.idleBehavior');
     const [maxSkillContextTokens, setMaxSkillContextTokens] = useState(
         String(agent.maxSkillContextTokens),
     );
@@ -237,7 +244,7 @@ export function AgentSettingsClient({
                         normalizedCadence.length === 0 || normalizedCadence === 'manual'
                             ? null
                             : normalizedCadence,
-                    idleBehavior,
+                    ...idleBehaviorUpdate(idleBehavior),
                     maxSkillContextTokens: Number(maxSkillContextTokens),
                     pauseAfterFailures: Number(pauseAfterFailures),
                     permissions,
@@ -540,13 +547,16 @@ export function AgentSettingsClient({
                         <label className="block text-xs font-medium text-text dark:text-text-dark mb-2">
                             Idle behavior
                         </label>
+                        {/* The placeholder shows a stored value none of the
+                            options match, rather than an empty trigger. */}
                         <Select
                             value={idleBehavior}
-                            onValueChange={(value) => setIdleBehavior(value as AgentIdleBehavior)}
+                            onValueChange={setIdleBehavior}
+                            placeholder={idleBehavior}
                         >
-                            {idleBehaviorOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
+                            {AGENT_IDLE_BEHAVIORS.map((behavior) => (
+                                <option key={behavior} value={behavior}>
+                                    {tIdleBehavior(behavior)}
                                 </option>
                             ))}
                         </Select>

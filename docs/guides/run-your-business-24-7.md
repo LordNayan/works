@@ -230,7 +230,7 @@ Mechanics worth knowing:
 - `manual` means the Agent has no heartbeat: nothing dispatches it on a schedule, it does not appear in the Schedules view, and `POST /api/agents/:id/run-now` runs one heartbeat on demand.
 - The API refuses to save a cron expression it cannot parse (`Invalid heartbeatCadence`), so a typo never leaves an Agent silently not firing.
 - The Agent Dashboard tab shows **Heartbeat** and **Next heartbeat** as stat tiles, and every heartbeat also appears in the account-wide Schedules view (below).
-- **Idle behavior** — _Propose work_, _Sleep_ or _Self improve_ — decides what an idle tick is allowed to become.
+- **Idle behavior** — _Propose work_, _Do nothing_ or _Observe only_ — decides what an idle tick is allowed to become.
 
 ### Budgets — the ceiling
 

@@ -1182,6 +1182,11 @@
                     "reportsToNone": "ไม่มีผู้จัดการ",
                     "save": "บันทึก",
                     "saving": "กำลังบันทึก…"
+                },
+                "idleBehavior": {
+                    "propose": "เสนองาน",
+                    "noop": "ไม่ทำอะไร",
+                    "observe": "สังเกตการณ์เท่านั้น"
                 }
             },
             "guardrails": {

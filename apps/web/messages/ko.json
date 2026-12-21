@@ -1182,6 +1182,11 @@
                     "reportsToNone": "관리자 없음",
                     "save": "저장",
                     "saving": "저장 중…"
+                },
+                "idleBehavior": {
+                    "propose": "작업 제안",
+                    "noop": "아무것도 하지 않음",
+                    "observe": "관찰만"
                 }
             },
             "guardrails": {

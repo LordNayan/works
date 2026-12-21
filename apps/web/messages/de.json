@@ -1231,6 +1231,11 @@
                     "reportsToNone": "Kein Manager",
                     "save": "Speichern",
                     "saving": "Wird gespeichert…"
+                },
+                "idleBehavior": {
+                    "propose": "Arbeit vorschlagen",
+                    "noop": "Nichts tun",
+                    "observe": "Nur beobachten"
                 }
             },
             "guardrails": {

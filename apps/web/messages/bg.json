@@ -1231,6 +1231,11 @@
                     "reportsToNone": "Без мениджър",
                     "save": "Запазване",
                     "saving": "Запазване…"
+                },
+                "idleBehavior": {
+                    "propose": "Предлагане на работа",
+                    "noop": "Без действие",
+                    "observe": "Само наблюдение"
                 }
             },
             "guardrails": {

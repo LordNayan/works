@@ -1182,6 +1182,11 @@
                     "reportsToNone": "Không có quản lý",
                     "save": "Lưu",
                     "saving": "Đang lưu…"
+                },
+                "idleBehavior": {
+                    "propose": "Đề xuất công việc",
+                    "noop": "Không làm gì",
+                    "observe": "Chỉ quan sát"
                 }
             },
             "guardrails": {
