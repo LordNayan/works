@@ -161,7 +161,7 @@ const needsALook = new Command('needs-a-look')
 
 export const nodesCommand = new Command('nodes')
     .alias('node')
-    .description('My computers: list, get, health, needs-a-look')
+    .description('My computers: list, get, health, needs-a-look, git-identity, wake')
     .addCommand(list)
     .addCommand(get)
     .addCommand(health)

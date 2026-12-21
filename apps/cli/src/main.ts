@@ -8,6 +8,7 @@ import { pluginsCommand } from './commands/plugins';
 import { registerKbCommands } from './commands/kb';
 import { fleetCommand } from './commands/fleet';
 import { completionCommand } from './commands/fleet/completion';
+import { runProgram } from './utils/run-program';
 
 // Load environment variables
 dotenv.config({ debug: false, quiet: true });
@@ -33,11 +34,4 @@ program.addCommand(fleetCommand);
 program.addCommand(completionCommand);
 registerKbCommands(program);
 
-// Parse arguments
-program.parse(process.argv);
-
-// Show help if no command provided
-if (!process.argv.slice(2).length) {
-    program.outputHelp();
-    process.exit(0);
-}
+runProgram(program, process.argv);

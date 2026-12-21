@@ -56,7 +56,9 @@ import { runnersCommand } from './runners';
  */
 export const fleetSessionCommand = new Command('session')
     .alias('sessions')
-    .description('Sessions on your computers (list, read, attach, question, answer)')
+    .description(
+        'Sessions on your computers (list, read, attach, question, answer, start, actions, action, end, rename)',
+    )
     .addCommand(listCommand)
     .addCommand(readCommand)
     .addCommand(attachCommand)

@@ -46,7 +46,7 @@ function truncate(value: string, max: number): string {
 export const listCommand = new Command('list')
     .description('List Knowledge Base documents for a Work')
     .argument('<workId>', 'Work UUID')
-    .option('--class <class>', 'Filter by KB document class (e.g. note, runbook, brief)')
+    .option('--class <class>', 'Filter by KB document class (e.g. brand, research, decision)')
     .option('--tag <tag>', 'Filter by tag slug')
     .option('--q <query>', 'Lexical + semantic blended search query')
     .option('--limit <n>', 'Max rows to return', '20')

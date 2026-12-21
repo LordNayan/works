@@ -109,7 +109,7 @@ export const logsCommand = new Command('logs')
 
 export const servicesCommand = new Command('services')
     .alias('service')
-    .description('Services on a computer: list')
+    .description('Services on a computer: list, action')
     .addCommand(
         nodeRead(
             'list',
@@ -127,7 +127,7 @@ export const servicesCommand = new Command('services')
 
 export const processesCommand = new Command('processes')
     .alias('process')
-    .description('Processes on a computer: list')
+    .description('Processes on a computer: list, signal')
     .addCommand(
         nodeRead(
             'list',
@@ -195,7 +195,7 @@ export const dockerCommand = new Command('docker')
 
 export const portsCommand = new Command('ports')
     .alias('port')
-    .description('Ports and web servers on a computer: list')
+    .description('Ports and web servers on a computer: list, open, preview-close')
     .addCommand(
         nodeRead(
             'list',

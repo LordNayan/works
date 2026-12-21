@@ -165,5 +165,6 @@ export const registerCommand = new Command('register')
         } catch (err) {
             spinner.fail('Network error');
             handleCliError(err);
+            process.exit(1);
         }
     });

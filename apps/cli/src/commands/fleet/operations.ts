@@ -77,6 +77,6 @@ const list = new Command('list')
 
 export const operationsCommand = new Command('operations')
     .alias('operation')
-    .description('Long operations on my computers: get, list')
+    .description('Long operations on my computers: get, list, cancel')
     .addCommand(get)
     .addCommand(list);
