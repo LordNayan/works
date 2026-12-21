@@ -168,7 +168,15 @@ describe('fleet agent-task dispatch — model-cli plan wiring', () => {
         // Slice AM (EW-810) adds `git-push` to every `agent-task` tag set:
         // the fleet's publish is no longer token-free, so a node that
         // cannot install a per-run credential must not be offered the work.
-        expect(request.requiredCapabilities).toEqual(['workspace', 'git-push', 'claude-code']);
+        // Control 18 adds `shell-commands`: the plan's acceptance check is a
+        // shell command the node runs, which a node whose owner has not
+        // allowed them refuses, so only a node with the tag may lease it.
+        expect(request.requiredCapabilities).toEqual([
+            'workspace',
+            'git-push',
+            'claude-code',
+            'shell-commands',
+        ]);
         expect(request.payload).toEqual({
             taskId: 'task-1',
             agentId: 'agent-1',
@@ -228,8 +236,10 @@ describe('fleet agent-task dispatch — model-cli plan wiring', () => {
         await buildDispatcher(planner).enqueue(payload());
         const request = store.enqueue.mock.calls[0][0];
         // Even the legacy (planner-returned-null) job carries `git-push`:
-        // it is a fact about the NODE, not about the plan.
-        expect(request.requiredCapabilities).toEqual(['workspace', 'git-push']);
+        // it is a fact about the NODE, not about the plan. Control 18 adds
+        // `shell-commands`: the operator's command step runs in a shell on
+        // the node, which a node whose owner has not allowed them refuses.
+        expect(request.requiredCapabilities).toEqual(['workspace', 'git-push', 'shell-commands']);
         expect(request.payload.execution).toBeUndefined();
         expect(request.payload.workspace).toBeUndefined();
         expect(request.payload.steps).toEqual([

@@ -173,7 +173,12 @@ export type FleetFallbackReason =
 	 */
 	| 'no-eligible-runners'
 	/** The Agent is pinned to one node and that node is not online. */
-	| 'pinned-runner-offline';
+	| 'pinned-runner-offline'
+	/**
+	 * The job runs setup or acceptance-check commands, and no connected
+	 * runner's owner allows node-run shell commands (control 18).
+	 */
+	| 'no-shell-command-runners';
 
 /** Canonical fallback-reason list — one source of truth for notices, sanitizers and tests. */
 export const FLEET_FALLBACK_REASONS: readonly FleetFallbackReason[] = [
@@ -181,7 +186,8 @@ export const FLEET_FALLBACK_REASONS: readonly FleetFallbackReason[] = [
 	'runners-offline',
 	'runners-busy',
 	'no-eligible-runners',
-	'pinned-runner-offline'
+	'pinned-runner-offline',
+	'no-shell-command-runners'
 ];
 
 /** The router's verdict for one dispatch. */
@@ -236,6 +242,12 @@ export interface FleetRunnerAvailability {
 	fleetTotal?: number;
 	/** The node the job is pinned to, when an affinity narrowed the set to one. */
 	pinnedNodeId?: string | null;
+	/**
+	 * Control 18: online runners that would have been eligible but whose
+	 * owner has not allowed node-run shell commands. Counted only when the
+	 * job requires `shell-commands`; absent otherwise.
+	 */
+	shellCommandsRefused?: number;
 }
 
 /**
@@ -289,9 +301,16 @@ export function decideFleetRouting(
  *     `no-eligible-runners`, not `no-runners` — "enrol a machine" would be
  *     the wrong advice for an owner with six of them;
  *   - the eligible set being exactly the pinned node, and it being down,
- *     is `pinned-runner-offline` — the actionable fact is WHICH machine.
+ *     is `pinned-runner-offline` — the actionable fact is WHICH machine;
+ *   - no eligible runner online while a connected one was left out only
+ *     because its owner refuses shell commands is `no-shell-command-runners`:
+ *     allowing them on that machine is what would let it run.
  */
 function classifyFallback(availability: FleetRunnerAvailability): FleetFallbackReason {
+	const refusedShellCommands = (availability.shellCommandsRefused ?? 0) > 0;
+	if (availability.online <= 0 && refusedShellCommands) {
+		return 'no-shell-command-runners';
+	}
 	const fleetTotal = typeof availability.fleetTotal === 'number' ? availability.fleetTotal : availability.total;
 	if (availability.total <= 0) {
 		return fleetTotal > 0 ? 'no-eligible-runners' : 'no-runners';

@@ -99,7 +99,7 @@ ever-works-node local-ai test [--provider <id>] [--model <id>] [--api <api>] [--
   `--allow-mcp-bridge` (default **on**, since 0.2.7) decides whether a job may start the platform MCP
   bridge — platform tools for the model under a run-scoped credential; with it off, a job whose
   Agent has external tools enabled is refused instead of running with them. A job that
-  needs a switch that is off is refused before anything is provisioned, naming the switch. Restart the service after a change. See the fleet session trust model, controls 18 and 22.
+  needs a switch that is off is refused before anything is provisioned, naming the switch. Restart the service after a change. With shell commands allowed the node advertises the `shell-commands` tag, and the platform sends a job with setup, command steps or acceptance checks only to a node that has it. See the fleet session trust model, controls 18 and 22.
 - **`unenroll`** retires the machine — `POST /api/fleet/unenroll` deletes the registration, then the
   local credential is erased. The local erase happens **even if the API call fails**: a
   decommissioned laptop holding a live fleet secret is the worse outcome.
@@ -220,7 +220,7 @@ digits, `.`, `_`, `-`, `family:value`). Tags the node decides itself are refused
 warning: machine identity (`os:`, `arch:`, `node:`), the local-AI family (`local-ai…`, `local-model:…`,
 `local-agent:…` — only the probe may claim those), and every tag whose presence
 is a containment or consent promise (`git-push`, `claude-code`, `codex`, `browser`, `attended`,
-`screen…`, `input`, `managed`, `sessions`, `usage-scan`, `helper:…`).
+`screen…`, `input`, `managed`, `sessions`, `usage-scan`, `shell-commands`, `helper:…`).
 
 Two rules govern what may appear:
 

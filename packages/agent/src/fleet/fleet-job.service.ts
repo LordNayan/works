@@ -30,6 +30,9 @@ import {
     FLEET_JOB_MAX_RESULT_BYTES,
     FLEET_JOB_QUEUE_EXPIRED_REASON,
     FLEET_JOB_STALE_LEASE_REASON,
+    FLEET_SHELL_COMMANDS_CAPABILITY,
+    FLEET_SHELL_COMMANDS_POLICY_HINT,
+    fleetNodeMatchingCapabilities,
     isFleetJobKind,
     isFleetNodeVersionBelowFloor,
     nodeSatisfiesCapabilities,
@@ -603,9 +606,12 @@ export class FleetJobService {
             );
         }
 
-        const capabilities = Array.isArray(input.capabilities)
+        const advertised = Array.isArray(input.capabilities)
             ? normalizeCapabilities(input.capabilities, FLEET_JOB_MAX_REQUIRED_CAPABILITIES * 4)
             : (node.capabilities ?? []);
+        // Control 18: a daemon too old to report `shell-commands` keeps the
+        // command jobs it was offered before the tag existed.
+        const capabilities = fleetNodeMatchingCapabilities(advertised, node.version);
         // Fleet usage limits: the model CLIs this node's seat is out of quota
         // on. Their work is not offered to it until the reset — a pinned job
         // waits for this node, an unpinned one goes to another — whatever the
@@ -1321,7 +1327,7 @@ export class FleetJobService {
                 node.id,
                 FLEET_JOB_RECLAIM_BATCH,
             );
-            const capabilities = node.capabilities ?? [];
+            const capabilities = fleetNodeMatchingCapabilities(node.capabilities, node.version);
             const throttledClis = throttledProviders(node);
             let promoted = 0;
             for (const job of waiting) {
@@ -1596,6 +1602,11 @@ export function toJobHistoryView(job: FleetJob): FleetNodeJobHistoryEntry {
     };
 }
 
+/** Control 18: why a job with node-run commands can wait out the queue SLA, and the switch that ends the wait. */
+const SHELL_COMMANDS_EXPIRY_SENTENCE =
+    'This job runs setup or acceptance-check commands, so only a runner whose owner allows shell commands can take it. ' +
+    FLEET_SHELL_COMMANDS_POLICY_HINT;
+
 /**
  * The error a queue-SLA failure settles with: the stable machine token
  * first, then the human sentence, then the facts an owner needs to fix
@@ -1612,7 +1623,11 @@ function describeQueueExpiry(job: FleetJob, maxAgeSec: number): string {
     if (Array.isArray(job.requiredCapabilities) && job.requiredCapabilities.length > 0) {
         parts.push(`[requires ${job.requiredCapabilities.join(', ')}]`);
     }
-    return truncate(parts.join(' '), FLEET_JOB_MAX_ERROR_LENGTH) ?? FLEET_JOB_QUEUE_EXPIRED_REASON;
+    let message = parts.join(' ');
+    if (job.requiredCapabilities?.includes(FLEET_SHELL_COMMANDS_CAPABILITY)) {
+        message = `${message}. ${SHELL_COMMANDS_EXPIRY_SENTENCE}`;
+    }
+    return truncate(message, FLEET_JOB_MAX_ERROR_LENGTH) ?? FLEET_JOB_QUEUE_EXPIRED_REASON;
 }
 
 function formatDuration(seconds: number): string {

@@ -1636,7 +1636,11 @@ export function createNodeRuntime(config: NodeConfig, io: NodeIo, options: Creat
 		const withLocalAi: CapabilityEnvironment = localAi
 			? { ...base, localAi: localAi.capabilityFacts({ servesCompletions: localAiLanePlan.enabled }) }
 			: base;
-		return usageScanAvailable() ? { ...withLocalAi, usageScan: true } : withLocalAi;
+		// Control 18: the policy this process enforces, so the tag and the refusal agree.
+		const withPolicy: CapabilityEnvironment = executionPolicy.allowShellCommands
+			? { ...withLocalAi, shellCommandsAllowed: true }
+			: withLocalAi;
+		return usageScanAvailable() ? { ...withPolicy, usageScan: true } : withPolicy;
 	};
 	telemetry.consents = () => consents;
 	// Fleet agent readiness: the per-CLI report on every BEAT — wired here and

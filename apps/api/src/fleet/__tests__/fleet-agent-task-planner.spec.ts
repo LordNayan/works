@@ -1015,6 +1015,7 @@ describe('FleetAgentTaskPlannerService', () => {
          */
         beforeEach(() => {
             delete process.env.FLEET_NODE_REQUIRED_CAPABILITIES;
+            delete process.env.FLEET_NODE_AGENT_TASK_COMMAND;
         });
 
         it('is the operator config tags alone in command mode, and reads no Task or workspace', async () => {
@@ -1053,6 +1054,24 @@ describe('FleetAgentTaskPlannerService', () => {
             process.env.FLEET_NODE_AGENT_EXECUTION_MODE = 'model-cli';
             process.env.FLEET_NODE_AGENT_EXECUTION_PROVIDER = 'claude-code';
             pluginSettings.getResolvedSettings.mockRejectedValue(new Error('settings down'));
+
+            await expect(build().requirements(payload)).resolves.toEqual({
+                requiredCapabilities: ['git-push', 'claude-code'],
+            });
+        });
+
+        it('adds shell-commands for the operator command step, which the node runs in a shell (control 18)', async () => {
+            process.env.FLEET_NODE_AGENT_TASK_COMMAND = 'ever-works agent run --task {taskId}';
+
+            await expect(build().requirements(payload)).resolves.toEqual({
+                requiredCapabilities: ['git-push', 'shell-commands'],
+            });
+        });
+
+        it('leaves shell-commands to the built plan in model-cli mode, even with a command configured', async () => {
+            process.env.FLEET_NODE_AGENT_EXECUTION_MODE = 'model-cli';
+            process.env.FLEET_NODE_AGENT_EXECUTION_PROVIDER = 'claude-code';
+            process.env.FLEET_NODE_AGENT_TASK_COMMAND = 'ever-works agent run --task {taskId}';
 
             await expect(build().requirements(payload)).resolves.toEqual({
                 requiredCapabilities: ['git-push', 'claude-code'],

@@ -1111,6 +1111,41 @@ describe('createNodeRuntime — the attended live-view lane (Agent computers)', 
 			expect((lease.excludeKinds as string[] | undefined) ?? []).not.toContain('acceptance-checks');
 	});
 
+	it('control 18: the heartbeat carries shell-commands exactly when the local policy allows them', async () => {
+		const beatFrom = async (allowShellCommands: boolean) => {
+			const { calls, fetchFn } = recording();
+			const { io: deps } = io(fetchFn);
+			const runtime = createNodeRuntime(
+				{
+					...config(),
+					executionPolicy: { allowSkipPermissions: false, allowShellCommands, restrictedMode: true }
+				},
+				deps,
+				{ terminalHost: null }
+			);
+			await runtime.loop.start();
+			runtime.loop.stop();
+			return calls.find((call) => call.url.endsWith('/api/fleet/heartbeat'))?.body.capabilities as string[];
+		};
+		// The policy is read when the runtime starts, so a change made with
+		// `ever-works-node policy` reaches the platform on the first beat after
+		// the restart that applies it.
+		expect(await beatFrom(false)).not.toContain('shell-commands');
+		expect(await beatFrom(true)).toContain('shell-commands');
+		expect(await beatFrom(false)).not.toContain('shell-commands');
+	});
+
+	it('control 18: a config written before the policy existed advertises no shell-commands', async () => {
+		const { calls, fetchFn } = recording();
+		const { io: deps } = io(fetchFn);
+		const runtime = createNodeRuntime(config(), deps, { terminalHost: null });
+		await runtime.loop.start();
+		runtime.loop.stop();
+		const beat = calls.find((call) => call.url.endsWith('/api/fleet/heartbeat'));
+		expect(beat?.body.capabilities).not.toContain('shell-commands');
+		expect(beat?.body.capabilities).toContain('terminal');
+	});
+
 	it('serves live views on a machine started with --attend but without --work', () => {
 		const { fetchFn } = recording();
 		const { io: deps } = io(fetchFn);

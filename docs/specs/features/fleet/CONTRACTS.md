@@ -364,6 +364,12 @@ Existing tags are unchanged (`terminal`, `workspace`, `browser`, `gpu`, `gpu:<ve
 | `helper:screen`  | native screen helper admitted (`hash-pinned` or `signed`)                 | FL-07                               |
 | `actions-runner` | an Actions runner service can be installed here                           | `--work` + service manager          |
 | `usage-scan`     | `--usage-scan` is on and a supported CLI transcript root exists           | consent                             |
+| `shell-commands` | the owner allows node-run shell commands (setup, command steps, checks)   | owner's `ever-works-node policy`    |
+
+A job whose payload makes the node run shell commands (setup, the legacy command step or acceptance
+checks) requires `shell-commands` (control 18). Only the machine's heartbeat sets the tag: a hand
+edit of the tags keeps the node's last report. A daemon older than 0.2.17 cannot report its policy
+and is matched as it was before the tag existed.
 
 The existing `input` tag becomes advertised when either the browser injector or the desktop
 helper can inject (FL-07 fixes the stale "nothing injects input yet").

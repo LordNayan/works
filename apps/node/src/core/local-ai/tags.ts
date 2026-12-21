@@ -9,6 +9,7 @@ import {
 	FLEET_PUSH_CAPABILITY,
 	FLEET_SCREEN_CAPABILITY,
 	FLEET_SESSIONS_CAPABILITY,
+	FLEET_SHELL_COMMANDS_CAPABILITY,
 	FLEET_USAGE_SCAN_CAPABILITY,
 	fleetLocalAgentCapability,
 	fleetLocalModelTagSlug,
@@ -61,6 +62,8 @@ const RESERVED_TAGS = new Set<string>([
 	FLEET_USAGE_SCAN_CAPABILITY,
 	FLEET_BROWSER_CAPABILITY,
 	FLEET_MANAGED_CAPABILITY,
+	// Control 18: only the machine owner's local policy says the node runs shell commands.
+	FLEET_SHELL_COMMANDS_CAPABILITY,
 	'claude-code',
 	'codex'
 ]);

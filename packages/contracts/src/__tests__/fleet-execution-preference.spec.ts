@@ -248,13 +248,76 @@ describe('decideFleetRouting — eligibility (self-build slice S / EW-775)', () 
 		).toMatchObject({ fallbackReason: 'runners-offline', runnerCount: 2, fleetRunnerCount: 4 });
 	});
 
-	it('lists the five fallback reasons, eligibility-aware ones last', () => {
+	it('names no-shell-command-runners when the only connected runners refuse shell commands (control 18)', () => {
+		expect(
+			decideFleetRouting('local-fallback', {
+				total: 0,
+				online: 0,
+				free: 0,
+				fleetTotal: 3,
+				shellCommandsRefused: 2
+			})
+		).toEqual({
+			target: 'cloud',
+			mode: 'local-fallback',
+			fallbackReason: 'no-shell-command-runners',
+			runnerCount: 0,
+			fleetRunnerCount: 3
+		});
+		// An allowing runner exists but is offline, and a refusing one is connected.
+		expect(
+			decideFleetRouting('local-fallback', {
+				total: 1,
+				online: 0,
+				free: 0,
+				fleetTotal: 2,
+				shellCommandsRefused: 1
+			})
+		).toMatchObject({ fallbackReason: 'no-shell-command-runners', runnerCount: 1 });
+	});
+
+	it('keeps the other reasons when shell commands are not what stops the job', () => {
+		// The runner that allows them is online but busy: the wait is for it.
+		expect(
+			decideFleetRouting('local-fallback', {
+				total: 1,
+				online: 1,
+				free: 0,
+				fleetTotal: 3,
+				shellCommandsRefused: 2
+			})
+		).toMatchObject({ fallbackReason: 'runners-busy' });
+		expect(
+			decideFleetRouting('local-fallback', {
+				total: 0,
+				online: 0,
+				free: 0,
+				fleetTotal: 3,
+				shellCommandsRefused: 0
+			})
+		).toMatchObject({ fallbackReason: 'no-eligible-runners' });
+		expect(
+			decideFleetRouting('local-fallback', {
+				total: 1,
+				online: 1,
+				free: 1,
+				fleetTotal: 3,
+				shellCommandsRefused: 2
+			})
+		).toEqual({ target: 'fleet', mode: 'local-fallback' });
+		expect(
+			decideFleetRouting('local-wait', { total: 0, online: 0, free: 0, fleetTotal: 3, shellCommandsRefused: 2 })
+		).toEqual({ target: 'fleet-waiting', mode: 'local-wait', queuedReason: QUEUED_REASON_WAITING_FOR_RUNNER });
+	});
+
+	it('lists the six fallback reasons, eligibility-aware ones last', () => {
 		expect(FLEET_FALLBACK_REASONS).toEqual([
 			'no-runners',
 			'runners-offline',
 			'runners-busy',
 			'no-eligible-runners',
-			'pinned-runner-offline'
+			'pinned-runner-offline',
+			'no-shell-command-runners'
 		]);
 	});
 });

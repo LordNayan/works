@@ -1737,7 +1737,18 @@ const AI_COMPLETION_EXPORTS = [
 	'isFleetAiCompletionFailure'
 ] as const;
 
+// Control 18 — the node-run shell commands tag, `fleet-shell-commands.types.ts`,
+// pinned in `fleet-shell-commands.spec.ts`.
+const SHELL_COMMANDS_EXPORTS = [
+	'FLEET_SHELL_COMMANDS_CAPABILITY',
+	'FLEET_SHELL_COMMANDS_CAPABILITY_MIN_NODE_VERSION',
+	'FLEET_SHELL_COMMANDS_POLICY_HINT',
+	'fleetNodeReportsShellCommandsPolicy',
+	'fleetNodeMatchingCapabilities'
+] as const;
+
 const ALL_EXPORTS = [
+	...SHELL_COMMANDS_EXPORTS,
 	...AI_COMPLETION_EXPORTS,
 	...AGENT_READINESS_EXPORTS,
 	...HEALTH_EXPORTS,
@@ -1794,6 +1805,8 @@ const ALL_EXPORTS = [
 ];
 
 const FUNCTION_EXPORTS = [
+	'fleetNodeReportsShellCommandsPolicy',
+	'fleetNodeMatchingCapabilities',
 	'isFleetAgentReasonCode',
 	'describeFleetAgentReason',
 	'classifyFleetAgentFailure',
@@ -2406,7 +2419,7 @@ describe('fleet barrel', () => {
 		expect(typeof bag[name]).toBe('function');
 	});
 
-	it('exposes exactly these 1465 runtime symbols', () => {
+	it('exposes exactly these 1470 runtime symbols', () => {
 		// Regression guard in BOTH directions: an `export *` line deleted from
 		// index.ts fails here, and a NEW runtime export added without a spec
 		// also fails here — which forces the author back to cover it.
@@ -2521,7 +2534,11 @@ describe('fleet barrel', () => {
 		// → +30 with local AI completions: the twenty-nine symbols of
 		// `fleet-ai-completion.types.ts`, a NEW module (one row below), and the
 		// `local-ai-completions` tag in `fleet-jobs.types.ts` (existing module).
-		expect(Object.keys(fleet)).toHaveLength(1175 + 37 + 5 + 1 + 2 + 52 + 11 + 4 + 70 + 5 + 23 + 16 + 26 + 8 + 30);
+		// → +5 with the shell-commands tag (control 18): `fleet-shell-commands.types.ts`,
+		// a NEW module, one row below.
+		expect(Object.keys(fleet)).toHaveLength(
+			1175 + 37 + 5 + 1 + 2 + 52 + 11 + 4 + 70 + 5 + 23 + 16 + 26 + 8 + 30 + 5
+		);
 	});
 
 	it.each([
@@ -2574,7 +2591,8 @@ describe('fleet barrel', () => {
 		['fleet-desktop-recording.types.js', 'FLEET_DESKTOP_RECORDING_MAX_BYTES'],
 		['fleet-usage.types.js', 'FLEET_USAGE_SCAN_CAPABILITY'],
 		['fleet-model-list-prices.types.js', 'MODEL_TOKEN_CLASSES'],
-		['fleet-actions-runners.types.js', 'FLEET_ACTIONS_RUNNER_CAPABILITY']
+		['fleet-actions-runners.types.js', 'FLEET_ACTIONS_RUNNER_CAPABILITY'],
+		['fleet-shell-commands.types.js', 'FLEET_SHELL_COMMANDS_CAPABILITY']
 	])('keeps the %s module represented via %s', (_module, sentinel) => {
 		// One distinctive symbol per source module, so a whole missing
 		// `export * from` line is named in the failure rather than showing up

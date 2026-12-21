@@ -17,6 +17,7 @@ import {
 	normalizeFleetLanId,
 	normalizeFleetMacAddress,
 	FLEET_SESSIONS_CAPABILITY,
+	FLEET_SHELL_COMMANDS_CAPABILITY,
 	FLEET_USAGE_SCAN_CAPABILITY,
 	isFleetLocalAiCapability,
 	isFleetTimeZone,
@@ -193,6 +194,14 @@ export interface CapabilityEnvironment {
 	 * re-reads it every beat.
 	 */
 	usageScan?: boolean;
+	/**
+	 * Control 18 — the machine owner's local policy allows node-run shell
+	 * commands (`ever-works-node policy --allow-shell-commands on`). The policy
+	 * THIS process enforces, read at start, so the `shell-commands` tag and the
+	 * refusal in the executors can never disagree; a change applies from the
+	 * next restart, like the refusal.
+	 */
+	shellCommandsAllowed?: boolean;
 	/**
 	 * Local AI (`localAi` in the node config) — what the node's last probe of
 	 * its local providers says, via `LocalAiMonitor.capabilityFacts()`:
@@ -473,6 +482,10 @@ export async function detectCapabilities(runner: CommandRunner, environment: Cap
 		// Usage & cost on the fleet (FL-20): only under --usage-scan, after the
 		// module tags so every older node's list keeps its order.
 		environment.usageScan === true ? FLEET_USAGE_SCAN_CAPABILITY : null,
+		// Control 18: only when the owner allowed node-run shell commands, so the
+		// platform sends a job with setup or acceptance checks only to a machine
+		// that runs them. Before the local-AI tags, which are bounded on their own.
+		environment.shellCommandsAllowed === true ? FLEET_SHELL_COMMANDS_CAPABILITY : null,
 		// Local AI: what the last probe found, LAST for the same reason. Bounded
 		// on its own (LOCAL_AI_MAX_TAGS), so it can never crowd out the tags above.
 		...(environment.localAi?.tags ?? [])
@@ -528,7 +541,11 @@ const NON_SELECTABLE_TAGS = new Set<string>([
 	FLEET_INPUT_CAPABILITY,
 	// Usage & cost on the fleet (FL-20): `usage-scan` exists only under
 	// --usage-scan, which IS the opt-in.
-	FLEET_USAGE_SCAN_CAPABILITY
+	FLEET_USAGE_SCAN_CAPABILITY,
+	// Control 18: `shell-commands` exists only when the owner allowed them with
+	// `ever-works-node policy`, which IS the opt-in — a selection written before
+	// the tag existed must not keep command jobs away from a machine that allows them.
+	FLEET_SHELL_COMMANDS_CAPABILITY
 ]);
 
 /**

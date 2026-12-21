@@ -161,6 +161,12 @@ describe('normalizeExtraCapabilities', () => {
 		expect(problems.every((problem) => problem.includes('decides that tag itself'))).toBe(true);
 	});
 
+	it('refuses a hand-written shell-commands, which only the local policy decides (control 18)', () => {
+		const { tags, problems } = normalizeExtraCapabilities(['shell-commands', 'gpu']);
+		expect(tags).toEqual(['gpu']);
+		expect(problems).toEqual(['extra capability "shell-commands" ignored — this node decides that tag itself']);
+	});
+
 	it('refuses tags outside the grammar or too long, and bounds the list', () => {
 		const { tags, problems } = normalizeExtraCapabilities([
 			'GPU',

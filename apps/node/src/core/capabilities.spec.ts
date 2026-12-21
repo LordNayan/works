@@ -10,6 +10,7 @@ import {
 	normalizeCapabilities,
 	probeGit,
 	readEnvironment,
+	selectableCapabilities,
 	type CapabilityEnvironment,
 	type CommandRunner
 } from './capabilities';
@@ -701,6 +702,20 @@ describe('the node link’s tags and consents (FL-02)', () => {
 		expect(scan).toContain('usage-scan');
 		const description = await describeSelf(runnerWith([]), environment({ usageScan: true }), '0.3.0', ['terminal']);
 		expect(description.capabilities).toEqual(expect.arrayContaining(['usage-scan', 'terminal']));
+	});
+
+	it('advertises `shell-commands` only when the local policy allows them, and keeps it through an older selection (control 18)', async () => {
+		const refused = await detectCapabilities(runnerWith([]), environment());
+		expect(refused).not.toContain('shell-commands');
+		const off = await detectCapabilities(runnerWith([]), environment({ shellCommandsAllowed: false }));
+		expect(off).not.toContain('shell-commands');
+		const allowed = await detectCapabilities(runnerWith([]), environment({ shellCommandsAllowed: true }));
+		expect(allowed).toContain('shell-commands');
+		const description = await describeSelf(runnerWith([]), environment({ shellCommandsAllowed: true }), '0.3.0', [
+			'terminal'
+		]);
+		expect(description.capabilities).toEqual(expect.arrayContaining(['shell-commands', 'terminal']));
+		expect(selectableCapabilities(allowed)).not.toContain('shell-commands');
 	});
 
 	it('carries the four consents as literal booleans when a source is wired, and none otherwise', async () => {

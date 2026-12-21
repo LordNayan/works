@@ -1,4 +1,4 @@
-import { FLEET_PUSH_CAPABILITY } from '@ever-works/contracts';
+import { FLEET_PUSH_CAPABILITY, FLEET_SHELL_COMMANDS_CAPABILITY } from '@ever-works/contracts';
 import { config } from '@ever-works/agent/config';
 
 /**
@@ -42,11 +42,47 @@ import { config } from '@ever-works/agent/config';
  *     with the machine's own ambient credential helper. The dispatcher
  *     already treats "no free runner" as a fallback to the cloud, so an
  *     un-upgraded fleet degrades to cloud execution rather than stalling.
+ *
+ * `shell-commands` (control 18) is added only when the job makes the node run
+ * shell commands: setup, the legacy command step or acceptance checks. A node
+ * whose owner has not allowed them refuses such a job at run time, so it must
+ * not lease one. Unlike `git-push` it depends on the job, and every caller
+ * that stamps it also routes against it: the router's settings-only hint for
+ * the legacy command step, and the dispatcher once the model-CLI plan names
+ * its setup and checks.
  */
-export function agentTaskRequiredCapabilities(provider: string | null | undefined): string[] {
+export function agentTaskRequiredCapabilities(
+    provider: string | null | undefined,
+    options: { shellCommands?: boolean } = {},
+): string[] {
     const tags = [...config.fleetNode.getRequiredCapabilities(), FLEET_PUSH_CAPABILITY];
-    if (!provider) {
-        return Array.from(new Set(tags));
+    if (provider) {
+        tags.push(provider);
     }
-    return Array.from(new Set([...tags, provider]));
+    if (options.shellCommands === true) {
+        tags.push(FLEET_SHELL_COMMANDS_CAPABILITY);
+    }
+    return Array.from(new Set(tags));
+}
+
+/**
+ * Control 18: the legacy `command` mode sends the operator's
+ * `FLEET_NODE_AGENT_TASK_COMMAND` as a step the node runs in a shell. Read
+ * from settings alone, so the router knows it before any plan exists.
+ */
+export function legacyAgentTaskRunsShellCommands(): boolean {
+    return Boolean(config.fleetNode.getAgentTaskCommand());
+}
+
+/**
+ * Control 18: a model-CLI plan makes the node run shell commands when it
+ * carries a setup phase or acceptance checks; the model step alone does not.
+ */
+export function agentTaskPlanRunsShellCommands(plan: {
+    setup?: readonly unknown[];
+    acceptanceChecks?: readonly unknown[];
+}): boolean {
+    const setupCount = plan.setup?.length ?? 0;
+    const checkCount = plan.acceptanceChecks?.length ?? 0;
+    return setupCount > 0 || checkCount > 0;
 }

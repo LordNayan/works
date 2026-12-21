@@ -24,6 +24,10 @@ import {
     type AppWorkRunAdmissionGate,
     type AppWorkRunPlacementPreview,
 } from '@ever-works/agent/app-works';
+import {
+    agentTaskPlanRunsShellCommands,
+    agentTaskRequiredCapabilities,
+} from './fleet-agent-task-capabilities';
 import { FleetDelegationScopeRefusedError } from './fleet-agent-task-plan.error';
 import {
     FLEET_DELEGATION_SCOPE_UNVERIFIABLE,
@@ -407,23 +411,29 @@ export function createFleetAwareAgentTaskExecuteDispatcher(
                 // Outside any try: a refusal propagates and is never a cloud fallback.
                 await refuseUnadmittedAppWorkFleetRun(deps, payload, scope, requirements);
                 const plan = deps.planner ? await deps.planner.plan(payload) : null;
-                markDelegationScopeCleared(payload);
-                const handle = await router.enqueueAgentTask(
-                    payload,
-                    decision.queuedReason ?? null,
-                    plan,
-                );
-                // Slice AU — only once the job exists: the run now executes on
-                // a node, and the Task page must stop offering a steer no
-                // node can deliver.
-                await recordDispatchRunner(
-                    deps,
-                    payload,
-                    plan
-                        ? fleetModelPluginId(plan.execution.provider)
-                        : `${FLEET_BYO_MODEL_PLUGIN_ID_PREFIX}command`,
-                );
-                return handle;
+                const placed = await routeShellCommandPlan(router, payload, scope, plan, decision);
+                if (placed.target !== 'cloud') {
+                    markDelegationScopeCleared(payload);
+                    const handle = await router.enqueueAgentTask(
+                        payload,
+                        placed.queuedReason ?? null,
+                        plan,
+                    );
+                    // Slice AU — only once the job exists: the run now executes on
+                    // a node, and the Task page must stop offering a steer no
+                    // node can deliver.
+                    await recordDispatchRunner(
+                        deps,
+                        payload,
+                        plan
+                            ? fleetModelPluginId(plan.execution.provider)
+                            : `${FLEET_BYO_MODEL_PLUGIN_ID_PREFIX}command`,
+                    );
+                    return handle;
+                }
+                // Control 18: no runner that allows shell commands can take this
+                // plan, and the owner's preference lets it run in the cloud.
+                decision = placed;
             }
 
             // Notify ONLY on a real fallback — a decision carrying a
@@ -471,6 +481,30 @@ export function createFleetAwareAgentTaskExecuteDispatcher(
         // APW-08 T12 — see `previewAgentTaskPlacement` below.
         previewPlacement: (payload) => previewAgentTaskPlacement(router, deps, payload),
     };
+}
+
+/**
+ * Control 18 — a `model-cli` plan names its setup and acceptance checks only once it is built,
+ * after the first routing decision. When it makes the node run shell commands, the run is routed
+ * again through the same router against the tags `enqueueAgentTask` will stamp, so only a runner
+ * whose owner allows shell commands counts, and the decision and the row cannot disagree. Every
+ * other plan (and the legacy `command` mode, whose step the first decision already counted) keeps
+ * the first decision.
+ */
+async function routeShellCommandPlan(
+    router: Pick<FleetRunRouterService, 'routeAgentTask'>,
+    payload: AgentTaskExecuteDispatchPayload,
+    scope: FleetExecutionScopeQuery,
+    plan: FleetAgentTaskPlan | null,
+    decision: FleetRunRoutingDecision,
+): Promise<FleetRunRoutingDecision> {
+    if (!plan || !agentTaskPlanRunsShellCommands(plan)) {
+        return decision;
+    }
+    const requiredCapabilities = agentTaskRequiredCapabilities(plan.execution.provider, {
+        shellCommands: true,
+    });
+    return router.routeAgentTask(payload, scope, { requiredCapabilities });
 }
 
 /**

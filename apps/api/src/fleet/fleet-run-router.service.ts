@@ -28,7 +28,11 @@ import type {
     NodeDispatcherFactory,
     NodeJobRuntimePlugin,
 } from '@ever-works/job-runtime-node-plugin';
-import { agentTaskRequiredCapabilities } from './fleet-agent-task-capabilities';
+import {
+    agentTaskPlanRunsShellCommands,
+    agentTaskRequiredCapabilities,
+    legacyAgentTaskRunsShellCommands,
+} from './fleet-agent-task-capabilities';
 import { FleetDelegationScopeRefusedError } from './fleet-agent-task-plan.error';
 import type { FleetAgentTaskPlan } from './fleet-agent-task.dispatcher';
 import {
@@ -306,7 +310,9 @@ export class FleetRunRouterService {
             const targetNodeId = await this.resolveAffinity(payload);
             const requiredCapabilities = hints.requiredCapabilities
                 ? [...hints.requiredCapabilities]
-                : agentTaskRequiredCapabilities(null);
+                : agentTaskRequiredCapabilities(null, {
+                      shellCommands: legacyAgentTaskRunsShellCommands(),
+                  });
             const availability = await this.runners.availability(payload.userId, {
                 targetNodeId,
                 requiredCapabilities,
@@ -509,8 +515,10 @@ export class FleetRunRouterService {
         // machine that only has Codex (and vice versa). ONE definition,
         // shared with the routing decision above, so the row can never
         // demand a tag the router did not count against.
+        const shellCommands = plan ? agentTaskPlanRunsShellCommands(plan) : steps.length > 0;
         const requiredCapabilities = agentTaskRequiredCapabilities(
             plan ? plan.execution.provider : null,
+            { shellCommands },
         );
 
         const leaseTtlSec = config.fleetNode.getLeaseTtlSeconds();

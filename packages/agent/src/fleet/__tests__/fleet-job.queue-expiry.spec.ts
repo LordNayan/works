@@ -257,6 +257,21 @@ describe('FleetJobService — queue SLA + heartbeat promotion', () => {
             expect(job.error).toContain('requires workspace, codex');
         });
 
+        it('says how to allow shell commands when the job runs them (control 18)', async () => {
+            const commands = makeJob({ requiredCapabilities: ['git-push', 'shell-commands'] });
+            const plain = makeJob({ requiredCapabilities: ['git-push'] });
+            table.push(commands, plain);
+
+            await service.expireQueued();
+
+            expect(isQueueExpiredError(commands.error)).toBe(true);
+            expect(commands.error).toContain(
+                'requires git-push, shell-commands]. This job runs setup',
+            );
+            expect(commands.error).toContain('ever-works-node policy --allow-shell-commands on');
+            expect(plain.error).not.toContain('shell commands');
+        });
+
         it('uses per-kind cutoffs: 3h is fresh for an agent-task and stale for a check', async () => {
             const threeHoursAgo = new Date(Date.now() - 3 * HOUR);
             const agentTask = makeJob({ queuedAt: threeHoursAgo });
@@ -501,6 +516,32 @@ describe('FleetJobService — queue SLA + heartbeat promotion', () => {
 
             // Idempotent: nothing left to promote.
             await expect(service.promoteWaitingForNode(NODE_A)).resolves.toBe(0);
+        });
+
+        it('judges shell-commands the way the lease does (control 18)', async () => {
+            const commandJob = (): FleetJob =>
+                waiting({ requiredCapabilities: ['shell-commands'] });
+
+            nodes = [makeNode(NODE_A, secretA, { version: '0.2.17' })];
+            const refused = commandJob();
+            table.push(refused);
+            await expect(service.promoteWaitingForNode(NODE_A)).resolves.toBe(0);
+            expect(refused.queuedReason).toBe(QUEUED_REASON_WAITING_FOR_RUNNER);
+
+            nodes = [
+                makeNode(NODE_A, secretA, {
+                    version: '0.2.17',
+                    capabilities: ['workspace', 'shell-commands'],
+                }),
+            ];
+            await expect(service.promoteWaitingForNode(NODE_A)).resolves.toBe(1);
+            expect(refused.queuedReason).toBeNull();
+
+            nodes = [makeNode(NODE_A, secretA, { version: '0.2.16' })];
+            const older = commandJob();
+            table.push(older);
+            await expect(service.promoteWaitingForNode(NODE_A)).resolves.toBe(1);
+            expect(older.queuedReason).toBeNull();
         });
 
         it.each([

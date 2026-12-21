@@ -793,7 +793,7 @@ export class NotificationService {
         /**
          * Machine token — one of `FLEET_FALLBACK_REASONS`: `no-runners` |
          * `runners-offline` | `runners-busy` | `no-eligible-runners` |
-         * `pinned-runner-offline`.
+         * `pinned-runner-offline` | `no-shell-command-runners`.
          */
         reason: string;
         /**
@@ -821,7 +821,9 @@ export class NotificationService {
                     ? 'the runner this Agent is pinned to is offline'
                     : args.reason === 'no-eligible-runners'
                       ? `none of your ${fleetRunnerCount} enrolled runner(s) can take this job (its pinned runner is gone, or no runner advertises the tools it requires)`
-                      : 'your local runner was busy';
+                      : args.reason === 'no-shell-command-runners'
+                        ? 'this run has setup or acceptance-check commands and none of your connected runners allows shell commands (the machine owner can allow them with `ever-works-node policy --allow-shell-commands on`, then restart the node)'
+                        : 'your local runner was busy';
         const title = 'Local runner fallback → cloud';
         const message =
             `A run that preferred your local runner ran in the cloud instead because ${detail}. ` +

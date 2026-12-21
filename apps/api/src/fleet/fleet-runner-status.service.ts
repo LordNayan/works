@@ -3,6 +3,8 @@ import { FleetJobService, FleetService } from '@ever-works/agent/fleet';
 import {
     FLEET_NODE_NON_LEASABLE_STATUSES,
     FLEET_RUNNER_STATUS_REFRESH_SEC,
+    FLEET_SHELL_COMMANDS_CAPABILITY,
+    fleetNodeMatchingCapabilities,
     nodeSatisfiesCapabilities,
 } from '@ever-works/contracts';
 import type {
@@ -156,6 +158,8 @@ export class FleetRunnerStatusService {
             if (eligibility) {
                 result.fleetTotal = nodes.length;
                 result.pinnedNodeId = eligibility.targetNodeId ?? null;
+                const refused = countShellCommandsRefused(nodes, eligibility);
+                if (refused !== null) result.shellCommandsRefused = refused;
             }
             return result;
         } catch (err) {
@@ -246,9 +250,31 @@ function isEligible(node: FleetNodeView, eligibility: FleetRunnerEligibility): b
         return false;
     }
     return nodeSatisfiesCapabilities(
-        node.capabilities ?? [],
+        fleetNodeMatchingCapabilities(node.capabilities, node.version),
         eligibility.requiredCapabilities ?? [],
     );
+}
+
+/**
+ * Control 18: the online runners that the job's `shell-commands` requirement
+ * alone left out, so the fallback can say that allowing shell commands on one
+ * of them is what would let it run. Null when the job requires no such tag.
+ */
+function countShellCommandsRefused(
+    nodes: FleetNodeView[],
+    eligibility: FleetRunnerEligibility,
+): number | null {
+    const required = eligibility.requiredCapabilities ?? [];
+    if (!required.includes(FLEET_SHELL_COMMANDS_CAPABILITY)) return null;
+    const withoutShellCommands: FleetRunnerEligibility = {
+        ...eligibility,
+        requiredCapabilities: required.filter((tag) => tag !== FLEET_SHELL_COMMANDS_CAPABILITY),
+    };
+    const refused = nodes.filter((node) => {
+        const online = node.status === 'online';
+        return online && !isEligible(node, eligibility) && isEligible(node, withoutShellCommands);
+    });
+    return refused.length;
 }
 
 function toRunnerView(node: FleetNodeView, load: FleetNodeLoadView | null): FleetRunnerNodeView {

@@ -610,6 +610,59 @@ describe('FleetJobService', () => {
             expect(leased).toEqual([]);
         });
 
+        describe('control 18: a job that runs shell commands', () => {
+            const commandJob = (taskId: string) => ({
+                userId: 'owner-1',
+                kind: 'agent-task' as const,
+                payload: { taskId, agentId: AGENT },
+                requiredCapabilities: ['git', 'shell-commands'],
+            });
+            const node = (id: string, overrides: Partial<FleetNode>) =>
+                Object.assign(
+                    stores.nodes.find((entry) => entry.id === id)!,
+                    overrides,
+                );
+
+            it('skips a node that reports its policy and refuses shell commands, for one that allows them', async () => {
+                node(NODE_A, { version: '0.2.17' });
+                node(NODE_B, {
+                    version: '0.2.17',
+                    capabilities: ['workspace', 'git', 'shell-commands'],
+                });
+                await service.enqueue(commandJob('task-1'));
+
+                expect(await service.lease({ nodeId: NODE_A, secret: secretA })).toEqual([]);
+                const leased = await service.lease({ nodeId: NODE_B, secret: secretB });
+                expect(leased.map((job) => job.payload?.taskId)).toEqual(['task-1']);
+            });
+
+            it('still hands it to a daemon too old to report the policy, as before the tag', async () => {
+                node(NODE_A, { version: '0.2.5' });
+                node(NODE_B, { version: '0.2.16' });
+                await service.enqueue(commandJob('task-1'));
+                await service.enqueue(commandJob('task-2'));
+
+                expect(
+                    await service.lease({ nodeId: NODE_A, secret: secretA, max: 1 }),
+                ).toHaveLength(1);
+                expect(
+                    await service.lease({ nodeId: NODE_B, secret: secretB, max: 1 }),
+                ).toHaveLength(1);
+            });
+
+            it('leaves a job without commands to a refusing node, exactly as before', async () => {
+                node(NODE_A, { version: '0.2.17' });
+                await service.enqueue({
+                    userId: 'owner-1',
+                    kind: 'agent-task',
+                    payload: { taskId: 'task-1', agentId: AGENT },
+                    requiredCapabilities: ['git'],
+                });
+
+                expect(await service.lease({ nodeId: NODE_A, secret: secretA })).toHaveLength(1);
+            });
+        });
+
         it('honours the batch cap', async () => {
             for (let i = 0; i < 4; i += 1) {
                 await service.enqueue({ userId: 'owner-1', kind: 'acceptance-checks' });

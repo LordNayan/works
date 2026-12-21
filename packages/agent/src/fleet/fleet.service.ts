@@ -40,6 +40,7 @@ import {
     FLEET_MAX_WORKER_STATE_REASON_LENGTH,
     FLEET_MAX_WORKSPACE_COUNT,
     FLEET_MIN_NODE_NAME_LENGTH,
+    FLEET_SHELL_COMMANDS_CAPABILITY,
     diskLowSeverity,
     fleetNodeDiskLowInput,
     hasFleetNodeHealthReading,
@@ -763,6 +764,16 @@ export class FleetService {
         // would not be an edit at all. Unpinning hands the tags back.
         if (refresh.capabilities !== undefined && !node.capabilitiesPinned) {
             patch.capabilities = sanitizeCapabilities(refresh.capabilities);
+        }
+        // ...except the tags only the machine may report (control 18): a
+        // pinned set still follows the node on those.
+        if (refresh.capabilities !== undefined && node.capabilitiesPinned) {
+            const stored = node.capabilities ?? [];
+            const kept = applyMachineReportedCapabilities(
+                stored,
+                sanitizeCapabilities(refresh.capabilities),
+            );
+            if (kept !== stored) patch.capabilities = kept;
         }
         const platform = sanitizeText(refresh.platform, FLEET_MAX_PLATFORM_LENGTH);
         if (platform) patch.platform = platform;
@@ -1994,7 +2005,12 @@ export class FleetService {
         }
         const node = await this.getOwnedNode(userId, nodeId);
         const patch: Partial<FleetNode> = {
-            capabilities: sanitizeCapabilities(capabilities),
+            // Control 18: a hand edit can neither add nor drop a tag only the
+            // machine reports; the node's last report stands.
+            capabilities: applyMachineReportedCapabilities(
+                sanitizeCapabilities(capabilities),
+                node.capabilities ?? [],
+            ),
             capabilitiesPinned: pinned,
         };
         await this.repository.update(node.id, patch);
@@ -3346,6 +3362,33 @@ function sanitizeCapabilities(value: unknown): string[] {
         if (out.length >= maxTags) break;
     }
     return out;
+}
+
+/**
+ * Tags only the machine itself reports (control 18): `shell-commands` says what
+ * the owner allowed with `ever-works-node policy` on that PC, so neither a
+ * dashboard edit nor a pinned set may change it.
+ */
+const MACHINE_REPORTED_CAPABILITIES: readonly string[] = [FLEET_SHELL_COMMANDS_CAPABILITY];
+
+/**
+ * `tags` with each machine-reported tag present exactly when `reported` has
+ * it. Answers `tags` itself when they already agree, so a caller can tell
+ * that nothing changed. An added tag goes first, where the cap cannot cut it.
+ */
+function applyMachineReportedCapabilities(tags: string[], reported: readonly string[]): string[] {
+    let next = tags;
+    for (const tag of MACHINE_REPORTED_CAPABILITIES) {
+        const stored = next.includes(tag);
+        const fromMachine = reported.includes(tag);
+        if (stored === fromMachine) continue;
+        if (fromMachine) {
+            next = sanitizeCapabilities([tag, ...next]);
+        } else {
+            next = next.filter((entry) => entry !== tag);
+        }
+    }
+    return next;
 }
 
 function toIso(value: Date | string): string {

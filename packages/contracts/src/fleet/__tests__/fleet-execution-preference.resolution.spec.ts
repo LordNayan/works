@@ -498,15 +498,22 @@ describe('decideFleetRouting — eligibility-aware decision shapes (self-build s
 		).toBe('no-eligible-runners');
 	});
 
-	it('every reason the rule can emit is in FLEET_FALLBACK_REASONS, which has five unique members', () => {
-		expect(new Set(FLEET_FALLBACK_REASONS).size).toBe(5);
+	it('every reason the rule can emit is in FLEET_FALLBACK_REASONS, which has six unique members', () => {
+		expect(new Set(FLEET_FALLBACK_REASONS).size).toBe(6);
 		const emitted = new Set(
 			[
 				decideFleetRouting('local-fallback', NONE),
 				decideFleetRouting('local-fallback', ALL_OFFLINE),
 				decideFleetRouting('local-fallback', ALL_BUSY),
 				decideFleetRouting('local-fallback', { total: 0, online: 0, free: 0, fleetTotal: 1 }),
-				decideFleetRouting('local-fallback', { total: 1, online: 0, free: 0, pinnedNodeId: PINNED })
+				decideFleetRouting('local-fallback', { total: 1, online: 0, free: 0, pinnedNodeId: PINNED }),
+				decideFleetRouting('local-fallback', {
+					total: 0,
+					online: 0,
+					free: 0,
+					fleetTotal: 1,
+					shellCommandsRefused: 1
+				})
 			].map((decision) => decision.fallbackReason)
 		);
 		expect([...emitted].sort()).toEqual([...FLEET_FALLBACK_REASONS].sort());

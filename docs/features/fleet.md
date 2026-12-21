@@ -427,6 +427,8 @@ ever-works-node policy --restricted-mode off             # only if the CLI authe
 
 Restart the node service after a change. `ever-works-node status` prints the policy on its `policy` line. A refused job fails with a message naming the switch, so the Task shows why it did not run on this machine.
 
+From node 0.2.17 a machine with `--allow-shell-commands` on reports the `shell-commands` tag, and the platform gives a job with setup, command steps or acceptance checks only to a machine that reports it. When none of your connected machines does, the run waits for one or moves to the cloud as your runner preference says, and the notice names `ever-works-node policy --allow-shell-commands on`.
+
 Every Claude Code fleet run is also started with `--setting-sources user --settings <hook-free file>` — the repository's own `.claude/settings.json` (its hooks, `env`, `apiKeyHelper`) never loads and no hook runs — plus `--restricted` when the installed Claude Code supports it. See [fleet session trust model](../specs/security/fleet-session-trust-model.md), controls 17–18.
 
 ### Enroll a machine end to end
@@ -471,6 +473,8 @@ Tags are detected at enroll and **re-detected on every heartbeat**, so installin
 Two rules govern what may appear. **A tag is a promise the node can keep** — `browser` is emitted only when a browser executable was actually resolved, the same path `browser-check` will spawn. And **detection never fails the beat** — a missing tool is a missing tag, not a missing heartbeat. `EVER_WORKS_NODE_BROWSER` pins the executable explicitly; a pinned path that does not exist disables the tag rather than falling through to some other browser.
 
 `git-push` is the one tag you cannot turn off. It means "this machine's Git can install the platform's per-run push credential" (Git 2.31 or newer), and **every** agent run requires it — a node without it would have to push with the machine's own credential helper, which is exactly the work it must not be handed. It is detected like any other tag, so a machine with no Git, or with a Git too old, simply does not offer it; it is only the operator opt-in that cannot remove it.
+
+`shell-commands` comes from the machine's local execution policy instead of detection: the node reports it while `--allow-shell-commands` is on, and the new value reaches Fleet on the first heartbeat after the restart. Nobody can add or remove it from Fleet, so a pinned set still follows the machine on this one tag.
 
 You can also hand-edit a node's tags under **Settings → Fleet → Capability tags**. Editing them hands you ownership: the set is marked **Pinned** and the node's heartbeats stop overwriting it.
 

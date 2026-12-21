@@ -331,6 +331,56 @@ describe('FleetRunnerStatusService', () => {
             });
         });
 
+        describe('control 18: a job that runs shell commands', () => {
+            const commands = { requiredCapabilities: ['terminal', 'shell-commands'] };
+
+            it('counts only the runners whose owner allows them, and says how many refused', async () => {
+                fleet.listEnrolledForUser.mockResolvedValue([
+                    node({ id: 'allows', capabilities: ['terminal', 'shell-commands'] }),
+                    node({ id: 'refuses' }),
+                    node({ id: 'refuses-offline', status: 'offline' }),
+                    node({ id: 'no-terminal', capabilities: [] }),
+                ]);
+
+                await expect(build().availability('user-1', commands)).resolves.toEqual({
+                    total: 1,
+                    online: 1,
+                    free: 1,
+                    fleetTotal: 4,
+                    pinnedNodeId: null,
+                    shellCommandsRefused: 1,
+                });
+            });
+
+            it('counts a daemon too old to report the policy as it was counted before the tag', async () => {
+                fleet.listEnrolledForUser.mockResolvedValue([
+                    node({ id: 'old', version: '0.2.16' }),
+                    node({ id: 'unknown', version: '' }),
+                    node({ id: 'refuses', version: '0.2.17' }),
+                ]);
+
+                await expect(build().availability('user-1', commands)).resolves.toMatchObject({
+                    total: 2,
+                    online: 2,
+                    shellCommandsRefused: 1,
+                });
+            });
+
+            it('leaves the result of a job without commands exactly as it was', async () => {
+                fleet.listEnrolledForUser.mockResolvedValue([node({ id: 'refuses' })]);
+
+                await expect(
+                    build().availability('user-1', { requiredCapabilities: ['terminal'] }),
+                ).resolves.toEqual({
+                    total: 1,
+                    online: 1,
+                    free: 1,
+                    fleetTotal: 1,
+                    pinnedNodeId: null,
+                });
+            });
+        });
+
         it('treats an empty filter as "every enrolled node", with the fleet fields attached', async () => {
             fleet.listEnrolledForUser.mockResolvedValue(sixNodes());
 

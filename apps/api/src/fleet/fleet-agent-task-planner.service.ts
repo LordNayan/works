@@ -89,7 +89,10 @@ import {
     type FleetTaskWorkspaceSpec,
     type TaskAcceptanceCheck,
 } from '@ever-works/contracts';
-import { agentTaskRequiredCapabilities } from './fleet-agent-task-capabilities';
+import {
+    agentTaskRequiredCapabilities,
+    legacyAgentTaskRunsShellCommands,
+} from './fleet-agent-task-capabilities';
 import { FleetPushCredentialService } from './fleet-push-credential.service';
 import {
     describeDelegationScopeNarrowing,
@@ -706,15 +709,22 @@ export class FleetAgentTaskPlannerService implements FleetAgentTaskPlanner {
      * router can count only the nodes that could lease it. Mirrors what
      * {@link plan} + `enqueueAgentTask` produce through the ONE shared
      * `agentTaskRequiredCapabilities`: the provider tag in `model-cli`
-     * mode, the operator's config tags otherwise.
+     * mode, the operator's config tags otherwise. In the legacy `command`
+     * mode the operator's command step adds `shell-commands` (control 18);
+     * a `model-cli` plan's setup and checks are only known once it is built,
+     * so the dispatcher routes such a plan again.
      */
     async requirements(
         payload: AgentTaskExecuteDispatchPayload,
     ): Promise<FleetAgentTaskRequirements> {
         const settings = await this.resolveSettings(payload.userId);
+        const modelCli = settings.mode === 'model-cli';
         return {
             requiredCapabilities: agentTaskRequiredCapabilities(
-                settings.mode === 'model-cli' ? settings.provider : null,
+                modelCli ? settings.provider : null,
+                {
+                    shellCommands: !modelCli && legacyAgentTaskRunsShellCommands(),
+                },
             ),
         };
     }

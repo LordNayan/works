@@ -127,6 +127,10 @@ describe('NotificationService.notifyFleetRunnerFallback', () => {
         it.each([
             ['pinned-runner-offline', 'the runner this Agent is pinned to is offline'],
             ['no-eligible-runners', 'none of your 6 enrolled runner(s) can take this job'],
+            [
+                'no-shell-command-runners',
+                'none of your connected runners allows shell commands (the machine owner can allow them with `ever-works-node policy --allow-shell-commands on`',
+            ],
         ])('explains the %s reason in plain language', async (reason, expected) => {
             await build().notifyFleetRunnerFallback({
                 userId: 'user-1',
