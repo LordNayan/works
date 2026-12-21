@@ -7,7 +7,7 @@ sidebar_position: 9
 
 # Mail System
 
-The mail system handles all transactional email delivery for the platform, supporting SMTP, Resend, and a development faker provider. Emails are rendered using Handlebars templates and triggered by domain events via NestJS `@OnEvent` decorators.
+The mail system handles all transactional email delivery for the platform, supporting SMTP, Resend, and a development faker provider. Emails are rendered using Handlebars templates and triggered by domain events via NestJS `@OnEvent` decorators, or by direct calls from other services.
 
 ## Architecture
 
@@ -24,11 +24,17 @@ apps/api/src/mail/
 apps/api/src/templates/
   signup-confirmation.hbs           # Account signup verification
   forgot-password.hbs               # Password reset link
+  magic-link.hbs                    # Magic-link sign-in
   password-changed.hbs              # Password change confirmation
   welcome.hbs                       # Post-confirmation welcome email
   new-device-login.hbs              # New device login alert
   account-deletion.hbs              # Account deletion confirmation
+  account-deleted.hbs               # Account deleted notice
   member-invitation.hbs             # Work collaboration invitation
+  work-invitation-claim.hbs         # Tokenised Work invitation or ownership claim
+  organization-invitation.hbs       # Organization invitation
+  budget-alert.hbs                  # Budget threshold alert
+  notification.hbs                  # Notification and trial-ending email
 ```
 
 ## Mail Providers
@@ -39,31 +45,35 @@ The `MailerService` selects a provider based on `config.mail.provider()`:
 | ---------- | ----------- | ------------------------------------------------------------ |
 | **SMTP**   | `smtp`      | Standard SMTP transport via `@nestjs-modules/mailer`         |
 | **Resend** | `resend`    | Resend API client, falls back to faker if API key is missing |
-| **Faker**  | _(default)_ | Logs email data to console; used in development              |
+| **Faker**  | _(default)_ | Logs recipient and subject at debug level; sends nothing     |
+
+`none` also selects the faker. Any value other than `resend` or `none` selects SMTP.
 
 ### SMTP Configuration
 
-| Config Method                 | Environment Variable   | Description               |
-| ----------------------------- | ---------------------- | ------------------------- |
-| `config.mail.smtpHost()`      | `MAIL_SMTP_HOST`       | SMTP server hostname      |
-| `config.mail.smtpPort()`      | `MAIL_SMTP_PORT`       | SMTP server port          |
-| `config.mail.smtpSecure()`    | `MAIL_SMTP_SECURE`     | Use TLS                   |
-| `config.mail.smtpIgnoreTLS()` | `MAIL_SMTP_IGNORE_TLS` | Ignore TLS errors         |
-| `config.mail.smtpUser()`      | `MAIL_SMTP_USER`       | SMTP username             |
-| `config.mail.smtpPassword()`  | `MAIL_SMTP_PASSWORD`   | SMTP password             |
-| `config.mail.from()`          | `MAIL_FROM`            | Default "From" address    |
-| `config.mail.provider()`      | `MAIL_PROVIDER`        | `smtp`, `resend`, or omit |
+| Config Method                          | Environment Variable       | Description                                                          |
+| -------------------------------------- | -------------------------- | -------------------------------------------------------------------- |
+| `config.mail.smtpHost()`               | `SMTP_HOST`                | SMTP server hostname (default `127.0.0.1`)                           |
+| `config.mail.smtpPort()`               | `SMTP_PORT`                | SMTP server port (default `587`)                                     |
+| `config.mail.smtpSecure()`             | `SMTP_SECURE`              | Use TLS                                                              |
+| `config.mail.smtpIgnoreTLS()`          | `SMTP_IGNORE_TLS`          | Do not use STARTTLS                                                  |
+| `config.mail.smtpRejectUnauthorized()` | `SMTP_REJECT_UNAUTHORIZED` | `false` skips the relay's TLS certificate check (checked by default) |
+| `config.mail.smtpUser()`               | `SMTP_USER`                | SMTP username                                                        |
+| `config.mail.smtpPassword()`           | `SMTP_PASSWORD`            | SMTP password                                                        |
+| `config.mail.from()`                   | `EMAIL_FROM`               | Default "From" address                                               |
+| `config.mail.provider()`               | `MAILER_PROVIDER`          | `smtp`, `resend`, or omit                                            |
 
 ### Resend Configuration
 
-| Config Method                    | Environment Variable | Description           |
-| -------------------------------- | -------------------- | --------------------- |
-| `config.mail.resend.apiKey()`    | `RESEND_APIKEY`      | Resend API key        |
-| `config.mail.resend.emailFrom()` | `RESEND_FROM`        | Resend sender address |
+| Config Method                    | Environment Variable | Description                                           |
+| -------------------------------- | -------------------- | ----------------------------------------------------- |
+| `config.mail.resend.apiKey()`    | `RESEND_APIKEY`      | Resend API key                                        |
+| `config.mail.resend.emailFrom()` | `RESEND_EMAIL_FROM`  | Resend sender address (default: `config.mail.from()`) |
 
 ## Email Templates
 
-Templates use Handlebars (`.hbs`) with inline CSS enabled. All templates receive common branding context:
+Templates use Handlebars (`.hbs`). The SMTP provider renders them with inline CSS enabled and in strict mode, where a
+variable missing from the context fails the send. All templates receive common branding context:
 
 ```typescript
 {
@@ -76,15 +86,26 @@ Templates use Handlebars (`.hbs`) with inline CSS enabled. All templates receive
 
 ### Available Templates
 
-| Template              | Event                      | Additional Context                                                                                                     |
-| --------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `signup-confirmation` | `UserCreatedEvent`         | `firstName`, `confirmationUrl`, `confirmationToken`                                                                    |
-| `forgot-password`     | `UserForgotPasswordEvent`  | `firstName`, `resetUrl`, `resetToken`, `expiresIn`                                                                     |
-| `password-changed`    | `UserPasswordChangedEvent` | `firstName`, `changedAt`, `ipAddress`, `location`, `device`, `browser`, `secureAccountUrl`                             |
-| `welcome`             | `UserConfirmedEvent`       | `firstName`, `dashboardUrl`                                                                                            |
-| `new-device-login`    | `UserNewDeviceLoginEvent`  | `firstName`, `loginTime`, `device`, `browser`, `location`, `ipAddress`, `verifyUrl`, `verifyToken`, `secureAccountUrl` |
-| `account-deletion`    | `UserAccountDeletionEvent` | `firstName`, `deleteUrl`, `deleteToken`, `keepAccountUrl`, `expiresIn`                                                 |
-| `member-invitation`   | `MemberInvitedEvent`       | `inviteeName`, `inviterName`, `workName`, `roleName`, `workUrl`                                                        |
+| Template                  | Event                         | Additional Context                                                                                                              |
+| ------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `signup-confirmation`     | `UserCreatedEvent`            | `firstName`, `confirmationUrl`, `confirmationToken`                                                                             |
+| `forgot-password`         | `UserForgotPasswordEvent`     | `firstName`, `resetUrl`, `resetToken`, `expiresIn`                                                                              |
+| `password-changed`        | `UserPasswordChangedEvent`    | `firstName`, `changedAt`, `ipAddress`, `location`, `device`, `browser`, `secureAccountUrl`                                      |
+| `welcome`                 | `UserConfirmedEvent`          | `firstName`, `dashboardUrl`                                                                                                     |
+| `new-device-login`        | `UserNewDeviceLoginEvent`     | `firstName`, `loginTime`, `device`, `browser`, `location`, `ipAddress`, `verifyUrl`, `verifyToken`, `secureAccountUrl`          |
+| `account-deletion`        | --                            | `firstName`, `deleteUrl`, `keepAccountUrl`, `expiresIn`                                                                         |
+| `member-invitation`       | `MemberInvitedEvent`          | `inviteeName`, `inviterName`, `workName`, `roleName`, `workUrl`, `directoryName`, `directoryUrl`                                |
+| `magic-link`              | `UserMagicLinkRequestedEvent` | `firstName`, `magicLinkUrl`, `expiresIn`                                                                                        |
+| `work-invitation-claim`   | `WorkInvitationIssuedEvent`   | `workName`, `inviterName`, `roleName`, `claimUrl`, `expiresAtFormatted`, `isOwnerClaim`, `expectedProviderUsername`             |
+| `organization-invitation` | --                            | `organizationName`, `inviterName`, `acceptUrl`, `recipientEmail`, `expiresAtFormatted`                                          |
+| `budget-alert`            | --                            | `firstName`, `workName`, `scopeLabel`, `capability`, `periodLabel`, `settingsUrl`, and the threshold, spend and progress labels |
+| `notification`            | --                            | `firstName`, `title`, `message`, `eventTitle`, `actionUrl`, `actionLabel`, `settingsUrl`                                        |
+| `account-deleted`         | --                            | `deletedAt`, `workspaceDeleted`, `workspaceTransferred`, `worksDeleted`, `membershipsRemoved`, `subscriptionsCanceled`          |
+
+A `--` event means a direct call: `organization-invitation` from `MailService.sendOrganizationInvitation()`,
+`budget-alert` from `MailService.sendBudgetAlertEmail()`, `notification` from `MailService.sendNotificationEmail()` and
+`MailService.sendTrialEndingEmail()`, and `account-deletion` and `account-deleted` from `AccountDeletionMailer`
+(`apps/api/src/account-deletion/`).
 
 ## Event-Driven Delivery
 
@@ -102,7 +123,7 @@ async sendSignupConfirmation(data: UserCreatedEvent): Promise<void> {
 }
 ```
 
-All email sends are wrapped in try/catch blocks and errors are logged without throwing, ensuring email failures do not break the calling flow.
+All event handlers wrap their sends in try/catch blocks and log errors without throwing, ensuring email failures do not break the calling flow. `sendOrganizationInvitation()`, `sendNotificationEmail()` and the account-deletion link email throw on failure instead, so their callers can react.
 
 ## Template Packaging
 
@@ -175,12 +196,20 @@ interface SendMailOptions {
 	to?: string | Address | Array<string | Address>;
 	cc?: string | Address | Array<string | Address>;
 	bcc?: string | Address | Array<string | Address>;
+	replyTo?: string | Address | Array<string | Address>;
+	inReplyTo?: string | Address;
 	from?: string | Address;
 	subject?: string;
 	text?: string | Buffer;
 	html?: string | Buffer;
+	sender?: string | Address;
+	raw?: string | Buffer;
+	references?: string | string[];
+	encoding?: string;
+	date?: Date | string;
+	context?: { [name: string]: any }; // Template variables
+	transporterName?: string;
 	template?: string; // Handlebars template name (without .hbs)
-	context?: Record<string, any>; // Template variables
 }
 ```
 
@@ -191,7 +220,8 @@ interface SendMailOptions {
 	imports: [
 		MailerModule.forRootAsync({
 			useFactory: () => ({
-				transport: { host, port, secure, auth: { user, pass } },
+				// `auth` is sent only when both SMTP_USER and SMTP_PASSWORD are set.
+				transport: { host, port, secure, ignoreTLS, auth: { user, pass }, tls: { rejectUnauthorized } },
 				defaults: { from: config.mail.from() },
 				template: {
 					// Resolved from the module's own location (see
@@ -201,17 +231,20 @@ interface SendMailOptions {
 					// cwd-relative `src/templates` does not exist and every
 					// templated email fails with ENOENT.
 					dir: TEMPLATES_DIR,
-					adapter: new HandlebarsAdapter(undefined, { inlineCssEnabled: true })
+					adapter: new HandlebarsAdapter(undefined, { inlineCssEnabled: true }),
+					options: { strict: true }
 				}
 			})
 		})
 	],
 	providers: [
-		{ provide: 'RESEND_CLIENT', useFactory: () => new Resend(apiKey) },
+		// `undefined` when RESEND_APIKEY is not set
+		{ provide: 'RESEND_CLIENT', useFactory: () => (apiKey ? new Resend(apiKey) : undefined) },
 		MailService,
 		MailerService,
 		FakerMailerService
-	]
+	],
+	exports: [MailService, MailerService]
 })
 export class MailModule {}
 ```

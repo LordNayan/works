@@ -35,6 +35,9 @@ packages/agent/src/notifications/
 | `generation`   | Work generation successes and failures   |
 | `system`       | Platform-level system notifications      |
 | `security`     | Authentication and access-related alerts |
+| `agent`        | Agent runs, goals and escalations        |
+| `task`         | Tasks and App Work changes               |
+| `digest`       | Scheduled activity digests               |
 
 ## REST Endpoints
 
@@ -44,12 +47,16 @@ All endpoints require [authentication](./authentication.md).
 
 Retrieve notifications for the current user with optional filters.
 
-| Query Parameter | Type    | Default | Description                                                                          |
-| --------------- | ------- | ------- | ------------------------------------------------------------------------------------ |
-| `unreadOnly`    | boolean | `false` | Return only unread notifications                                                     |
-| `limit`         | number  | `50`    | Maximum results (capped at 100)                                                      |
-| `offset`        | number  | `0`     | Pagination offset                                                                    |
-| `category`      | string  | --      | Filter by category: `ai_credits`, `subscription`, `generation`, `system`, `security` |
+| Query Parameter | Type    | Default | Description                                                                           |
+| --------------- | ------- | ------- | ------------------------------------------------------------------------------------- |
+| `unreadOnly`    | boolean | `false` | Return only unread notifications                                                      |
+| `limit`         | number  | `50`    | Maximum results (clamped to 1-100)                                                    |
+| `offset`        | number  | `0`     | Pagination offset (clamped to 0-1,000,000)                                            |
+| `category`      | string  | --      | Filter by one of the categories above. An unknown value is ignored                    |
+| `includeSilent` | boolean | `false` | Also return notifications written silently because in-app is off for their event type |
+
+The response is `{ "notifications": [...] }`. A `limit`, `offset`, `unreadOnly` or `includeSilent` value that does
+not parse returns `400`.
 
 ### GET `/api/notifications/unread-count`
 
@@ -108,7 +115,7 @@ Notifications support a `deduplicationKey` field. When set, the service checks f
 | `notifyGenerationAccountError()` | `generation` | No         | Work generation failed                  |
 | `notifySchedulePaused()`         | `generation` | No         | Scheduled updates paused                |
 | `notifyGitAuthExpired()`         | `security`   | Yes        | Git provider token expired              |
-| `clearByDeduplicationKey()`      | --           | --         | Remove notification when issue resolves |
+| `clearByDeduplicationKey()`      | --           | --         | Dismiss the notifications once resolved |
 
 ## Cleanup Service
 
@@ -126,10 +133,17 @@ The cleanup returns counts: `{ expired: number, dismissed: number, old: number }
 
 ```typescript
 @Module({
-	imports: [AgentNotificationsModule, DatabaseModule],
-	controllers: [NotificationsController],
-	providers: [NotificationCleanupService],
-	exports: [AgentNotificationsModule]
+	imports: [AgentNotificationsModule, DatabaseModule, FacadesModule, AuthModule],
+	controllers: [NotificationsController, NotificationPreferencesController, NotificationMatrixController],
+	providers: [
+		NotificationCleanupService,
+		DistributedTaskLockService,
+		NotificationPreferencesService,
+		NotificationFanoutListener,
+		NotificationEventTypeBootstrap,
+		NotificationMatrixService
+	],
+	exports: [AgentNotificationsModule, NotificationPreferencesService]
 })
 export class NotificationsModule {}
 ```

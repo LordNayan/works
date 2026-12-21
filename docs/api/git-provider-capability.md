@@ -18,13 +18,15 @@ GitProviderModule
   ├── GitProviderController     -- REST API endpoints
   ├── GitProviderService        -- Business logic layer
   ├── GitFacadeService          -- Plugin resolution (from @ever-works/agent)
-  └── OAuthFacadeService        -- OAuth credential checks
+  └── AuthAccountRepository     -- OAuth account lookup (from DatabaseModule)
 ```
 
 ```typescript
 @Module({
-	imports: [FacadesModule, DatabaseModule],
-	controllers: [GitProviderController],
+	imports: [FacadesModule, DatabaseModule, AuthModule],
+	// GitProviderController, plus a test-only seeding controller
+	// registered only outside production when its gate is open
+	controllers: CONTROLLERS,
 	providers: [GitProviderService],
 	exports: [GitProviderService]
 })
@@ -123,10 +125,10 @@ Lists repositories accessible to the authenticated user with pagination support.
 
 **Query Parameters:**
 
-| Parameter | Type     | Required | Description           |
-| --------- | -------- | -------- | --------------------- |
-| `page`    | `number` | No       | Page number (1-based) |
-| `perPage` | `number` | No       | Items per page        |
+| Parameter | Type     | Required | Description                  |
+| --------- | -------- | -------- | ---------------------------- |
+| `page`    | `number` | No       | Page number (1-based)        |
+| `perPage` | `number` | No       | Items per page (at most 100) |
 
 **Response:**
 
@@ -137,7 +139,7 @@ Lists repositories accessible to the authenticated user with pagination support.
 		{
 			"name": "my-repo",
 			"fullName": "user/my-repo",
-			"private": false,
+			"isPrivate": false,
 			"permissions": {
 				"admin": true,
 				"push": true,
@@ -191,28 +193,39 @@ export type GitAuthMethod = 'oauth' | 'personal-access-token';
 ### Connection Check Flow
 
 ```
-1. Find provider by ID from GitFacadeService
-2. Check OAuth credentials via OAuthFacadeService
-3. Check any credentials (OAuth or PAT) via GitFacadeService
-4. If credentials exist, fetch user profile
-5. Return connection info with detected auth method
+1. Find provider by ID from GitFacadeService (unknown ID: name "Unknown", enabled false, connected false)
+2. Look up the user's connected OAuth account via AuthAccountRepository
+3. Without one, check any credentials (OAuth or PAT) via GitFacadeService
+4. If credentials exist, fetch user profile (with the OAuth account's token when there is one)
+5. Return connection info with detected auth method (connected false when the profile fetch fails)
 ```
 
 ```typescript
 async checkConnection(userId: string, providerId: string): Promise<GitProviderConnectionInfo> {
-    const hasOAuthCredentials = await this.oauthFacade.hasValidCredentials(userId, providerId);
-    const hasAnyCredentials = await this.gitFacade.hasValidCredentials({ userId, providerId });
+    const oauthAccount = await this.authAccountRepository.findConnectedProviderAccount(
+        userId,
+        providerId,
+        { usePluginProviderId: true },
+    );
+    const hasAnyCredentials =
+        !!oauthAccount || (await this.gitFacade.hasValidCredentials({ userId, providerId }));
 
     if (!hasAnyCredentials) {
         return { ...provider, connected: false };
     }
 
-    const user = await this.gitFacade.getUser({ userId, providerId });
+    const user = await this.gitFacade.getUser(
+        oauthAccount?.accessToken
+            ? { providerId, token: oauthAccount.accessToken }
+            : { userId, providerId },
+    );
     return {
         ...provider,
         connected: true,
         username: user.login,
-        authMethod: hasOAuthCredentials ? 'oauth' : 'personal-access-token',
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+        authMethod: oauthAccount ? 'oauth' : 'personal-access-token',
     };
 }
 ```
@@ -240,6 +253,7 @@ The service works with these types from `@ever-works/plugin`:
 ```typescript
 // Organization from the Git platform
 interface GitOrganization {
+	id: string;
 	login: string;
 	name?: string;
 	avatarUrl?: string;
@@ -247,6 +261,7 @@ interface GitOrganization {
 
 // User profile from the Git platform
 interface GitUser {
+	id: string;
 	login: string;
 	name?: string;
 	email?: string;
@@ -254,11 +269,12 @@ interface GitUser {
 }
 
 // Repository with permission details
-interface GitRepositoryWithPermissions {
+interface GitRepositoryWithPermissions extends GitRepository {
 	name: string;
 	fullName: string;
-	private: boolean;
-	permissions: {
+	isPrivate: boolean;
+	// also from GitRepository: owner, description?, defaultBranch, url, cloneUrl, isFork?, ...
+	permissions?: {
 		admin: boolean;
 		push: boolean;
 		pull: boolean;
@@ -268,17 +284,17 @@ interface GitRepositoryWithPermissions {
 
 ### Facade Methods Used
 
-| Facade Method                                         | Purpose                                |
-| ----------------------------------------------------- | -------------------------------------- |
-| `gitFacade.isConfigured()`                            | Check if any Git provider is available |
-| `gitFacade.getAvailableProviders()`                   | List all registered Git providers      |
-| `gitFacade.hasValidCredentials(ctx)`                  | Check if user has any credentials      |
-| `gitFacade.getUser(ctx)`                              | Get authenticated user profile         |
-| `gitFacade.getOrganizations(ctx)`                     | List user's organizations              |
-| `gitFacade.listRepositories(ctx, page, perPage)`      | List accessible repositories           |
-| `oauthFacade.hasValidCredentials(userId, providerId)` | Check OAuth-specific credentials       |
+| Facade Method                                                                                           | Purpose                                 |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `gitFacade.isConfigured()`                                                                              | Check if any Git provider is available  |
+| `gitFacade.getAvailableProviders()`                                                                     | List all registered Git providers       |
+| `gitFacade.hasValidCredentials(ctx)`                                                                    | Check if user has any credentials       |
+| `gitFacade.getUser(ctx)`                                                                                | Get authenticated user profile          |
+| `gitFacade.getOrganizations(ctx)`                                                                       | List user's organizations               |
+| `gitFacade.listRepositories(ctx, page, perPage)`                                                        | List accessible repositories            |
+| `authAccountRepository.findConnectedProviderAccount(userId, providerId, { usePluginProviderId: true })` | Find the user's connected OAuth account |
 
-The context object (`ctx`) always contains `userId` and `providerId`.
+The context object (`ctx`) contains `userId` and `providerId`. The connection check passes `{ providerId, token }` instead when the user has a connected OAuth account.
 
 ## Error Handling
 

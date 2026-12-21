@@ -7,7 +7,7 @@ sidebar_position: 13
 
 # Email Templates Reference
 
-The Ever Works platform uses **Handlebars** (`.hbs`) templates for all transactional emails. These templates live in `apps/api/src/templates/` and are rendered by the `MailService` using the `@nestjs/event-emitter` event system.
+The Ever Works platform uses **Handlebars** (`.hbs`) templates for all transactional emails. These templates live in `apps/api/src/templates/` and are rendered by the `MailService`, mostly through the `@nestjs/event-emitter` event system. Some emails are sent by a direct method call instead (see the inventory below).
 
 ## Architecture Overview
 
@@ -23,19 +23,25 @@ All templates share a consistent design system with a branded header, main conte
 
 ## Template Inventory
 
-| Template File             | Event Class                | Event Name              | Trigger                            |
-| ------------------------- | -------------------------- | ----------------------- | ---------------------------------- |
-| `signup-confirmation.hbs` | `UserCreatedEvent`         | `user.created`          | User registers a new account       |
-| `forgot-password.hbs`     | `UserForgotPasswordEvent`  | `user.forgot_password`  | User requests password reset       |
-| `password-changed.hbs`    | `UserPasswordChangedEvent` | `user.password_changed` | User successfully changes password |
-| `welcome.hbs`             | `UserConfirmedEvent`       | `user.confirmed`        | User confirms email address        |
-| `new-device-login.hbs`    | `UserNewDeviceLoginEvent`  | `user.new_device_login` | Login detected from new device     |
-| `account-deletion.hbs`    | `UserAccountDeletionEvent` | `user.delete_account`   | User requests account deletion     |
-| `member-invitation.hbs`   | `MemberInvitedEvent`       | `work.member_invited`   | User is invited to a work          |
+| Template File                 | Event Class                                                                                | Event Name                  | Trigger                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------------------------------------ |
+| `signup-confirmation.hbs`     | `UserCreatedEvent`                                                                         | `user.created`              | User registers a new account                                             |
+| `forgot-password.hbs`         | `UserForgotPasswordEvent`                                                                  | `user.forgot_password`      | User requests password reset                                             |
+| `password-changed.hbs`        | `UserPasswordChangedEvent`                                                                 | `user.password_changed`     | User successfully changes password                                       |
+| `welcome.hbs`                 | `UserConfirmedEvent`                                                                       | `user.confirmed`            | User confirms email address                                              |
+| `new-device-login.hbs`        | `UserNewDeviceLoginEvent`                                                                  | `user.new_device_login`     | Login detected from new device                                           |
+| `account-deletion.hbs`        | `AccountDeletionMailer.sendDeletionLink()` (direct call)                                   | --                          | User requests account deletion                                           |
+| `account-deleted.hbs`         | `AccountDeletionMailer.sendDeletedConfirmation()` (direct call)                            | --                          | Account has been deleted                                                 |
+| `member-invitation.hbs`       | `MemberInvitedEvent`                                                                       | `work.member_invited`       | User is invited to a work                                                |
+| `magic-link.hbs`              | `UserMagicLinkRequestedEvent`                                                              | `user.magic_link_requested` | User asks for a sign-in link                                             |
+| `work-invitation-claim.hbs`   | `WorkInvitationIssuedEvent`                                                                | `work.invitation_issued`    | A work invitation or ownership claim link is issued to an email address  |
+| `organization-invitation.hbs` | `MailService.sendOrganizationInvitation()` (direct call)                                   | --                          | User is invited to an organization                                       |
+| `budget-alert.hbs`            | `MailService.sendBudgetAlertEmail()` (direct call)                                         | --                          | A budget reaches 75%, 90% or 100% of its cap, or goes into overage       |
+| `notification.hbs`            | `MailService.sendNotificationEmail()`, `MailService.sendTrialEndingEmail()` (direct calls) | --                          | A notification goes to the email target, or a free trial is about to end |
 
 ## Global Context Variables
 
-Every template receives these branding variables from the `getBrandingContext()` helper in `MailService`:
+Every template receives these branding variables from the `getBrandingContext()` helper in `MailService` (the two account-deletion emails get the same four from `AccountDeletionMailer`):
 
 | Variable          | Type     | Description                           |
 | ----------------- | -------- | ------------------------------------- |
@@ -162,13 +168,12 @@ Sent when a user requests account deletion. Requires explicit confirmation befor
 
 **Context Variables:**
 
-| Variable         | Type     | Description                        |
-| ---------------- | -------- | ---------------------------------- |
-| `firstName`      | `string` | User's display name                |
-| `deleteUrl`      | `string` | Confirm deletion link              |
-| `deleteToken`    | `string` | Deletion confirmation token        |
-| `keepAccountUrl` | `string` | Cancel deletion link               |
-| `expiresIn`      | `string` | Expiry duration (e.g., "24 hours") |
+| Variable         | Type     | Description                          |
+| ---------------- | -------- | ------------------------------------ |
+| `firstName`      | `string` | User's display name                  |
+| `deleteUrl`      | `string` | Confirm deletion link                |
+| `keepAccountUrl` | `string` | Cancel deletion link                 |
+| `expiresIn`      | `string` | Expiry duration (e.g., "30 minutes") |
 
 The template includes a prominent warning box listing what will be permanently deleted:
 
@@ -182,13 +187,15 @@ Sent when a user is invited to collaborate on a work.
 
 **Context Variables:**
 
-| Variable      | Type     | Description                 |
-| ------------- | -------- | --------------------------- |
-| `inviteeName` | `string` | Invited user's name         |
-| `inviterName` | `string` | Name of the person inviting |
-| `workName`    | `string` | Name of the work            |
-| `roleName`    | `string` | Assigned role (formatted)   |
-| `workUrl`     | `string` | Link to the work            |
+| Variable        | Type     | Description                                      |
+| --------------- | -------- | ------------------------------------------------ |
+| `inviteeName`   | `string` | Invited user's name                              |
+| `inviterName`   | `string` | Name of the person inviting                      |
+| `workName`      | `string` | Name of the work                                 |
+| `roleName`      | `string` | Assigned role (formatted)                        |
+| `workUrl`       | `string` | Link to the work                                 |
+| `directoryName` | `string` | Name of the work (the name the template renders) |
+| `directoryUrl`  | `string` | Link to the work (the name the template renders) |
 
 The template displays an info box with a table layout showing work name, assigned role (with a styled badge), and inviter name.
 
@@ -196,7 +203,7 @@ The template displays an info box with a table layout showing work name, assigne
 
 ### Conditional Greetings
 
-All user-facing templates use a consistent pattern for optional personalization:
+Templates that greet the user by `firstName` wrap the greeting in `{{#if firstName}}...{{else}}...{{/if}}`, for example:
 
 ```handlebars
 {{#if firstName}}{{firstName}}, your{{else}}Your{{/if}}
@@ -204,7 +211,7 @@ All user-facing templates use a consistent pattern for optional personalization:
 
 ### Branding Footer
 
-Every template ends with:
+Every template's footer carries `{{currentYear}}` and `{{companyOwner}}`. Most end with:
 
 ```handlebars
 © {{currentYear}} {{companyOwner}} All rights reserved.
@@ -218,7 +225,7 @@ To customize email templates:
 2. Maintain all existing context variables (removing a used variable will show `undefined`)
 3. Keep the responsive layout (`max-width: 600px` container)
 4. Use inline CSS styles (many email clients strip `<style>` tags from the body)
-5. Test with tools like Litmus or Email on Acid for client compatibility
+5. Test in the mail clients your recipients use before you ship a change
 
 ### Adding a New Template
 
@@ -226,6 +233,7 @@ To customize email templates:
 2. Define a new event class in `apps/api/src/events/index.ts`
 3. Add an `@OnEvent` handler in `MailService`
 4. Emit the event from the relevant service using `EventEmitter2`
+5. Add the template name to `KNOWN_EMAIL_TEMPLATES` in `apps/api/src/mail/templates.ts`: a test fails when a `.hbs` file and that list disagree
 
 ```typescript
 // 1. Define the event

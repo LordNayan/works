@@ -16,25 +16,29 @@ a role (`AGENTS.md`), a heartbeat directive (`HEARTBEAT.md`), tools
 
 All routes are `@CurrentUser()`-scoped. Cross-user reads return 404
 (no existence leak via 403 — `security-agents-skills-tasks.md §9`).
+Two reads also return other people's Agents that the caller may see in
+the active Organization: `GET /api/agents/:id`, and `GET /api/agents`
+with `view=shared` or `view=organization`.
 
 ## CRUD
 
-| Method | Path                     | Description                                    |
-| ------ | ------------------------ | ---------------------------------------------- |
-| GET    | `/api/agents`            | List my Agents (filter: scope/status/target/q) |
-| POST   | `/api/agents`            | Create a new Agent (30/min)                    |
-| GET    | `/api/agents/:id`        | Get one                                        |
-| PATCH  | `/api/agents/:id`        | Partial update (30/min)                        |
-| DELETE | `/api/agents/:id`        | Archive (soft); pass `?hard=true` to delete    |
-| POST   | `/api/agents/:id/pause`  | ACTIVE → PAUSED (30/min)                       |
-| POST   | `/api/agents/:id/resume` | PAUSED/ERROR → ACTIVE (30/min)                 |
+| Method | Path                     | Description                                 |
+| ------ | ------------------------ | ------------------------------------------- |
+| GET    | `/api/agents`            | List my Agents (scope/status/target/search) |
+| POST   | `/api/agents`            | Create a new Agent (30/min)                 |
+| GET    | `/api/agents/:id`        | Get one                                     |
+| PATCH  | `/api/agents/:id`        | Partial update (30/min)                     |
+| DELETE | `/api/agents/:id`        | Archive (soft); pass `?hard=true` to delete |
+| POST   | `/api/agents/:id/pause`  | ACTIVE → PAUSED (30/min)                    |
+| POST   | `/api/agents/:id/resume` | PAUSED/ERROR → ACTIVE (30/min)              |
 
 ## Agent definition files
 
 The 5 canonical files are stored inline on `agents.{soulMd, agentsMd,
-heartbeatMd, toolsMd, agentYml}` for tenant-scope (Phase 4 / ADR-008).
-Mission/Work/Idea-scope Agents store the same files in the scope repo
-via `.works/agents/<slug>/<file>` (Phase 6 follow-up).
+heartbeatMd, toolsMd, agentYml}` for every scope (Phase 4 / ADR-008).
+Mission/Work/Idea-scope Agents use the same columns: storing their files
+in the scope repo at `.works/agents/<slug>/<file>` is not built yet, so
+a read always answers `storage: "db"`.
 
 | Method | Path                          | Description                                                                                    |
 | ------ | ----------------------------- | ---------------------------------------------------------------------------------------------- |

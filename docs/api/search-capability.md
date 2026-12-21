@@ -28,15 +28,16 @@ SearchModule
 
 ```typescript
 @Module({
-	imports: [FacadesModule, PluginsModule, AuthModule],
+	imports: [FacadesModule, AuthModule, WorkModule],
 	controllers: [SearchController]
 })
 export class SearchModule {}
 ```
 
 The controller never reaches into a specific search plugin — it asks
-`PluginRegistryService.getEnabledPluginsScoped(SEARCH, undefined,
-userId)` for the user's enabled list, picks the first one whose required
+`PluginRegistryService.getEnabledPluginsScoped(SEARCH, workId,
+userId)` for the user's enabled list (`workId` is the optional body field
+of the search call, `undefined` for the availability check), picks the first one whose required
 settings (excluding `x-envVar` and `x-adminOnly` fields) are populated,
 and forwards the call to `SearchFacadeService.search` with the resolved
 provider id passed via `providerOverride`.
@@ -106,12 +107,16 @@ search provider.
 
 **Request Body (`SearchDto`):**
 
-| Field            | Type       | Required | Validation         | Description                            |
-| ---------------- | ---------- | -------- | ------------------ | -------------------------------------- |
-| `query`          | `string`   | Yes      | non-empty string   | Free-text search query                 |
-| `maxResults`     | `number`   | No       | `1` ≤ N ≤ `50`     | Cap on the number of results to return |
-| `includeDomains` | `string[]` | No       | array of hostnames | Restrict results to these domains      |
-| `excludeDomains` | `string[]` | No       | array of hostnames | Drop results from these domains        |
+| Field            | Type       | Required | Validation       | Description                            |
+| ---------------- | ---------- | -------- | ---------------- | -------------------------------------- |
+| `query`          | `string`   | Yes      | non-empty string | Free-text search query                 |
+| `workId`         | `string`   | No       | UUID             | Work whose plugin settings apply       |
+| `maxResults`     | `number`   | No       | `1` ≤ N ≤ `50`   | Cap on the number of results to return |
+| `includeDomains` | `string[]` | No       | array of strings | Restrict results to these domains      |
+| `excludeDomains` | `string[]` | No       | array of strings | Drop results from these domains        |
+
+When `workId` is set, an unknown work returns `404` and a work you cannot
+access returns `403`.
 
 **Example Request:**
 
@@ -133,16 +138,17 @@ search provider.
 		{
 			"title": "...",
 			"url": "...",
-			"snippet": "...",
-			"score": 0.91
+			"score": 1,
+			"publishedDate": "..."
 		}
 	],
 	"provider": "Tavily"
 }
 ```
 
-The exact result shape depends on the active plugin — see the per-plugin
-documentation for the canonical fields.
+Every provider's results are mapped to the same shape: `title`, `url`,
+`score` and an optional `publishedDate`. `score` is set from the result's
+position: 1 for the first result, then 0.05 less for each next one.
 
 **Error Response (400):**
 
@@ -193,6 +199,10 @@ export class SearchDto {
 	query: string;
 
 	@IsOptional()
+	@IsUUID()
+	workId?: string;
+
+	@IsOptional()
 	@IsNumber()
 	@Min(1)
 	@Max(50)
@@ -212,19 +222,19 @@ export class SearchDto {
 
 ## Provider Resolution
 
-The controller's private `resolveConfiguredProvider(userId)` helper picks
+The controller's private `resolveConfiguredProvider(userId, workId?)` helper picks
 the active provider in three steps:
 
 1. Enumerate all enabled SEARCH-capability plugins for the user via
    `pluginRegistry.getEnabledPluginsScoped(PLUGIN_CAPABILITIES.SEARCH,
-undefined, userId)`. The cascade respects work → user → admin →
+workId, userId)`. The cascade respects work → user → admin →
    environment.
 2. Sort the list with plugins that declare `defaultForCapabilities:
 ['search']` in their manifest first (e.g. Tavily — the canonical
    default). Other plugins keep their registration order.
 3. For each plugin in the sorted list, resolve its settings via
-   `pluginSettings.getSettings(pluginId, {userId, includeSecrets: true})`
-   and run `hasAllRequiredSettings(schema, resolved)`. The first plugin
+   `pluginSettings.getSettings(pluginId, {userId, workId, includeSecrets: true})`
+   (`workId` only when the request sets it) and run `hasAllRequiredSettings(schema, resolved)`. The first plugin
    that passes the check wins.
 
 `hasAllRequiredSettings` walks the plugin's `settingsSchema.required`
@@ -235,25 +245,26 @@ of view.
 
 ## Supported Providers
 
-| Plugin ID    | Provider     | Required settings                                                                                           |
-| ------------ | ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `tavily`     | Tavily       | `apiKey` (env-var fallback `PLUGIN_TAVILY_API_KEY`)                                                         |
-| `brave`      | Brave Search | `apiKey` (env-var fallback `PLUGIN_BRAVE_API_KEY`)                                                          |
-| `exa`        | Exa.ai       | `apiKey` (env-var fallback `PLUGIN_EXA_API_KEY`)                                                            |
-| `perplexity` | Perplexity   | `apiKey` (env-var fallback `PLUGIN_PERPLEXITY_API_KEY`)                                                     |
-| `serpapi`    | SerpApi      | `apiKey` (env-var fallback `PLUGIN_SERPAPI_API_KEY`)                                                        |
-| `linkup`     | Linkup       | `apiKey` (env-var fallback `PLUGIN_LINKUP_API_KEY`)                                                         |
-| `valyu`      | Valyu        | `apiKey` (env-var fallback `PLUGIN_VALYU_API_KEY`)                                                          |
-| `firecrawl`  | Firecrawl    | `apiKey` (env-var fallback `PLUGIN_FIRECRAWL_API_KEY`)                                                      |
-| `jina`       | Jina AI      | `apiKey` (env-var fallback `PLUGIN_JINA_API_KEY`)                                                           |
-| `brightdata` | BrightData   | `apiToken` + `customerId` (env-var fallbacks `PLUGIN_BRIGHTDATA_API_TOKEN`/`PLUGIN_BRIGHTDATA_CUSTOMER_ID`) |
+| Plugin ID    | Provider     | Required settings                                       |
+| ------------ | ------------ | ------------------------------------------------------- |
+| `tavily`     | Tavily       | `apiKey` (env-var fallback `PLUGIN_TAVILY_API_KEY`)     |
+| `brave`      | Brave Search | `apiKey` (env-var fallback `PLUGIN_BRAVE_API_KEY`)      |
+| `exa`        | Exa.ai       | `apiKey` (env-var fallback `PLUGIN_EXA_API_KEY`)        |
+| `perplexity` | Perplexity   | `apiKey` (env-var fallback `PLUGIN_PERPLEXITY_API_KEY`) |
+| `serpapi`    | SerpApi      | `apiKey` (env-var fallback `PLUGIN_SERPAPI_API_KEY`)    |
+| `linkup`     | Linkup       | `apiKey` (env-var fallback `PLUGIN_LINKUP_API_KEY`)     |
+| `valyu`      | Valyu        | `apiKey` (env-var fallback `PLUGIN_VALYU_API_KEY`)      |
+| `firecrawl`  | Firecrawl    | `apiKey` (env-var fallback `PLUGIN_FIRECRAWL_API_KEY`)  |
+| `jina`       | Jina AI      | `apiKey` (env-var fallback `PLUGIN_JINA_API_KEY`)       |
+| `brightdata` | BrightData   | `apiKey` (env-var fallback `PLUGIN_BRIGHTDATA_API_KEY`) |
 
 `tavily` is the canonical default — it ships in the platform's
 `built-in-plugins.md` catalogue with `defaultForCapabilities:
-['search']`. To override, enable any other plugin with `default: true`
-in your settings, or pass `providerOverride` from the calling code path
-(currently only available to the AI facade — the HTTP controller does
-not expose this; see [`plugins-capabilities`
+['search']`. To use another provider over HTTP, disable `tavily`: the
+controller then takes the next enabled plugin in registration order.
+In-process callers (the generation pipeline, user research) can pass
+`providerOverride` to the facade. The HTTP controller does not expose
+it; see [`plugins-capabilities`
 spec](https://github.com/ever-co/works/tree/develop/docs/specs/features/plugins-capabilities)
 OQ-4).
 
@@ -271,6 +282,7 @@ const results = await this.searchFacade.search(
 	},
 	{
 		userId: auth.userId,
+		...(dto.workId && { workId: dto.workId }),
 		providerOverride: provider.id
 	}
 );

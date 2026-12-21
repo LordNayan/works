@@ -51,8 +51,8 @@ generator runs.
 
 - `SkillBindingRepository.resolveActive()` is the single source
   of truth for "which skills apply to this AI run?". Used by
-  `AgentRunService` (Phase 10) and `AiFacadeService.assembleSystemMessage()`
-  (Phase 10).
+  `AgentRunService` (Phase 10), `SkillsService.resolveActiveForAgent()`
+  and the agent's skill tools.
 - Activity-log rows: `SKILL_INSTALLED`, `SKILL_ATTACHED_TO_AGENT`,
   `SKILL_INVOKED`, `SKILL_FILE_EDITED`.
 - All body writes are secret-scanned (hard-reject) and capped at

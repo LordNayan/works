@@ -19,7 +19,7 @@ All endpoints require [authentication](./authentication.md).
 | `POST` | `/api/works`            | Create a new work                               |
 | `GET`  | `/api/works/:id`        | Get a work by ID                                |
 | `PUT`  | `/api/works/:id`        | Update a work                                   |
-| `POST` | `/api/works/:id/delete` | Delete a work and its repositories              |
+| `POST` | `/api/works/:id/delete` | Delete a work, and its repositories on request  |
 
 ## Work Data
 
@@ -50,7 +50,7 @@ Before creating a work, you can generate its metadata from a natural language pr
 curl -X POST http://localhost:3100/api/works/generate-details \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"prompt": "A work of open-source design tools"}'
+  -d '{"work_name": "Design Tools", "prompt": "A work of open-source design tools"}'
 ```
 
 ### Start Generation
@@ -59,7 +59,9 @@ Trigger the AI generation pipeline for a work:
 
 ```bash
 curl -X POST http://localhost:3100/api/works/:id/generate \
-  -H "Authorization: Bearer <token>"
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Design Tools", "prompt": "Open-source design tools"}'
 ```
 
 ### Check a Prompt's Topic
@@ -177,8 +179,8 @@ Deploy a work website. See the [Deployment API](/api/deployment) for full detail
 | `POST` | `/api/deploy/works/:id`        | Deploy a work               |
 | `POST` | `/api/deploy/works/:id/check`  | Check deployment capability |
 | `POST` | `/api/deploy/works/:id/lookup` | Lookup existing deployment  |
-| `POST` | `/api/deploy/validate-token`   | Validate deployment token   |
-| `POST` | `/api/deploy/teams`            | List deployment teams       |
+| `POST` | `/api/deploy/validate-token`   | Check a provider is set up  |
+| `POST` | `/api/deploy/teams`            | Always returns no teams     |
 | `POST` | `/api/deploy/batch`            | Batch deploy multiple works |
 
 ## Members
@@ -200,5 +202,5 @@ Manage work collaborators:
 | ----------- | ---------------------------------------------------- |
 | **Owner**   | Full access (reserved for work creator)              |
 | **Manager** | Can manage members, edit content, trigger generation |
-| **Editor**  | Can edit content and items                           |
+| **Editor**  | Can edit content and items, trigger generation       |
 | **Viewer**  | Read-only access                                     |

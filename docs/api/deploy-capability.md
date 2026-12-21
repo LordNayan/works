@@ -30,15 +30,31 @@ The module imports several dependencies:
 @Module({
     imports: [
         FacadesModule,           // Deploy and Git facades
+        AppDeployRequestModule,  // App Work deploy path
         DatabaseModule,          // WorkRepository
-        PluginsModule,           // Plugin registry
         WebsiteGeneratorModule,  // Website update service
         WorkModule,         // Ownership service
-        AuthModule,              // authentication
+        ActivityLogModule,       // Activity log entries
+        ReadPackagesTokenScopeModule, // read:packages token scope check
+        forwardRef(() => AuthModule), // authentication
     ],
-    controllers: [DeployController],
-    providers: [DeployService, DeploymentVerifierService],
-    exports: [DeployService, DeploymentVerifierService],
+    controllers: [DeployController, SiteGitTokenController],
+    providers: [
+        DeployService,
+        SiteGitTokenService,
+        SiteBuildPushService,
+        DeploymentVerifierService,
+        SiteRebuildService,
+        SiteImageWaitService,
+        WorkDeploymentOrphanReportCronService,
+        DistributedTaskLockService,
+        EverWorksDnsService,
+        EverWorksK8sDeployProvider,
+        SubdomainAllocator,
+        ManagedSubdomainService,
+        EverWorksDbProvisionService,
+    ],
+    exports: [DeployService, DeploymentVerifierService, ManagedSubdomainService],
 })
 ```
 
@@ -46,13 +62,15 @@ The module imports several dependencies:
 
 All endpoints require [authentication](./authentication.md) and use the `/api/deploy` prefix.
 
+`POST /api/deploy/works/:id` and `POST /api/deploy/batch` also need a saved account: a temporary account gets 403 with `code: "ACCOUNT_REQUIRED"`.
+
 ### List Providers
 
 ```
 GET /api/deploy/providers
 ```
 
-Returns all available deployment providers and their configuration status.
+Returns the deployment providers a user can pick for a work and their configuration status. Hidden, App-only providers are left out.
 
 **Response:**
 
@@ -93,11 +111,14 @@ Deploys a work to its configured deployment provider. This is the primary deploy
 4. Execute deployment via `DeployService`
 5. Start async verification via `DeploymentVerifierService`
 
+For an App Work, steps 2, 3 and 5 are skipped: the request goes to the App deploy path, and the response also carries `dispatched`, with the message `Deployment started`, `Deployment queued` or `Deployment pending`.
+
 **Response:**
 
 ```json
 {
 	"status": "pending",
+	"deploymentId": "uuid",
 	"slug": "my-work",
 	"owner": "username",
 	"repository": "username/my-work-website",
@@ -111,7 +132,7 @@ Deploys a work to its configured deployment provider. This is the primary deploy
 POST /api/deploy/validate-token
 ```
 
-Checks if the user has a valid deployment provider available.
+Checks if the user has an enabled deployment provider with credentials configured. The token itself is validated at deploy time.
 
 ### Get Teams for Work
 
@@ -176,12 +197,14 @@ Deploy multiple works in a single request.
 	"results": [
 		{ "workId": "uuid-1", "slug": "dir-1", "status": "pending", "message": "Deployment started" },
 		{ "workId": "uuid-2", "slug": "dir-2", "status": "pending", "message": "Deployment started" },
-		{ "workId": "uuid-3", "slug": "unknown", "status": "error", "message": "Work not found" }
+		{ "workId": "uuid-3", "slug": "dir-3", "status": "error", "message": "Failed to initiate deployment" }
 	]
 }
 ```
 
 Batch status is `success` (0 failures), `partial` (some succeeded), or `error` (all failed). Batches process up to 5 works concurrently with a 2-second delay between batches.
+
+Before any deploy starts, the caller must have edit access to every listed work: an unknown work fails the whole request with 404, and a work the caller cannot edit fails it with 403.
 
 ## DeployService Internals
 
@@ -197,7 +220,7 @@ The `DeployService` orchestrates the full deployment pipeline:
 5. Set required secrets (DEPLOY_TOKEN, DATA_REPOSITORY, DEPLOY_PROVIDER)
 6. Set optional secrets (DEPLOY_TEAM_SCOPE, GH_TOKEN)
 7. Generate and set CRON_SECRET
-8. Dispatch workflow with retry
+8. Dispatch workflow with retry (platform-managed Kubernetes tiers deploy from the API instead)
 ```
 
 ### GitHub Actions Secrets
@@ -219,12 +242,12 @@ Additionally, a `DEPLOY_PROVIDER` repository **variable** is set (not a secret).
 
 The service attempts to dispatch GitHub Actions workflows in order:
 
-1. Try `deploy_vercel.yaml`
-2. Try `deploy_prod.yaml`
-3. If both fail, update the repository via `WebsiteUpdateService`
+1. Try each workflow file the deployment plugin names, in order. Vercel names `deploy_vercel.yaml`, then `deploy_prod.yaml`; a plugin that names none gets `deploy_prod.yaml`
+2. Skip this first attempt when the repository has none of those files
+3. If no dispatch succeeds, update the repository via `WebsiteUpdateService`
 4. Create a trigger commit (`.deployment-trigger` file)
 5. Wait 3 seconds, then retry dispatch
-6. If dispatch still fails, rely on the push-triggered workflow
+6. If dispatch still fails, or the repository still has none of the workflow files, the deploy is not dispatched: its deployment record is marked `ERROR` and `POST /api/deploy/works/:id` answers 400
 
 ## DeploymentVerifierService
 
@@ -258,11 +281,11 @@ flowchart TD
 
 ### Timing Configuration
 
-| Parameter       | Value       | Description                                   |
-| --------------- | ----------- | --------------------------------------------- |
-| `POLL_INTERVAL` | 10 seconds  | Time between status checks                    |
-| `FETCH_LIMIT`   | 18 attempts | Max polls before marking not-found as timeout |
-| `TIMEOUT`       | 13 minutes  | Absolute timeout for verification             |
+| Parameter       | Value                           | Description                                   |
+| --------------- | ------------------------------- | --------------------------------------------- |
+| `POLL_INTERVAL` | 10 seconds                      | Time between status checks                    |
+| `FETCH_LIMIT`   | 18 attempts (78 for Cloudflare) | Max polls before marking not-found as timeout |
+| `TIMEOUT`       | 13 minutes                      | Absolute timeout for verification             |
 
 ### Queue Management
 
@@ -270,7 +293,7 @@ The verifier maintains an in-memory map of active verifications. Starting a new 
 
 ```typescript
 // Only one verification per work at a time
-startVerification(work, userId, teamScope);
+startVerification(work, userId, teamScope, deploymentId);
 ```
 
 ## DTOs

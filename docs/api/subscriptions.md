@@ -13,7 +13,7 @@ The subscriptions module manages plan tiers, cadence allowances, usage-based bil
 
 ```
 apps/api/src/subscriptions/
-  subscriptions.controller.ts   # REST endpoints (GET/POST /api/subscriptions/plan)
+  subscriptions.controller.ts   # REST endpoints (GET/POST /api/subscriptions/plan, GET /api/subscriptions/plans)
   subscriptions.module.ts       # NestJS module wiring
 
 packages/agent/src/subscriptions/
@@ -27,20 +27,27 @@ packages/agent/src/subscriptions/
 
 ## Subscription Plans
 
-Plans are seeded automatically on module initialization via `SubscriptionService.onModuleInit()`. Three tiers are defined:
+Plans are seeded automatically on module initialization via `SubscriptionService.onModuleInit()`. Six plans are defined: three cloud tiers and three self-hosted editions:
 
-| Plan         | Code       | Max Works | Allowed Cadences                  | Monthly Price | Overage/Run |
-| ------------ | ---------- | --------- | --------------------------------- | ------------- | ----------- |
-| **Free**     | `free`     | 1         | Monthly, Weekly, Daily, Hourly \* | $0            | $10         |
-| **Standard** | `standard` | 5         | Monthly, Weekly, Daily            | $49           | $8          |
-| **Premium**  | `premium`  | 15        | Monthly, Weekly, Daily, Hourly    | $499          | $0          |
+| Plan                  | Code                    | Max Works | Allowed Cadences                       | Monthly Price | Overage/Run |
+| --------------------- | ----------------------- | --------- | -------------------------------------- | ------------- | ----------- |
+| **Free**              | `free`                  | 1         | All seven cadences \*                  | $0            | $10         |
+| **Pro**               | `standard`              | 5         | Monthly, Weekly, Daily, Every 12 hours | $49           | $8          |
+| **Unlimited**         | `premium`               | 15        | All seven cadences                     | $499          | $0          |
+| **Community Edition** | `selfhosted_community`  | Unlimited | All seven cadences                     | $0            | $0          |
+| **Pro Edition**       | `selfhosted_pro`        | 5         | Monthly, Weekly, Daily, Every 12 hours | $49           | $8          |
+| **Unlimited Edition** | `selfhosted_enterprise` | 15        | All seven cadences                     | $499          | $0          |
+
+The seven cadences are monthly, weekly, daily, every 12 hours, every 8 hours, every 3 hours and hourly. The self-hosted
+editions are licences for the buyer's own deployment: `POST /api/subscriptions/plan` refuses them, and
+`GET /api/subscriptions/plans` lists them apart, under `licences`.
 
 > \* Currently all cadences are enabled for the Free plan during the early-access period.
 >
 > Prices as of the 2026-10-05 repricing (annual: $408 / $4,188). Cloud paid plans start with a
 > 90-day free trial (first subscription only); self-hosted editions are charged at purchase.
 
-Each plan is stored as a `SubscriptionPlan` entity with fields: `code`, `displayName`, `maxWorks`, `allowedCadences`, `monthlyPrice`, `overagePricePerRun`, `currency`, and `active`.
+Each plan is stored as a `SubscriptionPlan` entity with fields: `code`, `displayName`, `hosting` (`cloud` or `selfhosted`), `maxWorks`, `allowedCadences`, `monthlyPrice`, `annualPrice`, `lifetimePrice`, `seatsIncluded`, `seatMonthlyPrice`, `monthlyCredits`, `overagePricePerRun`, `currency`, and `active`.
 
 ## REST Endpoints
 
@@ -63,11 +70,17 @@ Retrieve the current user's subscription plan and cadence allowances.
 			{ "cadence": "monthly", "allowed": true, "payPerUse": false },
 			{ "cadence": "weekly", "allowed": true, "payPerUse": false },
 			{ "cadence": "daily", "allowed": true, "payPerUse": false },
+			{ "cadence": "every_12_hours", "allowed": true, "payPerUse": false },
+			{ "cadence": "every_8_hours", "allowed": true, "payPerUse": false },
+			{ "cadence": "every_3_hours", "allowed": true, "payPerUse": false },
 			{ "cadence": "hourly", "allowed": true, "payPerUse": false }
 		]
 	}
 }
 ```
+
+`allowedCadences` always lists all seven cadences. A cadence the plan does not include has `allowed: false`,
+`payPerUse: true` and a `reason` that names the plan to upgrade to.
 
 **Response (subscriptions disabled):**
 
@@ -75,23 +88,46 @@ Retrieve the current user's subscription plan and cadence allowances.
 {
 	"status": "success",
 	"enabled": false,
-	"plan": null
+	"plan": { "code": "free", "name": "Free" }
 }
 ```
 
+### GET `/api/subscriptions/plans`
+
+List the active plans for the plan switcher. It also answers when subscriptions are disabled.
+
+**Response:**
+
+```json
+{
+  "status": "success",
+  "enabled": true,
+  "currentPlanCode": "free",
+  "plans": [...],
+  "licences": [...]
+}
+```
+
+`plans` holds the cloud plans and `licences` the self-hosted editions. Each entry has `code`, `name`, `hosting`,
+`maxWorks`, `allowedCadences`, `monthlyPrice`, `annualPrice` (the yearly total), `lifetimePrice`, `seatsIncluded`,
+`seatMonthlyPrice`, `monthlyCredits`, `overagePricePerRun`, `currency`, `isCurrent` and `dailyFreeCredits`. A licence
+entry also has `owned`, and its `isCurrent` is always `false`. When subscriptions are disabled, `currentPlanCode` is
+`free`.
+
 ### POST `/api/subscriptions/plan`
 
-Update the user's subscription plan.
+Self-service plan change for the user. Only a free plan can be set this way; a paid plan is activated through billing.
 
 **Request body:**
 
 ```json
 {
-	"planCode": "standard"
+	"planCode": "free"
 }
 ```
 
-Valid values for `planCode`: `free`, `standard`, `premium` (validated via `SubscriptionPlanCode` enum).
+Valid values for `planCode`: `free`, `standard`, `premium`, `selfhosted_community`, `selfhosted_pro`,
+`selfhosted_enterprise` (validated via `SubscriptionPlanCode` enum).
 
 **Response:**
 
@@ -100,14 +136,20 @@ Valid values for `planCode`: `free`, `standard`, `premium` (validated via `Subsc
   "status": "success",
   "enabled": true,
   "plan": {
-    "code": "standard",
-    "name": "Standard",
+    "code": "free",
+    "name": "Free",
     "allowedCadences": [...]
   }
 }
 ```
 
 Returns `400 Bad Request` if subscriptions are disabled.
+
+| Status | When                                                                                      |
+| ------ | ----------------------------------------------------------------------------------------- |
+| `403`  | The plan is paid (`monthlyPrice` above 0), or it is a self-hosted edition                 |
+| `404`  | No plan with that code exists                                                             |
+| `409`  | The user still has an active paid subscription with the payment provider: cancel it first |
 
 ## SubscriptionService
 
@@ -126,10 +168,12 @@ The core service in `packages/agent/src/subscriptions/subscription.service.ts` p
 
 ### Plan Resolution Order
 
-1. Active `UserSubscription` (if one exists)
+1. Active `UserSubscription` (if one exists and its plan is not a self-hosted edition)
 2. User's `defaultPlan` field
-3. Global default from `config.subscriptions.getDefaultPlanCode()`
+3. Global default from `config.subscriptions.getDefaultPlanCode()` (a self-hosted edition is refused there)
 4. Fallback to `FREE`
+
+When subscriptions are disabled, steps 1 and 2 are skipped.
 
 ## Usage Ledger Service
 
@@ -155,14 +199,16 @@ The service:
 
 ## Billing Provider
 
-The `BillingProvider` is an abstract class with two methods:
+The `BillingProvider` is an abstract class. Its two methods used by the usage ledger are:
 
 | Method                     | Description                                                       |
 | -------------------------- | ----------------------------------------------------------------- |
 | `getDefaultCurrency()`     | Returns the default currency string (e.g., `"usd"`)               |
 | `recordUsageCharge(entry)` | Optional hook for forwarding charges to Stripe or another gateway |
 
-The default `ManualBillingProvider` reads the currency from `config.billing.getDefaultCurrency()` and does not forward charges externally. To integrate Stripe or another payment gateway, extend `BillingProvider` and override `recordUsageCharge()`.
+The class also carries the checkout, payment-method, subscription, metering and webhook methods of the payment provider.
+
+The module binds `StripeBillingProvider` when `STRIPE_SECRET_KEY` is set, and `ManualBillingProvider` otherwise. `ManualBillingProvider` reads the currency from `config.billing.getDefaultCurrency()`, does not forward charges externally, and every method that moves money throws `BillingProviderNotConfiguredError`. Neither provider overrides `recordUsageCharge()`.
 
 ## Configuration
 
@@ -180,9 +226,11 @@ The subscriptions system reads from the application config:
 The API module imports `AgentSubscriptionsModule` and `AuthModule`:
 
 ```typescript
+@Global()
 @Module({
 	imports: [AuthModule, AgentSubscriptionsModule],
-	controllers: [SubscriptionsController]
+	controllers: [SubscriptionsController, CreditsController, CostsController]
+	// providers and exports: token bindings for run costs, the credits precheck, plan run limits and seats
 })
 export class SubscriptionsModule {}
 ```

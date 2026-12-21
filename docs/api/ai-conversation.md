@@ -13,7 +13,7 @@ All endpoints require [authentication](./authentication.md).
 
 :::caution `POST /api/ai-conversations/chat/stream` is not present in the current API
 
-The NDJSON route documented under **[Endpoint](#endpoint)** and **[Chat Stream](#chat-stream)** further down was replaced and no longer exists. `apps/api/src/ai-conversation/` registers exactly two controllers — `ConversationController` (`@Controller('api/conversations')`) and `OpenAiCompatController` (`@Controller('api/v1')`) — so a request to `/api/ai-conversations/chat/stream` gets a `404`.
+The NDJSON route documented under **[Endpoint](#endpoint)** and **[Chat Stream](#chat-stream)** further down was replaced and no longer exists. `apps/api/src/ai-conversation/` registers four controllers: `OpenAiCompatController` (`@Controller('api/v1')`), and `ConversationStreamController`, `ConversationController` and `ConversationParticipantsController` (all `@Controller('api/conversations')`). None of them serves that path, so a request to `/api/ai-conversations/chat/stream` gets a `404`.
 
 The shipped surfaces are documented first, below:
 
@@ -26,16 +26,25 @@ The original NDJSON sections are kept after them, unchanged, for anyone migratin
 
 ## Shipped endpoints
 
-| Method   | Endpoint                          | Description                                                                 |
-| -------- | --------------------------------- | --------------------------------------------------------------------------- |
-| `POST`   | `/api/v1/chat/completions`        | OpenAI-compatible chat completion. Streaming (SSE) or single JSON response. |
-| `GET`    | `/api/conversations`              | List your conversations, newest activity first.                             |
-| `POST`   | `/api/conversations`              | Create a conversation.                                                      |
-| `GET`    | `/api/conversations/:id`          | Get one conversation with its messages.                                     |
-| `PATCH`  | `/api/conversations/:id`          | Update the title and/or the pinned model. Returns `204`.                    |
-| `POST`   | `/api/conversations/:id/messages` | Append messages to a conversation.                                          |
-| `DELETE` | `/api/conversations/:id`          | Delete one conversation. Returns `204`.                                     |
-| `DELETE` | `/api/conversations`              | Delete every conversation you own. Returns `{ "deleted": n }`.              |
+| Method   | Endpoint                                           | Description                                                                 |
+| -------- | -------------------------------------------------- | --------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/chat/completions`                         | OpenAI-compatible chat completion. Streaming (SSE) or single JSON response. |
+| `GET`    | `/api/conversations`                               | List your conversations, newest activity first.                             |
+| `POST`   | `/api/conversations`                               | Create a conversation.                                                      |
+| `GET`    | `/api/conversations/:id`                           | Get one conversation with its messages.                                     |
+| `PATCH`  | `/api/conversations/:id`                           | Update the title and/or the pinned model. Returns `204`.                    |
+| `POST`   | `/api/conversations/:id/messages`                  | Append messages to a conversation.                                          |
+| `DELETE` | `/api/conversations/:id`                           | Delete one conversation. Returns `204`.                                     |
+| `DELETE` | `/api/conversations`                               | Delete every conversation you own. Returns `{ "deleted": n }`.              |
+| `GET`    | `/api/conversations/stream`                        | Server-sent events with the new messages of one conversation.               |
+| `GET`    | `/api/conversations/mention-candidates`            | At most eight Agents you can mention.                                       |
+| `PUT`    | `/api/conversations/:id/name`                      | Set or clear the name you give a conversation.                              |
+| `GET`    | `/api/conversations/:id/messages`                  | A page of messages, oldest first.                                           |
+| `POST`   | `/api/conversations/:id/messages/send`             | Send a message to the Agents of a conversation. Returns `202`.              |
+| `POST`   | `/api/conversations/:id/messages/:messageId/retry` | Send a failed message again. Returns `202`.                                 |
+| `DELETE` | `/api/conversations/:id/messages/:messageId`       | Discard a failed message. Returns `204`.                                    |
+| `POST`   | `/api/conversations/:id/read`                      | Move your read position. Returns `204`.                                     |
+| `GET`    | `/api/conversations/:id/participants`              | The Agent and the people taking part in a conversation.                     |
 
 Every route is `@CurrentUser()`-scoped and requires `Authorization: Bearer <token>`. See [Authentication](./authentication.md) for how to obtain a token and [API Keys](../features/api-keys.md) for long-lived programmatic access.
 
@@ -178,15 +187,32 @@ The route writes its own response object, so it maps provider failures itself ra
 
 `/api/conversations` is the persisted thread store behind the chat rail's **History** view. A conversation row holds a title, the provider it was created against, an optional pinned model, and its messages.
 
-| Method   | Endpoint                          | Behaviour                                                                                                                     |
-| -------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/conversations`              | `{ conversations, total }`, ordered by `updatedAt` descending. Query: `limit` (default `50`, clamped to `1`–`200`), `offset`. |
-| `POST`   | `/api/conversations`              | Body: optional `title` (≤ 200), `providerId` (≤ 100), `model` (≤ 100). Returns the created row.                               |
-| `GET`    | `/api/conversations/:id`          | The conversation plus `messages`, oldest first, each with its own `model` and token `usage`. `404` if it is not yours.        |
-| `PATCH`  | `/api/conversations/:id`          | Body: `title` and/or `model`. `204 No Content` on success.                                                                    |
-| `POST`   | `/api/conversations/:id/messages` | Body: `{ messages: [...] }`, at most 500 per call. Returns `{ "success": true }`.                                             |
-| `DELETE` | `/api/conversations/:id`          | `204 No Content`. `404` if it is not yours.                                                                                   |
-| `DELETE` | `/api/conversations`              | Deletes all of your conversations and returns `{ "deleted": n }`.                                                             |
+| Method   | Endpoint                                           | Behaviour                                                                                                                          |
+| -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/conversations`                               | `{ conversations, total }`, ordered by `updatedAt` descending. Query: `limit` (default `50`, clamped to `1`–`200`), `offset`.      |
+| `POST`   | `/api/conversations`                               | Body: optional `title` (≤ 200), `providerId` (≤ 100), `model` (≤ 100). Returns the created row.                                    |
+| `GET`    | `/api/conversations/:id`                           | The conversation plus `messages`, oldest first, each with its own `model` and token `usage`. `404` if it is not yours.             |
+| `PATCH`  | `/api/conversations/:id`                           | Body: `title` and/or `model`. `204 No Content` on success.                                                                         |
+| `POST`   | `/api/conversations/:id/messages`                  | Body: `{ messages: [...] }`, at most 500 per call. Returns `{ "success": true }`.                                                  |
+| `DELETE` | `/api/conversations/:id`                           | `204 No Content`. `404` if it is not yours.                                                                                        |
+| `DELETE` | `/api/conversations`                               | Deletes all of your conversations and returns `{ "deleted": n }`.                                                                  |
+| `GET`    | `/api/conversations/stream`                        | Query: `conversationId` (UUID). Server-sent `message` events, checked every 5 s, a `: ping` every 15 s, closed after 10 minutes.   |
+| `GET`    | `/api/conversations/mention-candidates`            | `{ candidates }`: at most 8 Agents. Query: `q` (≤ 80 characters), matched against Agent names and slugs.                           |
+| `PUT`    | `/api/conversations/:id/name`                      | Body: `name`, a string (≤ 200) or `null`. A name stops automatic titling, `null` clears it. Returns `{ id, title, titleSource }`.  |
+| `GET`    | `/api/conversations/:id/messages`                  | `{ messages }`, oldest first. Query: `limit` (default `50`, clamped to `1`–`200`) and `before` (a message id) to page backwards.   |
+| `POST`   | `/api/conversations/:id/messages/send`             | Body: `body`, optional `clientMessageId` (≤ 64), `attachments` (≤ 10 `{ uploadId }`), `model` (≤ 100). `202` with the outcome.     |
+| `POST`   | `/api/conversations/:id/messages/:messageId/retry` | Sends a `failed` message again. `202`. `409` if the message is not `failed`.                                                       |
+| `DELETE` | `/api/conversations/:id/messages/:messageId`       | Discards a `failed` message. `204`. `409` if the message is not `failed`.                                                          |
+| `POST`   | `/api/conversations/:id/read`                      | Body: `{ lastReadMessageId }` (UUID). `204 No Content`.                                                                            |
+| `GET`    | `/api/conversations/:id/participants`              | `{ participants }`, each with `participantType`, `participantId`, `role`, `joinedAt`, `leftAt`, `lastReadMessageId`, `lastReadAt`. |
+
+`GET /api/conversations` with any of `kind`, `agentId`, `contextType` or `contextId` filters your conversations in the
+active Organization by those fields, newest message first. Each row then also carries `kind`, `agentId`, `titleSource`,
+`contextType`, `contextId`, `lastMessageAt`, `unreadCount` and `preview`. `POST /api/conversations` with any of those four fields creates a named
+conversation: only `kind: "direct"` can be created, and `contextType` and `contextId` are sent together.
+
+`PUT .../name`, `.../messages/send`, `.../retry`, the message `DELETE` and `.../read` are limited to 30 calls a minute
+per person. The stream and every route with an `:id` answer `404` when the conversation is not yours.
 
 ### Appending messages
 
@@ -226,6 +252,8 @@ Titles are filled in for you, in two stages:
 A `PATCH` you send yourself always wins over stage 1 — the first-message title only ever fills a thread that is still untitled. It does **not** block stage 2. Only the AI titler stamps `metadata.aiTitle`; a `PATCH` writes the title alone and leaves that flag unset, so a title you set by hand while the flag is still missing can be replaced the next time the AI titler runs — typically the first append that leaves the thread at four or more messages. Once the stamp exists the AI titler never runs again, and your `PATCH` is final.
 
 In practice: if you want a hand-picked title to stick on a young thread, re-send the `PATCH` after the thread has passed four messages and the AI titler has had its one run.
+
+A name set with `PUT /api/conversations/:id/name` does stick: it sets `titleSource` to `user`, and the AI titler skips a conversation whose `titleSource` is `user`. A `title` sent when creating a named conversation does the same.
 
 ### Field rules worth knowing
 

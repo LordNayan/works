@@ -49,8 +49,9 @@ The `isEnabled` getter returns `true` only when all three required variables (`B
 ### Per-tenant isolation (cross-tenant IDOR fix)
 
 All Ever Works tenants would otherwise share one Twenty workspace + API key, so any
-authenticated user could read/mutate/delete every tenant's CRM records. The companies/people
-controllers resolve the caller's real `tenantId` (fail-closed if absent) and pass it down to
+authenticated user could read/mutate/delete every tenant's CRM records. The companies controller
+(the only one `TwentyCrmModule` mounts; `PeopleController` exists but is not registered) resolves the
+caller's real `tenantId` (fail-closed if absent) and passes it down to
 `makeRequest`, which selects that tenant's **own** Twenty workspace credentials via
 `CrmConfigService.configForTenant(tenantId)`. Because a Twenty API key is scoped to a single
 workspace, a caller can only ever address rows in their own workspace — isolation is enforced by
@@ -98,6 +99,8 @@ interface TwentyContact {
 	companyId?: string;
 	position?: string;
 	avatarUrl?: string;
+	createdAt?: string;
+	updatedAt?: string;
 }
 ```
 
@@ -111,8 +114,11 @@ interface TwentyOrganization {
 	address?: string;
 	employees?: number;
 	linkedinUrl?: string;
+	xUrl?: string;
 	annualRecurringRevenue?: number;
 	idealCustomerProfile?: boolean;
+	createdAt?: string;
+	updatedAt?: string;
 }
 ```
 
@@ -139,7 +145,7 @@ Validation helpers (`validateContactData`, `validateOrganizationData`, `validate
 
 ## Retry Utilities
 
-`RetryUtils` provides `withRetry()` with exponential backoff and jitter. The `isRetryableError()` method identifies transient errors (network timeouts, 5xx status codes) that are safe to retry.
+`RetryUtils` provides `withRetry()` with exponential backoff, and `calculateRetryDelay()`, which adds 10% jitter and caps the delay at 30 seconds. The `isRetryableError()` method identifies transient errors (network timeouts, 5xx status codes, `429`) that are safe to retry.
 
 ## Module Registration
 

@@ -15,19 +15,24 @@ NestJS processes requests through a well-defined pipeline. Here is the order for
 
 ```
 Incoming Request
+  --> Express body-parser (1 MB default limit)
   --> Helmet Middleware (security headers)
   --> CORS Middleware
-  --> Express body-parser (10MB limit)
   --> Global Guards
       ├── AuthSessionGuard (authentication)
-      ├── Scope guards (Organization and Tenant)
+      ├── SessionScopeGuard (Organization and Tenant scope)
+      ├── FleetRunOrgPinGuard (fleet-run token Organization pin)
+      ├── IntegrationPrincipalGuard (integration keys)
+      ├── ScopeOwnershipGuard (scope ownership)
+      ├── AccountRequiredGuard (saved account)
       └── UserAwareThrottlerGuard (rate limiting)
   --> Route-specific Guards
       └── CrmSyncGuard, SessionOnlyGuard, etc.
   --> Global Interceptors
       ├── LoggingInterceptor
       ├── SentryInterceptor
-      └── PostHogInterceptor
+      ├── PostHogInterceptor
+      └── IntegrationAuditInterceptor
   --> Global Pipes
       └── ValidationPipe
   --> Controller Method
@@ -42,7 +47,7 @@ Global guards are registered in `ApiModule` using the `APP_GUARD` token, and run
 @Module({
 	providers: [
 		{ provide: APP_GUARD, useClass: AuthSessionGuard },
-		// SessionScopeGuard, FleetRunOrgPinGuard, IntegrationPrincipalGuard, ScopeOwnershipGuard
+		// SessionScopeGuard, FleetRunOrgPinGuard, IntegrationPrincipalGuard, ScopeOwnershipGuard, AccountRequiredGuard
 		{ provide: APP_GUARD, useClass: UserAwareThrottlerGuard }
 	]
 })
@@ -78,6 +83,36 @@ export class AuthSessionGuard {
 | Route decorated with `@Public()`                                    | Guard skipped; request proceeds without auth |
 
 **Key Feature:** The guard checks both the handler method and the controller class for the `IS_PUBLIC_KEY` metadata using `getAllAndOverride`, meaning `@Public()` can be applied at either level.
+
+### SessionScopeGuard
+
+**Source:** `apps/api/src/scope/session-scope.guard.ts`
+
+Runs after `AuthSessionGuard`. It loads the signed-in user's Tenant onto `request.user`. On a route where no slug resolved a scope, it seeds the user's Tenant with no Organization. A resolved Organization that is missing from the user's Tenant answers `404 Organization not found`. A fleet-run token (`ew_run_`) is held to the Organization it was minted for: a slug that names another Organization answers `403`.
+
+### FleetRunOrgPinGuard
+
+**Source:** `apps/api/src/auth/guards/fleet-run-org-pin.guard.ts`
+
+For a fleet-run token only, `/api/works/{id}…` and `/api/deploy/works/{id}…` answer `404 Work not found` unless the Work belongs to the token's Organization. Sessions, personal API keys and integration keys pass untouched, and so does every request when `FLEET_RUN_TOKEN_ORG_PIN_ENFORCED=false`.
+
+### IntegrationPrincipalGuard
+
+**Source:** `apps/api/src/auth/integration/integration-principal.guard.ts`
+
+For an integration key (`ew_int_`) only. The route must carry `@RequireScopes(...)` and the key must hold every listed scope (else `403 scope_missing`). The request must name a pinned Organization in `X-Scope-Slug` or `X-Organization-Id` (else `403 org_not_pinned`), unless the route is marked `@IntegrationOrgOptional()`. On writes, `X-Act-As-User` must name an active user of the key's Tenant (else `403 act_as_forbidden`).
+
+### ScopeOwnershipGuard
+
+**Source:** `apps/api/src/scope/scope-ownership.guard.ts`
+
+When a scope was resolved, the signed-in user's Tenant must match it. A mismatch answers `403 Scope does not belong to authenticated user`.
+
+### AccountRequiredGuard
+
+**Source:** `apps/api/src/auth/account-required/account-required.guard.ts`
+
+Refuses the routes listed in `ACCOUNT_REQUIRED_ROUTES` to a temporary account with `403 { code: 'ACCOUNT_REQUIRED', action }`. The `action` is one of `publish`, `share`, `payment`, `domain`, `apiKey` or `schedule`. Demo sandboxes pass.
 
 ### UserAwareThrottlerGuard
 
@@ -147,6 +182,7 @@ Registered in `ApiModule` using the `APP_INTERCEPTOR` token:
         { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
         { provide: APP_INTERCEPTOR, useClass: SentryInterceptor },
         { provide: APP_INTERCEPTOR, useClass: PostHogInterceptor },
+        { provide: APP_INTERCEPTOR, useClass: IntegrationAuditInterceptor },
     ],
 })
 ```
@@ -224,6 +260,12 @@ MonitoringModule.forRoot({
 	}
 });
 ```
+
+### IntegrationAuditInterceptor
+
+**Source:** `apps/api/src/auth/integration/integration-audit.interceptor.ts`
+
+Writes one `integration_write` activity row (`actorKind: 'external'`) for each successful write made with an integration key. It does nothing for other credentials, for reads and for failed requests. A failed insert is logged and the caller still gets its response.
 
 ## Custom Decorators
 
@@ -311,22 +353,30 @@ helmet();
 Cross-Origin Resource Sharing configured for the web frontend:
 
 ```typescript
-app.enableCors({
-	origin: process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:3000'],
-	credentials: true,
+// ALLOWED_ORIGINS, comma-separated; ['http://localhost:3000'] when unset
+app.enableCors(applicationCors(effectiveOrigins, (origin) => Boolean(workSiSites.workForOrigin(origin))));
+
+// What applicationCors answers on every route except the Work SI visitor and evidence routes
+{
+	origin: allowed, // the request's Origin is in effectiveOrigins
+	credentials: allowed,
 	methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
 	allowedHeaders: ['Content-Type', 'Authorization']
-});
+}
 ```
+
+In production the API refuses to start when `ALLOWED_ORIGINS` is empty.
 
 ### Body Parser
 
-Increased payload limits for large requests:
+Payload limits:
 
 ```typescript
-app.use(json({ limit: '10mb' }));
-app.use(urlencoded({ limit: '10mb', extended: true }));
+app.use(json({ limit: bodyLimit, verify: captureRawBody }));
+app.use(urlencoded({ limit: bodyLimit, extended: true, verify: captureRawBody }));
 ```
+
+`bodyLimit` is `1mb` unless `BODY_LIMIT` sets another value. A value that does not parse, or one above 10 MB, falls back to `1mb`. The inbound email webhook (`/api/email/inbound`) and the two account import routes get their own 25 MB parsers (`INBOUND_EMAIL_BODY_LIMIT`, `ACCOUNT_IMPORT_BODY_LIMIT`), mounted before these.
 
 ## Guard Application Patterns
 
@@ -334,7 +384,7 @@ app.use(urlencoded({ limit: '10mb', extended: true }));
 
 ```typescript
 @Controller('api/twenty-crm/companies')
-@UseGuards(CrmSyncGuard)
+@UseGuards(AuthSessionGuard, CrmSyncGuard)
 export class CompaniesController { ... }
 ```
 

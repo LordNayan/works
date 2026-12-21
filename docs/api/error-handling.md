@@ -11,7 +11,7 @@ The Ever Works API uses a layered approach to error handling, combining NestJS b
 
 ## Error Response Format
 
-All API errors follow a consistent JSON structure:
+Most API errors follow the NestJS default JSON structure:
 
 ```json
 {
@@ -20,6 +20,8 @@ All API errors follow a consistent JSON structure:
 	"error": "Bad Request"
 }
 ```
+
+An exception thrown with an object, such as `new BadRequestException({ status: 'error', message })`, returns that object as the body instead.
 
 For validation errors, the response includes an array of messages:
 
@@ -57,17 +59,17 @@ app.useGlobalPipes(
 
 The API uses `class-validator` decorators extensively:
 
-| Decorator             | Example Usage   | Error Message                             |
-| --------------------- | --------------- | ----------------------------------------- |
-| `@IsUrl()`            | Screenshot URL  | "url must be a URL address"               |
-| `@IsString()`         | Work ID         | "workId must be a string"                 |
-| `@IsNumber()`         | Viewport width  | "viewportWidth must be a number"          |
-| `@IsBoolean()`        | Full page flag  | "fullPage must be a boolean value"        |
-| `@IsOptional()`       | Optional fields | (no error if absent)                      |
-| `@Min(n)` / `@Max(n)` | Numeric bounds  | "viewportWidth must not be less than 320" |
-| `@IsIn([...])`        | Enum values     | "format must be one of: png, jpg, webp"   |
-| `@IsArray()`          | Batch items     | "works must be an array"                  |
-| `@ValidateNested()`   | Nested DTOs     | Validates child object properties         |
+| Decorator             | Example Usage   | Error Message                                                            |
+| --------------------- | --------------- | ------------------------------------------------------------------------ |
+| `@IsUrl()`            | Screenshot URL  | "url must be a URL address"                                              |
+| `@IsString()`         | Work ID         | "workId must be a string"                                                |
+| `@IsNumber()`         | Viewport width  | "viewportWidth must be a number conforming to the specified constraints" |
+| `@IsBoolean()`        | Full page flag  | "fullPage must be a boolean value"                                       |
+| `@IsOptional()`       | Optional fields | (no error if absent)                                                     |
+| `@Min(n)` / `@Max(n)` | Numeric bounds  | "viewportWidth must not be less than 320"                                |
+| `@IsIn([...])`        | Enum values     | "format must be one of the following values: png, jpg, webp"             |
+| `@IsArray()`          | Batch items     | "works must be an array"                                                 |
+| `@ValidateNested()`   | Nested DTOs     | Validates child object properties                                        |
 
 ## HTTP Exception Types
 
@@ -94,7 +96,7 @@ throw new BadRequestException({
 throw new BadRequestException('Authorization code is required');
 
 // Invalid state
-throw new BadRequestException('Invalid state parameter');
+throw new BadRequestException(`OAuth state verification failed: ${result.reason}`);
 ```
 
 ### HttpException (Various)
@@ -121,7 +123,7 @@ Thrown automatically by the `AuthSessionGuard` when no valid session token or AP
 
 ### ForbiddenException (403)
 
-Returned when a guard (e.g., `CrmSyncGuard`, `ThrottlerGuard`) blocks the request. The `CrmSyncGuard` returns `false` from `canActivate()`, which NestJS converts to a 403.
+Returned when a guard (e.g., `CrmSyncGuard`) blocks the request. The `CrmSyncGuard` returns `false` from `canActivate()`, which NestJS converts to a 403.
 
 ### Error (500)
 
@@ -152,7 +154,7 @@ export const throttlerConfig: ThrottlerModuleOptions = {
 | `medium` | 10 seconds | 300          | Sustained request limiting |
 | `long`   | 1 minute   | 1000         | Overall rate cap           |
 
-The `ThrottlerGuard` is registered as a global guard via `APP_GUARD`. When a limit is exceeded, the response is:
+The `UserAwareThrottlerGuard` (an extension of `ThrottlerGuard`) is registered as a global guard via `APP_GUARD`. When a limit is exceeded, the response is:
 
 ```json
 {
@@ -201,7 +203,7 @@ Both are registered as global interceptors in `ApiModule`:
 ### Screenshot Capability
 
 ```typescript
-if (!this.screenshotFacade.isAvailable()) {
+if (!providers.some((provider) => provider.configured)) {
 	throw new BadRequestException({
 		status: 'error',
 		message: 'No screenshot provider configured'
@@ -216,7 +218,7 @@ if (!isConfigured) {
 	throw new BadRequestException({
 		status: 'error',
 		message: isCreator
-			? `${providerName} token is required. Configure it in Plugin Settings.`
+			? `${providerName} token is required. Please configure it in Plugin Settings.`
 			: `The work owner has not configured ${providerName} credentials.`
 	});
 }
@@ -230,11 +232,11 @@ Uses try-catch with graceful degradation:
 try {
     const organizations = await this.gitProviderService.getOrganizations(...);
     return { success: true, organizations };
-} catch (error) {
+} catch {
     return {
         success: false,
         organizations: [],
-        error: error instanceof Error ? error.message : 'Failed to fetch organizations',
+        error: 'Failed to fetch organizations',
     };
 }
 ```
@@ -255,11 +257,11 @@ throw new HttpException(
 
 ## Security Headers
 
-The API uses Helmet middleware for security headers. API documentation routes (`/api/docs`) use a relaxed CSP to allow Scalar's inline scripts:
+The API uses Helmet middleware for security headers. API documentation routes (`/api/docs`) use a relaxed CSP to allow Scalar's inline scripts. They are mounted only when `NODE_ENV` is not `production`:
 
 ```typescript
 app.use((req, res, next) => {
-	if (req.path.startsWith('/api/docs')) {
+	if (docsEnabled && req.path.startsWith('/api/docs')) {
 		return helmet({
 			contentSecurityPolicy: {/* relaxed */}
 		})(req, res, next);
@@ -271,13 +273,19 @@ app.use((req, res, next) => {
 ## CORS Configuration
 
 ```typescript
-app.enableCors({
-	origin: process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:3000'],
-	credentials: true,
+// ALLOWED_ORIGINS, comma-separated; ['http://localhost:3000'] when unset
+app.enableCors(applicationCors(effectiveOrigins, (origin) => Boolean(workSiSites.workForOrigin(origin))));
+
+// What applicationCors answers on every route except the Work SI visitor and evidence routes
+{
+	origin: allowed, // the request's Origin is in effectiveOrigins
+	credentials: allowed,
 	methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
 	allowedHeaders: ['Content-Type', 'Authorization']
-});
+}
 ```
+
+In production the API refuses to start when `ALLOWED_ORIGINS` is empty.
 
 CORS violations result in a browser-side error (no server response body).
 

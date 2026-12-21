@@ -77,7 +77,7 @@ Returns `WorkPluginListResponseDto` with `plugins`, `total`, and a `capabilityPr
 
 ### POST `/api/works/:workId/plugins/:pluginId/enable`
 
-Enable a plugin for a specific work. Requires edit permission. The plugin must already be installed at the user level. Accepts optional `settings`, `activeCapability`, and `priority`. Returns `400` if `activeCapability` is given for a supplementary plugin (a URL-pattern specialist such as `notion-extractor`, `pdf-extractor` or `officecli-extractor`): it runs for the URLs it matches alongside the Work's provider and is never that provider. Enabling it without `activeCapability` succeeds.
+Enable a plugin for a specific work. Requires edit permission. The plugin must already be enabled at the user level, unless it is an auto-enabled plugin; otherwise it returns `400`. Accepts optional `settings`, `activeCapability`, and `priority`. Returns `400` if `activeCapability` is given for a supplementary plugin (a URL-pattern specialist such as `notion-extractor`, `pdf-extractor` or `officecli-extractor`): it runs for the URLs it matches alongside the Work's provider and is never that provider. Enabling it without `activeCapability` succeeds.
 
 ### POST `/api/works/:workId/plugins/:pluginId/disable`
 
@@ -95,26 +95,26 @@ Set this plugin as the active provider for a given capability in the work. The r
 
 ### PluginResponseDto
 
-Base plugin information: `id`, `pluginId`, `name`, `version`, `description`, `category`, `capabilities`, `configurationMode`, `builtIn`, `systemPlugin`, `visibility` (`public` | `hidden` | `user-only`), `state`, `icon`, `settingsSchema`, `author`, `homepage`, `autoEnable`.
+Base plugin information: `id`, `pluginId`, `name`, `version`, `description`, `category`, `capabilities`, `configurationMode`, `builtIn`, `systemPlugin`, `visibility` (`public` | `hidden` | `user-only`), `state`, `icon`, `settingsSchema`, `author`, `homepage`, `autoEnable`, `readme`, `uiHints`.
 
 ### UserPluginResponseDto
 
-Extends `PluginResponseDto` with: `installed`, `enabled`, `settings` (masked), `userPluginId`.
+Extends `PluginResponseDto` with: `installed`, `enabled`, `settings` (masked), `resolvedSettings` (secrets masked), `metadata`, `userPluginId`, `connectionStatus`, `models`.
 
 ### WorkPluginResponseDto
 
-Extends `UserPluginResponseDto` with: `workEnabled`, `activeCapability`, `workSettings` (masked), `workPluginId`, `priority`, `metadata`.
+Extends `UserPluginResponseDto` with: `workEnabled`, `activeCapabilities` (array), `workSettings` (masked), `workPluginId`, `priority`, `metadata`.
 
 ## Settings Schema
 
-Plugin settings are defined via JSON Schema with custom extensions:
+Plugin settings are defined via JSON Schema with custom `x-` extensions (`x-secret`, `x-scope` and so on). The `settingsSchema` in API responses returns each one without the `x-` prefix:
 
 | Extension   | Description                                   |
 | ----------- | --------------------------------------------- |
 | `secret`    | Field is never returned in API responses      |
 | `adminOnly` | Restricted to admin users                     |
 | `envVar`    | Environment variable name for env-only fields |
-| `scope`     | `global`, `user`, or `work`                   |
+| `scope`     | `global`, `tenant`, `user`, or `work`         |
 | `widget`    | UI widget hint (e.g., `model-select`)         |
 | `hidden`    | Hide from settings UI                         |
 
@@ -122,14 +122,10 @@ Plugin settings are defined via JSON Schema with custom extensions:
 
 ```typescript
 @Module({
-	imports: [
-		TypeOrmModule.forFeature([PluginEntity, UserPluginEntity, WorkPluginEntity]),
-		FacadesModule,
-		WorkModule,
-		AuthModule
-	],
-	controllers: [PluginsController],
-	providers: [PluginOperationsService, SettingsSchemaValidatorService]
+	imports: [DatabaseModule, FacadesModule, WorkModule, AuthModule, ActivityLogModule, ReadPackagesTokenScopeModule],
+	controllers: [PluginsController, PluginAllowlistController],
+	providers: [PluginOperationsService, SettingsSchemaValidatorService, PluginValidationService, PluginCatalogService],
+	exports: [PluginOperationsService, SettingsSchemaValidatorService, PluginValidationService, PluginCatalogService]
 })
 export class PluginsModule {}
 ```

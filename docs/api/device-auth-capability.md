@@ -67,9 +67,9 @@ completes the device flow on the provider's site.
 
 **Path Parameters:**
 
-| Name       | Type     | Description                                   |
-| ---------- | -------- | --------------------------------------------- |
-| `pluginId` | `string` | The plugin's id (e.g. `claude-code`, `codex`) |
+| Name       | Type     | Description                    |
+| ---------- | -------- | ------------------------------ |
+| `pluginId` | `string` | The plugin's id (e.g. `codex`) |
 
 **Response (`DeviceAuthStatus`):**
 
@@ -81,16 +81,17 @@ completes the device flow on the provider's site.
 	"scope": "user",
 	"flowType": "device-code",
 	"prompt": {
-		"verificationUri": "https://github.com/login/device",
+		"verificationUri": "https://auth.openai.com/codex/device",
 		"userCode": "ABCD-1234"
 	},
-	"message": "Visit the verification URL and enter the code to complete sign-in."
+	"message": "Codex device authentication is in progress."
 }
 ```
 
 When the plugin has no in-flight session, `pending` is `false`,
 `prompt` is omitted, and `message` describes the current state (e.g.
-`"Not signed in"`, `"Already connected"`).
+`"Local Codex CLI auth is not connected yet."`,
+`"Local Codex CLI auth is connected on this machine."`).
 
 ### Start
 
@@ -99,7 +100,9 @@ POST /api/device-auth/:pluginId/start
 Authorization: Bearer <session-token>
 ```
 
-Starts a fresh device-auth flow for the user. The response is the same
+Starts a device-auth flow for the user. When a flow is already in
+flight, `codex` returns that flow instead of starting a new one, and when
+the user is already connected it returns `connected: true`. The response is the same
 `DeviceAuthStatus` envelope — typically with `pending: true` and a new
 `prompt` payload containing the `verificationUri` + `userCode` to show
 the user.
@@ -126,12 +129,12 @@ export interface DeviceAuthPrompt {
 }
 
 export interface DeviceAuthStatus {
-	installed: boolean; // Plugin loaded + advertises device-auth
+	installed: boolean; // The plugin's CLI is installed on the server
 	connected: boolean; // User has a valid stored token
 	pending: boolean; // A device-code flow is in flight
 	scope: 'user'; // Always per-user (no global device flows)
 	flowType: 'device-code'; // Discriminator for UI rendering
-	prompt?: DeviceAuthPrompt; // Present iff pending === true
+	prompt?: DeviceAuthPrompt; // Present once the flow has a URI and a code
 	message: string; // Human-readable status line
 }
 ```
@@ -156,12 +159,12 @@ export interface IDeviceAuthProvider {
 
 `cancelDeviceAuth` is optional. When it is implemented, the plugin
 should invalidate the in-flight device-code session and return a
-`DeviceAuthStatus` with `pending: false`. Today there is no HTTP
-endpoint that surfaces `cancelDeviceAuth` — the cancel path is
-internal-only and used by other workflows (e.g. when the user disables
-the plugin mid-flow).
+`DeviceAuthStatus` with `pending: false`. Today nothing calls
+`cancelDeviceAuth`: there is no HTTP endpoint for it, no internal caller,
+and no plugin implements it.
 
-The capability registry detects this contract via `isDeviceAuthProvider`
+`PluginOperationsService` accepts a plugin when its manifest declares
+`device-auth` and `isDeviceAuthProvider` passes
 (structural duck-typing on `getDeviceAuthStatus` + `startDeviceAuth`).
 
 ## Plugins That Use This Capability
@@ -184,8 +187,8 @@ plugins this capability was designed for, but only `codex` declares
 (`packages/plugins/codex/package.json`) and implements
 `startDeviceAuth` / `getDeviceAuthStatus`
 (`packages/plugins/codex/src/device-auth.ts`). Because
-`getDeviceAuthProvider` gates on the _declared_ capability rather
-than on method presence, calling `/api/device-auth/:pluginId/start`
+`getDeviceAuthProvider` gates on the _declared_ capability and not only
+on method presence, calling `/api/device-auth/:pluginId/start`
 for `claude-code`, `claude-managed-agent`, `gemini` or `opencode`
 returns `400 Plugin "<id>" does not support device auth`, and the
 plugin settings page renders the device-auth card only for plugins
@@ -204,24 +207,26 @@ Common failure modes:
 
 | Scenario                             | What happens                                                                |
 | ------------------------------------ | --------------------------------------------------------------------------- |
-| Plugin not installed / unloaded      | `PluginOperationsService` throws; the controller returns the original error |
-| Plugin doesn't implement device-auth | `PluginOperationsService` throws `Plugin does not support device auth`      |
-| Upstream provider returns 4xx/5xx    | The plugin re-throws; the platform surfaces the message                     |
+| Plugin not installed / unloaded      | `404` with `Plugin "<id>" not found`                                        |
+| Plugin doesn't implement device-auth | `400` with `Plugin "<id>" does not support device auth`                     |
+| Upstream login fails                 | `codex` returns a status with `pending: false` and the failure in `message` |
 
 Unlike the deploy/search/screenshot capabilities, the device-auth
 controller does NOT shape errors into `{status: 'error', message}`
 envelopes — the response either succeeds (`DeviceAuthStatus`) or
-the framework's default error handler returns a 500 with the original
-message.
+the framework's default error handler answers. The `404` and `400` above
+keep their status. Any other error becomes a `500` with the generic
+`Internal server error` message.
 
 ## Activity-Log Behaviour
 
 No activity-log entries are emitted for device-auth operations. The
 flow is high-frequency (status is polled while the user completes the
 upstream flow) and the audit-volume cost outweighs the visibility gain.
-A successful connection produces a regular `PLUGIN_CONFIGURED` log
-entry indirectly when the resulting token is persisted via the plugin's
-settings hooks (see [`activity-log`
+A successful connection writes no entry either: the plugin stores the
+resulting token through its plugin context, and `PLUGIN_CONFIGURED` is
+logged only when settings are saved through the plugin settings
+endpoints (see [`activity-log`
 spec](https://github.com/ever-co/works/tree/develop/docs/specs/features/activity-log)).
 
 ## Source Files

@@ -14,6 +14,9 @@ implementation. Community plugins (Linear / Jira / GitHub Issues)
 drop in by implementing the same `ITaskTrackerPlugin` contract.
 
 All routes are `@CurrentUser()`-scoped. Cross-user reads return 404.
+Two reads also return other people's Tasks that the caller may see in
+the active Organization: `GET /api/tasks/:id`, and `GET /api/tasks` with
+`view=shared` or `view=organization`.
 
 ## CRUD
 
@@ -36,7 +39,7 @@ in_progress → in_review / blocked / done / cancelled
 in_review → in_progress / blocked / done / cancelled
 blocked   → todo / in_progress / cancelled
 done      → in_progress  (reopen)
-cancelled → (terminal)
+cancelled → backlog / todo  (reopen)
 ```
 
 `→ done` requires:

@@ -7,7 +7,7 @@ sidebar_position: 21
 
 # Events & Notifications
 
-The Ever Works API uses the NestJS `EventEmitterModule` for internal event-driven communication and a REST-based notification system for delivering messages to users. There is no WebSocket gateway; all real-time-like behavior is achieved through event-driven processing on the server and client-side polling via the notification REST API.
+The Ever Works API uses the NestJS `EventEmitterModule` for internal event-driven communication and a REST-based notification system for delivering messages to users. These events never reach a WebSocket: clients read notifications by polling the notification REST API. Live terminal, computer and fleet sessions use raw WebSocket upgrades on `/ws/terminal/`, `/ws/computer/` and `/ws/fleet/`, which this page does not cover.
 
 ## Architecture Overview
 
@@ -26,7 +26,7 @@ EventEmitterModule (in-process event bus)
 Event Consumers (Listeners)
   ├── MailService                  -- Sends transactional emails
   ├── WorkCleanupService      -- Clears cache on generation complete
-  └── NotificationService          -- Creates persistent notifications
+  └── NotificationFanoutListener   -- Sends notifications to the user's other channels
 
 Notification Delivery
   └── NotificationsController      -- REST API for client polling
@@ -74,17 +74,19 @@ export abstract class BaseEvent {
 
 ### User Lifecycle Events
 
-All user events extend `BaseUserEvent` and are defined in `apps/api/src/events/index.ts`. They are emitted by `AuthService` and consumed by `MailService`.
+All user events are defined in `apps/api/src/events/index.ts` and consumed by `MailService`. Every one extends `BaseUserEvent` except `MemberInvitedEvent` and `WorkInvitationIssuedEvent`. `AuthService` emits the account events, the members controller emits `MemberInvitedEvent` and the invitations controller emits `WorkInvitationIssuedEvent`.
 
-| Event Class                | Event Name              | Trigger                            | Consumer                          |
-| -------------------------- | ----------------------- | ---------------------------------- | --------------------------------- |
-| `UserCreatedEvent`         | `user.created`          | User registration                  | Sends signup confirmation email   |
-| `UserConfirmedEvent`       | `user.confirmed`        | Email verification or OAuth signup | Sends welcome email               |
-| `UserForgotPasswordEvent`  | `user.forgot_password`  | Password reset request             | Sends forgot-password email       |
-| `UserPasswordChangedEvent` | `user.password_changed` | Password change                    | Sends password-changed alert      |
-| `UserNewDeviceLoginEvent`  | `user.new_device_login` | Login from unrecognized device     | Sends new-device alert            |
-| `UserAccountDeletionEvent` | `user.delete_account`   | Account deletion request           | Sends deletion confirmation email |
-| `MemberInvitedEvent`       | `work.member_invited`   | User invited to a work             | Sends invitation email            |
+| Event Class                   | Event Name                  | Trigger                            | Consumer                          |
+| ----------------------------- | --------------------------- | ---------------------------------- | --------------------------------- |
+| `UserCreatedEvent`            | `user.created`              | User registration                  | Sends signup confirmation email   |
+| `UserConfirmedEvent`          | `user.confirmed`            | Email verification or OAuth signup | Sends welcome email               |
+| `UserForgotPasswordEvent`     | `user.forgot_password`      | Password reset request             | Sends forgot-password email       |
+| `UserMagicLinkRequestedEvent` | `user.magic_link_requested` | Magic-link sign-in request         | Sends magic-link email            |
+| `UserPasswordChangedEvent`    | `user.password_changed`     | Password change                    | Sends password-changed alert      |
+| `UserNewDeviceLoginEvent`     | `user.new_device_login`     | Login from unrecognized device     | Sends new-device alert            |
+| `UserAccountDeletionEvent`    | `user.delete_account`       | Account deletion request           | Sends deletion confirmation email |
+| `MemberInvitedEvent`          | `work.member_invited`       | User invited to a work             | Sends invitation email            |
+| `WorkInvitationIssuedEvent`   | `work.invitation_issued`    | Invitation link created for a work | Sends invitation claim email      |
 
 ### Work Events
 
@@ -111,15 +113,17 @@ export const PluginEvents = {
 } as const;
 ```
 
-| Event                     | Emitted By               | Payload                            |
-| ------------------------- | ------------------------ | ---------------------------------- |
-| `plugin:loaded`           | `PluginLifecycleManager` | `{ pluginId, metadata }`           |
-| `plugin:unloaded`         | `PluginLifecycleManager` | `{ pluginId }`                     |
-| `plugin:error`            | `PluginLifecycleManager` | `{ pluginId, error }`              |
-| `plugin:settings-changed` | `PluginSettingsService`  | `{ pluginId, userId, changes }`    |
-| `plugin:state-changed`    | `PluginRegistryService`  | `{ pluginId, oldState, newState }` |
-| `plugin:registered`       | `PluginRegistryService`  | `{ pluginId, metadata }`           |
-| `plugin:unregistered`     | `PluginRegistryService`  | `{ pluginId }`                     |
+| Event                     | Emitted By               | Payload                                                         |
+| ------------------------- | ------------------------ | --------------------------------------------------------------- |
+| `plugin:loaded`           | `PluginLifecycleManager` | `{ pluginId, version, timestamp }`                              |
+| `plugin:unloaded`         | `PluginLifecycleManager` | `{ pluginId, version, timestamp }`                              |
+| `plugin:error`            | Not emitted              | --                                                              |
+| `plugin:settings-changed` | `PluginSettingsService`  | `{ pluginId, changedKeys, scope, userId?, workId?, timestamp }` |
+| `plugin:state-changed`    | `PluginRegistryService`  | `{ pluginId, oldState, newState, error, timestamp }`            |
+| `plugin:registered`       | `PluginRegistryService`  | `{ pluginId, version, category, capabilities, timestamp }`      |
+| `plugin:unregistered`     | `PluginRegistryService`  | `{ pluginId, timestamp }`                                       |
+
+A failed plugin load emits `plugin:state-changed` with `newState: 'error'`. `scope` in `plugin:settings-changed` is `global`, `user` or `work`.
 
 ## Event Producers
 
@@ -152,7 +156,7 @@ Emits `WorkGenerationCompletedEvent` when AI content generation finishes for a w
 
 ### WorkImportService
 
-Emits `WorkGenerationCompletedEvent` after importing work content from external sources. Also emits `WorkCreatedEvent` when a new work is created during import.
+Emits `WorkGenerationCompletedEvent` after importing work content from external sources. It does not emit `WorkCreatedEvent`: a work created during import records a `work.created` domain event instead.
 
 ## Event Consumers
 
@@ -160,7 +164,7 @@ Emits `WorkGenerationCompletedEvent` after importing work content from external 
 
 **Source:** `apps/api/src/mail/mail.service.ts`
 
-The primary event consumer. Listens to all 7 user lifecycle events and sends the corresponding transactional email using Handlebars templates.
+The primary event consumer. Listens to all 9 user lifecycle events and sends the corresponding transactional email using Handlebars templates.
 
 ```typescript
 @OnEvent(UserCreatedEvent.EVENT_NAME)
@@ -168,6 +172,9 @@ async sendSignupConfirmation(data: UserCreatedEvent): Promise<void> { ... }
 
 @OnEvent(UserForgotPasswordEvent.EVENT_NAME)
 async sendForgotPassword(data: UserForgotPasswordEvent): Promise<void> { ... }
+
+@OnEvent(UserMagicLinkRequestedEvent.EVENT_NAME)
+async sendMagicLink(data: UserMagicLinkRequestedEvent): Promise<void> { ... }
 
 @OnEvent(UserPasswordChangedEvent.EVENT_NAME)
 async sendPasswordChanged(data: UserPasswordChangedEvent): Promise<void> { ... }
@@ -183,6 +190,9 @@ async sendAccountDeletionConfirmation(data: UserAccountDeletionEvent): Promise<v
 
 @OnEvent(MemberInvitedEvent.EVENT_NAME)
 async sendMemberInvitation(data: MemberInvitedEvent): Promise<void> { ... }
+
+@OnEvent(WorkInvitationIssuedEvent.EVENT_NAME)
+async sendWorkInvitation(data: WorkInvitationIssuedEvent): Promise<void> { ... }
 ```
 
 Each handler wraps the email send in a try-catch and logs failures without throwing, ensuring a failed email does not disrupt the originating operation.
@@ -216,7 +226,7 @@ Instead of WebSockets, the platform uses a database-backed notification system w
 ```typescript
 @Entity({ name: 'notifications' })
 @Index(['userId', 'isRead'])
-@Index(['userId', 'deduplicationKey'], { unique: true, where: '"deduplicationKey" IS NOT NULL' })
+@Index(['userId', 'deduplicationKey'], { unique: true })
 export class Notification {
 	id: string; // UUID primary key
 	userId: string; // Owner
@@ -252,6 +262,9 @@ export class Notification {
 | `generation`   | Work generation status                  |
 | `system`       | System-level messages                   |
 | `security`     | Security alerts (auth expiration)       |
+| `agent`        | Agent activity                          |
+| `task`         | Task activity                           |
+| `digest`       | Daily and weekly activity digests       |
 
 ### NotificationService
 
@@ -314,19 +327,20 @@ All endpoints require [authentication](./authentication.md) and are under `/api/
 
 **Query Parameters for listing:**
 
-| Parameter    | Type      | Default | Description                 |
-| ------------ | --------- | ------- | --------------------------- |
-| `unreadOnly` | `boolean` | `false` | Filter to unread only       |
-| `limit`      | `number`  | `50`    | Max results (capped at 100) |
-| `offset`     | `number`  | `0`     | Pagination offset           |
-| `category`   | `string`  | --      | Filter by category          |
+| Parameter       | Type      | Default | Description                                                                  |
+| --------------- | --------- | ------- | ---------------------------------------------------------------------------- |
+| `unreadOnly`    | `boolean` | `false` | Filter to unread only                                                        |
+| `limit`         | `number`  | `50`    | Max results (capped at 100)                                                  |
+| `offset`        | `number`  | `0`     | Pagination offset                                                            |
+| `category`      | `string`  | --      | Filter by category                                                           |
+| `includeSilent` | `boolean` | `false` | Include notifications written silently because in-app is off for their event |
 
 ## Event Flow Diagrams
 
 ### User Registration Flow
 
 ```
-AuthService.register()
+AuthController.register() --> AuthService.sendVerificationEmail()
   --> emit(UserCreatedEvent)
   --> MailService.sendSignupConfirmation()
   --> Sends "signup-confirmation" email with verification link
@@ -340,7 +354,7 @@ AuthService.verifyEmail()
 ### Work Generation Flow
 
 ```
-WorkGenerationService.generate()
+WorkGenerationService.generateItems()
   --> AI content generation completes
   --> emit(WorkGenerationCompletedEvent)
   --> WorkCleanupService.clearWorkCache()
@@ -354,7 +368,7 @@ WorkCleanupService.handleStalledGenerations() [every 10 min]
 ### Plugin Settings Change Flow
 
 ```
-PluginSettingsService.upsertSettings()
+PluginSettingsService.updateAdminSettings() / updateUserSettings() / updateWorkSettings()
   --> Persists settings to database
   --> emit(PluginEvents.SETTINGS_CHANGED)
   --> Plugin system reacts to configuration changes

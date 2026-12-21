@@ -18,15 +18,16 @@ OAuthModule
   ├── OAuthController           -- REST API endpoints
   ├── OAuthService              -- OAuth flow orchestration
   ├── OAuthFacadeService        -- Plugin OAuth operations
-  ├── OAuthTokenRepository      -- Token persistence (TypeORM)
+  ├── OAuthStateService         -- CSRF state cookie (from AuthModule)
+  ├── AuthAccountRepository     -- Provider account persistence (TypeORM)
   └── PluginSettingsService     -- OAuth client credentials
 ```
 
 ```typescript
 @Module({
-	imports: [FacadesModule, DatabaseModule],
+	imports: [FacadesModule, DatabaseModule, AuthModule, ReadPackagesTokenScopeModule],
 	controllers: [OAuthController],
-	providers: [OAuthService],
+	providers: [OAuthService, ReadPackagesTokenRevocationService],
 	exports: [OAuthService]
 })
 export class OAuthModule {}
@@ -43,7 +44,7 @@ sequenceDiagram
     participant Provider as OAuth Provider
 
     FE->>API: GET /:providerId/connect/url
-    API->>API: Generate state token, store it
+    API->>API: Mint state, set it in the ew_oauth_state cookie
     API-->>FE: Return authorization URL
 
     FE->>Provider: Redirect user to provider
@@ -56,7 +57,7 @@ sequenceDiagram
     Provider-->>API: Return access token
     API->>Provider: Fetch user profile
     Provider-->>API: Return profile
-    API->>API: Persist token in OAuthTokenRepository
+    API->>API: Persist token in AuthAccountRepository
     API-->>FE: Return connection info
 ```
 
@@ -101,9 +102,12 @@ Checks if the current user has a valid OAuth connection.
 	"connected": true,
 	"username": "octocat",
 	"email": "octocat@example.com",
-	"avatarUrl": "https://avatars.githubusercontent.com/..."
+	"avatarUrl": "https://avatars.githubusercontent.com/...",
+	"connectionSource": "plugin"
 }
 ```
+
+`connectionSource` is `plugin` for an account connected through this flow and `social` for a sign-in account.
 
 ### Get Authorization URL
 
@@ -128,7 +132,7 @@ response body so a proxying web tier can mirror it into its own cookie.
 
 ```json
 {
-	"url": "https://github.com/login/oauth/authorize?client_id=...&state=abc123&scope=repo,user",
+	"url": "https://github.com/login/oauth/authorize?client_id=...&redirect_uri=...&scope=user%3Aemail+read%3Auser+repo+...&state=abc123def456...",
 	"state": "abc123def456..."
 }
 ```
@@ -159,7 +163,8 @@ Processes the OAuth callback after user authorization.
 	"connected": true,
 	"username": "octocat",
 	"email": "octocat@example.com",
-	"avatarUrl": "https://avatars.githubusercontent.com/..."
+	"avatarUrl": "https://avatars.githubusercontent.com/...",
+	"connectionSource": "plugin"
 }
 ```
 
@@ -185,30 +190,25 @@ Revokes the OAuth token and removes the stored credentials. Returns `204 No Cont
 
 ### State Management (CSRF Protection)
 
-The service maintains an in-memory state store with expiration:
-
-```typescript
-private stateStore = new Map<string, { userId: string; expires: Date }>();
-```
+The controller mints and checks the `state` with `OAuthStateService` from `AuthModule`. No state is kept in server memory: it travels in a cookie.
 
 **State Lifecycle:**
 
-1. **Generation**: `generateState(userId)` creates a random 16-byte hex string
-2. **Storage**: `storeState(state, userId)` saves with a 10-minute expiration
-3. **Verification**: `verifyState(state, userId)` checks existence, user match, and expiration
-4. **Cleanup**: `cleanupExpiredStates()` runs on every store operation
+1. **Generation**: `mint()` creates a random 32-byte nonce, base64url-encoded
+2. **Storage**: the nonce is set as the `ew_oauth_state` cookie (`Path=/api/oauth`, `HttpOnly`, `SameSite=Lax`, `Secure` in production, `Max-Age` of 10 minutes) and embedded as `state` in the authorization URL
+3. **Verification**: on the callback, after the code-presence check, `verify()` compares the `state` query parameter with the cookie in constant time
+4. **Cleanup**: the callback clears the cookie whatever the outcome, so a state works once
 
 ```typescript
-// State is valid only for the same user and within 10 minutes
-verifyState(state: string, userId: string): boolean {
-    const stored = this.stateStore.get(state);
-    if (!stored || stored.userId !== userId || new Date() > stored.expires) {
-        return false;
-    }
-    this.stateStore.delete(state); // One-time use
-    return true;
+// Runs before any credential lookup or code exchange
+const result = this.oauthState.verify({ cookieHeader, stateQuery: state, secure });
+this.appendSetCookie(res, result.clearCookie); // single use
+if (!result.valid) {
+	throw new BadRequestException(`OAuth state verification failed: ${result.reason}`);
 }
 ```
+
+`reason` is `missing state query`, `missing state cookie`, `state length mismatch` or `state value mismatch`.
 
 ### Token Exchange and Storage
 
@@ -216,17 +216,18 @@ When handling the callback, the service:
 
 1. Exchanges the authorization code for tokens via `OAuthFacadeService`
 2. Fetches the user profile using the new access token
-3. Persists all token data via `OAuthTokenRepository.upsert()`:
+3. Persists all token data via `AuthAccountRepository.upsertProviderAccount()`, under the plugin-namespaced provider ID:
 
 ```typescript
-await this.oauthTokenRepository.upsert({
+await this.authAccountRepository.upsertProviderAccount({
 	userId,
-	provider: providerId,
+	providerId: buildPluginProviderId(providerId),
+	accountId: user.id,
 	accessToken: token.accessToken,
 	refreshToken: token.refreshToken,
 	tokenType: token.tokenType,
 	scope: token.scope,
-	expiresAt, // Computed from token.expiresIn
+	accessTokenExpiresAt: expiresAt, // Computed from token.expiresIn
 	email: user.email || null,
 	username: user.username,
 	metadata: {
@@ -247,9 +248,16 @@ private async getOAuthConfig(providerId: string, redirectUri?: string) {
         includeSecrets: true,
     });
 
+    const clientId = settings?.clientId;
+    const clientSecret = settings?.clientSecret;
+
+    if (!clientId || !clientSecret) {
+        throw new BadRequestException(`OAuth credentials not configured for provider: ${providerId}`);
+    }
+
     return {
-        clientId: settings?.clientId,
-        clientSecret: settings?.clientSecret,
+        clientId,
+        clientSecret,
         redirectUri,
         scopes: settings?.scopes,
     };
@@ -266,36 +274,37 @@ interface OAuthConnectionInfo extends OAuthProviderInfo {
 	username?: string;
 	email?: string;
 	avatarUrl?: string;
+	connectionSource?: 'plugin' | 'social';
 }
 ```
 
 ## Error Handling
 
-| Scenario                   | Exception             | Message                                                 |
-| -------------------------- | --------------------- | ------------------------------------------------------- |
-| Missing authorization code | `BadRequestException` | "Authorization code is required"                        |
-| Invalid state parameter    | `BadRequestException` | "Invalid state parameter"                               |
-| Missing OAuth credentials  | `BadRequestException` | "OAuth credentials not configured for provider: `{id}`" |
-| No valid token             | `BadRequestException` | "No valid token for provider `{id}`"                    |
-| Provider not found         | Graceful return       | `{ connected: false }`                                  |
+| Scenario                                 | Exception             | Message                                                                     |
+| ---------------------------------------- | --------------------- | --------------------------------------------------------------------------- |
+| Missing authorization code               | `BadRequestException` | "Authorization code is required"                                            |
+| Invalid state parameter                  | `BadRequestException` | "OAuth state verification failed: `{reason}`"                               |
+| Missing OAuth credentials                | `BadRequestException` | "OAuth credentials not configured for provider: `{id}`"                     |
+| No valid token (`GET /:providerId/user`) | Graceful return       | `{ success: false, user: null, error: "No valid token for provider {id}" }` |
+| Provider not found                       | Graceful return       | `{ connected: false }`                                                      |
 
 ## Configuration
 
 OAuth providers require these plugin settings:
 
-| Setting        | Description                         |
-| -------------- | ----------------------------------- |
-| `clientId`     | OAuth application client ID         |
-| `clientSecret` | OAuth application client secret     |
-| `scopes`       | Requested permission scopes (array) |
+| Setting        | Description                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `clientId`     | OAuth application client ID                                                                 |
+| `clientSecret` | OAuth application client secret                                                             |
+| `scopes`       | Requested permission scopes (array, optional: without it the plugin's default scopes apply) |
 
 These are configured per-provider through the plugin settings system, typically via environment variables prefixed with `PLUGIN_`.
 
 ## Supported Providers
 
-| Plugin ID | Provider | Scopes                       |
-| --------- | -------- | ---------------------------- |
-| `github`  | GitHub   | `repo`, `user`, configurable |
+| Plugin ID | Provider | Scopes                                                                                                                                                                                  |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `github`  | GitHub   | `user:email`, `read:user`, `repo`, `workflow`, `write:repo_hook`, `read:org`, `project` by default (`delete_repo` too with `GITHUB_OAUTH_DELETE_REPO_SCOPE_ENABLED=true`), configurable |
 
 Additional OAuth providers can be added by implementing the `IOAuthPlugin` interface from `@ever-works/plugin`.
 

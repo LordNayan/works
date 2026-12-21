@@ -57,7 +57,7 @@ The deployment flow:
 1. Validates deploy token via `DeployFacadeService`
 2. Retrieves git access token for the work owner
 3. Sets required and optional GitHub Actions secrets
-4. Dispatches workflow (`deploy_vercel.yaml` or `deploy_prod.yaml`)
+4. Dispatches the workflow file the deploy plugin names: `deploy_vercel.yaml`, then `deploy_prod.yaml` for Vercel, `deploy_k8s.yaml` for Kubernetes, `deploy_cloudflare.yaml` for Cloudflare Workers, and `deploy_prod.yaml` when the plugin names none. A platform-managed Kubernetes cluster is deployed from the API server instead, with no workflow dispatch.
 5. On failure, updates the repository and retries
 6. Starts background verification polling
 
@@ -67,7 +67,7 @@ Check if the user has a valid deployment provider available.
 
 ### POST `/api/deploy/teams`
 
-Get deployment teams from the user's deployment provider.
+Returns an empty `teams` list and a message that points to the work-specific endpoint below.
 
 ### POST `/api/deploy/works/:id/teams`
 
@@ -83,7 +83,7 @@ Look up an existing deployment for a work. Returns the `website` URL and `deploy
 
 ### POST `/api/deploy/batch`
 
-Deploy multiple works at once. Processes in batches of 5 concurrently with a 2-second delay between batches. Returns per-work results with `status` (`success` | `partial` | `error`).
+Deploy multiple works at once. Processes in batches of 5 concurrently with a 2-second delay between batches. Returns an overall `status` (`success` | `partial` | `error`) and per-work `results`, each with `status` `pending` or `error`.
 
 ### Deployment Verification
 
@@ -134,15 +134,15 @@ Check OAuth connection status for a provider.
 
 Get the OAuth authorization URL to initiate the connection flow.
 
-| Query Parameter | Type    | Description                           |
-| --------------- | ------- | ------------------------------------- |
-| `callbackUrl`   | string  | Custom callback URL                   |
-| `state`         | string  | OAuth state parameter                 |
-| `forceConsent`  | boolean | Force consent screen (`true`/`false`) |
+| Query Parameter | Type    | Description                                                                                                        |
+| --------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| `callbackUrl`   | string  | Custom callback URL                                                                                                |
+| `state`         | string  | Ignored. The server mints the `state`, sets it in an HttpOnly cookie and returns it in the response with the `url` |
+| `forceConsent`  | boolean | Force consent screen (`true`/`false`)                                                                              |
 
 ### GET `/api/oauth/:providerId/callback/plugins`
 
-OAuth callback handler. Receives the authorization `code` and optional `state`, exchanges them for an access token, and stores the connection. State tokens expire after 10 minutes.
+OAuth callback handler. Receives the authorization `code` and the `state`, checks the `state` against the cookie set by `/connect/url` (a missing or mismatched `state` returns `400`), exchanges the code for an access token, and stores the connection. State tokens expire after 10 minutes.
 
 ### GET `/api/oauth/:providerId/user`
 
@@ -164,17 +164,19 @@ Check if a screenshot provider is available and enabled.
 
 Capture a screenshot and return the result. Returns `imageUrl`, `cacheUrl`, and optionally `imageBase64`.
 
-| Body Parameter       | Type    | Default | Constraints          | Description                  |
-| -------------------- | ------- | ------- | -------------------- | ---------------------------- |
-| `url`                | string  | --      | Required, valid URL  | Page URL to capture          |
-| `viewportWidth`      | number  | --      | 320 - 3840           | Viewport width in pixels     |
-| `viewportHeight`     | number  | --      | 240 - 2160           | Viewport height in pixels    |
-| `format`             | string  | `png`   | `png`, `jpg`, `webp` | Image output format          |
-| `fullPage`           | boolean | `false` | --                   | Capture full scrollable page |
-| `delay`              | number  | --      | 0 - 10000            | Delay in ms before capture   |
-| `blockAds`           | boolean | `false` | --                   | Block advertisements         |
-| `blockTrackers`      | boolean | `false` | --                   | Block tracking scripts       |
-| `blockCookieBanners` | boolean | `false` | --                   | Block cookie consent banners |
+| Body Parameter       | Type    | Default | Constraints                    | Description                    |
+| -------------------- | ------- | ------- | ------------------------------ | ------------------------------ |
+| `url`                | string  | --      | Required, HTTPS URL with a TLD | Page URL to capture            |
+| `providerOverride`   | string  | --      | --                             | Screenshot plugin to use       |
+| `workId`             | string  | --      | UUID                           | Work used to pick the provider |
+| `viewportWidth`      | number  | --      | 320 - 3840                     | Viewport width in pixels       |
+| `viewportHeight`     | number  | --      | 240 - 2160                     | Viewport height in pixels      |
+| `format`             | string  | `png`   | `png`, `jpg`, `webp`           | Image output format            |
+| `fullPage`           | boolean | `false` | --                             | Capture full scrollable page   |
+| `delay`              | number  | --      | 0 - 10000                      | Delay in ms before capture     |
+| `blockAds`           | boolean | `false` | --                             | Block advertisements           |
+| `blockTrackers`      | boolean | `false` | --                             | Block tracking scripts         |
+| `blockCookieBanners` | boolean | `false` | --                             | Block cookie consent banners   |
 
 ### POST `/api/screenshot/get-url`
 

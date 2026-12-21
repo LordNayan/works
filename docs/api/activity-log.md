@@ -22,9 +22,9 @@ and the CSV export button.
 
 ```
 apps/api/src/activity-log/
-  activity-log.controller.ts   # 6 REST endpoints (list/running-count/summary/export/:id)
-  activity-log.listener.ts     # 9 @OnEvent listeners that persist rows
-  activity-log.module.ts       # Wires controller, listener, agent module, Jitsu
+  activity-log.controller.ts   # 6 REST endpoints (list/running-count/summary/export/ingest/:id)
+  activity-log.listener.ts     # 10 @OnEvent listeners that persist rows
+  activity-log.module.ts       # Wires controllers, listener, agent module, Jitsu
   jitsu.module.ts              # Forwards persisted rows to Jitsu (optional)
   jitsu.service.ts             # Env-gated jitsu/js client, no-op if unset
 
@@ -45,11 +45,11 @@ its own `ActivityLog` entities — instead it either:
 
 ## Controller endpoints
 
-All endpoints sit behind the global `AuthSessionGuard` and resolve the user
+All endpoints except `POST /api/activity-log/ingest` sit behind the global `AuthSessionGuard` and resolve the user
 exclusively from `auth.userId` — there is no `userId` query parameter, and
 cross-user access returns `404` via the `findByIdAndUserId` repository check.
 
-Every endpoint runs `reconcileActivities(userId)` first (debounced via a
+Every endpoint except `ingest` runs `reconcileActivities(userId)` first (debounced via a
 per-user in-flight `Promise` map plus a 5-second recently-completed cache).
 That pass uses
 `activityLogService.reconcileStaleGenerationActivities(userId)` to flip any
@@ -63,16 +63,16 @@ List paginated activity-log entries for the current user.
 
 **Query parameters:**
 
-| Param        | Type                                                     | Default | Description                                                                               |
-| ------------ | -------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------- |
-| `actionType` | `ActivityActionType`                                     | —       | Filter by action type (e.g. `generation`, `deployment`, `work_created`). Full enum below. |
-| `workId`     | `string`                                                 | —       | Restrict to one work.                                                                     |
-| `status`     | `pending`/`in_progress`/`completed`/`failed`/`cancelled` | —       | Filter by status.                                                                         |
-| `dateFrom`   | ISO 8601 date                                            | —       | Lower bound on `createdAt`.                                                               |
-| `dateTo`     | ISO 8601 date                                            | —       | Upper bound on `createdAt`.                                                               |
-| `search`     | `string`                                                 | —       | Substring match against `summary` and joined work name.                                   |
-| `limit`      | `number`                                                 | `25`    | Page size, hard-capped at `100` (`Math.min(limit, 100)`).                                 |
-| `offset`     | `number`                                                 | `0`     | Pagination offset.                                                                        |
+| Param        | Type                                                     | Default | Description                                                                            |
+| ------------ | -------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| `actionType` | `ActivityActionType`                                     | —       | Filter by action type (e.g. `generation`, `deployment`, `work_created`). Groups below. |
+| `workId`     | `string`                                                 | —       | Restrict to one work.                                                                  |
+| `status`     | `pending`/`in_progress`/`completed`/`failed`/`cancelled` | —       | Filter by status.                                                                      |
+| `dateFrom`   | ISO 8601 date                                            | —       | Lower bound on `createdAt`.                                                            |
+| `dateTo`     | ISO 8601 date                                            | —       | Upper bound on `createdAt`.                                                            |
+| `search`     | `string`                                                 | —       | Substring match against `summary` and joined work name.                                |
+| `limit`      | `number`                                                 | `25`    | Page size, clamped to `1`-`100`. A value that is not a number falls back to `25`.      |
+| `offset`     | `number`                                                 | `0`     | Pagination offset.                                                                     |
 
 **Response 200:**
 
@@ -116,13 +116,41 @@ panel.
 ### `GET /api/activity-log/export`
 
 Streams a CSV download of all matching rows. Accepts the same `actionType` /
-`workId` / `status` / `dateFrom` / `dateTo` filters as the list endpoint
+`workId` / `status` / `dateFrom` / `dateTo` / `search` filters as the list endpoint
 (no pagination — the export hard-caps at 10 000 rows on the service side).
 
 **Response 200:** `text/csv` with
 `Content-Disposition: attachment; filename=activity-log.csv`. Header row is
-`id,createdAt,actionType,action,status,summary` plus per-cell escaping of `"`,
-`,`, and newlines.
+`Date,Action Type,Action,Status,Work,Summary`. The `Work` and `Summary` cells
+are wrapped in double quotes with `"` doubled. A cell that starts with `=`,
+`+`, `-`, `@`, a tab or a carriage return gets a leading `'` so spreadsheets
+do not read it as a formula.
+
+### `POST /api/activity-log/ingest`
+
+Records an event sent by a deployed directory site. The route is public: it
+skips `AuthSessionGuard` and the reconcile pass. `PlatformSecretGuard`
+requires `Authorization: Bearer <PLATFORM_API_SECRET_TOKEN>` and answers
+`401` when the header is missing, the token is wrong, or the server has no
+token configured. Limited to 60 requests per minute per IP.
+
+**Body:**
+
+| Field        | Type                                                                                                      | Required | Description                                                                  |
+| ------------ | --------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------- |
+| `workId`     | UUID                                                                                                      | Yes      | Work the event belongs to.                                                   |
+| `eventId`    | UUID                                                                                                      | Yes      | Client-generated id. A retry for the same `workId` returns the existing row. |
+| `actionType` | `website_user_registered` / `website_item_submitted` / `website_report_filed` / `website_report_resolved` | Yes      | Event kind.                                                                  |
+| `occurredAt` | ISO 8601                                                                                                  | Yes      | When the event happened. A future time is stored as now.                     |
+| `summary`    | `string`                                                                                                  | Yes      | Non-empty, at most 500 characters. Stored cut to 480.                        |
+| `metadata`   | object                                                                                                    | No       | Free-form, at most 8192 bytes once serialised to JSON.                       |
+
+The row is written for the work's owner with `action: website.<actionType>`
+and `status: completed`.
+
+**Response 202:** `{ "id": "<activity id>" }`. `404` when the work does not
+exist. `409` with `{ "error": "mode-mismatch", "mode": "<mode>", "message": "..." }`
+when the work's `activitySyncMode` is not `push`.
 
 ### `GET /api/activity-log/:id`
 
@@ -135,7 +163,7 @@ another endpoint.
 
 ## Listener (write path)
 
-The `ActivityLogListener` subscribes to nine `@OnEvent` events. Every handler
+The `ActivityLogListener` subscribes to ten `@OnEvent` events. Every handler
 is wrapped in `try/catch + logger.error` so a write failure NEVER propagates
 back to the originating domain event.
 
@@ -156,9 +184,9 @@ Direct calls to `activityLogService.log(...)` from controllers are also
 wrapped fire-and-forget via `.catch(() => {})` so an audit-write failure does
 not break the user-facing endpoint. Examples in `works.controller.ts`:
 `work.updated`, `work.deleted`, `work.markdown_regenerated`,
-`work.readme_updated`, `work.website_updated`, `item_added`, `item_removed`,
-`work.plugin_enabled`, `work.plugin_disabled`, `taxonomy.<entity>_<verb>`,
-and `community_pr.processed`.
+`work.readme_updated`, `work.website_updated`, `item.submitted`, `item.removed`,
+`taxonomy.<entity>_<verb>`, and `community_pr.processed`. `plugins.controller.ts`
+logs `work.plugin_enabled` and `work.plugin_disabled` the same way.
 
 ## Action-type taxonomy
 
@@ -170,7 +198,8 @@ row. The full enum is the read-side filter source-of-truth:
 - **Deployment** — `deployment`
 - **Work lifecycle** — `work_created`, `work_updated`, `work_deleted`
 - **Items** — `item_added`, `item_updated`, `item_removed`
-- **Plugins** — `plugin_enabled`, `plugin_disabled`, `plugin_configured`
+- **Plugins** — `plugin_enabled`, `plugin_disabled`, `plugin_configured`,
+  `plugin_installed`, `plugin_install_failed`, `plugin_uninstalled`
 - **Templates** — `template_added`, `template_updated`, `template_archived`,
   `template_forked`, `template_default_set`
 - **Members** — `member_invited`, `member_role_changed`, `member_removed`
@@ -180,9 +209,19 @@ row. The full enum is the read-side filter source-of-truth:
 - **Settings** — `settings_updated`, `website_settings_updated`,
   `prompts_updated`, `works_config_sync`
 - **Auth / Account** — `user_login`, `user_signup`, `provider_connected`,
-  `password_changed`
+  `password_changed`, `identity_linked`, `identity_unlinked`, `user_logout`,
+  `delegated_access`, `identity_provider_config_changed`, `relay_token_issued`
 - **Chat / AI** — `chat_conversation`
 - **Community** — `community_pr_merged`
+- **Website** (sent through `POST /api/activity-log/ingest`):
+  `website_user_registered`, `website_item_submitted`, `website_report_filed`,
+  `website_report_resolved`
+
+The enum declares many more values after these groups: data sync, knowledge
+base, memory, missions, goals, ideas, agents, environments, skills, repository
+connections, tasks, Git, MCP connections, inbox, context files, model
+accounts, more schedule states, shared views, workspace backups, apps and
+integration keys. Read the enum file for the full list.
 
 `ActivityStatus` is `pending` / `in_progress` / `completed` / `failed` /
 `cancelled`.
@@ -200,8 +239,8 @@ When enabled, the service forwards every persisted row to Jitsu via
 
 - The metadata gate is plain-object-only — arrays and primitives are dropped
   (`activity.metadata && typeof === 'object' && !Array.isArray`).
-- The dispatcher MUST NOT throw out of `log()` / `updateStatus()` — the
-  agent-side `ActivityLogService` rejects any dispatcher error so audit writes
+- A dispatcher error never fails `log()` / `updateStatus()`: the
+  agent-side `ActivityLogService` catches it and logs a warning, so audit writes
   remain authoritative when downstream analytics is unavailable.
 
 The forwarded payload merges the row's `metadata` with the canonical fields:
@@ -221,7 +260,7 @@ The forwarded payload merges the row's `metadata` with the canonical fields:
 }
 ```
 
-To plug a different sink (Segment, Mixpanel, custom warehouse), implement
+To plug a different sink (another analytics service or your own warehouse), implement
 `ActivityLogAnalyticsDispatcher` and provide it under the same DI token as
 `JitsuService`.
 
@@ -236,8 +275,8 @@ front-step calls
 1. Loads every `IN_PROGRESS` row for the user with `actionType: GENERATION`.
 2. For each, re-reads the work and inspects `work.generateStatus`.
 3. Skips rows whose work is still actively generating
-   (`generateStatus.status` is itself `'GENERATING'` / `'PENDING'`).
-4. Otherwise maps `CANCELLED` → `cancelled`, `ERROR`/anything-failed → `failed`,
+   (`generateStatus.status` is itself `'generating'`).
+4. Otherwise maps `CANCELLED` → `cancelled`, `ERROR` or a missing work → `failed`,
    everything else → `completed`, and calls `updateStatus(...)`.
 
 The pass is deliberately lazy (per-request, not a cron) and debounced
@@ -271,8 +310,8 @@ disabled.
 ```typescript
 @Module({
 	imports: [JitsuModule, AgentActivityLogModule, DatabaseModule],
-	controllers: [ActivityLogController],
-	providers: [ActivityLogListener],
+	controllers: [ActivityLogController, FeedController],
+	providers: [ActivityLogListener, PlatformSecretGuard],
 	exports: [AgentActivityLogModule]
 })
 export class ActivityLogModule {}

@@ -21,7 +21,7 @@ configuration) and their account-level plugin settings.
 
 ```
 apps/api/src/account/
-  account.controller.ts   # 8 endpoints under /api/account/*
+  account.controller.ts   # 9 endpoints under /api/account/*
   account.module.ts       # Wires the three agent services
 
 packages/agent/src/account-transfer/
@@ -32,9 +32,12 @@ packages/agent/src/account-transfer/
   ...
 ```
 
-`AccountExportPayload` is a versioned JSON document. The current version is
-`1`; all importers MUST check `payload.version` and refuse anything they
-don't recognise.
+`AccountExportPayload` is a versioned JSON document. An export is version
+`2` when it carries agents, skills or tasks, and version `1` otherwise.
+`POST /api/account/import/preview` accepts only version `1`;
+`POST /api/account/import/apply` accepts versions `1` and `2` and ignores
+the agents, skills and tasks. All importers MUST check `payload.version`
+and refuse anything they don't recognise.
 
 ## REST endpoints
 
@@ -47,11 +50,15 @@ they're operator-driven account-level actions, not per-work events.
 Snapshot the current user's data into an `AccountExportPayload`.
 
 **Query:** `?includeSecrets=true|false` (default: `false`).
+`includeAgents`, `includeSkills` and `includeTasks` (each `true|false`,
+default `false`) add the account's agents, skills and tasks to the payload;
+`includeTaskChat=true` adds the tasks' chat threads when `includeTasks=true`.
 
-When `includeSecrets=false` (default), every value in `secretSettings`
+When `includeSecrets=false` (default), `secretSettings` is left out of every
+plugin record. When `includeSecrets=true`, every value in `secretSettings`
 records is replaced with a masked placeholder of the form
 `MASKED:abc***1234` (first 3 + last 4 characters, short values fully
-masked). Real secret values are NEVER exported in this mode.
+masked). Real secret values are NEVER exported in either mode.
 
 **Response 200:** An `AccountExportPayload`:
 
@@ -69,8 +76,7 @@ masked). Real secret values are NEVER exported in this mode.
 ```
 
 **Security:** the `includesSecrets` flag in the payload echoes the request
-mode. Treat any `includesSecrets: true` payload as a credentials-bearing
-artefact — store it encrypted, ship it through E2EE channels only, and never
+mode. Treat an `includesSecrets: true` payload as sensitive: store it encrypted, ship it through E2EE channels only, and never
 commit it to a public repository.
 
 ### `POST /api/account/import/preview`
@@ -145,7 +151,7 @@ are imported normally.
 	"worksSkipped": 1,
 	"userPluginsImported": 7,
 	"errors": [],
-	"warnings": ["Plugin serpapi is not installed; configuration skipped."]
+	"warnings": ["Plugin \"serpapi\" is not installed on this instance, skipping"]
 }
 ```
 
@@ -162,11 +168,12 @@ Return the current GitHub-sync configuration for the user.
 	"repoOwner": "my-user",
 	"repoName": "ever-works-account",
 	"lastPushAt": "2026-05-08T12:00:00.000Z",
-	"lastPullAt": "2026-05-07T18:30:00.000Z",
-	"lastSyncError": null
+	"lastPullAt": "2026-05-07T18:30:00.000Z"
 }
 ```
 
+`lastPushAt`, `lastPullAt` and `lastSyncError` are left out when they have
+no value.
 `configured: false` means the user hasn't selected a sync repo yet.
 `hasOAuth: false` means the user has no GitHub OAuth connection — they need
 to connect one via `/api/oauth` before sync can run.
@@ -187,11 +194,15 @@ Select an existing GitHub repository for sync, OR create a new one.
 ### `POST /api/account/sync/push`
 
 Export the user's current account state and push it to the configured sync
-repo as JSON files. A push is rejected (with an error in `lastSyncError`)
-if `configured: false` or `hasOAuth: false`.
+repo as JSON files. A push answers `409` (`Sync not configured. Please
+configure a repository first.`) if `configured: false`. Any other failure,
+a missing GitHub connection included, is saved in `lastSyncError` and
+returned as an error.
 
 **Request body:** `{ "includeSecrets": true | false }` (default: `false`,
-same masking rules as `GET /api/account/export`).
+same masking rules as `GET /api/account/export`). The body also takes
+`includeAgents` and `includeSkills` (default `true`) and `includeTasks` and
+`includeTaskChat` (default `false`).
 
 **Response 200:** `{ "status": "success" }`.
 
@@ -234,8 +245,8 @@ Account export distinguishes settings (`settings`) from secret settings
 
 | Mode (`includeSecrets`) | Behaviour                                                                                            |
 | ----------------------- | ---------------------------------------------------------------------------------------------------- |
-| `false` (default)       | Every `secretSettings` value is replaced via `maskSecretValue` (`MASKED:abc***1234` for length > 8). |
-| `true`                  | `secretSettings` is exported verbatim. The payload is then a credentials artefact.                   |
+| `false` (default)       | `secretSettings` is left out of the export.                                                          |
+| `true`                  | Every `secretSettings` value is replaced via `maskSecretValue` (`MASKED:abc***1234` for length > 8). |
 
 On import, `containsMaskedSecrets(secretSettings)` flags any plugin whose
 secrets are still placeholders, and the preview / result includes a
@@ -244,9 +255,11 @@ secrets are still placeholders, and the preview / result includes a
 ## Module registration
 
 ```typescript
+@Global()
 @Module({
-	imports: [AuthModule, AccountTransferModule],
-	controllers: [AccountController]
+	imports: [AccountTransferModule, TenantJobRuntimeModule, ScopeModule, ActivityLogModule, NotificationsModule],
+	controllers: [AccountController, WorkspaceBackupController]
+	// providers and exports: BACKUP_STORAGE, BACKUP_ACTIVITY_RECORDER, BACKUP_NOTIFIER
 })
 export class AccountModule {}
 ```
