@@ -641,6 +641,7 @@ const sidebars: SidebarsConfig = {
 				'devops/environment-management',
 				'devops/logging-aggregation',
 				'devops/disaster-recovery',
+				'runbooks/backup-and-restore',
 				'devops/performance-monitoring',
 				'devops/kubernetes',
 				'devops/k8s-e2e-runbook'

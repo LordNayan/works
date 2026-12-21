@@ -473,6 +473,8 @@ Named volumes survive `docker compose down` and are destroyed by `docker compose
 | `redis_data`    | Queue state (rebuildable, but not free)    |
 | `api_data`      | The SQLite file, demo stack only           |
 
+Uploaded files and the encryption keys are not in these volumes, and a dump is useless without the keys. [Backup and Restore](../runbooks/BACKUP_AND_RESTORE.md) lists everything an install keeps and gives the commands to copy it and bring it back.
+
 A scheduled `pg_dump` is the minimum. For a production posture — restore drills, RTO and RPO targets, and the ordering of a full rebuild — follow [Disaster Recovery](../devops/disaster-recovery.md).
 
 Worth remembering: the platform database is not the only copy of your work. Each Work's content and code live in **your own Git repositories**, which is the point of the Git-native model, and the platform's own export, import and GitHub-sync surfaces are described in [Data Management](../features/data-management.md).
