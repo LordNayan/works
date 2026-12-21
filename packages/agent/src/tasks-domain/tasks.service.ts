@@ -2791,7 +2791,7 @@ export class TasksService {
         blockId: string,
         ownershipScope?: OwnershipScope,
     ) {
-        await this.getOne(userId, taskId, ownershipScope);
+        const task = await this.getOne(userId, taskId, ownershipScope);
         const existingBlock = this.domainEvents
             ? (await this.blocks.findByTaskId(taskId)).find((row) => row.id === blockId)
             : undefined;
@@ -2812,6 +2812,17 @@ export class TasksService {
         if (!removed) {
             throw new NotFoundException(`Blocker ${blockId} not found.`);
         }
+        const removedDetails: Record<string, unknown> = { blockId };
+        if (existingBlock) {
+            removedDetails.blockedByTaskId = existingBlock.blockedByTaskId;
+        }
+        await this.logActivity({
+            userId,
+            taskId,
+            scope: ownershipScopeOf(task),
+            actionType: ActivityActionType.TASK_BLOCKER_REMOVED,
+            details: removedDetails,
+        });
         // Review-fix I1 (second-pass NEW-bug corrected): removing a
         // block row may unblock the DEPENDENT task (`taskId` itself).
         // The previous call used `autoUnblockResolvedTasks(taskId)`,

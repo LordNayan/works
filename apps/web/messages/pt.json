@@ -2794,7 +2794,12 @@
                     "logout": "Sessão encerrada",
                     "delegatedAccess": "Acesso delegado",
                     "identityProviderConfigChanged": "Provedor de identidade configurado",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Agente Criado",
+                    "agentArchived": "Agente Arquivado",
+                    "agentDeleted": "Agente Excluído",
+                    "taskBlockerRemoved": "Bloqueio de Tarefa Removido",
+                    "taskRecurrenceFired": "Próxima Ocorrência Criada"
                 },
                 "statuses": {
                     "allStatuses": "Todos os Status",

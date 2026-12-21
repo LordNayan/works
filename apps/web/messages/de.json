@@ -2872,7 +2872,12 @@
                     "logout": "Abmeldung",
                     "delegatedAccess": "Delegierter Zugriff",
                     "identityProviderConfigChanged": "Identitätsanbieter konfiguriert",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Agent erstellt",
+                    "agentArchived": "Agent archiviert",
+                    "agentDeleted": "Agent gelöscht",
+                    "taskBlockerRemoved": "Aufgabenblocker entfernt",
+                    "taskRecurrenceFired": "Nächste Wiederholung erstellt"
                 },
                 "statuses": {
                     "allStatuses": "Alle Status",

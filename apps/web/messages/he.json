@@ -2872,7 +2872,12 @@
                     "logout": "התנתקות",
                     "delegatedAccess": "גישה מואצלת",
                     "identityProviderConfigChanged": "ספק הזהות הוגדר",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "סוכן נוצר",
+                    "agentArchived": "סוכן הועבר לארכיון",
+                    "agentDeleted": "סוכן נמחק",
+                    "taskBlockerRemoved": "חסימת משימה הוסרה",
+                    "taskRecurrenceFired": "המופע הבא נוצר"
                 },
                 "statuses": {
                     "allStatuses": "כל הסטטוסים",

@@ -52,6 +52,14 @@ const TYPE_COLORS: Record<string, string> = {
     delegated_access: 'bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-900/20 dark:text-fuchsia-300',
     identity_provider_config_changed:
         'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-300',
+    // The agent and task rows the API writes for a person's own actions: the
+    // same palettes as the Work lifecycle and the schedule rows they sit beside.
+    agent_created: 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-300',
+    agent_archived: 'bg-gray-50 text-gray-700 dark:bg-gray-900/20 dark:text-gray-300',
+    agent_deleted: 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300',
+    task_blocker_removed:
+        'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300',
+    task_recurrence_fired: 'bg-teal-50 text-teal-700 dark:bg-teal-900/20 dark:text-teal-300',
 };
 
 const DEFAULT_COLOR = 'bg-gray-50 text-gray-700 dark:bg-gray-900/20 dark:text-gray-300';
@@ -97,6 +105,11 @@ const TYPE_TO_I18N: Record<string, string> = {
     user_logout: 'logout',
     delegated_access: 'delegatedAccess',
     identity_provider_config_changed: 'identityProviderConfigChanged',
+    agent_created: 'agentCreated',
+    agent_archived: 'agentArchived',
+    agent_deleted: 'agentDeleted',
+    task_blocker_removed: 'taskBlockerRemoved',
+    task_recurrence_fired: 'taskRecurrenceFired',
 };
 
 export function ActivityTypeBadge({ actionType }: { actionType: string }) {

@@ -2794,7 +2794,12 @@
                     "logout": "Đăng xuất",
                     "delegatedAccess": "Quyền truy cập được ủy quyền",
                     "identityProviderConfigChanged": "Đã cấu hình nhà cung cấp danh tính",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Tác nhân Đã Tạo",
+                    "agentArchived": "Tác nhân Đã Lưu trữ",
+                    "agentDeleted": "Tác nhân Đã Xóa",
+                    "taskBlockerRemoved": "Đã Gỡ Chặn Nhiệm vụ",
+                    "taskRecurrenceFired": "Đã Tạo Lần Lặp Tiếp theo"
                 },
                 "statuses": {
                     "allStatuses": "Tất cả Trạng thái",

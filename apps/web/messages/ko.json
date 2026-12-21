@@ -2794,7 +2794,12 @@
                     "logout": "로그아웃",
                     "delegatedAccess": "위임된 액세스",
                     "identityProviderConfigChanged": "ID 공급자 설정됨",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "에이전트 생성됨",
+                    "agentArchived": "에이전트 보관됨",
+                    "agentDeleted": "에이전트 삭제됨",
+                    "taskBlockerRemoved": "작업 차단 요소 제거됨",
+                    "taskRecurrenceFired": "다음 반복 생성됨"
                 },
                 "statuses": {
                     "allStatuses": "모든 상태",

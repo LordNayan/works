@@ -2794,7 +2794,12 @@
                     "logout": "Wylogowanie",
                     "delegatedAccess": "Dostęp delegowany",
                     "identityProviderConfigChanged": "Dostawca tożsamości skonfigurowany",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Agent utworzony",
+                    "agentArchived": "Agent zarchiwizowany",
+                    "agentDeleted": "Agent usunięty",
+                    "taskBlockerRemoved": "Blokada zadania usunięta",
+                    "taskRecurrenceFired": "Utworzono następne powtórzenie"
                 },
                 "statuses": {
                     "allStatuses": "Wszystkie statusy",

@@ -2794,7 +2794,12 @@
                     "logout": "Keluar",
                     "delegatedAccess": "Akses yang Didelegasikan",
                     "identityProviderConfigChanged": "Penyedia Identitas Dikonfigurasi",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Agen Dibuat",
+                    "agentArchived": "Agen Diarsipkan",
+                    "agentDeleted": "Agen Dihapus",
+                    "taskBlockerRemoved": "Penghambat Tugas Dihapus",
+                    "taskRecurrenceFired": "Pengulangan Berikutnya Dibuat"
                 },
                 "statuses": {
                     "allStatuses": "Semua Status",

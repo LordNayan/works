@@ -2794,7 +2794,12 @@
                     "logout": "Disconnessione",
                     "delegatedAccess": "Accesso delegato",
                     "identityProviderConfigChanged": "Provider di identità configurato",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Agente Creato",
+                    "agentArchived": "Agente Archiviato",
+                    "agentDeleted": "Agente Eliminato",
+                    "taskBlockerRemoved": "Blocco Attività Rimosso",
+                    "taskRecurrenceFired": "Prossima Ricorrenza Creata"
                 },
                 "statuses": {
                     "allStatuses": "Tutti gli Stati",

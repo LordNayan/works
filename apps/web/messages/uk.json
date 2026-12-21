@@ -2794,7 +2794,12 @@
                     "logout": "Вихід",
                     "delegatedAccess": "Делегований доступ",
                     "identityProviderConfigChanged": "Постачальника посвідчень налаштовано",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Агента створено",
+                    "agentArchived": "Агента архівовано",
+                    "agentDeleted": "Агента видалено",
+                    "taskBlockerRemoved": "Блокування завдання знято",
+                    "taskRecurrenceFired": "Створено наступне повторення"
                 },
                 "statuses": {
                     "allStatuses": "Всі стани",

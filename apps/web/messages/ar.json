@@ -2872,7 +2872,12 @@
                     "logout": "تسجيل الخروج",
                     "delegatedAccess": "وصول مفوَّض",
                     "identityProviderConfigChanged": "تم تكوين موفّر الهوية",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "تم إنشاء الوكيل",
+                    "agentArchived": "تمت أرشفة الوكيل",
+                    "agentDeleted": "تم حذف الوكيل",
+                    "taskBlockerRemoved": "تمت إزالة عائق المهمة",
+                    "taskRecurrenceFired": "تم إنشاء التكرار التالي"
                 },
                 "statuses": {
                     "allStatuses": "جميع الحالات",

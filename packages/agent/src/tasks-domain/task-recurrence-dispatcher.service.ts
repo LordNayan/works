@@ -486,6 +486,7 @@ export class TaskRecurrenceDispatcherService {
             nextOccurrenceAt: nextSlot?.toISOString() ?? null,
             dispatch: dispatchOutcome,
         });
+        await this.recordFire(template, instance, scheduledFor, nextSlot);
 
         // Third-pass fix: in-app notification for the spawned
         // instance. Discriminator uses recurrenceOccurredCount
@@ -605,6 +606,45 @@ export class TaskRecurrenceDispatcherService {
         });
         if (shouldRecordRecurrenceSkip(template.recurrenceSkippedAt, now)) {
             await this.recordSkip(template, scheduledFor, nextSlot, maxOpen, open, message);
+        }
+    }
+
+    /**
+     * The `task_recurrence_fired` activity row on the template: a scheduled fire spawns its
+     * instance through the repository, so without this row it left no activity at all (a
+     * run-now writes `schedule_executed` instead). Same posture as {@link recordSkip}.
+     * Best-effort: never fails a tick.
+     */
+    private async recordFire(
+        template: Task,
+        instance: Task,
+        scheduledFor: Date,
+        nextSlot: Date | null,
+    ): Promise<void> {
+        if (!this.activityLog) return;
+        try {
+            const scope = ownershipScopeOf(template);
+            await this.activityLog.log({
+                userId: template.userId,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+                actionType: ActivityActionType.TASK_RECURRENCE_FIRED,
+                action: ActivityActionType.TASK_RECURRENCE_FIRED,
+                status: ActivityStatus.COMPLETED,
+                summary: `Created ${instance.slug} from the recurring task ${template.slug}`,
+                details: {
+                    source: 'schedule',
+                    scheduleId: `recurring_task:${template.id}`,
+                    scheduledFor: scheduledFor.toISOString(),
+                    nextOccurrenceAt: nextSlot?.toISOString() ?? null,
+                    instanceId: instance.id,
+                    instanceSlug: instance.slug,
+                    resourceType: 'task',
+                    resourceId: template.id,
+                },
+            });
+        } catch (err) {
+            this.logger.warn(`Fire record failed for template ${template.id}: ${err}`);
         }
     }
 

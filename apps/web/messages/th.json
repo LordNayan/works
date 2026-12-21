@@ -2794,7 +2794,12 @@
                     "logout": "ออกจากระบบ",
                     "delegatedAccess": "การเข้าถึงที่ได้รับมอบสิทธิ์",
                     "identityProviderConfigChanged": "ตั้งค่าผู้ให้บริการข้อมูลประจำตัวแล้ว",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "สร้างเอเจนต์แล้ว",
+                    "agentArchived": "เก็บเอเจนต์ถาวรแล้ว",
+                    "agentDeleted": "ลบเอเจนต์แล้ว",
+                    "taskBlockerRemoved": "นำตัวบล็อกงานออกแล้ว",
+                    "taskRecurrenceFired": "สร้างรอบถัดไปแล้ว"
                 },
                 "statuses": {
                     "allStatuses": "สถานะทั้งหมด",

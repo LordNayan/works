@@ -2794,7 +2794,12 @@
                     "logout": "Oturum Kapatma",
                     "delegatedAccess": "Yetki Devredilmiş Erişim",
                     "identityProviderConfigChanged": "Kimlik Sağlayıcı Yapılandırıldı",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Ajan Oluşturuldu",
+                    "agentArchived": "Ajan Arşivlendi",
+                    "agentDeleted": "Ajan Silindi",
+                    "taskBlockerRemoved": "Görev Engeli Kaldırıldı",
+                    "taskRecurrenceFired": "Sonraki Tekrar Oluşturuldu"
                 },
                 "statuses": {
                     "allStatuses": "Tüm Durumlar",

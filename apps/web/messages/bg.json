@@ -2872,7 +2872,12 @@
                     "logout": "Изход",
                     "delegatedAccess": "Делегиран достъп",
                     "identityProviderConfigChanged": "Конфигуриран доставчик на самоличност",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Агент създаден",
+                    "agentArchived": "Агент архивиран",
+                    "agentDeleted": "Агент изтрит",
+                    "taskBlockerRemoved": "Блокер на задача премахнат",
+                    "taskRecurrenceFired": "Създадено следващо повторение"
                 },
                 "statuses": {
                     "allStatuses": "Всички статуси",

@@ -2794,7 +2794,12 @@
                     "logout": "Выход",
                     "delegatedAccess": "Делегированный доступ",
                     "identityProviderConfigChanged": "Поставщик удостоверений настроен",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Агент создан",
+                    "agentArchived": "Агент архивирован",
+                    "agentDeleted": "Агент удалён",
+                    "taskBlockerRemoved": "Блокировка задачи снята",
+                    "taskRecurrenceFired": "Создано следующее повторение"
                 },
                 "statuses": {
                     "allStatuses": "Все статусы",

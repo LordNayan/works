@@ -4593,7 +4593,12 @@
                     "logout": "Logout",
                     "delegatedAccess": "Delegated Access",
                     "identityProviderConfigChanged": "Identity Provider Configured",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Agent Created",
+                    "agentArchived": "Agent Archived",
+                    "agentDeleted": "Agent Deleted",
+                    "taskBlockerRemoved": "Task Blocker Removed",
+                    "taskRecurrenceFired": "Next Occurrence Created"
                 },
                 "statuses": {
                     "allStatuses": "All Statuses",

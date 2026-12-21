@@ -2794,7 +2794,12 @@
                     "logout": "退出登录",
                     "delegatedAccess": "委托访问",
                     "identityProviderConfigChanged": "已配置身份提供方",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "代理已创建",
+                    "agentArchived": "代理已归档",
+                    "agentDeleted": "代理已删除",
+                    "taskBlockerRemoved": "任务阻塞已移除",
+                    "taskRecurrenceFired": "已创建下一次重复"
                 },
                 "statuses": {
                     "allStatuses": "所有状态",

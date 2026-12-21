@@ -2794,7 +2794,12 @@
                     "logout": "साइन आउट",
                     "delegatedAccess": "सौंपी गई पहुंच",
                     "identityProviderConfigChanged": "पहचान प्रदाता कॉन्फ़िगर किया गया",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "एजेंट बनाया गया",
+                    "agentArchived": "एजेंट संग्रहीत किया गया",
+                    "agentDeleted": "एजेंट हटाया गया",
+                    "taskBlockerRemoved": "कार्य अवरोध हटाया गया",
+                    "taskRecurrenceFired": "अगली पुनरावृत्ति बनाई गई"
                 },
                 "statuses": {
                     "allStatuses": "सभी स्थितियां",

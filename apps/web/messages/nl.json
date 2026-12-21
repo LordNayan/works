@@ -2794,7 +2794,12 @@
                     "logout": "Afmelden",
                     "delegatedAccess": "Gedelegeerde toegang",
                     "identityProviderConfigChanged": "Identiteitsprovider geconfigureerd",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Agent gemaakt",
+                    "agentArchived": "Agent gearchiveerd",
+                    "agentDeleted": "Agent verwijderd",
+                    "taskBlockerRemoved": "Taakblokkade verwijderd",
+                    "taskRecurrenceFired": "Volgende herhaling gemaakt"
                 },
                 "statuses": {
                     "allStatuses": "Alle statussen",

@@ -2794,7 +2794,12 @@
                     "logout": "ログアウト",
                     "delegatedAccess": "委任アクセス",
                     "identityProviderConfigChanged": "ID プロバイダーを設定",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "エージェント作成",
+                    "agentArchived": "エージェントのアーカイブ",
+                    "agentDeleted": "エージェント削除",
+                    "taskBlockerRemoved": "タスクのブロッカー解除",
+                    "taskRecurrenceFired": "次回の繰り返しを作成"
                 },
                 "statuses": {
                     "allStatuses": "すべてのステータス",

@@ -2872,7 +2872,12 @@
                     "logout": "Cierre de sesión",
                     "delegatedAccess": "Acceso delegado",
                     "identityProviderConfigChanged": "Proveedor de identidad configurado",
-                    "appChange": "App change"
+                    "appChange": "App change",
+                    "agentCreated": "Agente creado",
+                    "agentArchived": "Agente archivado",
+                    "agentDeleted": "Agente eliminado",
+                    "taskBlockerRemoved": "Bloqueo de tarea eliminado",
+                    "taskRecurrenceFired": "Siguiente repetición creada"
                 },
                 "statuses": {
                     "allStatuses": "Todos los estados",

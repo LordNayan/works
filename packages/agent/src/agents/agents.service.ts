@@ -57,10 +57,13 @@ import {
 // rather than redacted.
 import { assertNoSecrets } from '../utils/secret-scan';
 import {
+    ownershipScopeOf,
     ownershipStamp,
     ownershipWhereWith,
     type OwnershipScope,
 } from '../database/ownership-scope';
+import { ActivityLogService } from '../activity-log/activity-log.service';
+import { ActivityActionType, ActivityStatus } from '../entities/activity-log.types';
 
 // Upload IDs are SHA-256 hex strings (the `id` field returned by
 // POST /api/uploads/file). 64 lowercase hex chars — NOT UUID-shaped
@@ -291,7 +294,46 @@ export class AgentsService {
         // Record visibility (EW-P1-3) — the shared / org tabs and the readable get.
         // Appended LAST + @Optional(): absent means reads stay owner-only.
         @Optional() private readonly accessPolicy?: RecordAccessPolicy,
+        // Activity log: the created / archived / deleted rows. Written here
+        // rather than in the controller because every create path (the
+        // routes, templates, roster seeding, company import, the agent tool)
+        // converges on this service. Appended LAST + @Optional(): absent,
+        // nothing is written.
+        @Optional() private readonly activityLog?: ActivityLogService,
     ) {}
+
+    /**
+     * One lifecycle row for the person who acted, in the shape the
+     * controller's pause / resume rows have, so `GET /agents/:id/events`
+     * lists it. The Agent's own tenant / organization are written, nulls
+     * included, so a create made outside a request lands in the same scope
+     * as the Agent. The name is captured because a deleted Agent can no
+     * longer be looked up. Best-effort: a failed write never fails the action.
+     */
+    private async logLifecycle(
+        userId: string,
+        agent: Agent,
+        actionType: ActivityActionType,
+        details: Record<string, unknown>,
+    ): Promise<void> {
+        if (!this.activityLog) return;
+        const scope = ownershipScopeOf(agent);
+        try {
+            await this.activityLog.log({
+                userId,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+                action: actionType,
+                actionType,
+                status: ActivityStatus.COMPLETED,
+                summary: `agent ${agent.id} — ${actionType}`,
+                actorLabel: agent.name,
+                details: { ...details, resourceType: 'agent', resourceId: agent.id },
+            });
+        } catch (err) {
+            this.logger.warn(`Could not log ${actionType} for agent ${agent.id}: ${err}`);
+        }
+    }
 
     /**
      * Record an `agent.*` event in its own transaction after the write
@@ -605,6 +647,10 @@ export class AgentsService {
         }
 
         await this.recordAgentEvent(created.id, 'agent.created');
+        await this.logLifecycle(userId, created, ActivityActionType.AGENT_CREATED, {
+            status: created.status,
+            scope: created.scope,
+        });
         return toAgentDto(created);
     }
 
@@ -1245,6 +1291,15 @@ export class AgentsService {
             changedFields: ['status'],
             previous: { status: agent.status },
         });
+        // Archiving an Agent that is already archived changes nothing, so it
+        // writes no second row (the same rule as a repeated pause).
+        const wasArchived = agent.status === AgentStatus.ARCHIVED;
+        if (!wasArchived) {
+            await this.logLifecycle(userId, agent, ActivityActionType.AGENT_ARCHIVED, {
+                status: AgentStatus.ARCHIVED,
+                previousStatus: agent.status,
+            });
+        }
         return { archived: true };
     }
 
@@ -1253,7 +1308,7 @@ export class AgentsService {
         id: string,
         ownershipScope?: OwnershipScope,
     ): Promise<{ deleted: true }> {
-        await this.requireOwned(userId, id, ownershipScope);
+        const agent = await this.requireOwned(userId, id, ownershipScope);
         const publisher = this.domainEvents;
         const tombstone = publisher
             ? await publisher
@@ -1270,6 +1325,10 @@ export class AgentsService {
                     this.logger.warn(`Could not record agent.deleted for ${id}: ${err}`),
                 );
         }
+        await this.logLifecycle(userId, agent, ActivityActionType.AGENT_DELETED, {
+            previousStatus: agent.status,
+            contentHash: agent.contentHash ?? null,
+        });
         return { deleted: true };
     }
 
