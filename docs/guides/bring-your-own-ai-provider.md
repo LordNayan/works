@@ -2,7 +2,7 @@
 id: bring-your-own-ai-provider
 title: Bring Your Own AI Provider
 sidebar_label: Bring Your Own AI Provider
-description: Point Ever Works at your own model API — one of eleven AI provider plugins, a local Ollama / LM Studio / vLLM server, or a gateway — wire the simple/medium/complex tiers, override it per Work, and see exactly what BYOK does to your credits.
+description: Point Ever Works at your own model API — one of the eleven AI provider plugins that take your own key, a local Ollama / LM Studio / vLLM server, or a gateway — wire the simple/medium/complex tiers, override it per Work, and see exactly what BYOK does to your credits.
 ---
 
 # Bring Your Own AI Provider
@@ -77,7 +77,7 @@ Disabling a plugin at `/plugins` cascades to every Work. Enabling one does **not
 
 Saved secrets come back **partially revealed** — first four characters, a mask, last four (`sk-1••••9f2a`) — rendered read-only. Press **Modify** to replace one; there is no way to read the old value back, so if you lost it, generate a fresh key at the provider.
 
-### The eleven AI provider plugins
+### The eleven AI provider plugins for your own key or server
 
 | Provider              | Plugin ID           | Credential                                                  | Notes                                                                                                                                                                    |
 | --------------------- | ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -98,7 +98,7 @@ Model defaults as of 2026-11-05 — source: each vendor's own model list (linked
 All eleven extend the same `BaseAiProvider` and delegate to the shared `AiOperations` layer, so they support chat completion, structured JSON output, streaming, model listing and a connection test through one code path. Capability differences — vision, embeddings, tool calling, context length — are reported per model; see [AI Provider Plugins](../plugin-system/ai-provider-plugins.md) for the per-provider matrix.
 
 :::note Models without a dedicated plugin
-The eleven above are the plugins that ship. A model family with no plugin of its own — including most reasoning-model releases — reaches you through **OpenRouter** or **Vercel AI Gateway**. That is exactly what those two are for: one key, one plugin, many upstream models.
+Two more ship without a key of yours: `ever-ai` is answered by Ever Platform, and `fleet-local-ai` runs on the model servers of your own Fleet nodes. A model family with no plugin of its own — including most reasoning-model releases — reaches you through **OpenRouter** or **Vercel AI Gateway**. That is exactly what those two are for: one key, one plugin, many upstream models.
 :::
 
 An **env-var fallback** (`x-envVar` on the setting) is the operator's default, not your key. It only fills a field you left blank, and it counts as a platform-supplied credential for billing — which matters in [What BYOK does to your credits](#7-what-byok-does-to-your-credits).

@@ -279,11 +279,11 @@ An automated workflow that processes work data through a series of sequential st
 
 ### Agent
 
-An AI-powered component that performs intelligent tasks within a pipeline — generating item descriptions, extracting structured data from websites, classifying items into categories, and judging content quality. (Distinct from the named, persistent [Agent (AI Employee)](#agent-ai-employee) above.) Two runtimes are in play: AI-provider plugins run their chat and embedding calls through `AiOperations` in `@ever-works/plugin`, a LangChain-based wrapper shared by every provider, while the `agent-pipeline` plugin is built on the AI SDK (`ai` v6). Eleven AI-provider plugins ship — `openai`, `anthropic`, `google`, `grok`, `groq`, `mistral`, `ollama`, `lm-studio`, `vllm`, and the two gateways `openrouter` and `vercel-ai-gateway` — and you can bring your own key for any of them.
+An AI-powered component that performs intelligent tasks within a pipeline — generating item descriptions, extracting structured data from websites, classifying items into categories, and judging content quality. (Distinct from the named, persistent [Agent (AI Employee)](#agent-ai-employee) above.) Two runtimes are in play: AI-provider plugins run their chat and embedding calls through `AiOperations` in `@ever-works/plugin`, a LangChain-based wrapper shared by every provider, while the `agent-pipeline` plugin is built on the AI SDK (`ai` v6). Thirteen AI-provider plugins ship. Eleven take your own key: `openai`, `anthropic`, `google`, `grok`, `groq`, `mistral`, `ollama`, `lm-studio`, `vllm`, and the two gateways `openrouter` and `vercel-ai-gateway`. `ever-ai` is answered by Ever Platform, and `fleet-local-ai` runs on the model servers of your own Fleet nodes.
 
 ### Plugin
 
-A modular, self-contained package that extends the Platform's capabilities. Plugins follow a standardized interface defined by the `@ever-works/plugin` SDK and are categorized by function. 102 plugins ship in the monorepo across 19 categories in use — AI provider (gateways included), pipeline, search, content extractor, screenshot, Git provider, deployment, DNS, storage, database, vector store, data source, job runtime, secret-store resolver, email provider, notification channel, connector, metrics, and utility. Each plugin is an independent ESM package with its own build and test setup. See [Plugins](./features/plugins.md).
+A modular, self-contained package that extends the Platform's capabilities. Plugins follow a standardized interface defined by the `@ever-works/plugin` SDK and are categorized by function. 117 plugins ship in the monorepo across 23 categories in use — AI provider (gateways included), pipeline, search, content extractor, screenshot, Git provider, deployment, DNS, storage, database, vector store, data source, job runtime, secret-store resolver, email provider, notification channel, connector, metrics, utility, integration, build, identity, and machine provider. Each plugin is an independent ESM package with its own build and test setup. See [Plugins](./features/plugins.md).
 
 ### Capability
 
@@ -293,15 +293,15 @@ A specific function or skill that a plugin provides. Capabilities are declared i
 
 An external service integration wrapped by a plugin. Providers supply specific functionality to the Platform:
 
-- **AI Provider** — LLM services for text generation. Eleven plugins: OpenAI, Anthropic, Google (Gemini), Grok (xAI), Groq, Mistral, Ollama, LM Studio, vLLM, plus the OpenRouter and Vercel AI Gateway gateways
+- **AI Provider** — LLM services for text generation. Thirteen plugins: OpenAI, Anthropic, Google (Gemini), Grok (xAI), Groq, Mistral, Ollama, LM Studio, vLLM, Ever AI, local AI on your computers, plus the OpenRouter and Vercel AI Gateway gateways
 - **Search Provider** — Web search APIs for research and item discovery. Nine plugins: Tavily (default), Brave, Exa, SerpAPI, Perplexity, Firecrawl, Linkup, Valyu, Bright Data
 - **Content Extraction Provider** — Services that extract structured data from web pages and documents: the built-in local extractor plus Jina, Scrapfly, the Notion extractor, the PDF extractor (OCR fallback) and the Office extractor (`.docx` / `.xlsx` / `.pptx`)
-- **Screenshot Provider** — Services that capture website screenshots (ScreenshotOne, Urlbox)
-- **Deploy Provider** — Where a Work's site is published. Three targets: **Vercel** (the default), **Kubernetes** (the `k8s` plugin, against a cluster you control), and **Ever Works** managed hosting (`ever-works`), which publishes to a `*.ever.works` subdomain with DNS and database provisioned for you. See [Kubernetes Deployment](./features/k8s-deployment.md) and [Managed Hosting](./features/managed-hosting.md)
+- **Screenshot Provider** — Services that capture website screenshots (Gotenberg, the self-hosted default, ScreenshotOne, Urlbox)
+- **Deploy Provider** — Where a Work's site is published. Four targets: **Vercel** (the default), **Kubernetes** (the `k8s` plugin, against a cluster you control), **Cloudflare Workers** (the `cloudflare` plugin, for static sites), and **Ever Works** managed hosting (`ever-works`), which publishes to a `*.ever.works` subdomain with DNS and database provisioned for you. See [Kubernetes Deployment](./features/k8s-deployment.md) and [Managed Hosting](./features/managed-hosting.md)
 - **Git Provider** — Where a Work's repositories live (GitHub, with OAuth and a GitHub App)
 - **Job Runtime** — Where background work executes: Trigger.dev, Temporal, BullMQ, pg-boss, Inngest, or your own Fleet nodes. See [Job Runtimes](./features/job-runtimes.md)
 - **Metrics Provider** — The numbers a [Goal](#goal) reads: Stripe, Google Analytics, PostHog, or any HTTP endpoint you point it at
-- **Email Provider, Notification Channel, Connector** — Outbound and inbound messaging: five email providers, five notification channels, and eleven [connectors](./features/connectors.md)
+- **Email Provider, Notification Channel, Connector** — Outbound and inbound messaging: six email providers, five notification channels, and eleven [connectors](./features/connectors.md)
 - **Storage, Database, Vector Store, DNS, Secret Store** — The infrastructure a deployed Work and the platform's own knowledge layer sit on: local filesystem / S3 / MinIO / GitHub blob storage, per-Work PostgreSQL, pgvector or Qdrant, Cloudflare DNS, and seven secret-store resolvers
 
 ## Content Generation

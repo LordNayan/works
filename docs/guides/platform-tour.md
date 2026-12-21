@@ -359,7 +359,7 @@ Every screen in this tour is a view over the same REST API, so anything you can 
 | Surface                | What it is                                                                                                                                            | Reach for it when                                               |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | **CLI** (`ever-works`) | The public command-line client, with `auth`, `work`, `kb` and `plugins`.                                                                              | You live in a terminal, or you are wiring the platform into CI. |
-| **MCP server**         | 74 tools — 66 generated from the API's OpenAPI spec plus the `kb.*` Knowledge Base tools, `register_work` and `ping` — over stdio or streamable HTTP. | You want an AI assistant to drive the platform in conversation. |
+| **MCP server**         | Up to 250 tools (243 from the API's OpenAPI spec, the five `kb.*` Knowledge Base tools, `register_work` and `ping`), over `stdio` or streamable HTTP. | You want an AI assistant to drive the platform in conversation. |
 | **REST API**           | The endpoints every screen above already calls.                                                                                                       | You are writing your own integration or automation.             |
 
 All three authenticate with an API key you mint on **Settings → API Keys** (`/settings/api-keys`).

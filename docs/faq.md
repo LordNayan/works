@@ -84,7 +84,7 @@ Two values must be set before your first `docker compose up`, or the API exits d
 
 Both, and they talk to the same REST API.
 
-**From an AI assistant (MCP).** The Ever Works MCP server (`apps/mcp`) turns the API into tools: **66 whitelisted operations** across Works, generation, items, deployment, plugins, scheduling, comparisons, Missions, Ideas and account usage, plus the `kb.*` Knowledge Base tools, `register_work` and `ping` (74 tools in all). It runs in `stdio` mode for desktop AI assistants and coding agents that speak MCP over stdio, or `streamable-http` for remote clients, and authenticates with an [API key](./features/api-keys.md) (`ew_live_…`).
+**From an AI assistant (MCP).** The Ever Works MCP server (`apps/mcp`) turns the API into tools: **243 whitelisted operations** across Works, generation, items, deployment, plugins, scheduling, comparisons, Tasks, Goals, Agents, the Fleet and more, plus the five `kb.*` Knowledge Base tools, `register_work` and `ping` (250 tools in all with `MCP_PRIVILEGED_TOOLS=true`; the privileged ones stay off by default). See [MCP Server](./features/mcp-server.md). It runs in `stdio` mode for desktop AI assistants and coding agents that speak MCP over stdio, or `streamable-http` for remote clients, and authenticates with an [API key](./features/api-keys.md) (`ew_live_…`).
 
 ```bash
 EVER_WORKS_API_KEY=ew_live_... pnpm --filter=ever-works-mcp start:stdio
@@ -142,19 +142,19 @@ One honest caveat: `website`, `landing-page` and `blog` are fully wired at the p
 
 ### Which AI providers, search engines and deploy targets are supported?
 
-The platform ships **102 plugins**, and capabilities are resolved at call time — so swapping a provider is a settings change, not a code change. The largest categories:
+The platform ships **117 plugins**, and capabilities are resolved at call time — so swapping a provider is a settings change, not a code change. The largest categories:
 
-| Capability             | Count | Examples                                                                                                                   |
-| ---------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------- |
-| AI providers           | 11    | OpenAI, Anthropic, Google, Groq, Mistral, xAI, Ollama, LM Studio, vLLM, plus the OpenRouter and Vercel AI Gateway gateways |
-| Pipelines              | 14    | The 15-step standard pipeline, the agent pipeline, coding-agent and automation runners                                     |
-| Search                 | 9     | Tavily (default), Brave, Exa, Perplexity, SerpAPI, Firecrawl, Linkup, Valyu, Bright Data                                   |
-| Content extraction     | 6     | Local extractor (default), Jina, Notion, PDF, Office documents, Scrapfly                                                   |
-| Screenshots            | 2     | ScreenshotOne, Urlbox                                                                                                      |
-| Git provider           | 1     | GitHub (plugin, OAuth and GitHub App)                                                                                      |
-| Deployment             | 2     | Vercel, Kubernetes — plus managed hosting on `*.ever.works`                                                                |
-| Storage, vector stores | 4 + 2 | Local FS (default), S3, MinIO, GitHub storage; pgvector (default), Qdrant                                                  |
-| Email, channels        | 5 + 5 | Resend, SendGrid, Postmark, Mailgun, Mailchimp; Slack, Discord, Telegram, WhatsApp, Novu                                   |
+| Capability             | Count | Examples                                                                                                                                                        |
+| ---------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AI providers           | 13    | OpenAI, Anthropic, Google, Groq, Mistral, xAI, Ollama, LM Studio, vLLM, Ever AI, local AI on your computers, plus the OpenRouter and Vercel AI Gateway gateways |
+| Pipelines              | 14    | The 15-step standard pipeline, the agent pipeline, coding-agent and automation runners                                                                          |
+| Search                 | 9     | Tavily (default), Brave, Exa, Perplexity, SerpAPI, Firecrawl, Linkup, Valyu, Bright Data                                                                        |
+| Content extraction     | 6     | Local extractor (default), Jina, Notion, PDF, Office documents, Scrapfly                                                                                        |
+| Screenshots            | 3     | Gotenberg (default, self-hosted), ScreenshotOne, Urlbox                                                                                                         |
+| Git provider           | 1     | GitHub (plugin, OAuth and GitHub App)                                                                                                                           |
+| Deployment             | 4     | Vercel, Kubernetes, Cloudflare Workers, Ever Works Apps (managed, for App Works) — plus managed hosting on `*.ever.works`                                       |
+| Storage, vector stores | 4 + 2 | Local FS (default), S3, MinIO, GitHub storage; pgvector (default), Qdrant                                                                                       |
+| Email, channels        | 6 + 5 | Resend, SendGrid, Postmark, Mailgun, Mailchimp, Ever Email Router; Slack, Discord, Telegram, WhatsApp, Novu                                                     |
 
 Enable and configure them per capability at `/settings/plugins/<capability>`. For deployment specifically: **Vercel**, **your own Kubernetes cluster** ([Kubernetes Deployment](./features/k8s-deployment.md)), or **managed hosting** — a `<slug>.ever.works` address with DNS, a Postgres database per Work and the cluster supplied for you ([Managed Hosting](./features/managed-hosting.md)). Custom domains run through the Cloudflare DNS plugin: [Custom Domains](./features/custom-domains.md).
 
@@ -224,7 +224,7 @@ TypeScript, using the NestJS framework.
 
 ### Does the Platform support AI features?
 
-Yes — AI is the platform, not an add-on to it. Model access is delivered by **11 `ai-provider` plugins** (OpenAI, Anthropic, Google, Groq, Mistral, xAI, Ollama, LM Studio, vLLM, plus the OpenRouter and Vercel AI Gateway gateways), resolved at call time by the AI facade, so no model is hard-wired.
+Yes — AI is the platform, not an add-on to it. Model access is delivered by **13 `ai-provider` plugins** (OpenAI, Anthropic, Google, Groq, Mistral, xAI, Ollama, LM Studio, vLLM, Ever AI, local AI on your computers, plus the OpenRouter and Vercel AI Gateway gateways), resolved at call time by the AI facade, so no model is hard-wired.
 
 There are two AI runtimes underneath: the agent pipeline and the research loop run on the **Vercel AI SDK** (`ai` v6 with `@ai-sdk/openai-compatible`), while the classic provider plugins reach their models through `AiOperations` in `@ever-works/plugin/ai`, which wraps a LangChain-compatible chat client. Either way you configure one thing — the provider plugin — and you can bring your own key. See [Bring Your Own AI Provider](./guides/bring-your-own-ai-provider.md) and the [Plugin System](./plugin-system/index.md).
 

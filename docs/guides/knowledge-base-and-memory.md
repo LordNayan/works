@@ -338,7 +338,7 @@ Neither touches the write path: sessions still open, save and close. Turning rec
 
 ### MCP
 
-The [MCP server](../features/mcp-server.md) exposes six `kb.*` tools. Every one takes a `workId`; document-scoped tools take an `idOrPath` that resolves to either a UUID or a path like `brand/voice`.
+The [MCP server](../features/mcp-server.md) exposes five `kb.*` tools. Every one takes a `workId`; document-scoped tools take an `idOrPath` that resolves to either a UUID or a path like `brand/voice`.
 
 | Tool        | Does                                                                        |
 | ----------- | --------------------------------------------------------------------------- |

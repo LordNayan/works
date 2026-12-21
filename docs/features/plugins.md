@@ -45,11 +45,11 @@ Cards are sorted enabled first, then installed, then alphabetically — but that
 
 ## Categories
 
-Twenty-four categories exist. Twenty of them have a fixed display order:
+Twenty-eight categories exist. Twenty of them have a fixed display order:
 
 **Pipeline · AI Providers · Search · Content Processors · Screenshots · Git Providers · Deployment · Data Sources · Storage · Databases · Vector Stores · DNS Providers · Email Providers · Notification Channels · Job Runtimes · Secret Stores · Forms · Integrations · Utilities · Themes**
 
-Four are not in that list — **Connectors**, **Metrics**, **Memory Frameworks** and **RAG Pipelines** — so they all sort to the bottom, after the twenty above. Use the search box or a category chip to jump to one.
+Eight are not in that list — **Connectors**, **Metrics**, **Memory Frameworks**, **RAG Pipelines**, **App Dependencies**, **Builds**, **Identity Providers** and **Machine Providers** — so they all sort to the bottom, after the twenty above. Use the search box or a category chip to jump to one.
 
 A few whose scope is easy to guess wrong:
 
@@ -63,7 +63,7 @@ A few whose scope is easy to guess wrong:
 | **Metrics**               | Read-only metric collectors. This is where [Goals](./goals.md) get their numbers.                                                                                                           |
 
 :::note Memory Frameworks and RAG Pipelines are contracts, not products yet
-Both categories exist in the manifest schema, but **no plugin ships under either one**. Since a chip only appears for a category that has a registered plugin, you will not see them on the page. The per-Work Knowledge Base is unaffected — it does not go through them.
+Both categories exist in the manifest schema, but **no plugin ships under either one**. **Forms**, **Themes** and **App Dependencies** have no plugin today either. Since a chip only appears for a category that has a registered plugin, you will not see any of these five on the page. The per-Work Knowledge Base is unaffected — it does not go through them.
 :::
 
 ### Where each category is documented in full

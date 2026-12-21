@@ -49,7 +49,7 @@ Prefer to run everything yourself? [Getting Started](./getting-started.md) and [
 - [CLI Reference](./cli/index.md) — Command-line interface usage and commands
 - [AI & Generation](./ai-agents/index.md) — AI providers, generation pipeline, and model routing
 - [Database](./database.md) — Supported databases, entities, and configuration
-- [Plugin System](./plugin-system/index.md) — 102 plugins across 19 categories, bundled by default and installable at runtime when dynamic distribution is enabled
+- [Plugin System](./plugin-system/index.md) — 117 plugins across 23 categories, bundled by default and installable at runtime when dynamic distribution is enabled
 
 ## Community & Resources
 
