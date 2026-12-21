@@ -165,7 +165,7 @@ When a reply references a document with a `kb:{class}/{slug}` token — `kb:bran
 
 ## Confirmation cards, and how to cancel
 
-Anything that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends on your behalf is marked as needing confirmation. **115 of the 373 generated tools carry the flag** — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `delete_comparison`, `leave_work` and their siblings. Changes to what your agents can do, know or are told (enabling a plugin, writing a knowledge-base document, editing an agent's permissions or skills) are gated the same way, and a few tools ask only for some calls, such as a Task move that starts work.
+Anything that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends on your behalf is marked as needing confirmation. **117 of the 373 generated tools carry the flag** — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `delete_comparison`, `leave_work` and their siblings. Changes to what your agents can do, know or are told (enabling a plugin, writing a knowledge-base document, editing an agent's permissions or skills) are gated the same way, and a few tools ask only for some calls, such as a Task move that starts work.
 
 The gate lives in the tool factory, not in the model's judgement. Called without `confirmed: true`, a gated tool returns a marker **instead of touching the API** — no request is made — and the chat renders a card:
 

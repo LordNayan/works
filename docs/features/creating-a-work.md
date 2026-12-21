@@ -381,7 +381,7 @@ The preselected provider is resolved server-side in this order:
 
 ### Git Provider Picker — Connection States
 
-The **Git Provider** block above the deploy selector lists each available provider with its live connection state, and offers **Connect** for any that is not linked. Connecting starts the OAuth flow; when it completes it sends you back to `/works/new`, which opens `/new`, so you start the form again.
+The **Git Provider** block above the deploy selector lists each available provider with its live connection state, and offers **Connect** for any that is not linked. Connecting starts the OAuth flow; when it completes it brings you back to the form you left, with the kind and mode you had chosen. The AI creator and the Repository form also keep what you typed, for that browser tab only and never a token or a key; the Import and App forms come back empty.
 
 Two behaviours are worth knowing:
 
