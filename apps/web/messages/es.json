@@ -11800,6 +11800,84 @@
             "apiKey": "Regístrate para crear claves de API.",
             "schedule": "Regístrate para ejecutar esto de forma programada.",
             "save": "Guardar mi cuenta"
+        },
+        "strip": {
+            "message": "Estás usando una cuenta temporal. Regístrate para conservar tus trabajos.",
+            "deletedInDays": "Se elimina en {days, plural, one {# día} other {# días}} {hours} h",
+            "deletedInHours": "Se elimina en {hours} h",
+            "deletedSoon": "Se elimina en menos de una hora",
+            "action": "Guardar mi cuenta"
+        },
+        "save": {
+            "metaTitle": "Guarda tu cuenta",
+            "title": "Guarda tu cuenta",
+            "intro": "Añade un email y una contraseña para conservar esta cuenta. Nada cambia de sitio: tus trabajos, sus repositorios y tu configuración se quedan exactamente donde están.",
+            "deadlineDays": "Si no, esta cuenta y sus trabajos se eliminan en {days, plural, one {# día} other {# días}} {hours} h.",
+            "deadlineHours": "Si no, esta cuenta y sus trabajos se eliminan en {hours} h.",
+            "deadlineSoon": "Si no, esta cuenta y sus trabajos se eliminan en menos de una hora.",
+            "deadlineUnknown": "Si no, esta cuenta y sus trabajos se eliminan al cabo de unos días.",
+            "worksHeading": "Se conservan con tu cuenta",
+            "worksMore": "y {count} más",
+            "submit": "Guardar mi cuenta",
+            "submitting": "Guardando…",
+            "otherAccount": "Iniciar sesión en otra cuenta no mueve estos trabajos a ella.",
+            "usernameLabel": "Nombre de usuario (opcional)",
+            "usernamePlaceholder": "juan-perez",
+            "usernameHint": "Déjalo vacío para obtener uno basado en tu email. Puedes cambiarlo más tarde.",
+            "usernameSavedAs": "Se guardará como {username}",
+            "startAgain": "Empezar de nuevo",
+            "signIn": "Iniciar sesión",
+            "orSaveWith": "O guárdala con",
+            "providerNeedsTerms": "Primero acepta los Términos de Servicio y la Política de Privacidad de arriba",
+            "errors": {
+                "emailTaken": "Este email ya tiene una cuenta. Usa otro email para conservar estos trabajos en esta cuenta.",
+                "notTemporary": "Esta cuenta ya está guardada o no se puede guardar aquí.",
+                "tooManyAttempts": "Demasiados intentos. Espera un rato y vuelve a intentarlo.",
+                "rejected": "No se pudo guardar la cuenta con estos datos. Revísalos y vuelve a intentarlo.",
+                "generic": "No se pudo guardar la cuenta. Vuelve a intentarlo.",
+                "usernameTooShort": "Usa al menos {length} letras, dígitos o guiones, o deja el nombre de usuario vacío",
+                "usernameTaken": "Este nombre de usuario ya está en uso. Elige otro o déjalo vacío.",
+                "usernameTakenWithSuggestion": "Este nombre de usuario ya está en uso. Prueba {suggestion} o déjalo vacío.",
+                "sessionEnded": "Tu sesión temporal ha terminado. Si acabas de guardar esta cuenta, ya está guardada: confirma tu email si se te pide y luego inicia sesión. Si no, empieza de nuevo.",
+                "providerFailed": "No se pudo empezar a guardar con esta cuenta. Vuelve a intentarlo.",
+                "oauth": {
+                    "identity_taken": "Esta cuenta de {provider} ya pertenece a otra cuenta, así que no se cambió nada. Guarda esta con otra cuenta de {provider} o con un email y una contraseña.",
+                    "email_taken": "El email de esta cuenta de {provider} ya tiene una cuenta, así que no se cambió nada. Guarda esta de otra forma.",
+                    "other_identity": "Esta cuenta ya está conectada a otra cuenta de {provider}, así que no se cambió nada. Guárdala con esa cuenta de {provider} o con un email y una contraseña.",
+                    "not_temporary": "Esta cuenta ya está guardada o no se puede guardar aquí.",
+                    "too_many_attempts": "Demasiados intentos. Espera un rato y vuelve a intentarlo.",
+                    "rejected": "{provider} no confirmó el inicio de sesión. Vuelve a intentarlo.",
+                    "failed": "No se pudo guardar la cuenta con {provider}. Vuelve a intentarlo."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Tu cuenta está guardada",
+            "body": "Confirma tu email si se te pide y luego inicia sesión con tu email y tu contraseña. Tus trabajos te esperan.",
+            "bodyWithProvider": "Inicia sesión con {provider}. Tus trabajos te esperan."
+        },
+        "saved": {
+            "title": "Cuenta guardada",
+            "description": "Tus trabajos se quedan contigo. A partir de ahora, inicia sesión con tu email y tu contraseña.",
+            "descriptionWithProvider": "Tus trabajos se quedan contigo. A partir de ahora, inicia sesión con {provider}."
+        },
+        "reminder": {
+            "ready": "Tu trabajo está listo",
+            "kept": "Este trabajo está en una cuenta temporal",
+            "description": "Guarda tu cuenta para conservarlo. Las cuentas temporales se eliminan al cabo de unos días.",
+            "action": "Guardar mi cuenta"
+        },
+        "login": {
+            "title": "Has iniciado sesión en una cuenta temporal",
+            "body": "Si inicias sesión en otra cuenta, los trabajos de esta se quedan atrás y se eliminan con ella. Guarda primero esta cuenta para conservarlos.",
+            "action": "Guardar primero esta cuenta"
+        },
+        "signOut": {
+            "title": "¿Cerrar sesión en una cuenta temporal?",
+            "body": "Después de cerrar sesión no podrás volver a una cuenta temporal, y sus trabajos se eliminan con ella. Guarda primero la cuenta para conservarlos.",
+            "save": "Guardar mi cuenta",
+            "confirm": "Cerrar sesión de todos modos",
+            "cancel": "Cancelar"
         }
     }
 }

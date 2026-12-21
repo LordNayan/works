@@ -11744,6 +11744,84 @@
             "apiKey": "Đăng ký để tạo khóa API.",
             "schedule": "Đăng ký để chạy tác vụ này theo lịch.",
             "save": "Lưu tài khoản của tôi"
+        },
+        "strip": {
+            "message": "Bạn đang dùng tài khoản tạm thời. Hãy đăng ký để giữ lại các công việc của bạn.",
+            "deletedInDays": "Bị xóa sau {days, plural, other {# ngày}} {hours} giờ",
+            "deletedInHours": "Bị xóa sau {hours} giờ",
+            "deletedSoon": "Bị xóa sau chưa đầy một giờ",
+            "action": "Lưu tài khoản của tôi"
+        },
+        "save": {
+            "metaTitle": "Lưu tài khoản của bạn",
+            "title": "Lưu tài khoản của bạn",
+            "intro": "Thêm email và mật khẩu để giữ lại tài khoản này. Không có gì bị di chuyển: các công việc của bạn, kho lưu trữ của chúng và phần cài đặt của bạn vẫn ở nguyên chỗ cũ.",
+            "deadlineDays": "Nếu không, tài khoản này và các công việc của nó sẽ bị xóa sau {days, plural, other {# ngày}} {hours} giờ.",
+            "deadlineHours": "Nếu không, tài khoản này và các công việc của nó sẽ bị xóa sau {hours} giờ.",
+            "deadlineSoon": "Nếu không, tài khoản này và các công việc của nó sẽ bị xóa sau chưa đầy một giờ.",
+            "deadlineUnknown": "Nếu không, tài khoản này và các công việc của nó sẽ bị xóa sau vài ngày.",
+            "worksHeading": "Được giữ cùng tài khoản của bạn",
+            "worksMore": "và {count} công việc khác",
+            "submit": "Lưu tài khoản của tôi",
+            "submitting": "Đang lưu…",
+            "otherAccount": "Đăng nhập vào tài khoản khác sẽ không chuyển các công việc này sang tài khoản đó.",
+            "usernameLabel": "Tên người dùng (không bắt buộc)",
+            "usernamePlaceholder": "nguyen-van-a",
+            "usernameHint": "Để trống để nhận một tên dựa trên email của bạn. Bạn có thể đổi tên sau.",
+            "usernameSavedAs": "Sẽ được lưu là {username}",
+            "startAgain": "Bắt đầu lại",
+            "signIn": "Đăng nhập",
+            "orSaveWith": "Hoặc lưu bằng",
+            "providerNeedsTerms": "Trước tiên, hãy chấp nhận Điều khoản Dịch vụ và Chính sách Bảo mật ở trên",
+            "errors": {
+                "emailTaken": "Email này đã có tài khoản. Hãy dùng email khác để giữ các công việc này trong tài khoản này.",
+                "notTemporary": "Tài khoản này đã được lưu, hoặc không thể lưu tại đây.",
+                "tooManyAttempts": "Quá nhiều lần thử. Hãy đợi một lúc rồi thử lại.",
+                "rejected": "Không thể lưu tài khoản với các thông tin này. Hãy kiểm tra lại rồi thử lại.",
+                "generic": "Không thể lưu tài khoản. Hãy thử lại.",
+                "usernameTooShort": "Dùng ít nhất {length} chữ cái, chữ số hoặc dấu gạch ngang, hoặc để trống tên người dùng",
+                "usernameTaken": "Tên người dùng này đã được sử dụng. Hãy chọn tên khác hoặc để trống.",
+                "usernameTakenWithSuggestion": "Tên người dùng này đã được sử dụng. Hãy thử {suggestion} hoặc để trống.",
+                "sessionEnded": "Phiên tạm thời của bạn đã kết thúc. Nếu bạn vừa lưu tài khoản này thì tài khoản đã được lưu: hãy xác nhận email nếu được yêu cầu, rồi đăng nhập. Nếu không, hãy bắt đầu lại.",
+                "providerFailed": "Không thể bắt đầu lưu bằng tài khoản này. Hãy thử lại.",
+                "oauth": {
+                    "identity_taken": "Tài khoản {provider} này đã thuộc về một tài khoản khác, nên không có gì thay đổi. Hãy lưu tài khoản này bằng một tài khoản {provider} khác hoặc bằng email và mật khẩu.",
+                    "email_taken": "Email của tài khoản {provider} này đã có tài khoản, nên không có gì thay đổi. Hãy lưu tài khoản này theo cách khác.",
+                    "other_identity": "Tài khoản này đã được liên kết với một tài khoản {provider} khác, nên không có gì thay đổi. Hãy lưu bằng tài khoản {provider} đó, hoặc bằng email và mật khẩu.",
+                    "not_temporary": "Tài khoản này đã được lưu, hoặc không thể lưu tại đây.",
+                    "too_many_attempts": "Quá nhiều lần thử. Hãy đợi một lúc rồi thử lại.",
+                    "rejected": "{provider} không xác nhận lượt đăng nhập. Hãy thử lại.",
+                    "failed": "Không thể lưu tài khoản bằng {provider}. Hãy thử lại."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Tài khoản của bạn đã được lưu",
+            "body": "Hãy xác nhận email nếu được yêu cầu, rồi đăng nhập bằng email và mật khẩu của bạn. Các công việc của bạn đang chờ.",
+            "bodyWithProvider": "Đăng nhập bằng {provider}. Các công việc của bạn đang chờ."
+        },
+        "saved": {
+            "title": "Đã lưu tài khoản",
+            "description": "Các công việc vẫn ở lại với bạn. Từ giờ, hãy đăng nhập bằng email và mật khẩu của bạn.",
+            "descriptionWithProvider": "Các công việc vẫn ở lại với bạn. Từ giờ, hãy đăng nhập bằng {provider}."
+        },
+        "reminder": {
+            "ready": "Công việc của bạn đã sẵn sàng",
+            "kept": "Công việc này nằm trong một tài khoản tạm thời",
+            "description": "Hãy lưu tài khoản để giữ lại công việc này. Tài khoản tạm thời sẽ bị xóa sau vài ngày.",
+            "action": "Lưu tài khoản của tôi"
+        },
+        "login": {
+            "title": "Bạn đang đăng nhập bằng một tài khoản tạm thời",
+            "body": "Nếu đăng nhập vào tài khoản khác, các công việc của tài khoản này sẽ bị bỏ lại và bị xóa cùng với nó. Hãy lưu tài khoản này trước để giữ lại chúng.",
+            "action": "Lưu tài khoản này trước"
+        },
+        "signOut": {
+            "title": "Đăng xuất khỏi tài khoản tạm thời?",
+            "body": "Sau khi đăng xuất, bạn không thể quay lại tài khoản tạm thời, và các công việc của nó sẽ bị xóa cùng với nó. Hãy lưu tài khoản trước để giữ lại chúng.",
+            "save": "Lưu tài khoản của tôi",
+            "confirm": "Vẫn đăng xuất",
+            "cancel": "Hủy"
         }
     }
 }

@@ -11744,6 +11744,84 @@
             "apiKey": "API anahtarı oluşturmak için kaydolun.",
             "schedule": "Bunu zamanlanmış olarak çalıştırmak için kaydolun.",
             "save": "Hesabımı kaydet"
+        },
+        "strip": {
+            "message": "Geçici bir hesap kullanıyorsunuz. İşlerinizi korumak için kaydolun.",
+            "deletedInDays": "{days, plural, one {# gün} other {# gün}} {hours} sa sonra silinecek",
+            "deletedInHours": "{hours} sa sonra silinecek",
+            "deletedSoon": "Bir saatten kısa süre içinde silinecek",
+            "action": "Hesabımı kaydet"
+        },
+        "save": {
+            "metaTitle": "Hesabınızı kaydedin",
+            "title": "Hesabınızı kaydedin",
+            "intro": "Bu hesabı korumak için bir e-posta adresi ve şifre ekleyin. Hiçbir şey taşınmaz: işleriniz, depoları ve ayarlarınız tam olarak oldukları yerde kalır.",
+            "deadlineDays": "Aksi halde bu hesap ve işleri {days, plural, one {# gün} other {# gün}} {hours} sa sonra silinecek.",
+            "deadlineHours": "Aksi halde bu hesap ve işleri {hours} sa sonra silinecek.",
+            "deadlineSoon": "Aksi halde bu hesap ve işleri bir saatten kısa süre içinde silinecek.",
+            "deadlineUnknown": "Aksi halde bu hesap ve işleri birkaç gün sonra silinecek.",
+            "worksHeading": "Hesabınızla birlikte korunanlar",
+            "worksMore": "ve {count} tane daha",
+            "submit": "Hesabımı kaydet",
+            "submitting": "Kaydediliyor…",
+            "otherAccount": "Başka bir hesaba giriş yapmak bu işleri o hesaba taşımaz.",
+            "usernameLabel": "Kullanıcı adı (isteğe bağlı)",
+            "usernamePlaceholder": "ayse-yilmaz",
+            "usernameHint": "E-posta adresinize göre bir ad almak için boş bırakın. Daha sonra değiştirebilirsiniz.",
+            "usernameSavedAs": "{username} olarak kaydedilecek",
+            "startAgain": "Baştan başla",
+            "signIn": "Giriş yap",
+            "orSaveWith": "Veya şununla kaydedin",
+            "providerNeedsTerms": "Önce yukarıdaki Hizmet Şartları ile Gizlilik Politikası metinlerini kabul edin",
+            "errors": {
+                "emailTaken": "Bu e-posta adresinin zaten bir hesabı var. Bu işleri bu hesapta tutmak için başka bir e-posta adresi kullanın.",
+                "notTemporary": "Bu hesap zaten kaydedilmiş ya da burada kaydedilemiyor.",
+                "tooManyAttempts": "Çok fazla deneme yapıldı. Bir süre bekleyip tekrar deneyin.",
+                "rejected": "Hesap bu bilgilerle kaydedilemedi. Bilgileri kontrol edip tekrar deneyin.",
+                "generic": "Hesap kaydedilemedi. Tekrar deneyin.",
+                "usernameTooShort": "En az {length} harf, rakam veya tire kullanın ya da kullanıcı adını boş bırakın",
+                "usernameTaken": "Bu kullanıcı adı alınmış. Başka bir ad seçin ya da boş bırakın.",
+                "usernameTakenWithSuggestion": "Bu kullanıcı adı alınmış. {suggestion} adını deneyin ya da boş bırakın.",
+                "sessionEnded": "Geçici oturumunuz sona erdi. Bu hesabı az önce kaydettiyseniz hesap kaydedildi: istenirse e-posta adresinizi doğrulayın, ardından giriş yapın. Aksi halde baştan başlayın.",
+                "providerFailed": "Bu hesapla kaydetme başlatılamadı. Tekrar deneyin.",
+                "oauth": {
+                    "identity_taken": "Bu {provider} hesabı zaten başka bir hesaba ait, bu yüzden hiçbir şey değiştirilmedi. Bu hesabı başka bir {provider} hesabıyla ya da bir e-posta adresi ve şifreyle kaydedin.",
+                    "email_taken": "Bu {provider} hesabının e-posta adresinin zaten bir hesabı var, bu yüzden hiçbir şey değiştirilmedi. Bu hesabı başka bir yolla kaydedin.",
+                    "other_identity": "Bu hesap zaten farklı bir {provider} hesabına bağlı, bu yüzden hiçbir şey değiştirilmedi. Hesabı o {provider} hesabıyla ya da bir e-posta adresi ve şifreyle kaydedin.",
+                    "not_temporary": "Bu hesap zaten kaydedilmiş ya da burada kaydedilemiyor.",
+                    "too_many_attempts": "Çok fazla deneme yapıldı. Bir süre bekleyip tekrar deneyin.",
+                    "rejected": "{provider} girişi onaylamadı. Tekrar deneyin.",
+                    "failed": "Hesap {provider} ile kaydedilemedi. Tekrar deneyin."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Hesabınız kaydedildi",
+            "body": "İstenirse e-posta adresinizi doğrulayın, ardından e-posta adresiniz ve şifrenizle giriş yapın. İşleriniz sizi bekliyor.",
+            "bodyWithProvider": "{provider} ile giriş yapın. İşleriniz sizi bekliyor."
+        },
+        "saved": {
+            "title": "Hesap kaydedildi",
+            "description": "İşleriniz sizinle kalır. Bundan sonra e-posta adresiniz ve şifrenizle giriş yapın.",
+            "descriptionWithProvider": "İşleriniz sizinle kalır. Bundan sonra {provider} ile giriş yapın."
+        },
+        "reminder": {
+            "ready": "İşiniz hazır",
+            "kept": "Bu iş geçici bir hesapta",
+            "description": "Bu işi korumak için hesabınızı kaydedin. Geçici hesaplar birkaç gün sonra silinir.",
+            "action": "Hesabımı kaydet"
+        },
+        "login": {
+            "title": "Geçici bir hesapla giriş yaptınız",
+            "body": "Başka bir hesaba giriş yaparsanız bu hesabın işleri geride kalır ve hesapla birlikte silinir. Onları korumak için önce bu hesabı kaydedin.",
+            "action": "Önce bu hesabı kaydet"
+        },
+        "signOut": {
+            "title": "Geçici hesabın oturumu kapatılsın mı?",
+            "body": "Oturumu kapattıktan sonra geçici bir hesaba geri dönemezsiniz ve hesabın işleri onunla birlikte silinir. Onları korumak için önce hesabı kaydedin.",
+            "save": "Hesabımı kaydet",
+            "confirm": "Yine de oturumu kapat",
+            "cancel": "İptal"
         }
     }
 }

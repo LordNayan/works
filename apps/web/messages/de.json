@@ -11743,6 +11743,84 @@
             "apiKey": "Registrieren Sie sich, um API-Schlüssel zu erstellen.",
             "schedule": "Registrieren Sie sich, um das nach Zeitplan auszuführen.",
             "save": "Mein Konto speichern"
+        },
+        "strip": {
+            "message": "Sie verwenden ein temporäres Konto. Registrieren Sie sich, um Ihre Werke zu behalten.",
+            "deletedInDays": "Wird in {days, plural, one {# Tag} other {# Tagen}} {hours} Std. gelöscht",
+            "deletedInHours": "Wird in {hours} Std. gelöscht",
+            "deletedSoon": "Wird in weniger als einer Stunde gelöscht",
+            "action": "Mein Konto speichern"
+        },
+        "save": {
+            "metaTitle": "Ihr Konto speichern",
+            "title": "Ihr Konto speichern",
+            "intro": "Fügen Sie eine E-Mail-Adresse und ein Passwort hinzu, um dieses Konto zu behalten. Nichts wird verschoben: Ihre Werke, ihre Repositories und Ihre Einstellungen bleiben genau dort, wo sie sind.",
+            "deadlineDays": "Andernfalls werden dieses Konto und seine Werke in {days, plural, one {# Tag} other {# Tagen}} {hours} Std. gelöscht.",
+            "deadlineHours": "Andernfalls werden dieses Konto und seine Werke in {hours} Std. gelöscht.",
+            "deadlineSoon": "Andernfalls werden dieses Konto und seine Werke in weniger als einer Stunde gelöscht.",
+            "deadlineUnknown": "Andernfalls werden dieses Konto und seine Werke nach einigen Tagen gelöscht.",
+            "worksHeading": "Bleiben bei Ihrem Konto",
+            "worksMore": "und {count} weitere",
+            "submit": "Mein Konto speichern",
+            "submitting": "Wird gespeichert…",
+            "otherAccount": "Wenn Sie sich bei einem anderen Konto anmelden, werden diese Werke nicht dorthin verschoben.",
+            "usernameLabel": "Benutzername (optional)",
+            "usernamePlaceholder": "max-mustermann",
+            "usernameHint": "Lassen Sie das Feld leer, um einen Namen auf Basis Ihrer E-Mail-Adresse zu erhalten. Sie können ihn später ändern.",
+            "usernameSavedAs": "Wird als {username} gespeichert",
+            "startAgain": "Neu beginnen",
+            "signIn": "Anmelden",
+            "orSaveWith": "Oder speichern mit",
+            "providerNeedsTerms": "Akzeptieren Sie zuerst oben die Nutzungsbedingungen und die Datenschutzerklärung",
+            "errors": {
+                "emailTaken": "Für diese E-Mail-Adresse gibt es bereits ein Konto. Verwenden Sie eine andere E-Mail-Adresse, um diese Werke in diesem Konto zu behalten.",
+                "notTemporary": "Dieses Konto ist bereits gespeichert oder kann hier nicht gespeichert werden.",
+                "tooManyAttempts": "Zu viele Versuche. Warten Sie eine Weile und versuchen Sie es dann erneut.",
+                "rejected": "Das Konto konnte mit diesen Angaben nicht gespeichert werden. Prüfen Sie sie und versuchen Sie es erneut.",
+                "generic": "Das Konto konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+                "usernameTooShort": "Verwenden Sie mindestens {length} Buchstaben, Ziffern oder Bindestriche, oder lassen Sie den Benutzernamen leer",
+                "usernameTaken": "Dieser Benutzername ist vergeben. Wählen Sie einen anderen, oder lassen Sie das Feld leer.",
+                "usernameTakenWithSuggestion": "Dieser Benutzername ist vergeben. Versuchen Sie {suggestion}, oder lassen Sie das Feld leer.",
+                "sessionEnded": "Ihre temporäre Sitzung ist beendet. Wenn Sie dieses Konto gerade gespeichert haben, ist es gespeichert: Bestätigen Sie Ihre E-Mail-Adresse, falls Sie dazu aufgefordert werden, und melden Sie sich dann an. Andernfalls beginnen Sie neu.",
+                "providerFailed": "Das Speichern mit diesem Konto konnte nicht gestartet werden. Versuchen Sie es erneut.",
+                "oauth": {
+                    "identity_taken": "Dieses {provider}-Konto gehört bereits zu einem anderen Konto, daher wurde nichts geändert. Speichern Sie dieses Konto mit einem anderen {provider}-Konto oder mit einer E-Mail-Adresse und einem Passwort.",
+                    "email_taken": "Für die E-Mail-Adresse dieses {provider}-Kontos gibt es bereits ein Konto, daher wurde nichts geändert. Speichern Sie dieses Konto auf andere Weise.",
+                    "other_identity": "Dieses Konto ist bereits mit einem anderen {provider}-Konto verbunden, daher wurde nichts geändert. Speichern Sie es mit diesem {provider}-Konto oder mit einer E-Mail-Adresse und einem Passwort.",
+                    "not_temporary": "Dieses Konto ist bereits gespeichert oder kann hier nicht gespeichert werden.",
+                    "too_many_attempts": "Zu viele Versuche. Warten Sie eine Weile und versuchen Sie es dann erneut.",
+                    "rejected": "{provider} hat die Anmeldung nicht bestätigt. Versuchen Sie es erneut.",
+                    "failed": "Das Konto konnte nicht mit {provider} gespeichert werden. Versuchen Sie es erneut."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Ihr Konto ist gespeichert",
+            "body": "Bestätigen Sie Ihre E-Mail-Adresse, falls Sie dazu aufgefordert werden, und melden Sie sich dann mit Ihrer E-Mail-Adresse und Ihrem Passwort an. Ihre Werke warten auf Sie.",
+            "bodyWithProvider": "Melden Sie sich mit {provider} an. Ihre Werke warten auf Sie."
+        },
+        "saved": {
+            "title": "Konto gespeichert",
+            "description": "Ihre Werke bleiben bei Ihnen. Melden Sie sich ab jetzt mit Ihrer E-Mail-Adresse und Ihrem Passwort an.",
+            "descriptionWithProvider": "Ihre Werke bleiben bei Ihnen. Melden Sie sich ab jetzt mit {provider} an."
+        },
+        "reminder": {
+            "ready": "Ihr Werk ist fertig",
+            "kept": "Dieses Werk liegt in einem temporären Konto",
+            "description": "Speichern Sie Ihr Konto, um das Werk zu behalten. Temporäre Konten werden nach einigen Tagen gelöscht.",
+            "action": "Mein Konto speichern"
+        },
+        "login": {
+            "title": "Sie sind bei einem temporären Konto angemeldet",
+            "body": "Wenn Sie sich bei einem anderen Konto anmelden, bleiben die Werke dieses Kontos zurück und werden mit ihm gelöscht. Speichern Sie zuerst dieses Konto, um sie zu behalten.",
+            "action": "Zuerst dieses Konto speichern"
+        },
+        "signOut": {
+            "title": "Von einem temporären Konto abmelden?",
+            "body": "Nach dem Abmelden kommen Sie nicht mehr zu einem temporären Konto zurück, und seine Werke werden mit ihm gelöscht. Speichern Sie zuerst das Konto, um sie zu behalten.",
+            "save": "Mein Konto speichern",
+            "confirm": "Trotzdem abmelden",
+            "cancel": "Abbrechen"
         }
     }
 }

@@ -11744,6 +11744,84 @@
             "apiKey": "Cadastre-se para criar chaves de API.",
             "schedule": "Cadastre-se para executar isto de forma agendada.",
             "save": "Salvar minha conta"
+        },
+        "strip": {
+            "message": "Você está usando uma conta temporária. Cadastre-se para manter seus trabalhos.",
+            "deletedInDays": "Exclusão em {days, plural, one {# dia} other {# dias}} {hours} h",
+            "deletedInHours": "Exclusão em {hours} h",
+            "deletedSoon": "Exclusão em menos de uma hora",
+            "action": "Salvar minha conta"
+        },
+        "save": {
+            "metaTitle": "Salve sua conta",
+            "title": "Salve sua conta",
+            "intro": "Adicione um e-mail e uma senha para manter esta conta. Nada muda de lugar: seus trabalhos, os repositórios deles e suas configurações ficam exatamente onde estão.",
+            "deadlineDays": "Sem isso, esta conta e seus trabalhos serão excluídos em {days, plural, one {# dia} other {# dias}} {hours} h.",
+            "deadlineHours": "Sem isso, esta conta e seus trabalhos serão excluídos em {hours} h.",
+            "deadlineSoon": "Sem isso, esta conta e seus trabalhos serão excluídos em menos de uma hora.",
+            "deadlineUnknown": "Sem isso, esta conta e seus trabalhos serão excluídos depois de alguns dias.",
+            "worksHeading": "Mantidos com sua conta",
+            "worksMore": "e mais {count}",
+            "submit": "Salvar minha conta",
+            "submitting": "Salvando…",
+            "otherAccount": "Entrar em outra conta não leva estes trabalhos para ela.",
+            "usernameLabel": "Nome de usuário (opcional)",
+            "usernamePlaceholder": "joao-silva",
+            "usernameHint": "Deixe em branco para receber um com base no seu e-mail. Você pode alterá-lo depois.",
+            "usernameSavedAs": "Será salvo como {username}",
+            "startAgain": "Começar de novo",
+            "signIn": "Entrar",
+            "orSaveWith": "Ou salve com",
+            "providerNeedsTerms": "Aceite primeiro os Termos de Serviço e a Política de Privacidade acima",
+            "errors": {
+                "emailTaken": "Este e-mail já tem uma conta. Use outro e-mail para manter estes trabalhos nesta conta.",
+                "notTemporary": "Esta conta já está salva ou não pode ser salva aqui.",
+                "tooManyAttempts": "Muitas tentativas. Aguarde um pouco e tente novamente.",
+                "rejected": "Não foi possível salvar a conta com esses dados. Confira-os e tente novamente.",
+                "generic": "Não foi possível salvar a conta. Tente novamente.",
+                "usernameTooShort": "Use pelo menos {length} letras, números ou hifens, ou deixe o nome de usuário em branco",
+                "usernameTaken": "Este nome de usuário já está em uso. Escolha outro ou deixe em branco.",
+                "usernameTakenWithSuggestion": "Este nome de usuário já está em uso. Tente {suggestion} ou deixe em branco.",
+                "sessionEnded": "Sua sessão temporária terminou. Se você acabou de salvar esta conta, ela está salva: confirme seu e-mail se for solicitado e depois entre. Caso contrário, comece de novo.",
+                "providerFailed": "Não foi possível começar a salvar com esta conta. Tente novamente.",
+                "oauth": {
+                    "identity_taken": "Esta conta do {provider} já pertence a outra conta, então nada foi alterado. Salve esta com outra conta do {provider} ou com um e-mail e uma senha.",
+                    "email_taken": "O e-mail desta conta do {provider} já tem uma conta, então nada foi alterado. Salve esta de outra forma.",
+                    "other_identity": "Esta conta já está conectada a outra conta do {provider}, então nada foi alterado. Salve-a com essa conta do {provider} ou com um e-mail e uma senha.",
+                    "not_temporary": "Esta conta já está salva ou não pode ser salva aqui.",
+                    "too_many_attempts": "Muitas tentativas. Aguarde um pouco e tente novamente.",
+                    "rejected": "O {provider} não confirmou o login. Tente novamente.",
+                    "failed": "Não foi possível salvar a conta com o {provider}. Tente novamente."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Sua conta está salva",
+            "body": "Confirme seu e-mail se for solicitado e depois entre com seu e-mail e sua senha. Seus trabalhos estão esperando por você.",
+            "bodyWithProvider": "Entre com o {provider}. Seus trabalhos estão esperando por você."
+        },
+        "saved": {
+            "title": "Conta salva",
+            "description": "Seus trabalhos continuam com você. De agora em diante, entre com seu e-mail e sua senha.",
+            "descriptionWithProvider": "Seus trabalhos continuam com você. De agora em diante, entre com o {provider}."
+        },
+        "reminder": {
+            "ready": "Seu trabalho está pronto",
+            "kept": "Este trabalho está em uma conta temporária",
+            "description": "Salve sua conta para mantê-lo. Contas temporárias são excluídas depois de alguns dias.",
+            "action": "Salvar minha conta"
+        },
+        "login": {
+            "title": "Você entrou em uma conta temporária",
+            "body": "Entrar em outra conta deixa para trás os trabalhos desta, e eles são excluídos junto com ela. Salve esta conta primeiro para mantê-los.",
+            "action": "Salvar esta conta primeiro"
+        },
+        "signOut": {
+            "title": "Sair de uma conta temporária?",
+            "body": "Depois de sair, você não consegue voltar para uma conta temporária, e os trabalhos dela são excluídos junto com ela. Salve a conta primeiro para mantê-los.",
+            "save": "Salvar minha conta",
+            "confirm": "Sair mesmo assim",
+            "cancel": "Cancelar"
         }
     }
 }

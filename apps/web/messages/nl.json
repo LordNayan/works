@@ -11744,6 +11744,84 @@
             "apiKey": "Registreer je om API-sleutels te maken.",
             "schedule": "Registreer je om dit volgens een schema uit te voeren.",
             "save": "Mijn account opslaan"
+        },
+        "strip": {
+            "message": "Je gebruikt een tijdelijk account. Registreer je om je werken te behouden.",
+            "deletedInDays": "Wordt verwijderd over {days, plural, one {# dag} other {# dagen}} {hours} u",
+            "deletedInHours": "Wordt verwijderd over {hours} u",
+            "deletedSoon": "Wordt binnen een uur verwijderd",
+            "action": "Mijn account opslaan"
+        },
+        "save": {
+            "metaTitle": "Je account opslaan",
+            "title": "Je account opslaan",
+            "intro": "Voeg een e-mailadres en een wachtwoord toe om dit account te behouden. Er verhuist niets: je werken, hun repositories en je instellingen blijven precies waar ze zijn.",
+            "deadlineDays": "Zonder dat worden dit account en zijn werken over {days, plural, one {# dag} other {# dagen}} {hours} u verwijderd.",
+            "deadlineHours": "Zonder dat worden dit account en zijn werken over {hours} u verwijderd.",
+            "deadlineSoon": "Zonder dat worden dit account en zijn werken binnen een uur verwijderd.",
+            "deadlineUnknown": "Zonder dat worden dit account en zijn werken na een paar dagen verwijderd.",
+            "worksHeading": "Blijven bij je account",
+            "worksMore": "en nog {count}",
+            "submit": "Mijn account opslaan",
+            "submitting": "Opslaan…",
+            "otherAccount": "Als je inlogt op een ander account, worden deze werken niet daarheen verplaatst.",
+            "usernameLabel": "Gebruikersnaam (optioneel)",
+            "usernamePlaceholder": "jan-jansen",
+            "usernameHint": "Laat dit leeg om er een te krijgen op basis van je e-mailadres. Je kunt hem later wijzigen.",
+            "usernameSavedAs": "Wordt opgeslagen als {username}",
+            "startAgain": "Opnieuw beginnen",
+            "signIn": "Inloggen",
+            "orSaveWith": "Of sla het op met",
+            "providerNeedsTerms": "Ga eerst hierboven akkoord met de Gebruiksvoorwaarden en het Privacybeleid",
+            "errors": {
+                "emailTaken": "Er bestaat al een account met dit e-mailadres. Gebruik een ander e-mailadres om deze werken op dit account te houden.",
+                "notTemporary": "Dit account is al opgeslagen, of kan hier niet worden opgeslagen.",
+                "tooManyAttempts": "Te veel pogingen. Wacht even en probeer het dan opnieuw.",
+                "rejected": "Het account kon niet met deze gegevens worden opgeslagen. Controleer ze en probeer het opnieuw.",
+                "generic": "Het account kon niet worden opgeslagen. Probeer het opnieuw.",
+                "usernameTooShort": "Gebruik minstens {length} letters, cijfers of streepjes, of laat de gebruikersnaam leeg",
+                "usernameTaken": "Deze gebruikersnaam is al in gebruik. Kies een andere, of laat het veld leeg.",
+                "usernameTakenWithSuggestion": "Deze gebruikersnaam is al in gebruik. Probeer {suggestion}, of laat het veld leeg.",
+                "sessionEnded": "Je tijdelijke sessie is beëindigd. Als je dit account net hebt opgeslagen, is het opgeslagen: bevestig je e-mailadres als daarom wordt gevraagd en log daarna in. Anders begin je opnieuw.",
+                "providerFailed": "Opslaan met dit account kon niet starten. Probeer het opnieuw.",
+                "oauth": {
+                    "identity_taken": "Dit {provider}-account hoort al bij een ander account, dus er is niets gewijzigd. Sla dit account op met een ander {provider}-account of met een e-mailadres en een wachtwoord.",
+                    "email_taken": "Er bestaat al een account met het e-mailadres van dit {provider}-account, dus er is niets gewijzigd. Sla dit account op een andere manier op.",
+                    "other_identity": "Dit account is al gekoppeld aan een ander {provider}-account, dus er is niets gewijzigd. Sla het op met dat {provider}-account, of met een e-mailadres en een wachtwoord.",
+                    "not_temporary": "Dit account is al opgeslagen, of kan hier niet worden opgeslagen.",
+                    "too_many_attempts": "Te veel pogingen. Wacht even en probeer het dan opnieuw.",
+                    "rejected": "{provider} heeft het inloggen niet bevestigd. Probeer het opnieuw.",
+                    "failed": "Het account kon niet met {provider} worden opgeslagen. Probeer het opnieuw."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Je account is opgeslagen",
+            "body": "Bevestig je e-mailadres als daarom wordt gevraagd en log daarna in met je e-mailadres en wachtwoord. Je werken wachten op je.",
+            "bodyWithProvider": "Log in met {provider}. Je werken wachten op je."
+        },
+        "saved": {
+            "title": "Account opgeslagen",
+            "description": "Je werken blijven bij je. Log voortaan in met je e-mailadres en wachtwoord.",
+            "descriptionWithProvider": "Je werken blijven bij je. Log voortaan in met {provider}."
+        },
+        "reminder": {
+            "ready": "Je werk is klaar",
+            "kept": "Dit werk staat op een tijdelijk account",
+            "description": "Sla je account op om het te behouden. Tijdelijke accounts worden na een paar dagen verwijderd.",
+            "action": "Mijn account opslaan"
+        },
+        "login": {
+            "title": "Je bent ingelogd op een tijdelijk account",
+            "body": "Als je inlogt op een ander account, blijven de werken van dit account achter en worden ze samen met dit account verwijderd. Sla dit account eerst op om ze te behouden.",
+            "action": "Eerst dit account opslaan"
+        },
+        "signOut": {
+            "title": "Afmelden bij een tijdelijk account?",
+            "body": "Na het afmelden kun je niet meer terug naar een tijdelijk account, en de werken ervan worden samen met het account verwijderd. Sla het account eerst op om ze te behouden.",
+            "save": "Mijn account opslaan",
+            "confirm": "Toch afmelden",
+            "cancel": "Annuleren"
         }
     }
 }

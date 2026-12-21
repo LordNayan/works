@@ -11744,6 +11744,84 @@
             "apiKey": "Registrati per creare chiavi API.",
             "schedule": "Registrati per eseguirlo in modo pianificato.",
             "save": "Salva il mio account"
+        },
+        "strip": {
+            "message": "Stai usando un account temporaneo. Registrati per conservare i tuoi lavori.",
+            "deletedInDays": "Eliminato tra {days, plural, one {# giorno} other {# giorni}} {hours} h",
+            "deletedInHours": "Eliminato tra {hours} h",
+            "deletedSoon": "Eliminato tra meno di un'ora",
+            "action": "Salva il mio account"
+        },
+        "save": {
+            "metaTitle": "Salva il tuo account",
+            "title": "Salva il tuo account",
+            "intro": "Aggiungi un'email e una password per conservare questo account. Non si sposta nulla: i tuoi lavori, i loro repository e le tue impostazioni restano esattamente dove sono.",
+            "deadlineDays": "Altrimenti, questo account e i suoi lavori vengono eliminati tra {days, plural, one {# giorno} other {# giorni}} {hours} h.",
+            "deadlineHours": "Altrimenti, questo account e i suoi lavori vengono eliminati tra {hours} h.",
+            "deadlineSoon": "Altrimenti, questo account e i suoi lavori vengono eliminati tra meno di un'ora.",
+            "deadlineUnknown": "Altrimenti, questo account e i suoi lavori vengono eliminati dopo qualche giorno.",
+            "worksHeading": "Restano con il tuo account",
+            "worksMore": "e altri {count}",
+            "submit": "Salva il mio account",
+            "submitting": "Salvataggio…",
+            "otherAccount": "Accedere a un altro account non sposta lì questi lavori.",
+            "usernameLabel": "Nome utente (facoltativo)",
+            "usernamePlaceholder": "mario-rossi",
+            "usernameHint": "Lascialo vuoto per riceverne uno basato sulla tua email. Puoi cambiarlo in seguito.",
+            "usernameSavedAs": "Verrà salvato come {username}",
+            "startAgain": "Ricomincia",
+            "signIn": "Accedi",
+            "orSaveWith": "Oppure salvalo con",
+            "providerNeedsTerms": "Accetta prima i Termini di Servizio e l'Informativa sulla privacy qui sopra",
+            "errors": {
+                "emailTaken": "Questa email ha già un account. Usa un'altra email per conservare questi lavori in questo account.",
+                "notTemporary": "Questo account è già salvato, oppure non può essere salvato qui.",
+                "tooManyAttempts": "Troppi tentativi. Aspetta un po', poi riprova.",
+                "rejected": "Non è stato possibile salvare l'account con questi dati. Controllali e riprova.",
+                "generic": "Non è stato possibile salvare l'account. Riprova.",
+                "usernameTooShort": "Usa almeno {length} lettere, cifre o trattini, oppure lascia vuoto il nome utente",
+                "usernameTaken": "Questo nome utente è già in uso. Scegline un altro, oppure lascialo vuoto.",
+                "usernameTakenWithSuggestion": "Questo nome utente è già in uso. Prova {suggestion}, oppure lascialo vuoto.",
+                "sessionEnded": "La tua sessione temporanea è terminata. Se hai appena salvato questo account, è salvato: conferma la tua email se richiesto, poi accedi. Altrimenti, ricomincia.",
+                "providerFailed": "Non è stato possibile avviare il salvataggio con questo account. Riprova.",
+                "oauth": {
+                    "identity_taken": "Questo account {provider} appartiene già a un altro account, quindi non è stato modificato nulla. Salva questo con un altro account {provider} oppure con un'email e una password.",
+                    "email_taken": "L'email di questo account {provider} ha già un account, quindi non è stato modificato nulla. Salva questo in un altro modo.",
+                    "other_identity": "Questo account è già collegato a un altro account {provider}, quindi non è stato modificato nulla. Salvalo con quell'account {provider}, oppure con un'email e una password.",
+                    "not_temporary": "Questo account è già salvato, oppure non può essere salvato qui.",
+                    "too_many_attempts": "Troppi tentativi. Aspetta un po', poi riprova.",
+                    "rejected": "{provider} non ha confermato l'accesso. Riprova.",
+                    "failed": "Non è stato possibile salvare l'account con {provider}. Riprova."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Il tuo account è salvato",
+            "body": "Conferma la tua email se richiesto, poi accedi con la tua email e la tua password. I tuoi lavori ti aspettano.",
+            "bodyWithProvider": "Accedi con {provider}. I tuoi lavori ti aspettano."
+        },
+        "saved": {
+            "title": "Account salvato",
+            "description": "I tuoi lavori restano con te. D'ora in poi, accedi con la tua email e la tua password.",
+            "descriptionWithProvider": "I tuoi lavori restano con te. D'ora in poi, accedi con {provider}."
+        },
+        "reminder": {
+            "ready": "Il tuo lavoro è pronto",
+            "kept": "Questo lavoro è su un account temporaneo",
+            "description": "Salva il tuo account per conservarlo. Gli account temporanei vengono eliminati dopo qualche giorno.",
+            "action": "Salva il mio account"
+        },
+        "login": {
+            "title": "Hai effettuato l'accesso a un account temporaneo",
+            "body": "Se accedi a un altro account, i lavori di questo restano indietro e vengono eliminati insieme a esso. Salva prima questo account per conservarli.",
+            "action": "Salva prima questo account"
+        },
+        "signOut": {
+            "title": "Uscire da un account temporaneo?",
+            "body": "Dopo l'uscita non potrai più tornare a un account temporaneo, e i suoi lavori vengono eliminati insieme a esso. Salva prima l'account per conservarli.",
+            "save": "Salva il mio account",
+            "confirm": "Esci comunque",
+            "cancel": "Annulla"
         }
     }
 }

@@ -11743,6 +11743,84 @@
             "apiKey": "Inscrivez-vous pour créer des clés API.",
             "schedule": "Inscrivez-vous pour exécuter ceci de façon planifiée.",
             "save": "Enregistrer mon compte"
+        },
+        "strip": {
+            "message": "Vous utilisez un compte temporaire. Inscrivez-vous pour conserver vos travaux.",
+            "deletedInDays": "Supprimé dans {days, plural, one {# jour} other {# jours}} {hours} h",
+            "deletedInHours": "Supprimé dans {hours} h",
+            "deletedSoon": "Supprimé dans moins d'une heure",
+            "action": "Enregistrer mon compte"
+        },
+        "save": {
+            "metaTitle": "Enregistrer votre compte",
+            "title": "Enregistrer votre compte",
+            "intro": "Ajoutez une adresse e-mail et un mot de passe pour conserver ce compte. Rien ne bouge : vos travaux, leurs dépôts et vos paramètres restent exactement où ils sont.",
+            "deadlineDays": "Sinon, ce compte et ses travaux seront supprimés dans {days, plural, one {# jour} other {# jours}} {hours} h.",
+            "deadlineHours": "Sinon, ce compte et ses travaux seront supprimés dans {hours} h.",
+            "deadlineSoon": "Sinon, ce compte et ses travaux seront supprimés dans moins d'une heure.",
+            "deadlineUnknown": "Sinon, ce compte et ses travaux seront supprimés au bout de quelques jours.",
+            "worksHeading": "Conservés avec votre compte",
+            "worksMore": "et {count} autres",
+            "submit": "Enregistrer mon compte",
+            "submitting": "Enregistrement…",
+            "otherAccount": "Vous connecter à un autre compte n'y déplace pas ces travaux.",
+            "usernameLabel": "Nom d’utilisateur (facultatif)",
+            "usernamePlaceholder": "jean-dupont",
+            "usernameHint": "Laissez ce champ vide pour en obtenir un à partir de votre adresse e-mail. Vous pourrez le modifier plus tard.",
+            "usernameSavedAs": "Enregistré sous {username}",
+            "startAgain": "Recommencer",
+            "signIn": "Se connecter",
+            "orSaveWith": "Ou enregistrez-le avec",
+            "providerNeedsTerms": "Acceptez d'abord les Conditions d'utilisation et la Politique de confidentialité ci-dessus",
+            "errors": {
+                "emailTaken": "Un compte existe déjà avec cette adresse e-mail. Utilisez-en une autre pour conserver ces travaux sur ce compte.",
+                "notTemporary": "Ce compte est déjà enregistré, ou il ne peut pas être enregistré ici.",
+                "tooManyAttempts": "Trop de tentatives. Patientez un moment, puis réessayez.",
+                "rejected": "Le compte n'a pas pu être enregistré avec ces informations. Vérifiez-les et réessayez.",
+                "generic": "Le compte n'a pas pu être enregistré. Réessayez.",
+                "usernameTooShort": "Utilisez au moins {length} lettres, chiffres ou tirets, ou laissez le nom d’utilisateur vide",
+                "usernameTaken": "Ce nom d’utilisateur est déjà pris. Choisissez-en un autre, ou laissez le champ vide.",
+                "usernameTakenWithSuggestion": "Ce nom d’utilisateur est déjà pris. Essayez {suggestion}, ou laissez le champ vide.",
+                "sessionEnded": "Votre session temporaire a pris fin. Si vous venez d'enregistrer ce compte, il est bien enregistré : confirmez votre adresse e-mail si on vous le demande, puis connectez-vous. Sinon, recommencez.",
+                "providerFailed": "L'enregistrement avec ce compte n'a pas pu démarrer. Réessayez.",
+                "oauth": {
+                    "identity_taken": "Ce compte {provider} appartient déjà à un autre compte, donc rien n'a été modifié. Enregistrez celui-ci avec un autre compte {provider} ou avec une adresse e-mail et un mot de passe.",
+                    "email_taken": "Un compte existe déjà avec l'adresse e-mail de ce compte {provider}, donc rien n'a été modifié. Enregistrez celui-ci autrement.",
+                    "other_identity": "Ce compte est déjà associé à un autre compte {provider}, donc rien n'a été modifié. Enregistrez-le avec ce compte {provider}, ou avec une adresse e-mail et un mot de passe.",
+                    "not_temporary": "Ce compte est déjà enregistré, ou il ne peut pas être enregistré ici.",
+                    "too_many_attempts": "Trop de tentatives. Patientez un moment, puis réessayez.",
+                    "rejected": "{provider} n'a pas confirmé la connexion. Réessayez.",
+                    "failed": "Le compte n'a pas pu être enregistré avec {provider}. Réessayez."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Votre compte est enregistré",
+            "body": "Confirmez votre adresse e-mail si on vous le demande, puis connectez-vous avec votre adresse e-mail et votre mot de passe. Vos travaux vous attendent.",
+            "bodyWithProvider": "Connectez-vous avec {provider}. Vos travaux vous attendent."
+        },
+        "saved": {
+            "title": "Compte enregistré",
+            "description": "Vos travaux restent avec vous. Désormais, connectez-vous avec votre adresse e-mail et votre mot de passe.",
+            "descriptionWithProvider": "Vos travaux restent avec vous. Désormais, connectez-vous avec {provider}."
+        },
+        "reminder": {
+            "ready": "Votre travail est prêt",
+            "kept": "Ce travail se trouve sur un compte temporaire",
+            "description": "Enregistrez votre compte pour conserver ce travail. Les comptes temporaires sont supprimés au bout de quelques jours.",
+            "action": "Enregistrer mon compte"
+        },
+        "login": {
+            "title": "Vous êtes connecté à un compte temporaire",
+            "body": "Si vous vous connectez à un autre compte, les travaux de celui-ci restent derrière vous et sont supprimés avec lui. Enregistrez d'abord ce compte pour les conserver.",
+            "action": "Enregistrer d'abord ce compte"
+        },
+        "signOut": {
+            "title": "Se déconnecter d'un compte temporaire ?",
+            "body": "Après la déconnexion, vous ne pourrez plus revenir à un compte temporaire, et ses travaux sont supprimés avec lui. Enregistrez d'abord le compte pour les conserver.",
+            "save": "Enregistrer mon compte",
+            "confirm": "Se déconnecter quand même",
+            "cancel": "Annuler"
         }
     }
 }

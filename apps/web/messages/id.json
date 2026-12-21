@@ -11744,6 +11744,84 @@
             "apiKey": "Daftar untuk membuat kunci API.",
             "schedule": "Daftar untuk menjalankan ini sesuai jadwal.",
             "save": "Simpan akun saya"
+        },
+        "strip": {
+            "message": "Anda menggunakan akun sementara. Daftar untuk menyimpan karya Anda.",
+            "deletedInDays": "Dihapus dalam {days, plural, other {# hari}} {hours} jam",
+            "deletedInHours": "Dihapus dalam {hours} jam",
+            "deletedSoon": "Dihapus dalam waktu kurang dari satu jam",
+            "action": "Simpan akun saya"
+        },
+        "save": {
+            "metaTitle": "Simpan akun Anda",
+            "title": "Simpan akun Anda",
+            "intro": "Tambahkan email dan kata sandi untuk mempertahankan akun ini. Tidak ada yang dipindahkan: karya Anda, repositorinya, dan pengaturan Anda tetap berada di tempatnya.",
+            "deadlineDays": "Tanpa itu, akun ini dan karyanya akan dihapus dalam {days, plural, other {# hari}} {hours} jam.",
+            "deadlineHours": "Tanpa itu, akun ini dan karyanya akan dihapus dalam {hours} jam.",
+            "deadlineSoon": "Tanpa itu, akun ini dan karyanya akan dihapus dalam waktu kurang dari satu jam.",
+            "deadlineUnknown": "Tanpa itu, akun ini dan karyanya akan dihapus setelah beberapa hari.",
+            "worksHeading": "Tetap bersama akun Anda",
+            "worksMore": "dan {count} lainnya",
+            "submit": "Simpan akun saya",
+            "submitting": "Menyimpan…",
+            "otherAccount": "Masuk ke akun lain tidak memindahkan karya ini ke akun tersebut.",
+            "usernameLabel": "Nama pengguna (opsional)",
+            "usernamePlaceholder": "budi-santoso",
+            "usernameHint": "Biarkan kosong untuk mendapatkan nama berdasarkan email Anda. Anda dapat mengubahnya nanti.",
+            "usernameSavedAs": "Akan disimpan sebagai {username}",
+            "startAgain": "Mulai lagi",
+            "signIn": "Masuk",
+            "orSaveWith": "Atau simpan dengan",
+            "providerNeedsTerms": "Setujui dulu Syarat Layanan dan Kebijakan Privasi di atas",
+            "errors": {
+                "emailTaken": "Email ini sudah memiliki akun. Gunakan email lain untuk menyimpan karya ini di akun ini.",
+                "notTemporary": "Akun ini sudah disimpan, atau tidak dapat disimpan di sini.",
+                "tooManyAttempts": "Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.",
+                "rejected": "Akun tidak dapat disimpan dengan data ini. Periksa data tersebut, lalu coba lagi.",
+                "generic": "Akun tidak dapat disimpan. Coba lagi.",
+                "usernameTooShort": "Gunakan setidaknya {length} huruf, angka, atau tanda hubung, atau biarkan nama pengguna kosong",
+                "usernameTaken": "Nama pengguna ini sudah dipakai. Pilih yang lain, atau biarkan kosong.",
+                "usernameTakenWithSuggestion": "Nama pengguna ini sudah dipakai. Coba {suggestion}, atau biarkan kosong.",
+                "sessionEnded": "Sesi sementara Anda telah berakhir. Jika Anda baru saja menyimpan akun ini, akun ini sudah tersimpan: konfirmasi email Anda jika diminta, lalu masuk. Jika tidak, mulai lagi.",
+                "providerFailed": "Penyimpanan dengan akun ini tidak dapat dimulai. Coba lagi.",
+                "oauth": {
+                    "identity_taken": "Akun {provider} ini sudah dimiliki akun lain, jadi tidak ada yang diubah. Simpan akun ini dengan akun {provider} lain atau dengan email dan kata sandi.",
+                    "email_taken": "Email akun {provider} ini sudah memiliki akun, jadi tidak ada yang diubah. Simpan akun ini dengan cara lain.",
+                    "other_identity": "Akun ini sudah terhubung ke akun {provider} lain, jadi tidak ada yang diubah. Simpan dengan akun {provider} tersebut, atau dengan email dan kata sandi.",
+                    "not_temporary": "Akun ini sudah disimpan, atau tidak dapat disimpan di sini.",
+                    "too_many_attempts": "Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.",
+                    "rejected": "{provider} tidak mengonfirmasi proses masuk. Coba lagi.",
+                    "failed": "Akun tidak dapat disimpan dengan {provider}. Coba lagi."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Akun Anda sudah disimpan",
+            "body": "Konfirmasi email Anda jika diminta, lalu masuk dengan email dan kata sandi Anda. Karya Anda sudah menunggu.",
+            "bodyWithProvider": "Masuk dengan {provider}. Karya Anda sudah menunggu."
+        },
+        "saved": {
+            "title": "Akun disimpan",
+            "description": "Karya Anda tetap bersama Anda. Mulai sekarang, masuk dengan email dan kata sandi Anda.",
+            "descriptionWithProvider": "Karya Anda tetap bersama Anda. Mulai sekarang, masuk dengan {provider}."
+        },
+        "reminder": {
+            "ready": "Karya Anda sudah siap",
+            "kept": "Karya ini ada di akun sementara",
+            "description": "Simpan akun Anda agar karya ini tidak hilang. Akun sementara dihapus setelah beberapa hari.",
+            "action": "Simpan akun saya"
+        },
+        "login": {
+            "title": "Anda masuk dengan akun sementara",
+            "body": "Jika Anda masuk ke akun lain, karya akun ini tertinggal dan ikut dihapus bersamanya. Simpan akun ini dulu agar karyanya tidak hilang.",
+            "action": "Simpan akun ini dulu"
+        },
+        "signOut": {
+            "title": "Keluar dari akun sementara?",
+            "body": "Setelah keluar, Anda tidak bisa kembali ke akun sementara, dan karyanya ikut dihapus bersamanya. Simpan akun ini dulu agar karyanya tidak hilang.",
+            "save": "Simpan akun saya",
+            "confirm": "Tetap keluar",
+            "cancel": "Batal"
         }
     }
 }

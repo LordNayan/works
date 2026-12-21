@@ -11744,6 +11744,84 @@
             "apiKey": "注册后即可创建 API 密钥。",
             "schedule": "注册后即可按计划运行。",
             "save": "保存我的账户"
+        },
+        "strip": {
+            "message": "您正在使用临时账户。注册后即可保留您的作品。",
+            "deletedInDays": "将在 {days, plural, other {# 天}} {hours} 小时后删除",
+            "deletedInHours": "将在 {hours} 小时后删除",
+            "deletedSoon": "将在 1 小时内删除",
+            "action": "保存我的账户"
+        },
+        "save": {
+            "metaTitle": "保存您的账户",
+            "title": "保存您的账户",
+            "intro": "添加电子邮件地址和密码即可保留此账户。所有内容都不会移动：您的作品、作品的仓库和您的设置都会原样保留。",
+            "deadlineDays": "否则，此账户及其作品将在 {days, plural, other {# 天}} {hours} 小时后删除。",
+            "deadlineHours": "否则，此账户及其作品将在 {hours} 小时后删除。",
+            "deadlineSoon": "否则，此账户及其作品将在 1 小时内删除。",
+            "deadlineUnknown": "否则，此账户及其作品将在几天后删除。",
+            "worksHeading": "随账户一起保留",
+            "worksMore": "以及另外 {count} 个",
+            "submit": "保存我的账户",
+            "submitting": "保存中…",
+            "otherAccount": "登录其他账户不会把这些作品移到该账户。",
+            "usernameLabel": "用户名（可选）",
+            "usernamePlaceholder": "zhang-san",
+            "usernameHint": "留空即可根据您的电子邮件地址生成用户名。之后可以更改。",
+            "usernameSavedAs": "将保存为 {username}",
+            "startAgain": "重新开始",
+            "signIn": "登录",
+            "orSaveWith": "或使用以下方式保存",
+            "providerNeedsTerms": "请先接受上方的服务条款和隐私政策",
+            "errors": {
+                "emailTaken": "此电子邮件地址已有账户。请使用其他电子邮件地址，将这些作品保留在此账户中。",
+                "notTemporary": "此账户已保存，或无法在此处保存。",
+                "tooManyAttempts": "尝试次数过多。请稍候再试。",
+                "rejected": "无法使用这些信息保存账户。请检查后重试。",
+                "generic": "无法保存账户。请重试。",
+                "usernameTooShort": "请使用至少 {length} 个字母、数字或连字符，或将用户名留空",
+                "usernameTaken": "此用户名已被占用。请换一个，或将其留空。",
+                "usernameTakenWithSuggestion": "此用户名已被占用。可以试试 {suggestion}，或将其留空。",
+                "sessionEnded": "您的临时会话已结束。如果您刚刚保存了此账户，账户已保存：如有要求，请先确认电子邮件地址，然后登录。否则，请重新开始。",
+                "providerFailed": "无法开始使用此账户保存。请重试。",
+                "oauth": {
+                    "identity_taken": "此 {provider} 账户已属于其他账户，因此未做任何更改。请使用另一个 {provider} 账户或电子邮件地址和密码保存此账户。",
+                    "email_taken": "此 {provider} 账户的电子邮件地址已有账户，因此未做任何更改。请改用其他方式保存此账户。",
+                    "other_identity": "此账户已关联另一个 {provider} 账户，因此未做任何更改。请使用那个 {provider} 账户或电子邮件地址和密码保存。",
+                    "not_temporary": "此账户已保存，或无法在此处保存。",
+                    "too_many_attempts": "尝试次数过多。请稍候再试。",
+                    "rejected": "{provider} 未确认登录。请重试。",
+                    "failed": "无法通过 {provider} 保存账户。请重试。"
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "您的账户已保存",
+            "body": "如有要求，请先确认电子邮件地址，然后使用电子邮件地址和密码登录。您的作品都在等着您。",
+            "bodyWithProvider": "请使用 {provider} 登录。您的作品都在等着您。"
+        },
+        "saved": {
+            "title": "账户已保存",
+            "description": "您的作品会一直保留。今后请使用电子邮件地址和密码登录。",
+            "descriptionWithProvider": "您的作品会一直保留。今后请使用 {provider} 登录。"
+        },
+        "reminder": {
+            "ready": "您的作品已就绪",
+            "kept": "此作品位于临时账户中",
+            "description": "保存您的账户即可保留此作品。临时账户会在几天后删除。",
+            "action": "保存我的账户"
+        },
+        "login": {
+            "title": "您已登录临时账户",
+            "body": "登录其他账户后，此账户的作品会留在原处，并随此账户一起删除。请先保存此账户以保留这些作品。",
+            "action": "先保存此账户"
+        },
+        "signOut": {
+            "title": "退出临时账户？",
+            "body": "退出登录后将无法返回临时账户，其作品也会随账户一起删除。请先保存账户以保留这些作品。",
+            "save": "保存我的账户",
+            "confirm": "仍然退出",
+            "cancel": "取消"
         }
     }
 }

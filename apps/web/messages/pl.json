@@ -11744,6 +11744,84 @@
             "apiKey": "Zarejestruj się, aby tworzyć klucze API.",
             "schedule": "Zarejestruj się, aby uruchamiać to według harmonogramu.",
             "save": "Zapisz moje konto"
+        },
+        "strip": {
+            "message": "Używasz konta tymczasowego. Zarejestruj się, aby zachować swoje prace.",
+            "deletedInDays": "Usunięcie za {days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}} {hours} godz.",
+            "deletedInHours": "Usunięcie za {hours} godz.",
+            "deletedSoon": "Usunięcie za mniej niż godzinę",
+            "action": "Zapisz moje konto"
+        },
+        "save": {
+            "metaTitle": "Zapisz swoje konto",
+            "title": "Zapisz swoje konto",
+            "intro": "Dodaj adres e-mail i hasło, aby zachować to konto. Nic się nie przenosi: twoje prace, ich repozytoria i twoje ustawienia zostają dokładnie tam, gdzie są.",
+            "deadlineDays": "W przeciwnym razie to konto i jego prace zostaną usunięte za {days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}} {hours} godz.",
+            "deadlineHours": "W przeciwnym razie to konto i jego prace zostaną usunięte za {hours} godz.",
+            "deadlineSoon": "W przeciwnym razie to konto i jego prace zostaną usunięte za mniej niż godzinę.",
+            "deadlineUnknown": "W przeciwnym razie to konto i jego prace zostaną usunięte po kilku dniach.",
+            "worksHeading": "Zostają z twoim kontem",
+            "worksMore": "i jeszcze {count}",
+            "submit": "Zapisz moje konto",
+            "submitting": "Zapisywanie…",
+            "otherAccount": "Zalogowanie się na inne konto nie przeniesie na nie tych prac.",
+            "usernameLabel": "Nazwa użytkownika (opcjonalnie)",
+            "usernamePlaceholder": "jan-kowalski",
+            "usernameHint": "Zostaw puste, aby dostać nazwę opartą na adresie e-mail. Możesz ją później zmienić.",
+            "usernameSavedAs": "Zostanie zapisana jako {username}",
+            "startAgain": "Zacznij od nowa",
+            "signIn": "Zaloguj się",
+            "orSaveWith": "Lub zapisz za pomocą",
+            "providerNeedsTerms": "Najpierw zaakceptuj powyżej Regulamin i Politykę prywatności",
+            "errors": {
+                "emailTaken": "Do tego adresu e-mail jest już przypisane konto. Użyj innego adresu e-mail, aby zachować te prace na tym koncie.",
+                "notTemporary": "To konto jest już zapisane albo nie można go tu zapisać.",
+                "tooManyAttempts": "Zbyt wiele prób. Odczekaj chwilę, a potem spróbuj ponownie.",
+                "rejected": "Nie udało się zapisać konta z tymi danymi. Sprawdź je i spróbuj ponownie.",
+                "generic": "Nie udało się zapisać konta. Spróbuj ponownie.",
+                "usernameTooShort": "Użyj liter, cyfr lub myślników (min. {length}) albo zostaw nazwę użytkownika pustą",
+                "usernameTaken": "Ta nazwa użytkownika jest zajęta. Wybierz inną albo zostaw pole puste.",
+                "usernameTakenWithSuggestion": "Ta nazwa użytkownika jest zajęta. Spróbuj {suggestion} albo zostaw pole puste.",
+                "sessionEnded": "Twoja sesja tymczasowa wygasła. Jeśli właśnie zapisano to konto, jest ono zapisane: potwierdź adres e-mail, jeśli pojawi się taka prośba, a potem się zaloguj. W przeciwnym razie zacznij od nowa.",
+                "providerFailed": "Nie udało się rozpocząć zapisywania za pomocą tego konta. Spróbuj ponownie.",
+                "oauth": {
+                    "identity_taken": "To konto {provider} należy już do innego konta, więc nic nie zostało zmienione. Zapisz to konto za pomocą innego konta {provider} albo adresu e-mail i hasła.",
+                    "email_taken": "Do adresu e-mail tego konta {provider} jest już przypisane konto, więc nic nie zostało zmienione. Zapisz to konto w inny sposób.",
+                    "other_identity": "To konto jest już połączone z innym kontem {provider}, więc nic nie zostało zmienione. Zapisz je za pomocą tamtego konta {provider} albo adresu e-mail i hasła.",
+                    "not_temporary": "To konto jest już zapisane albo nie można go tu zapisać.",
+                    "too_many_attempts": "Zbyt wiele prób. Odczekaj chwilę, a potem spróbuj ponownie.",
+                    "rejected": "{provider} nie potwierdził logowania. Spróbuj ponownie.",
+                    "failed": "Nie udało się zapisać konta za pomocą {provider}. Spróbuj ponownie."
+                }
+            }
+        },
+        "savedSignIn": {
+            "title": "Twoje konto jest zapisane",
+            "body": "Potwierdź adres e-mail, jeśli pojawi się taka prośba, a potem zaloguj się adresem e-mail i hasłem. Twoje prace czekają.",
+            "bodyWithProvider": "Zaloguj się za pomocą {provider}. Twoje prace czekają."
+        },
+        "saved": {
+            "title": "Konto zapisane",
+            "description": "Twoje prace zostają z tobą. Od teraz loguj się adresem e-mail i hasłem.",
+            "descriptionWithProvider": "Twoje prace zostają z tobą. Od teraz loguj się za pomocą {provider}."
+        },
+        "reminder": {
+            "ready": "Twoja praca jest gotowa",
+            "kept": "Ta praca jest na koncie tymczasowym",
+            "description": "Zapisz swoje konto, aby ją zachować. Konta tymczasowe są usuwane po kilku dniach.",
+            "action": "Zapisz moje konto"
+        },
+        "login": {
+            "title": "Korzystasz teraz z konta tymczasowego",
+            "body": "Po zalogowaniu się na inne konto prace tego konta zostaną tutaj i zostaną usunięte razem z nim. Najpierw zapisz to konto, aby je zachować.",
+            "action": "Najpierw zapisz to konto"
+        },
+        "signOut": {
+            "title": "Wylogować się z konta tymczasowego?",
+            "body": "Po wylogowaniu nie da się wrócić do konta tymczasowego, a jego prace zostaną usunięte razem z nim. Najpierw zapisz konto, aby je zachować.",
+            "save": "Zapisz moje konto",
+            "confirm": "Wyloguj się mimo to",
+            "cancel": "Anuluj"
         }
     }
 }
