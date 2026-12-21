@@ -190,6 +190,18 @@ export interface DeployResult {
  * - GitFacade: For repository operations and secrets
  * - WebsiteUpdateService: For repository updates
  */
+/**
+ * Whose deploy credentials a batch item uses, as on the single deploy route: a
+ * Website deploys with its owner's, whoever on the team asks, and an App Work
+ * deploys as the caller.
+ */
+function batchDeployUserId(work: Work, callerId: string): string {
+    if (isAppWorkKind(work.kind)) {
+        return callerId;
+    }
+    return work.userId;
+}
+
 @Injectable()
 export class DeployService {
     private readonly logger = new Logger(DeployService.name);
@@ -776,9 +788,11 @@ export class DeployService {
                 };
             }
 
-            const { dispatched, deploymentId, queued } = await this.deploy(workId, userId, {
-                teamScope,
-            });
+            const { dispatched, deploymentId, queued } = await this.deploy(
+                workId,
+                batchDeployUserId(work, userId),
+                { teamScope },
+            );
 
             // APW-06 T34: for an App Work a RESOLVED result is always a success —
             // `deployAppWork` throws every refusal, which lands in the catch below —

@@ -3014,6 +3014,26 @@ describe('DeployService — plugin-driven dispatch + secrets', () => {
         });
     });
 
+    describe('batch deploy of a shared Work', () => {
+        it("deploys with the owner's credentials when a team member asks, as the single route does", async () => {
+            const { service, work, deployFacade } = buildService({
+                plugin: {
+                    id: 'vercel',
+                    getWorkflowFilenames: () => ['deploy_vercel.yaml'],
+                    getDeploymentSecrets: jest.fn().mockResolvedValue({}),
+                },
+            });
+            Object.assign(work, { userId: 'user-1' });
+
+            await service.deployBatch([{ workId: 'work-1' }] as never, 'member-2');
+
+            expect(deployFacade.getPluginAndTokenAndSettings).toHaveBeenCalledWith({
+                userId: 'user-1',
+                workId: 'work-1',
+            });
+        });
+    });
+
     describe('default deployProvider fallback (EW-617 G6)', () => {
         // When work.deployProvider is null/empty (e.g. older row pre-migration
         // or anonymous quick-create that hasn't picked a provider yet), the

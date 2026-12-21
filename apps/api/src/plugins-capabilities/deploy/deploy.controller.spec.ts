@@ -1255,6 +1255,28 @@ describe('DeployController', () => {
             );
         });
 
+        it("checks a team member's batch deploy with the owner's credentials, as the single route does", async () => {
+            ownershipService.ensureCanEdit.mockResolvedValue({
+                work: buildWork(),
+                isCreator: false,
+            });
+            deployService.deployBatch.mockResolvedValue({
+                totalRequested: 1,
+                successfullyStarted: 1,
+                failed: 0,
+                results: [{ workId: 'a', slug: 'a', status: 'pending', message: 'ok' }],
+            });
+
+            await controller.batchDeploy(auth, { works: [{ workId: 'a' }] } as any);
+
+            expect(deploymentVerifier.startVerification).toHaveBeenCalledWith(
+                expect.anything(),
+                'owner-1',
+                undefined,
+                undefined,
+            );
+        });
+
         it('does NOT start verification for pending results with missing workId (defensive)', async () => {
             ownershipService.ensureCanEdit.mockResolvedValue({
                 work: buildWork(),

@@ -93,6 +93,14 @@ function resolveDeployProviderId(providerId: string): string {
         : providerId;
 }
 
+/** A team member deploys a shared Work with its owner's credentials, as `POST /api/deploy/works/:id` does. */
+function deployCredentialsUserId(auth: AuthenticatedUser, work: Work, isCreator: boolean): string {
+    if (isCreator) {
+        return auth.userId;
+    }
+    return work.user.id;
+}
+
 @ApiTags('Deploy')
 @ApiBearerAuth('JWT-auth')
 @Controller('api/deploy')
@@ -815,7 +823,7 @@ export class DeployController {
 
         for (const deployResult of result.results) {
             if (deployResult.status === 'pending' && deployResult.workId) {
-                const { work } = await this.ownershipService.ensureCanEdit(
+                const { work, isCreator } = await this.ownershipService.ensureCanEdit(
                     deployResult.workId,
                     auth.userId,
                 );
@@ -825,7 +833,7 @@ export class DeployController {
                 if (isAppWorkKind(work.kind)) continue;
                 this.deploymentVerifier.startVerification(
                     work,
-                    auth.userId,
+                    deployCredentialsUserId(auth, work, isCreator),
                     batchDeployDto.teamScope,
                     deployResult.deploymentId,
                 );
