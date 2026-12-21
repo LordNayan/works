@@ -1,4 +1,12 @@
-import { BadRequestException, Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+    BadRequestException,
+    Body,
+    Controller,
+    Get,
+    HttpException,
+    Post,
+    UseGuards,
+} from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { SearchFacadeService, NoProviderError } from '@ever-works/agent/facades';
 import { PluginRegistryService, PluginSettingsService } from '@ever-works/agent/plugins';
@@ -151,6 +159,7 @@ export class SearchController {
     })
     @ApiResponse({ status: 200, description: 'Search results' })
     @ApiResponse({ status: 400, description: 'Search failed or no provider configured' })
+    @ApiResponse({ status: 402, description: "The Work's monthly budget cap is reached" })
     async search(@CurrentUser() auth: AuthenticatedUser, @Body() dto: SearchDto) {
         if (dto.workId) {
             await this.ownershipService.ensureCanView(dto.workId, auth.userId);
@@ -191,6 +200,11 @@ export class SearchController {
                     status: 'error',
                     message: 'No search provider configured. Enable a search plugin in settings.',
                 });
+            }
+            // An HTTP error keeps its own status: a 402 for a reached budget
+            // cap must not reach the caller as a 400.
+            if (error instanceof HttpException) {
+                throw error;
             }
             throw new BadRequestException({
                 status: 'error',
