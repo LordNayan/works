@@ -275,11 +275,13 @@ export class AccountImportService {
             };
         }
 
-        if (payload.version !== 1) {
+        // Version 2 is what the export writes when it carries agents, skills or
+        // tasks; apply accepts both, so the preview must too.
+        if (payload.version !== 1 && payload.version !== 2) {
             return {
                 valid: false,
                 errors: [
-                    `Unsupported export version: ${payload.version}. Only version 1 is supported.`,
+                    `Unsupported export version: ${payload.version}. Only versions 1 and 2 are supported.`,
                 ],
                 version: payload.version || 0,
                 includesSecrets: false,

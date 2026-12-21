@@ -28,7 +28,7 @@ import { loadSeededTestUser } from './helpers/seeded-test-user';
  *            profile, workCount, totalItemCount, userPluginCount,
  *            conflicts:[{slug,existingName,incomingName}], missingPlugins[] }
  *        Empty `{}` body → 400 "Request body is empty".
- *        version!=1 → valid:false, "Unsupported export version: N. Only version 1 is supported."
+ *        version not 1 or 2 → valid:false, "Unsupported export version: N. Only versions 1 and 2 are supported."
  *   POST /api/account/import/apply  (body = { payload, resolutions:[{slug,strategy,newSlug?}] })
  *        → ImportResult { success, worksCreated, worksUpdated, worksSkipped,
  *            userPluginsImported, errors[], warnings[] }

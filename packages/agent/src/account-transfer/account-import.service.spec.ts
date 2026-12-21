@@ -213,12 +213,30 @@ describe('AccountImportService', () => {
 
         it('rejects unsupported version with a versioned error message', async () => {
             const { service } = makeService();
-            const result = await service.previewImport('user-1', { version: 2 } as any);
+            const result = await service.previewImport('user-1', { version: 99 } as any);
             expect(result.valid).toBe(false);
             expect(result.errors).toEqual([
-                'Unsupported export version: 2. Only version 1 is supported.',
+                'Unsupported export version: 99. Only versions 1 and 2 are supported.',
             ]);
+            expect(result.version).toBe(99);
+        });
+
+        it('accepts a version 2 export, the one written when it carries agents or skills', async () => {
+            const { service, mocks } = makeService();
+            mocks.workRepository.findByUser.mockResolvedValue([]);
+            const payload = {
+                ...makePayload([makeWork({ slug: 'a' })]),
+                version: 2,
+            } as AccountExportPayload;
+            payload.data.agents = [];
+            payload.data.skills = [];
+
+            const result = await service.previewImport('user-1', payload);
+
+            expect(result.valid).toBe(true);
+            expect(result.errors).toEqual([]);
             expect(result.version).toBe(2);
+            expect(result.workCount).toBe(1);
         });
 
         it('reports version=0 in the envelope when payload.version is missing', async () => {
