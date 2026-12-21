@@ -9836,7 +9836,8 @@
             },
             "tooltips": {
                 "expandSidebar": "Sidebar erweitern",
-                "collapseSidebar": "Sidebar ausklappen"
+                "collapseSidebar": "Sidebar einklappen",
+                "closeSidebar": "Sidebar schließen"
             },
             "profileMenu": {
                 "accountSettings": "Kontoeinstellungen",

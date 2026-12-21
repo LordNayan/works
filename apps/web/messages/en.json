@@ -12530,7 +12530,8 @@
             },
             "tooltips": {
                 "expandSidebar": "Expand sidebar",
-                "collapseSidebar": "Collapse sidebar"
+                "collapseSidebar": "Collapse sidebar",
+                "closeSidebar": "Close sidebar"
             },
             "profileMenu": {
                 "accountSettings": "Account Settings",

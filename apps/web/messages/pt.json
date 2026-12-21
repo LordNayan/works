@@ -9763,7 +9763,8 @@
             },
             "tooltips": {
                 "expandSidebar": "Expandir barra lateral",
-                "collapseSidebar": "Recolher barra lateral"
+                "collapseSidebar": "Recolher barra lateral",
+                "closeSidebar": "Fechar barra lateral"
             },
             "profileMenu": {
                 "accountSettings": "Configurações da Conta",

@@ -73,7 +73,8 @@ export function ActivityFilters({
 
     return (
         <div className="flex flex-wrap gap-3 items-center">
-            <div className="relative flex-1 min-w-[450px] w-3/4">
+            {/* Never wider than the row: a phone has less than 450px beside the padding. */}
+            <div className="relative flex-1 min-w-[min(450px,100%)] w-3/4">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted dark:text-text-muted-dark" />
                 <input
                     ref={searchInputRef}

@@ -412,6 +412,7 @@ export function DashboardSidebar({
                             {!isCollapsed && (
                                 <Button
                                     onClick={onToggle}
+                                    aria-label={t('tooltips.closeSidebar')}
                                     variant="ghost"
                                     size="icon"
                                     className="xl:hidden text-text-muted dark:text-text-muted-dark hover:text-text dark:hover:text-text-dark"

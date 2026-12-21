@@ -9763,7 +9763,8 @@
             },
             "tooltips": {
                 "expandSidebar": "Развернуть боковую панель",
-                "collapseSidebar": "Свернуть боковую панель"
+                "collapseSidebar": "Свернуть боковую панель",
+                "closeSidebar": "Закрыть боковую панель"
             },
             "profileMenu": {
                 "accountSettings": "Настройки аккаунта",

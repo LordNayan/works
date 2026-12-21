@@ -110,9 +110,16 @@ export function PageHeader({
     as: Heading = 'h1',
 }: PageHeaderProps) {
     const t = toneClasses[tone];
+    // On a phone the title keeps at least 12rem: actions that would leave it
+    // less move under it and wrap there instead of pushing past the screen edge.
     return (
-        <div className={cn('flex items-start justify-between gap-3 mb-6', className)}>
-            <div className="flex items-start gap-3 min-w-0">
+        <div
+            className={cn(
+                'flex items-start justify-between gap-3 mb-6 max-sm:flex-wrap',
+                className,
+            )}
+        >
+            <div className="flex items-start gap-3 min-w-0 max-sm:grow max-sm:basis-48">
                 <div
                     className={cn(
                         'shrink-0 w-9 h-9 rounded-lg flex items-center justify-center border',
@@ -133,7 +140,11 @@ export function PageHeader({
                     ) : null}
                 </div>
             </div>
-            {actions ? <div className="flex items-center gap-2 shrink-0">{actions}</div> : null}
+            {actions ? (
+                <div className="flex items-center gap-2 shrink-0 max-sm:flex-wrap max-sm:max-w-full">
+                    {actions}
+                </div>
+            ) : null}
         </div>
     );
 }

@@ -9836,7 +9836,8 @@
             },
             "tooltips": {
                 "expandSidebar": "Разшири страничното меню",
-                "collapseSidebar": "Събери страничното меню"
+                "collapseSidebar": "Събери страничното меню",
+                "closeSidebar": "Затвори страничното меню"
             },
             "profileMenu": {
                 "accountSettings": "Настройки на акаунт",

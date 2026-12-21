@@ -9763,7 +9763,8 @@
             },
             "tooltips": {
                 "expandSidebar": "साइडबार विस्तारित करें",
-                "collapseSidebar": "साइडबार संकुचित करें"
+                "collapseSidebar": "साइडबार संकुचित करें",
+                "closeSidebar": "साइडबार बंद करें"
             },
             "profileMenu": {
                 "accountSettings": "खाता सेटिंग्स",

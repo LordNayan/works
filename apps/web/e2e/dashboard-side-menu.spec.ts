@@ -79,7 +79,7 @@ test.describe('Dashboard side menu', () => {
         const sidebar = await openDashboard(page, 1100, 800);
         await expect.poll(() => isOnScreen(sidebar)).toBe(true);
 
-        await sidebar.locator('button:has(svg.lucide-x)').click();
+        await sidebar.getByRole('button', { name: 'Close sidebar', exact: true }).click();
         await expect.poll(() => isOnScreen(sidebar)).toBe(false);
         await expect.poll(() => leftEdge(page.locator('#main-content'))).toBe(0);
         await expect.poll(() => leftEdge(menuButton(page))).toBeGreaterThanOrEqual(0);

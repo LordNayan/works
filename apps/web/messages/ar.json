@@ -9836,7 +9836,8 @@
             },
             "tooltips": {
                 "expandSidebar": "توسيع الشريط الجانبي",
-                "collapseSidebar": "طي الشريط الجانبي"
+                "collapseSidebar": "طي الشريط الجانبي",
+                "closeSidebar": "إغلاق الشريط الجانبي"
             },
             "profileMenu": {
                 "accountSettings": "إعدادات الحساب",

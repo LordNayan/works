@@ -9763,7 +9763,8 @@
             },
             "tooltips": {
                 "expandSidebar": "Mở rộng thanh bên",
-                "collapseSidebar": "Thu gọn thanh bên"
+                "collapseSidebar": "Thu gọn thanh bên",
+                "closeSidebar": "Đóng thanh bên"
             },
             "profileMenu": {
                 "accountSettings": "Cài đặt Tài khoản",

@@ -9836,7 +9836,8 @@
             },
             "tooltips": {
                 "expandSidebar": "הרחב צד",
-                "collapseSidebar": "צמצם צד"
+                "collapseSidebar": "צמצם צד",
+                "closeSidebar": "סגור צד"
             },
             "profileMenu": {
                 "accountSettings": "הגדרות חשבון",

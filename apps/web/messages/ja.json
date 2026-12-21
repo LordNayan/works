@@ -9763,7 +9763,8 @@
             },
             "tooltips": {
                 "expandSidebar": "サイドバーを展開",
-                "collapseSidebar": "サイドバーを折りたたみ"
+                "collapseSidebar": "サイドバーを折りたたみ",
+                "closeSidebar": "サイドバーを閉じる"
             },
             "profileMenu": {
                 "accountSettings": "アカウント設定",

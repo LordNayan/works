@@ -183,6 +183,13 @@ describe('DashboardSidebar — navigation consolidation', () => {
     });
 });
 
+describe('DashboardSidebar — close button', () => {
+    it('names the X that closes the menu', () => {
+        renderSidebar();
+        expect(screen.getByRole('button', { name: 'tooltips.closeSidebar' })).toBeTruthy();
+    });
+});
+
 describe('DashboardSidebar — untouched entries', () => {
     it('still lists every other nav destination', () => {
         const { container } = renderSidebar();
