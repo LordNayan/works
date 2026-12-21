@@ -5482,8 +5482,8 @@
                 },
                 "generating": {
                     "title": "Generierung läuft",
-                    "description": "Bearbeite Ihre Anfrage…",
-                    "processing": "Bearbeite…",
+                    "description": "Ihre Anfrage wird verarbeitet…",
+                    "processing": "Wird verarbeitet…",
                     "stop": "Stoppen",
                     "stopping": "Stoppe…",
                     "stopRequested": "Abbruch der Generierung angefordert",
@@ -11661,7 +11661,7 @@
             "public": "Öffentlich"
         },
         "footer": {
-            "build": "Bauen",
+            "build": "Build",
             "web": "Web",
             "api": "API"
         },

@@ -114,6 +114,7 @@ export function WorkSwitcher() {
         return {
             ...statusStyle,
             label,
+            fullLabel: tStatus(statusStyle.labelKey),
             isGenerating,
             isGeneratedWithWarnings,
         };
@@ -309,6 +310,10 @@ export function WorkSwitcher() {
                                 isGenerating={currentWorkStatus.isGenerating}
                                 showWarningIcon={currentWorkStatus.isGeneratedWithWarnings}
                                 work={currentWork ?? undefined}
+                                dot={{
+                                    className: currentWorkStatus.dot,
+                                    label: currentWorkStatus.fullLabel,
+                                }}
                             />
                         )}
 
@@ -415,6 +420,54 @@ export function WorkSwitcher() {
     );
 }
 
+interface StatusDot {
+    className: string;
+    label: string;
+}
+
+/**
+ * Below sm the header leaves the switcher about 100 px, too little for a pill in any language,
+ * so the status shows as a dot there and as the pill from sm up.
+ */
+function DotOrPill({
+    dot,
+    isGenerating,
+    pillClassName,
+    children,
+}: {
+    dot: StatusDot;
+    isGenerating: boolean;
+    pillClassName: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <>
+            <span
+                role="img"
+                aria-label={dot.label}
+                title={dot.label}
+                className={cn(
+                    'h-2 w-2 shrink-0 rounded-full sm:hidden',
+                    dot.className,
+                    isGenerating && 'animate-pulse',
+                )}
+            />
+            <span className={cn(pillClassName, 'hidden sm:inline-flex')}>{children}</span>
+        </>
+    );
+}
+
+function statusTriggerClassName(
+    pillClassName: string,
+    className: string | undefined,
+    hasDot: boolean,
+): string {
+    if (hasDot) {
+        return cn('inline-flex shrink-0 items-center', className);
+    }
+    return pillClassName;
+}
+
 function WorkStatusBadge({
     label,
     badgeClassName,
@@ -422,6 +475,7 @@ function WorkStatusBadge({
     showWarningIcon,
     className,
     work,
+    dot,
 }: {
     label: string;
     badgeClassName: string;
@@ -430,6 +484,8 @@ function WorkStatusBadge({
     className?: string;
     /** When provided, shows an error/warning popup on hover */
     work?: Work;
+    /** When provided, the status shows as this dot below sm */
+    dot?: StatusDot;
 }) {
     const errorMessage = work?.generateStatus?.error ?? work?.platformSyncLastErrorMessage ?? null;
     const warnings = work?.generateStatus?.warnings;
@@ -449,9 +505,17 @@ function WorkStatusBadge({
             {showWarningIcon && <AlertTriangle className="h-3 w-3" />}
         </>
     );
+    const content = dot ? (
+        <DotOrPill dot={dot} isGenerating={isGenerating} pillClassName={badgeClassName_}>
+            {badgeChildren}
+        </DotOrPill>
+    ) : (
+        badgeChildren
+    );
+    const triggerClassName = statusTriggerClassName(badgeClassName_, className, Boolean(dot));
 
     if (!hasPopup || !work) {
-        return <span className={badgeClassName_}>{badgeChildren}</span>;
+        return <span className={triggerClassName}>{content}</span>;
     }
 
     return (
@@ -466,9 +530,9 @@ function WorkStatusBadge({
                     onKeyDown={props.onKeyDown}
                     aria-expanded={props['aria-expanded']}
                     aria-haspopup={props['aria-haspopup']}
-                    className={badgeClassName_}
+                    className={triggerClassName}
                 >
-                    {badgeChildren}
+                    {content}
                 </span>
             )}
         >
