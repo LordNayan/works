@@ -81,6 +81,8 @@ export const FEED_NARRATORS: Readonly<Record<string, NarratorEntry>> = {
     [ActivityActionType.AGENT_HEARTBEAT_COMPLETED]: { key: 'agentHeartbeatCompleted' },
     [ActivityActionType.AGENT_HEARTBEAT_FAILED]: { key: 'agentHeartbeatFailed' },
     [ActivityActionType.AGENT_CREATED]: { key: 'agentCreated' },
+    [ActivityActionType.AGENT_ARCHIVED]: { key: 'agentArchived' },
+    [ActivityActionType.AGENT_DELETED]: { key: 'agentDeleted' },
     [ActivityActionType.AGENT_PAUSED]: { key: 'agentPaused' },
     [ActivityActionType.AGENT_RESUMED]: { key: 'agentResumed' },
     [ActivityActionType.AGENT_BUDGET_EXCEEDED]: { key: 'agentBudgetExceeded' },
@@ -126,6 +128,8 @@ export const FEED_NARRATORS: Readonly<Record<string, NarratorEntry>> = {
     },
     [ActivityActionType.TASK_ASSIGNED]: { key: 'taskAssigned' },
     [ActivityActionType.TASK_ASSIGNEE_ADDED]: { key: 'taskAssigned' },
+    [ActivityActionType.TASK_BLOCKER_ADDED]: { key: 'taskBlockerAdded' },
+    [ActivityActionType.TASK_BLOCKER_REMOVED]: { key: 'taskBlockerRemoved' },
     [ActivityActionType.TASK_TRANSITIONED]: {
         key: 'taskTransitioned',
         params: { to: detailsChoice('to') },

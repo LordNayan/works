@@ -99,6 +99,16 @@ describe('feed narration', () => {
         },
     );
 
+    it.each([
+        [ActivityActionType.AGENT_ARCHIVED, 'agentArchived'],
+        [ActivityActionType.AGENT_DELETED, 'agentDeleted'],
+        [ActivityActionType.TASK_BLOCKER_ADDED, 'taskBlockerAdded'],
+        [ActivityActionType.TASK_BLOCKER_REMOVED, 'taskBlockerRemoved'],
+    ])('narrates %s with its own line, not the English fallback', (actionType, key) => {
+        const narration = narrate(row(actionType), 'Ivy');
+        expect(narration).toEqual({ key, params: { actor: 'Ivy' } });
+    });
+
     it('returns the fallback key with a humanised action label for an unknown action type', () => {
         const narration = narrate(row('some_brand_new_thing'), 'Wren');
         expect(narration).toEqual({
