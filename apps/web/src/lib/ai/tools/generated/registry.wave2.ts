@@ -657,6 +657,8 @@ export const WAVE2_OPERATIONS: OperationSpec[] = [
                 type: 'string',
             },
         ],
+        // Starts a paid AI generation.
+        requiresConfirmation: true,
     },
     {
         toolName: 'generate_manual_comparison',
@@ -674,6 +676,8 @@ export const WAVE2_OPERATIONS: OperationSpec[] = [
         ],
         body: true,
         bodyHint: 'itemASlug (required), itemBSlug (required)',
+        // Starts a paid AI generation.
+        requiresConfirmation: true,
     },
     {
         toolName: 'delete_comparison',

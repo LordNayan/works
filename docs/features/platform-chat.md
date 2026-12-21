@@ -68,7 +68,7 @@ Sending some 440 tool schemas on every turn would blow past provider function-co
 
 ## The confirmation gate
 
-Any operation that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends money or credit on your behalf is marked `requiresConfirmation` — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `update_subscription_plan`, `leave_work`, `archive_template` and their siblings. At the time of writing 115 of the 373 generated tools carry the flag, and 11 more ask only for some calls, such as starting a Task, changing its labels, attaching an Agent, mentioning someone or pointing a webhook somewhere new.
+Any operation that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends money or credit on your behalf is marked `requiresConfirmation` — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `update_subscription_plan`, `leave_work`, `archive_template` and their siblings. At the time of writing 117 of the 373 generated tools carry the flag, and 11 more ask only for some calls, such as starting a Task, changing its labels, attaching an Agent, mentioning someone or pointing a webhook somewhere new.
 
 ```mermaid
 sequenceDiagram
