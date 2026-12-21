@@ -1,3 +1,4 @@
+import { KB_LOCK_MODES } from '@ever-works/contracts';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import ora from 'ora';
@@ -6,7 +7,8 @@ import { getHttpClient } from '../../services/http-client';
 import { handleCliError } from '../../utils/error';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const VALID_LOCK_MODES = new Set(['full', 'content']);
+const VALID_LOCK_MODES = new Set<string>(KB_LOCK_MODES);
+const LOCK_MODE_CHOICES = KB_LOCK_MODES.map((mode) => `"${mode}"`).join(' or ');
 
 /**
  * Resolve a `<idOrPath>` argument to a KB document UUID. The lock /
@@ -33,17 +35,17 @@ async function resolveDocId(
 }
 
 export const lockCommand = new Command('lock')
-    .description('Lock a Knowledge Base document (full or content-only)')
+    .description(`Lock a Knowledge Base document (${KB_LOCK_MODES.join(' or ')})`)
     .argument('<workId>', 'Work UUID')
     .argument('<idOrPath>', 'KB document UUID or path')
-    .requiredOption('--mode <mode>', 'Lock mode: "full" or "content"')
+    .requiredOption('--mode <mode>', `Lock mode: ${LOCK_MODE_CHOICES}`)
     .action(async (workId: string, idOrPath: string, options) => {
         try {
             await requireAuth();
 
             const mode = String(options.mode).toLowerCase();
             if (!VALID_LOCK_MODES.has(mode)) {
-                console.error(chalk.red('Error: --mode must be either "full" or "content"'));
+                console.error(chalk.red(`Error: --mode must be either ${LOCK_MODE_CHOICES}`));
                 process.exit(1);
             }
 
