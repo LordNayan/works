@@ -13,7 +13,7 @@ import {
 import { WORK_SLUG_MAX_LENGTH } from '@ever-works/contracts';
 import { MarkdownReadmeConfigDto } from './create-work.dto';
 import { sanitizeDescription, sanitizeName, sanitizePrompt } from '../utils/sanitize.util';
-import { normalizeCreateWorkKind, USER_SELECTABLE_WORK_KINDS } from '../entities/work.entity';
+import { normalizeRequestedWorkKind, USER_SELECTABLE_WORK_KINDS } from '../entities/work.entity';
 
 /**
  * EW-617 G4 — payload for `POST /api/works/quick-create`.
@@ -130,7 +130,7 @@ export class QuickCreateWorkDto {
     @IsOptional()
     @IsString()
     @IsIn([...USER_SELECTABLE_WORK_KINDS, 'default'])
-    @Transform(({ value }) => normalizeCreateWorkKind(value))
+    @Transform(({ value }) => normalizeRequestedWorkKind(value))
     kind?: string;
 
     @ApiPropertyOptional({

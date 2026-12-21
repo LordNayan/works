@@ -110,6 +110,34 @@ export function normalizeCreateWorkKind(value?: string | null): WorkKind | undef
     return canonical;
 }
 
+/** The kinds a create request may name: the chip catalog and the column default. */
+const REQUESTABLE_WORK_KINDS: ReadonlySet<string> = new Set<string>([
+    ...USER_SELECTABLE_WORK_KINDS,
+    'default',
+]);
+
+/**
+ * Normalize the `kind` of a create REQUEST — the `CreateWorkDto` and
+ * `QuickCreateWorkDto` transforms. Same rules as `normalizeCreateWorkKind`,
+ * plus one: `campaign` and `project` are minted by their own flows and are
+ * not offered by the create endpoints, so a request naming one becomes
+ * `'default'` like any other value outside the catalog. The result is
+ * always a member of the DTOs' `@IsIn` list, which stays as the guard.
+ *
+ * Programmatic callers (the create service, the account import) keep
+ * `normalizeCreateWorkKind`.
+ */
+export function normalizeRequestedWorkKind(value?: string | null): WorkKind | undefined {
+    const kind = normalizeCreateWorkKind(value);
+    if (kind === undefined) {
+        return undefined;
+    }
+    if (REQUESTABLE_WORK_KINDS.has(kind)) {
+        return kind;
+    }
+    return 'default';
+}
+
 /**
  * EW-665 (Tenants & Organizations Phase 13) — Work lifecycle status.
  *

@@ -21,6 +21,7 @@ import {
 import {
     MarkdownReadmeConfig,
     normalizeCreateWorkKind,
+    normalizeRequestedWorkKind,
     USER_SELECTABLE_WORK_KINDS,
 } from '../entities/work.entity';
 import { sanitizeName, sanitizeDescription, sanitizeText } from '../utils/sanitize.util';
@@ -169,7 +170,7 @@ export class CreateWorkDto {
     // input to a canonical member, so arbitrary strings can never reach
     // the `work.kind` column. `@IsIn` documents + guards the closed set.
     @IsIn([...USER_SELECTABLE_WORK_KINDS, 'default'])
-    @Transform(({ value }) => normalizeCreateWorkKind(value))
+    @Transform(({ value }) => normalizeRequestedWorkKind(value))
     kind?: string;
 
     @ApiPropertyOptional({

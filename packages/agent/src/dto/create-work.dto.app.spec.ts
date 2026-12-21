@@ -192,18 +192,17 @@ describe('CreateWorkDto — App Work fields (APW-01 T5)', () => {
             }
         });
 
-        it('PRE-EXISTING (unchanged by T5): `campaign` is still refused by the kind whitelist', async () => {
-            // `WORK_KINDS` includes `campaign` and `normalizeCreateWorkKind`
-            // returns it unchanged, but the DTO's `@IsIn` list is
-            // `USER_SELECTABLE_WORK_KINDS + 'default'`, which excludes it — so a
-            // `kind: 'campaign'` create answers
-            // `400 kind must be one of the following values: website, …, app,
-            // default`. Pinned here because T5 touches this property's
-            // neighbours and a reader must not mistake it for a T5 regression:
-            // it is the behaviour before this change too.
-            const constraints = await constraintsOf({ ...bareBase, kind: 'campaign' });
-            expect(constraints.kind).toEqual(['isIn']);
-            expect(constraints.repositoryMode).toBeUndefined();
+        it('coerces `campaign` and `project` to `default` like any kind outside the catalog', async () => {
+            // Both are in `WORK_KINDS` but minted by their own flows, so the
+            // create path does not offer them. They used to pass the kind
+            // Transform unchanged and then fail `@IsIn` with a 400, against the
+            // property's own description ("Unknown values are coerced to
+            // "default""). They now take the same road as `company`.
+            for (const kind of ['campaign', 'project', 'Campaign']) {
+                const dto = instance({ ...bareBase, kind });
+                expect(dto.kind).toBe('default');
+                expect(await validate(dto)).toHaveLength(0);
+            }
         });
     });
 
