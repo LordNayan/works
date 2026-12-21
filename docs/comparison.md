@@ -57,7 +57,7 @@ Plugins are split into a **core** set that always ships in the image and a **dis
 
 ### Tech Stack
 
-- **Runtime:** Node.js 22+
+- **Runtime:** Node.js 26+
 - **Framework:** NestJS 11 (API), Next.js 16 (Web Dashboard)
 - **Language:** TypeScript 5.9 (strict mode)
 - **ORM:** TypeORM 0.3 (supports SQLite, PostgreSQL, MySQL)

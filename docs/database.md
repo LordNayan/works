@@ -94,7 +94,7 @@ The platform defines 16 TypeORM entities:
 
 ## Auto-Sync
 
-TypeORM's `synchronize` option is controlled by the `DATABASE_AUTOMIGRATE` environment variable (defaults to `true`). When enabled, it automatically creates and updates database tables to match entity definitions. **Set `DATABASE_AUTOMIGRATE=false` in production** and use migrations instead.
+TypeORM's `synchronize` option is controlled by the `DATABASE_AUTOMIGRATE` environment variable (defaults to `false`). When enabled, it automatically creates and updates database tables to match entity definitions, which is what an empty database needs on its first start. A database created this way keeps `DATABASE_AUTOMIGRATE=true`: the migrations stop on tables that already exist. While it is on, the API runs none of the schema migrations, whatever `RUN_MIGRATIONS` says. `DATABASE_AUTOMIGRATE=false` with `RUN_MIGRATIONS=true` fits only a database whose tables the migrations made.
 
 ## Docker Compose
 

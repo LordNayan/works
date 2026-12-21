@@ -63,7 +63,7 @@ The admin interface (`apps/admin`) and the internal NestJS CLI (`apps/internal-c
 
 | Layer           | Technology                                                                                                     | Version                            |
 | --------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Runtime         | Node.js, TypeScript                                                                                            | Node >= 22, TypeScript 5.9         |
+| Runtime         | Node.js, TypeScript                                                                                            | Node >= 26, TypeScript 5.9         |
 | API Framework   | NestJS                                                                                                         | 11                                 |
 | Web Dashboard   | Next.js (App Router), React, Tailwind CSS                                                                      | Next 16.5, React 19.3, Tailwind 4  |
 | Database ORM    | TypeORM                                                                                                        | ^0.3.31                            |

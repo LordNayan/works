@@ -54,13 +54,12 @@ The committed `.env.compose` and `.env.demo.compose` are **templates**, and two 
 | Value                     | Why it fails as shipped                                                                                                                                                          | Fix                                                   |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `AUTH_SECRET`             | The template value `secure-cookie-secret-here` is 25 characters. `config.auth.secret()` throws below 32 — the web tier refuses to seal cookies with a shorter secret.            | `openssl rand -base64 48`                             |
-| `PLATFORM_ENCRYPTION_KEY` | Absent from both templates. `config.platformEncryptionKey()` requires it unless `NODE_ENV` is `development`, `test` or unset — and the API image sets `ENV NODE_ENV=production`. | `openssl rand -hex 32` (read the encoding note below) |
+| `PLATFORM_ENCRYPTION_KEY` | Empty in the two templates. `config.platformEncryptionKey()` requires it unless `NODE_ENV` is `development`, `test` or unset — and the API image sets `ENV NODE_ENV=production`. | `openssl rand -hex 32` (read the encoding note below) |
 
 ```bash
 # From the repository root, before the first `up`
-printf '\nAUTH_SECRET=%s\n' "$(openssl rand -base64 48)"        >> .env.compose
-printf 'PLATFORM_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)" >> .env.compose
-# ...then delete the original AUTH_SECRET=secure-cookie-secret-here line.
+openssl rand -base64 48   # put the output after AUTH_SECRET= in .env.compose
+openssl rand -hex 32      # put the output after PLATFORM_ENCRYPTION_KEY= in .env.compose
 ```
 
 `PLATFORM_ENCRYPTION_KEY` must decode to **exactly 32 bytes** — and nothing enforces that at boot. `config.platformEncryptionKey()` (`apps/api/src/config/constants.ts`) only checks that the variable is _present_; the length is never examined there. The decode happens lazily, the first time a secret is written: `apps/api/src/webhooks/webhook-secret.service.ts` accepts hex (64 characters), base64 (44 characters) or raw UTF-8 (32 characters), and on anything else `tryGetKey()` logs at `error` level
@@ -320,7 +319,7 @@ Each environment manifest contains a Service and a Deployment for `ever-works-ap
 | Probes (web, MCP) | Liveness and readiness on `/api/health` (web, port 3000) and `/health` (MCP, port 3200)                                                         |
 | Requests → limits | API 672Mi / 300m → 3Gi / 2 cores; web 192Mi / 100m → 512Mi / 500m; MCP 96Mi / 50m → 256Mi / 250m                                                |
 | Heap              | `NODE_OPTIONS=--max-old-space-size=2048`, deliberately ~2/3 of the API memory limit so V8 collects before the container is OOM-killed           |
-| Schema            | `DATABASE_AUTOMIGRATE=false` — TypeORM `synchronize` must never run against a live database                                                     |
+| Schema            | `DATABASE_AUTOMIGRATE=false`: the migrations at start, for a database they made. A new database needs `true`, see [Upgrades](#upgrades)         |
 | Ingress           | `nginx.ingress.kubernetes.io/force-ssl-redirect`, plus `proxy-body-size: 10m` on the API so uploads are not truncated by the controller default |
 
 :::danger Never mount a volume at `/app/plugins` in bundled mode
@@ -452,9 +451,11 @@ Before running that against a stack holding real data, understand how the schema
 | TypeORM `synchronize` from entities | `DATABASE_AUTOMIGRATE` | `true`          | `false`            |
 | TypeORM migrations at API startup   | `RUN_MIGRATIONS`       | `false`         | `true`             |
 
-The Compose stack bootstraps a fresh database with entity sync and leaves migrations off, because the committed migrations are **deltas on top of a synchronised schema**: they are not idempotent, they fail with `column already exists` when both paths run together, and they fail with a missing-table error when run alone against an empty database. The Kubernetes deployment does the opposite — migrations run in-process at API startup (`.deploy/docker/api/entrypoint.sh`) and `synchronize` is forced off, because `synchronize` against a live production database can silently drop columns.
+The committed migrations are **changes on top of an existing schema**. Run alone against an empty database, they stop the API with `Table "activity_log" does not exist`. When `DATABASE_AUTOMIGRATE` is on, the API runs none of the schema migrations, whatever `RUN_MIGRATIONS` says.
 
-The practical consequence for a durable self-host: bring the database up once with `DATABASE_AUTOMIGRATE=true` against an **empty** database, then switch to `DATABASE_AUTOMIGRATE=false` with `RUN_MIGRATIONS=true` and let migrations carry you forward from there.
+So a new database starts with `DATABASE_AUTOMIGRATE=true`, the Compose default, and keeps it. Switching it to the migrations later does not work: none of them is recorded as applied, and the first ones stop the API on tables that already exist. With it on, every start brings the tables in line with the new version, and a column the new version no longer has is dropped with its data. Back up before every upgrade.
+
+The Kubernetes manifests set `DATABASE_AUTOMIGRATE=false`: the migrations run inside the API process at start. That fits a database the migrations built. For a new database on your own cluster, set it to `true`.
 
 Also on upgrade day:
 
@@ -490,7 +491,7 @@ Worth remembering: the platform database is not the only copy of your work. Each
 | MCP container crash-loops on its auth mode                                                                                       | The default `hybrid` is refused when `NODE_ENV=production`             | `EVER_WORKS_MCP_AUTH_MODE=per-user-jwt`, or `shared-key-jwt` plus `EVER_WORKS_API_KEY`                   |
 | Chat and generation fail with `<capability> provider not found`                                                                  | A volume is mounted over `/app/plugins`, shadowing the bundled plugins | Remove the mount; in dynamic mode use a separate `PLUGIN_INSTALL_DIR`                                    |
 | API refuses to boot citing `PLUGIN_DISTRIBUTION_MODE=dynamic requires…`                                                          | Dynamic mode with both registry URLs cleared                           | Set `PLUGIN_REGISTRY_URL`, or the GitHub Packages fallback                                               |
-| Migrations fail with `column already exists`                                                                                     | `DATABASE_AUTOMIGRATE` and `RUN_MIGRATIONS` both on                    | Pick one path — see [Upgrades](#upgrades)                                                                |
+| API stops at start with `relation "..." already exists`                                                                          | A database made by `DATABASE_AUTOMIGRATE`, switched to the migrations  | Turn `DATABASE_AUTOMIGRATE` back on for that database                                                    |
 | API cannot reach Redis (`ECONNREFUSED 127.0.0.1:6379`)                                                                           | A stale `REDIS_URL` pointing at localhost inside the container         | `REDIS_URL=redis://ever-works-redis:6379`                                                                |
 | Port already in use on 3000 / 3100 / 5432 / 6379                                                                                 | Another local service                                                  | Remap the host side of the `ports:` mapping, or stop the conflicting process                             |
 | Trigger.dev jobs never start                                                                                                     | The bundled Compose file runs the webapp only                          | Use Trigger.dev Cloud, the upstream self-host template, or another job runtime                           |

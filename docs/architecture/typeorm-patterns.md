@@ -190,20 +190,20 @@ async findAllAccessible(options?: {
 
 The `databaseConfig` function (registered via `@nestjs/config`) auto-detects the database type from environment variables:
 
-| Environment Variable    | Purpose                                  | Default                      |
-| ----------------------- | ---------------------------------------- | ---------------------------- |
-| `DATABASE_TYPE`         | `sqlite`, `postgres`, `mysql`, `mariadb` | `better-sqlite3`             |
-| `DATABASE_URL`          | Full connection URL (PostgreSQL/MySQL)   | --                           |
-| `DATABASE_HOST`         | Database host                            | `localhost`                  |
-| `DATABASE_PORT`         | Database port                            | `5432` (PG) / `3306` (MySQL) |
-| `DATABASE_USERNAME`     | Username                                 | `postgres` / `root`          |
-| `DATABASE_PASSWORD`     | Password                                 | --                           |
-| `DATABASE_NAME`         | Database name                            | `ever_works`                 |
-| `DATABASE_PATH`         | SQLite file path                         | auto-detected                |
-| `DATABASE_IN_MEMORY`    | Use in-memory SQLite                     | `false`                      |
-| `DATABASE_LOGGING`      | Enable SQL logging                       | `false`                      |
-| `DATABASE_SSL_MODE`     | Enable SSL/TLS                           | `false`                      |
-| `DATABASE_AUTO_MIGRATE` | Auto-sync schema                         | `false`                      |
+| Environment Variable   | Purpose                                  | Default                      |
+| ---------------------- | ---------------------------------------- | ---------------------------- |
+| `DATABASE_TYPE`        | `sqlite`, `postgres`, `mysql`, `mariadb` | `better-sqlite3`             |
+| `DATABASE_URL`         | Full connection URL (PostgreSQL/MySQL)   | --                           |
+| `DATABASE_HOST`        | Database host                            | `localhost`                  |
+| `DATABASE_PORT`        | Database port                            | `5432` (PG) / `3306` (MySQL) |
+| `DATABASE_USERNAME`    | Username                                 | `postgres` / `root`          |
+| `DATABASE_PASSWORD`    | Password                                 | --                           |
+| `DATABASE_NAME`        | Database name                            | `ever_works`                 |
+| `DATABASE_PATH`        | SQLite file path                         | auto-detected                |
+| `DATABASE_IN_MEMORY`   | Use in-memory SQLite                     | `false`                      |
+| `DATABASE_LOGGING`     | Enable SQL logging                       | `false`                      |
+| `DATABASE_SSL_MODE`    | Enable SSL/TLS                           | `false`                      |
+| `DATABASE_AUTOMIGRATE` | Auto-sync schema                         | `false`                      |
 
 ### Predefined Configurations
 

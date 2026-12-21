@@ -48,7 +48,7 @@ Welcome to the Ever Works support center. We're here to help you get the most ou
 ### Self-Hosted Options
 
 - **[GitHub Repository](https://github.com/ever-co/works)** - Clone and self-host your instance
-- **[Docker Deployment](https://github.com/ever-co/works#docker)** - Container-based installation
+- **[Docker Deployment](https://github.com/ever-co/works#with-docker-compose)** - Container-based installation
 
 ## Troubleshooting
 
@@ -56,7 +56,7 @@ Welcome to the Ever Works support center. We're here to help you get the most ou
 
 #### Installation Problems
 
-- **Node.js Version**: Ensure you're using Node.js 22+ (matches the platform's `package.json` engines requirement)
+- **Node.js Version**: Ensure you're using Node.js 26+ (matches the platform's `package.json` engines requirement)
 - **Dependencies**: Run `pnpm install` in the project root
 - **Port Conflicts**: Use `--port` flag to specify a different port
 

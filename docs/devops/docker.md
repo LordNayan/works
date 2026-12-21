@@ -23,13 +23,14 @@ The API Dockerfile uses a three-stage build process: **base**, **pruner/installe
 ### Stage 1: Base
 
 ```dockerfile
-FROM node:22-alpine AS base
-RUN npm install -g npm@latest && \
-    npm install -g pnpm@10 && \
+FROM node:26-alpine AS base
+RUN npm install -g corepack@0.36.0 && \
+    corepack enable && \
+    corepack prepare pnpm@10 --activate && \
     npm install -g turbo@latest
 ```
 
-Installs the required tooling (pnpm and Turborepo) on an Alpine-based Node 22 image.
+Installs the required tooling (pnpm and Turborepo) on an Alpine-based Node 26 image. Node.js no longer ships with Corepack since version 25, so it is installed first.
 
 ### Stage 2: Pruner
 
@@ -78,7 +79,7 @@ Key steps:
 ### Stage 4: Production
 
 ```dockerfile
-FROM node:22-alpine
+FROM node:26-alpine
 USER node
 WORKDIR /app
 ENV NODE_ENV=production
@@ -102,9 +103,9 @@ The production image:
 - Copies only the built `dist/`, `node_modules/`, `package.json`, and `plugins/`.
 - Declares a volume at `/tmp/ever-works-repos` for Git repository cloning.
 - Exposes port 3100.
-- Uses an entrypoint script that can optionally run migrations before starting.
+- Uses an entrypoint script that only starts the API. The API itself applies pending migrations when it starts.
 
-The `RUN_MIGRATIONS` environment variable controls whether the entrypoint runs database migrations on container start.
+The `RUN_MIGRATIONS` environment variable (default `true`) controls whether the API does that. Migrations change tables that exist; a fresh database needs `DATABASE_AUTOMIGRATE=true` for its first start, see [Running Migrations](../installation.md#running-migrations).
 
 ## Web Dockerfile
 
@@ -120,7 +121,7 @@ The Web Dockerfile follows a similar three-stage pattern optimized for Next.js s
 3. **Production**: Copies the Next.js standalone output:
 
 ```dockerfile
-FROM node:22-alpine
+FROM node:26-alpine
 WORKDIR /app
 
 COPY --from=installer /app/apps/web/.next/standalone ./

@@ -65,7 +65,8 @@ Supports both SQLite and PostgreSQL through TypeORM.
 | `database.getUrl()`          | `DATABASE_URL`         | --                 | Connection URL (for PostgreSQL) |
 | `database.getHost()`         | `DATABASE_HOST`        | --                 | Database host                   |
 | `database.getPort()`         | `DATABASE_PORT`        | --                 | Database port                   |
-| `database.autoMigrate()`     | `DATABASE_AUTOMIGRATE` | `true`             | Run migrations on startup       |
+| `database.autoMigrate()`     | `DATABASE_AUTOMIGRATE` | `false`            | Create tables from the entities |
+| `database.runMigrations()`   | `RUN_MIGRATIONS`       | `true`             | Run pending migrations at start |
 | `database.loggingEnabled()`  | `DATABASE_LOGGING`     | `false`            | Enable SQL query logging        |
 | `database.sslMode()`         | `DATABASE_SSL_MODE`    | `false`            | Enable SSL for connections      |
 | `database.databaseCaCert()`  | `DATABASE_CA_CERT`     | --                 | CA certificate for SSL          |

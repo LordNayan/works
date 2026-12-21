@@ -27,14 +27,16 @@ export default new DataSource({
 
 Key settings:
 
-| Setting                     | Value                 | Purpose                                  |
-| --------------------------- | --------------------- | ---------------------------------------- |
-| `migrationsRun`             | `false`               | Migrations are not auto-run on startup   |
-| `migrationsTableName`       | `migrations`          | Table tracking applied migrations        |
-| `migrationsTransactionMode` | `all`                 | Each migration runs inside a transaction |
-| `migrations`                | `src/migrations/**/*` | Glob pattern for migration files         |
+| Setting                     | Value                 | Purpose                                      |
+| --------------------------- | --------------------- | -------------------------------------------- |
+| `migrationsRun`             | `false`               | The command line runs them when you ask      |
+| `migrationsTableName`       | `migrations`          | Table tracking applied migrations            |
+| `migrationsTransactionMode` | `all`                 | All pending migrations share one transaction |
+| `migrations`                | `src/migrations/**/*` | Glob pattern for migration files             |
 
 The DataSource reuses the same `databaseConfig()` function used by the application, ensuring migrations target the same database.
+
+The API itself runs the pending migrations every time it starts, unless `RUN_MIGRATIONS=false` or `DATABASE_AUTOMIGRATE=true`.
 
 ## Migration Commands
 
@@ -57,7 +59,7 @@ The `migration:generate` command compares the current entity definitions against
 
 ### Run
 
-The `migration:run` command applies all pending migrations in order. Each migration runs inside a database transaction (`migrationsTransactionMode: 'all'`), so a failed migration is rolled back cleanly.
+The `migration:run` command applies all pending migrations in order. They share one database transaction (`migrationsTransactionMode: 'all'`), so when one fails, all of them are rolled back.
 
 ### Revert
 
@@ -75,7 +77,7 @@ The platform supports three database drivers, each with different migration stra
 
 ### SQLite and Schema Sync
 
-SQLite environments do not use migrations. Instead, schema synchronization is enabled:
+SQLite environments use schema synchronization instead of migrations. Set `DATABASE_AUTOMIGRATE=true`:
 
 ```typescript
 const baseConfig: any = {
@@ -85,7 +87,7 @@ const baseConfig: any = {
 };
 ```
 
-The `synchronize` flag is controlled by the `DATABASE_AUTO_MIGRATE` environment variable. When `true`, TypeORM automatically creates and alters tables to match entity definitions on startup.
+The `synchronize` flag is controlled by the `DATABASE_AUTOMIGRATE` environment variable (off unless set to `true`; on by default only when `NODE_ENV=test`). When `true`, TypeORM automatically creates and alters tables to match entity definitions on startup.
 
 For CLI applications, the `DatabaseInitService` forces synchronization during module initialization:
 
@@ -153,21 +155,21 @@ If an unknown type is provided, the configuration falls back to in-memory SQLite
 
 ## Environment Variables
 
-| Variable                | Purpose                         | Default                      |
-| ----------------------- | ------------------------------- | ---------------------------- |
-| `DATABASE_TYPE`         | Driver selection                | `better-sqlite3`             |
-| `DATABASE_PATH`         | SQLite file path                | Platform-dependent           |
-| `DATABASE_URL`          | Connection URL (postgres/mysql) | -                            |
-| `DATABASE_HOST`         | Database host                   | `localhost`                  |
-| `DATABASE_PORT`         | Database port                   | `5432` (pg) / `3306` (mysql) |
-| `DATABASE_USERNAME`     | Database user                   | `postgres` / `root`          |
-| `DATABASE_PASSWORD`     | Database password               | -                            |
-| `DATABASE_NAME`         | Database name                   | `ever_works`                 |
-| `DATABASE_AUTO_MIGRATE` | Enable schema sync              | -                            |
-| `DATABASE_LOGGING`      | Enable query logging            | `false`                      |
-| `DATABASE_IN_MEMORY`    | Use in-memory SQLite            | -                            |
-| `DATABASE_SSL_MODE`     | Enable SSL/TLS                  | `false`                      |
-| `DATABASE_CA_CERT`      | CA certificate (base64)         | -                            |
+| Variable               | Purpose                         | Default                                                           |
+| ---------------------- | ------------------------------- | ----------------------------------------------------------------- |
+| `DATABASE_TYPE`        | Driver selection                | `better-sqlite3`                                                  |
+| `DATABASE_PATH`        | SQLite file path                | Platform-dependent                                                |
+| `DATABASE_URL`         | Connection URL (postgres/mysql) | -                                                                 |
+| `DATABASE_HOST`        | Database host                   | `localhost`                                                       |
+| `DATABASE_PORT`        | Database port                   | `5432` (pg) / `3306` (mysql)                                      |
+| `DATABASE_USERNAME`    | Database user                   | `postgres` / `root`                                               |
+| `DATABASE_PASSWORD`    | Database password               | -                                                                 |
+| `DATABASE_NAME`        | Database name                   | `ever_works`                                                      |
+| `DATABASE_AUTOMIGRATE` | Enable schema sync              | Off unless set to `true`; on by default only when `NODE_ENV=test` |
+| `DATABASE_LOGGING`     | Enable query logging            | `false`                                                           |
+| `DATABASE_IN_MEMORY`   | Use in-memory SQLite            | -                                                                 |
+| `DATABASE_SSL_MODE`    | Enable SSL/TLS                  | `false`                                                           |
+| `DATABASE_CA_CERT`     | CA certificate (base64)         | -                                                                 |
 
 ## Migration Workflow
 
@@ -189,9 +191,9 @@ If an unknown type is provided, the configuration falls back to in-memory SQLite
 
 ### Production
 
-1. Migrations are applied manually or as part of the deployment pipeline.
-2. The `RUN_MIGRATIONS` environment variable in the Docker entrypoint controls whether migrations run on container startup.
-3. Migrations run inside transactions, so failed migrations do not leave the database in an inconsistent state.
+1. The API applies the pending migrations when it starts, before it answers requests.
+2. The `RUN_MIGRATIONS` environment variable (default `true`) controls that. Set it to `false` to apply them yourself.
+3. All pending migrations share one transaction. When one fails, none is applied and the API stops.
 
 ## Cross-Database Compatibility
 

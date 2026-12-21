@@ -129,7 +129,7 @@ Note: it's currently in pre-release/testing mode, please use it cautiously!
 ## 🧱 Technology Stack and Requirements
 
 - [TypeScript](https://www.typescriptlang.org)
-- [Node.js](https://nodejs.org) (>= 22) / [NestJS](https://nestjs.com) — REST API
+- [Node.js](https://nodejs.org) (>= 26) / [NestJS](https://nestjs.com) — REST API
 - [Next.js](https://nextjs.org) (App Router) / [React](https://react.dev) / [Tailwind CSS](https://tailwindcss.com) — Web UI
 - [Turborepo](https://turbo.build/repo) / [pnpm](https://pnpm.io) workspaces — monorepo orchestration
 - [TypeORM](https://typeorm.io) — database & migrations
@@ -182,13 +182,14 @@ Please refer to our official [Platform Documentation][uri_docs].
 
 #### Demo
 
+- In `.env.demo.compose`, set `AUTH_SECRET` (output of `openssl rand -base64 48`) and `PLATFORM_ENCRYPTION_KEY` (output of `openssl rand -hex 32`). The API stops without them.
 - Run `docker compose -f docker-compose.demo.yml up`, if you want to run the platform in a basic configuration (e.g. for demo / exploring functionality / a quick run) using our prebuilt Docker images from [GitHub Container Registry](https://github.com/orgs/ever-works/packages). Check the `.env.demo.compose` file for optional settings.
-- Open <http://localhost:3000> in your browser (the API runs on <http://localhost:3100>, the MCP server on <http://localhost:3200>).
+- Open <http://localhost:3000> in your browser (the API runs on <http://localhost:3100>). The MCP server starts separately, once its auth mode is set: see [Docker Compose Setup](docs/devops/docker-compose.md).
 - Enjoy!
 
 #### Production
 
-- Edit `.env.compose` (if needed) to use your custom settings.
+- Edit `.env.compose`: set `AUTH_SECRET` and `PLATFORM_ENCRYPTION_KEY` as above, then change anything else you need.
 - Run `docker compose up -d`, if you want to run the platform in a minimal production configuration using our prebuilt Docker images.
 
 Note: we recommend using Kubernetes for production workloads instead of Docker Compose!
@@ -206,12 +207,12 @@ Notes:
 
 #### Required
 
-- Install [Node.js](https://nodejs.org/en/download) LTS (>= 22).
-- Install [pnpm](https://pnpm.io/installation) (>= 9.9).
+- Install [Node.js](https://nodejs.org/en/download) (>= 26).
+- Install [pnpm](https://pnpm.io/installation) (10.x).
 - Install dependencies with `pnpm install`.
 - If you will make code changes (and push to the Git repo), run `pnpm prepare:husky`.
 - Copy the example env files and adjust settings:
-    - `apps/api/.env.example` → `apps/api/.env`
+    - `apps/api/.env.example` → `apps/api/.env` (set `AUTH_SECRET`, at least 32 characters)
     - `apps/web/.env.example` → `apps/web/.env.local`
 - Build workspace packages first (Turborepo handles dependency order): `pnpm build`.
 - Run the apps:
@@ -223,7 +224,7 @@ Notes:
 
 Notes:
 
-- The API self-applies pending database migrations on startup, so there is nothing to run manually on a fresh setup.
+- The API creates its tables on a fresh database (`DATABASE_AUTOMIGRATE=true` in `apps/api/.env.example`), so there is nothing to run by hand.
 - For Redis and PostgreSQL during local development, you can use `docker compose -f docker-compose.infra.yml up -d`.
 
 ### Production

@@ -23,21 +23,26 @@ The infra file is `include:`d by both `docker-compose.yml` and `docker-compose.b
 
 ```bash
 git clone https://github.com/ever-co/works.git
-cd ever-works
+cd works
 
+# Set AUTH_SECRET (openssl rand -base64 48) and PLATFORM_ENCRYPTION_KEY
+# (openssl rand -hex 32) in .env.demo.compose first: the API stops without them
 docker compose -f docker-compose.demo.yml --env-file .env.demo.compose up -d
 open http://localhost:3000
 ```
 
-That's it. SQLite, no Redis, no Trigger.dev. Ports: web on `3000`, API on `3100`, MCP on `3200`, docs on `3300`.
+SQLite, no Redis, no Trigger.dev. Ports: web on `3000`, API on `3100`, docs on `3300`. The MCP server (`3200`) sits behind the `mcp` profile and needs its auth mode set first (see [`ever-works-mcp`](#ever-works-mcp)).
 
 ## Quick start (full stack from GHCR)
 
 ```bash
-cp .env.compose .env                       # optional — edit secrets first
+# Set AUTH_SECRET and PLATFORM_ENCRYPTION_KEY in .env.compose first, as above
+cp .env.compose .env                       # Compose fills DATABASE_* and WEB_URL from .env
 docker compose up -d                       # uses docker-compose.yml + infra
 open http://localhost:3000
 ```
+
+The containers read `.env.compose`, while Compose takes the Postgres name, user, password and port, and `WEB_URL`, from `.env`. Copy the file again after you change any of them.
 
 Defaults match `docker-compose.infra.yml`:
 
@@ -90,17 +95,18 @@ For a full production self-host (workers on separate machines, ClickHouse, objec
 
 NestJS REST API. Listens on `3100`. Reads `.env.compose` for all backing-service config — the compose file only hardcodes the container's _role_ (`APP_TYPE=api`, `PORT=3100`), so every DB / Redis / Trigger.dev knob below can be overridden by editing `.env.compose` (or shelling out an env var before `docker compose up`) without touching the compose YAML.
 
-| Env var               | Default in `.env.compose`       | Notes                                                           |
-| --------------------- | ------------------------------- | --------------------------------------------------------------- |
-| `DATABASE_TYPE`       | `postgres`                      | Demo path overrides to `sqlite` via `.env.demo.compose`.        |
-| `DATABASE_HOST`       | `ever-works-db`                 | Compose service name. Point at a managed Postgres FQDN to swap. |
-| `DATABASE_PORT`       | `5432`                          |                                                                 |
-| `DATABASE_USERNAME`   | `postgres`                      |                                                                 |
-| `DATABASE_PASSWORD`   | `ever_works_password`           | **Replace before any non-local use.**                           |
-| `DATABASE_NAME`       | `ever_works`                    |                                                                 |
-| `THROTTLER_REDIS_URL` | `redis://ever-works-redis:6379` | Used by the distributed rate limiter (`apps/api`).              |
-| `REDIS_URL`           | `redis://ever-works-redis:6379` | Used by BullMQ queues in `@ever-works/agent`.                   |
-| `RUN_MIGRATIONS`      | `true`                          | Set to `false` if you run migrations out-of-band.               |
+| Env var                | Default in `.env.compose`       | Notes                                                            |
+| ---------------------- | ------------------------------- | ---------------------------------------------------------------- |
+| `DATABASE_TYPE`        | `postgres`                      | Demo path overrides to `sqlite` via `.env.demo.compose`.         |
+| `DATABASE_HOST`        | `ever-works-db`                 | Compose service name. Point at a managed Postgres FQDN to swap.  |
+| `DATABASE_PORT`        | `5432`                          |                                                                  |
+| `DATABASE_USERNAME`    | `postgres`                      |                                                                  |
+| `DATABASE_PASSWORD`    | `ever_works_password`           | **Replace before any non-local use.**                            |
+| `DATABASE_NAME`        | `ever_works`                    |                                                                  |
+| `THROTTLER_REDIS_URL`  | `redis://ever-works-redis:6379` | Used by the distributed rate limiter (`apps/api`).               |
+| `REDIS_URL`            | `redis://ever-works-redis:6379` | Used by BullMQ queues in `@ever-works/agent`.                    |
+| `RUN_MIGRATIONS`       | `false`                         | Migrations change existing tables. Off while the next one is on. |
+| `DATABASE_AUTOMIGRATE` | `true`                          | Creates the tables on a fresh database.                          |
 
 ### `ever-works-web`
 
@@ -108,7 +114,7 @@ Next.js dashboard. Listens on `3000`. Reaches the API via the Docker-internal ho
 
 ### `ever-works-mcp`
 
-Model Context Protocol server. Listens on `3200`. For tooling that needs structured access to platform data.
+Model Context Protocol server. Listens on `3200`. For tooling that needs structured access to platform data. It starts only with `--profile mcp`. The image runs `NODE_ENV=production`, where the default auth mode is refused, so set `EVER_WORKS_MCP_AUTH_MODE=per-user-jwt` in the env file first, or `shared-key-jwt` together with an `EVER_WORKS_API_KEY` made in the dashboard.
 
 ### `ever-works-docs`
 
@@ -187,7 +193,7 @@ The practical effect: every backing-service knob (`DATABASE_*`, `REDIS_URL`, `TH
 
 Before exposing the stack to the internet:
 
-1. **Rotate every default secret** — `DATABASE_PASSWORD`, `AUTH_SECRET`, all `TRIGGER_*_SECRET`, `TRIGGER_ENCRYPTION_KEY`. Use `openssl rand -hex 32`.
+1. **Rotate every default secret** — `DATABASE_PASSWORD`, `AUTH_SECRET`, `PLATFORM_ENCRYPTION_KEY`, all `TRIGGER_*_SECRET`, `TRIGGER_ENCRYPTION_KEY`. Use `openssl rand -hex 32`.
 2. **Pin image tags** — replace `:latest` with a specific version (e.g. `ghcr.io/ever-works/ever-works-api:v1.2.3`).
 3. **Add health checks on the application services**, not just the infra ones.
 4. **Front the stack with a TLS-terminating reverse proxy** — Traefik, nginx, Caddy.
@@ -226,11 +232,12 @@ docker compose down -v
 
 ## Troubleshooting
 
-| Symptom                                      | Likely cause                                              | Fix                                                                                                                        |
-| -------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Web shows "Unable to connect to API"         | API still starting up                                     | `docker compose logs -f ever-works-api`. Healthcheck on `ever-works-db` may still be amber.                                |
-| API exits with `ECONNREFUSED 127.0.0.1:6379` | Stale `REDIS_URL` pointing at localhost                   | Confirm `REDIS_URL=redis://ever-works-redis:6379` in the running container's env.                                          |
-| Port already in use                          | Another local service on 3000/3100/5432/6379              | Remap the host side: `'3001:3000'` in the compose file, or stop the conflicting process.                                   |
-| `pg_isready` healthcheck never goes green    | Custom `DATABASE_USERNAME` not matched in healthcheck cmd | The healthcheck uses `$POSTGRES_USER`/`$POSTGRES_DB` — both come from the env, so make sure your overrides are consistent. |
-| Trigger.dev webapp 500s on first login       | Placeholder `TRIGGER_ENCRYPTION_KEY` still 32 ASCII chars | Regenerate: `openssl rand -hex 32` and bounce the webapp container.                                                        |
-| `RUN_MIGRATIONS=true` with SQLite fails      | Migration script targets Postgres/MySQL                   | Set `RUN_MIGRATIONS=false` in `.env.demo.compose` (already the default there).                                             |
+| Symptom                                                                 | Likely cause                                              | Fix                                                                                                                        |
+| ----------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Web shows "Unable to connect to API"                                    | API still starting up                                     | `docker compose logs -f ever-works-api`. Healthcheck on `ever-works-db` may still be amber.                                |
+| API exits with `ECONNREFUSED 127.0.0.1:6379`                            | Stale `REDIS_URL` pointing at localhost                   | Confirm `REDIS_URL=redis://ever-works-redis:6379` in the running container's env.                                          |
+| Port already in use                                                     | Another local service on 3000/3100/5432/6379              | Remap the host side: `'3001:3000'` in the compose file, or stop the conflicting process.                                   |
+| `pg_isready` healthcheck never goes green                               | Custom `DATABASE_USERNAME` not matched in healthcheck cmd | The healthcheck uses `$POSTGRES_USER`/`$POSTGRES_DB` — both come from the env, so make sure your overrides are consistent. |
+| Trigger.dev webapp 500s on first login                                  | Placeholder `TRIGGER_ENCRYPTION_KEY` still 32 ASCII chars | Regenerate: `openssl rand -hex 32` and bounce the webapp container.                                                        |
+| API stops with `no such table` or `Table "activity_log" does not exist` | Fresh database, and `DATABASE_AUTOMIGRATE` is not `true`  | Set `DATABASE_AUTOMIGRATE=true` (already set in both templates).                                                           |
+| Sign-in answers "Email not verified"                                    | `MAILER_PROVIDER=none`, so no confirmation e-mail is sent | Set up `smtp` or `resend`, or set `REQUIRE_EMAIL_VERIFICATION=false` on your own computer.                                 |

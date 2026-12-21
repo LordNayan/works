@@ -35,15 +35,15 @@ The rest of this page is the **local** path.
 
 ### 1. Prerequisites
 
-- **Node.js** 22 or newer — [nodejs.org](https://nodejs.org). The root `package.json` declares `engines.node: ">=22"`, and the container images build on `node:22-alpine`.
-- **pnpm** 10.33.3 — the repo pins it with `"packageManager": "pnpm@10.33.3"`, so let Corepack activate exactly that: `corepack enable && corepack prepare pnpm@10.33.3 --activate`. Never use npm or yarn in this monorepo.
+- **Node.js** 26 or newer — [nodejs.org](https://nodejs.org). The root `package.json` declares `engines.node: ">=26"`, and the container images build on `node:26-alpine`.
+- **pnpm** 10.33.3 — the repo pins it with `"packageManager": "pnpm@10.33.3"`, so let Corepack activate exactly that: `npm install -g corepack && corepack enable && corepack prepare pnpm@10.33.3 --activate`. Node.js no longer ships with Corepack since version 25, which is why it is installed first. Never use npm or yarn inside this monorepo.
 - **Git** 2.x+ — [git-scm.com](https://git-scm.com)
 
 ### 2. Clone and Install
 
 ```bash
 git clone https://github.com/ever-co/works.git
-cd ever-works
+cd works
 pnpm install
 ```
 
@@ -68,9 +68,14 @@ cp apps/web/.env.example apps/web/.env.local
 Open `apps/api/.env` and set at minimum:
 
 ```bash
-JWT_SECRET=generate-a-strong-random-string-here
+# At least 32 characters, or the API stops. Generate one with: openssl rand -base64 48
+AUTH_SECRET=generate-a-strong-random-string-here
 DATABASE_TYPE=sqlite
 DATABASE_IN_MEMORY=true
+# Creates the tables. The migrations alone cannot start from an empty database.
+DATABASE_AUTOMIGRATE=true
+# Only on your own computer: no e-mail is sent here, so nobody could confirm an address.
+REQUIRE_EMAIL_VERIFICATION=false
 WEB_URL=http://localhost:3000
 ALLOWED_ORIGINS=http://localhost:3000,http://localhost:3001
 ```
@@ -80,9 +85,12 @@ Open `apps/web/.env.local` and set:
 ```bash
 API_URL=http://localhost:3100
 NEXT_PUBLIC_WEB_URL=http://localhost:3000
+# The same value as AUTH_SECRET in apps/api/.env, for both
 COOKIE_SECRET=your-secret-key-here
 AUTH_SECRET=your-secret-key-here
 ```
+
+An in-memory database is empty again after every restart of the API. To keep your account and your Works, set `DATABASE_IN_MEMORY=false` and `DATABASE_PATH=./data/database.db`.
 
 ### 5. Start the Dev Servers
 
@@ -279,7 +287,7 @@ Then go deeper:
 
 - [Onboarding & Setup Wizard](./features/onboarding.md) — the ten-step wizard and the zero-friction first run
 - [Installation](./installation.md) — Detailed setup: database options, Docker Compose, troubleshooting
-- [Environment Variables](./environment-variables.md) — Complete variable reference (80+ vars)
+- [Environment Variables](./environment-variables.md) — Variable reference
 - [Creating a Work](./features/creating-a-work.md) — The creation methods, providers, and pipeline plugins
 - [Architecture](./architecture.md) — Monorepo structure, modules, and data flow
 - [Plugin System](./plugin-system/index.md) — Plugin architecture and creating custom plugins

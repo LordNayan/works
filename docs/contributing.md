@@ -31,7 +31,7 @@ Every page on **docs.ever.works** is a Markdown file under `docs/` in the `ever-
 
 Before you begin, make sure you have the following installed:
 
-- **Node.js** >= 22 (LTS recommended; matches the `node:22-alpine` Docker base image and the root `package.json` engines field)
+- **Node.js** >= 26 (matches the `node:26-alpine` Docker base image and the root `package.json` engines field)
 - **pnpm** >= 10.x (strictly enforced; do not use npm or yarn)
 - **Git** >= 2.30
 - **Docker** (optional, for running the Platform locally with containers)
@@ -42,7 +42,8 @@ Before you begin, make sure you have the following installed:
 If you do not already have pnpm installed:
 
 ```bash
-# Using corepack (recommended, ships with Node.js 20+)
+# Using corepack (recommended; Node.js no longer ships it since 25)
+npm install -g corepack
 corepack enable
 corepack prepare pnpm@latest --activate
 

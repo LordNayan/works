@@ -108,7 +108,9 @@ export const config = {
 			return process.env.DATABASE_URL;
 		},
 		autoMigrate() {
-			return process.env.DATABASE_AUTOMIGRATE !== 'false';
+			if (process.env.DATABASE_AUTOMIGRATE === 'true') return true;
+			if (process.env.DATABASE_AUTOMIGRATE === 'false') return false;
+			return process.env.NODE_ENV === 'test';
 		},
 		loggingEnabled() {
 			return process.env.DATABASE_LOGGING === 'true';
@@ -223,7 +225,8 @@ TypeOrmModule.forRootAsync({
 | `DATABASE_NAME`        | `ever_works`     | Database name                         |
 | `DATABASE_PATH`        | --               | SQLite file path                      |
 | `DATABASE_IN_MEMORY`   | `false`          | Use in-memory SQLite                  |
-| `DATABASE_AUTOMIGRATE` | `true`           | Auto-sync schema (disable in prod)    |
+| `DATABASE_AUTOMIGRATE` | `false`          | Create tables from the entities       |
+| `RUN_MIGRATIONS`       | `true`           | Run pending migrations at startup     |
 | `DATABASE_LOGGING`     | `false`          | Enable SQL query logging              |
 | `DATABASE_SSL_MODE`    | `false`          | Enable SSL for PostgreSQL             |
 | `DATABASE_CA_CERT`     | --               | CA certificate for SSL                |

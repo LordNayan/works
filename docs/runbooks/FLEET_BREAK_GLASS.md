@@ -21,7 +21,7 @@ not during an outage.
 
 | You need                      | Concretely                                                                                                     |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| A checkout on ONE machine     | `ever-co/works`, `develop` up to date, `pnpm` + Node 22, and `pnpm install --frozen-lockfile` already run once |
+| A checkout on ONE machine     | `ever-co/works`, `develop` up to date, `pnpm` + Node 26, and `pnpm install --frozen-lockfile` already run once |
 | Write access to the repo      | Enough to push a branch and open a PR (`gh auth status` succeeds)                                              |
 | A platform-admin login        | `User.isPlatformAdmin` — needed for the kill switch only                                                       |
 | The owner login for the nodes | The account the six machines are enrolled under                                                                |
