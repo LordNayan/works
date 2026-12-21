@@ -30,6 +30,7 @@ import { workProposalsAPI } from '@/lib/api/work-proposals';
 import type { WorkProposal } from '@/lib/api/work-proposals';
 import { ROUTES } from '@/lib/constants';
 import { resolveManagedStorageStatus } from '@/lib/works/managed-storage';
+import { resolveNewWorkDeployDefault } from '@/lib/works/onboarding-deploy.server';
 import {
     blueprintHandoffFormHref,
     readEnabledBlueprintHandoff,
@@ -242,7 +243,14 @@ export default async function NewWorkPage({ searchParams }: NewWorkPageProps) {
     // env var that a client component cannot see. When it's on, the Git
     // Provider section must not claim "Not connected": there is nothing to
     // connect.
-    const managedStorage = await resolveManagedStorageStatus();
+    //
+    // The deploy provider the page starts on follows the person's onboarding
+    // answer when there is one: the page always sends the provider it shows,
+    // so its own default would otherwise replace that answer.
+    const [managedStorage, deployDefault] = await Promise.all([
+        resolveManagedStorageStatus(),
+        resolveNewWorkDeployDefault(deployProviders, defaultDeployProviderId),
+    ]);
 
     // A kind disabled by a feature flag must not be preselectable via the
     // `?kind=` URL handoff — otherwise a user could deep-link a "Soon"
@@ -264,8 +272,8 @@ export default async function NewWorkPage({ searchParams }: NewWorkPageProps) {
             user={user!}
             providers={providers}
             defaultProviderId={defaultProviderId}
-            deployProviders={deployProviders}
-            defaultDeployProviderId={defaultDeployProviderId}
+            deployProviders={deployDefault.providers}
+            defaultDeployProviderId={deployDefault.defaultProviderId}
             websiteTemplates={websiteTemplates}
             workBlueprints={workBlueprints}
             proposal={proposal}
