@@ -621,7 +621,7 @@ test.describe('Lock / restore / history as chain hops', () => {
         expect(patch2.status()).toBe(200);
     });
 
-    test('additions-only lock still allows a body PATCH and the doc keeps surfacing; an off-enum mode → 400; a non-UUID docId → 400', async ({
+    test('additions-only lock allows an appended body PATCH, refuses a rewrite, and the doc keeps surfacing; an off-enum mode → 400; a non-UUID docId → 400', async ({
         request,
     }) => {
         const { headers, workId } = await buildChain(request);
@@ -638,16 +638,25 @@ test.describe('Lock / restore / history as chain hops', () => {
         expect(lock.status()).toBe(200);
         expect((await lock.json()).lockMode).toBe('additions-only');
 
-        // additions-only does NOT pre-empt an update (only full does).
+        // additions-only accepts text added after the existing body...
         const patch = await request.patch(
             `${API_BASE}/api/works/${workId}/kb/documents/${doc.id}`,
             {
                 headers,
-                data: { body: 'appended body under additions-only lock' },
+                data: {
+                    body: 'original glossary body content that additions-only should still allow editing\n\nappended body under additions-only lock',
+                },
             },
         );
         expect(patch.status()).toBe(200);
         expect((await getMemory(request, headers)).documents.map((d) => d.id)).toContain(doc.id);
+
+        // ...and refuses one that rewrites it.
+        const rewrite = await request.patch(
+            `${API_BASE}/api/works/${workId}/kb/documents/${doc.id}`,
+            { headers, data: { body: 'rewritten body under additions-only lock' } },
+        );
+        expect(rewrite.status()).toBe(403);
 
         // Off-enum lock mode → 400 with the enum message.
         const badMode = await request.post(

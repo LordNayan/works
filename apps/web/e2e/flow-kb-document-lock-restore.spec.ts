@@ -698,15 +698,12 @@ test.describe('flow: KB doc lock/unlock/restore/history — residual verb contra
     });
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 14 — ADDITIONS-ONLY lock does NOT gate RESTORE or DELETE (only `full`
-    // does, via assertNotLockedFull which checks lockMode==='full'). Probed:
-    // under additions-only, a well-formed restore reaches the mirror (not a lock
-    // 403) and DELETE succeeds. Pins the truthful "only full pre-empts the
-    // restore/delete gate" boundary that distinguishes the two lock modes.
+    // 14 — ADDITIONS-ONLY lock refuses RESTORE and DELETE: both would change or
+    // remove the existing text the lock keeps. Restore answers 503 before any
+    // lock check in a deployment without the KB Git mirror, so 403 OR 503.
+    // Unlocking reopens the delete.
     // ─────────────────────────────────────────────────────────────────────────
-    test('additions-only lock does not pre-empt restore or delete (only full does)', async ({
-        request,
-    }) => {
+    test('additions-only lock refuses restore and delete until unlocked', async ({ request }) => {
         test.setTimeout(120_000);
         const { token, workId, docId } = await freshOwnerWorkDoc(request, 'AddOnlyGate');
 
@@ -714,20 +711,24 @@ test.describe('flow: KB doc lock/unlock/restore/history — residual verb contra
         expect(add.status).toBe(200);
         expect((add.body as KbBodyDto).lockMode).toBe(LOCK_ADDITIONS_ONLY);
 
-        // RESTORE under additions-only is NOT lock-403 — it reaches the mirror
-        // (500 repoless / 200|404 repo-backed). The lock-mode check only fires
-        // for `full`.
         const rs = await restore(request, token, workId, docId, VALID_SHA);
-        expect(rs.status, 'additions-only restore is not a lock 403').not.toBe(403);
-        expect(
-            RESTORE_REACHED_MIRROR.includes(rs.status as (typeof RESTORE_REACHED_MIRROR)[number]),
-            `additions-only restore reaches the mirror (got ${rs.status})`,
-        ).toBeTruthy();
+        expect([403, 503], `additions-only restore is refused (got ${rs.status})`).toContain(
+            rs.status,
+        );
+        if (rs.status === 403) {
+            expect(msgOf(rs.body)).toContain('locked (mode=additions-only)');
+        }
 
-        // DELETE under additions-only succeeds (only `full` gates delete).
         const del = await request.delete(`${API_BASE}/api/works/${workId}/kb/documents/${docId}`, {
             headers: authedHeaders(token),
         });
-        expect(del.status(), 'additions-only DELETE → 204 (not gated)').toBe(204);
+        expect(del.status(), 'additions-only DELETE → 403').toBe(403);
+
+        expect((await unlock(request, token, workId, docId)).status).toBe(200);
+        const delAfterUnlock = await request.delete(
+            `${API_BASE}/api/works/${workId}/kb/documents/${docId}`,
+            { headers: authedHeaders(token) },
+        );
+        expect(delAfterUnlock.status(), 'unlocked DELETE → 204').toBe(204);
     });
 });

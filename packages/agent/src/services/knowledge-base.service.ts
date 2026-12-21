@@ -1611,6 +1611,7 @@ export class KnowledgeBaseService {
         // checks the base fingerprint against that row again.
         const updated = await this.writeAtRevision(workId, docId, existing, (row) => {
             this.assertBaseContent(row, options.baseContentHash);
+            this.assertAdditionsOnlyKept(row, input.body);
             return this.contentPatch(row, userId, input);
         });
 
@@ -1742,7 +1743,7 @@ export class KnowledgeBaseService {
         await this.assertMoveKeepsOrgInheritance(workId, oldPath, newPath);
 
         const linking = await this.findLinkingDocuments(workId, docId, oldPath, newPath);
-        const lockedLinking = linking.filter((doc) => this.isFullyLocked(doc));
+        const lockedLinking = linking.filter((doc) => this.isTextLocked(doc));
         if (lockedLinking.length > 0) {
             const names = lockedLinking
                 .slice(0, 5)
@@ -1798,6 +1799,12 @@ export class KnowledgeBaseService {
                 const before = this.bodyOf(row);
                 const { body } = rewriteKbDocumentLinks(before, { workId, oldPath, newPath });
                 self.rewrote = body !== before;
+                if (self.rewrote) {
+                    this.refuseUnderAdditionsLock(
+                        row,
+                        'renaming it would rewrite the links it has to itself',
+                    );
+                }
                 const content = this.revisionPatch(row, {
                     title: row.title,
                     description: row.description,
@@ -1852,6 +1859,10 @@ export class KnowledgeBaseService {
                 }
                 if (this.isFullyLocked(fresh)) {
                     skip(fresh, 'The document is fully locked.');
+                    continue;
+                }
+                if (this.isLockedForAdditions(fresh)) {
+                    skip(fresh, 'The document is locked for additions only.');
                     continue;
                 }
                 // Whether the round that ended the write had links to rewrite (a
@@ -2140,6 +2151,42 @@ export class KnowledgeBaseService {
 
     private isFullyLocked(doc: WorkKnowledgeDocument): boolean {
         return doc.locked && doc.lockMode === KbLockMode.FULL;
+    }
+
+    private isLockedForAdditions(doc: WorkKnowledgeDocument): boolean {
+        return doc.locked && doc.lockMode === KbLockMode.ADDITIONS_ONLY;
+    }
+
+    /** Either lock: the document's existing text cannot be rewritten. */
+    private isTextLocked(doc: WorkKnowledgeDocument): boolean {
+        if (this.isFullyLocked(doc)) return true;
+        return this.isLockedForAdditions(doc);
+    }
+
+    /**
+     * 403 when `row` is locked for additions and `nextBody` changes its
+     * existing text. An addition is text after the existing body; only the
+     * whitespace at its very end may change, as an editor adding a line does.
+     */
+    private assertAdditionsOnlyKept(
+        row: WorkKnowledgeDocument,
+        nextBody: string | undefined,
+    ): void {
+        if (nextBody === undefined) return;
+        if (!this.isLockedForAdditions(row)) return;
+        const existingText = this.bodyOf(row).trimEnd();
+        if (nextBody.startsWith(existingText)) return;
+        throw new ForbiddenException(
+            `KB document is locked (mode=additions-only): its existing text cannot change. Keep it as it is and add new text after it, or unlock the document first: ${row.path}`,
+        );
+    }
+
+    /** 403 for a write an additions-only lock refuses whatever the text: `consequence` says why. */
+    private refuseUnderAdditionsLock(doc: WorkKnowledgeDocument, consequence: string): void {
+        if (!this.isLockedForAdditions(doc)) return;
+        throw new ForbiddenException(
+            `KB document is locked (mode=additions-only): ${consequence}. Unlock it first: ${doc.path}`,
+        );
     }
 
     /**
@@ -2477,6 +2524,7 @@ export class KnowledgeBaseService {
             throw new NotFoundException(`KB document not found: ${docId}`);
         }
         this.assertNotLockedFull(existing);
+        this.refuseUnderAdditionsLock(existing, 'deleting it would remove its existing text');
 
         // EW-642 slice 2 — wipe the chunk set from the resolved vector
         // store + the coordinate row BEFORE the DB delete. Doing it
@@ -2622,6 +2670,10 @@ export class KnowledgeBaseService {
             throw new NotFoundException(`KB document not found: ${docId}`);
         }
         this.assertNotLockedFull(existing);
+        this.refuseUnderAdditionsLock(
+            existing,
+            'restoring an earlier version would replace its existing text',
+        );
 
         const result = await this.mirrorService.restoreDocumentFromGit(workId, docId, commitSha);
         if (!result.restored) {
@@ -3148,7 +3200,10 @@ export class KnowledgeBaseService {
             null,
             docId,
             existing,
-            (row) => this.contentPatch(row, userId, input),
+            (row) => {
+                this.assertAdditionsOnlyKept(row, input.body);
+                return this.contentPatch(row, userId, input);
+            },
             () => this.documentRepository.findOrgById(organizationId, docId),
         );
         await this.recordDocumentUpdated(userId, existing, updated, input);
@@ -4172,11 +4227,7 @@ export class KnowledgeBaseService {
         if (!upload) {
             throw new NotFoundException(`KB upload not found: ${uploadId}`);
         }
-        if (upload.extractedDocumentId) {
-            throw new ConflictException(
-                `Upload ${uploadId} already produced a KB document (${upload.extractedDocumentId})`,
-            );
-        }
+        const stub = await this.retryTargetOf(workId, upload);
 
         const fetched = await this.storage.getObject(upload.storagePath);
 
@@ -4200,6 +4251,7 @@ export class KnowledgeBaseService {
             description: null,
             title: undefined,
             reviewState: opts.reviewState,
+            into: stub ?? undefined,
         });
         // Same stale-state hazard as createUpload (see comment there): the
         // extract path updates the row but returns only the document, so
@@ -4209,6 +4261,37 @@ export class KnowledgeBaseService {
         // from the earlier RUNNING-write at line 1342.)
         const terminalUpload = await this.uploadRepository.findById(workId, upload.id);
         return { upload: terminalUpload ?? current, document };
+    }
+
+    /**
+     * The document a retry fills: the empty viewable stub a failed PDF, DOCX
+     * or XLSX extraction leaves linked to its upload. Null when the upload
+     * links no document, or one deleted since: the retry creates one, as
+     * before. A linked document with text (a real extraction, or someone's
+     * edits) is never overwritten: 409.
+     */
+    private async retryTargetOf(
+        workId: string,
+        upload: WorkKnowledgeUpload,
+    ): Promise<WorkKnowledgeDocument | null> {
+        if (!upload.extractedDocumentId) return null;
+        const linked = await this.documentRepository.findById(workId, upload.extractedDocumentId);
+        if (!linked) return null;
+        const isEmptyStub = this.bodyOf(linked).trim().length === 0;
+        if (isEmptyStub) return linked;
+        throw new ConflictException(this.retryConflictMessage(upload, linked));
+    }
+
+    /** Either lock refuses both a rewrite and a deletion, so the way out of a locked one starts with unlocking it. */
+    private retryConflictMessage(
+        upload: WorkKnowledgeUpload,
+        linked: WorkKnowledgeDocument,
+    ): string {
+        const produced = `Upload ${upload.id} already produced a KB document (${linked.id}) that has text.`;
+        if (this.isTextLocked(linked)) {
+            return `${produced} It is locked: unlock ${linked.path} first, then edit it directly, or delete it and retry.`;
+        }
+        return `${produced} Edit ${linked.path} directly, or delete it and retry.`;
     }
 
     /**
@@ -4262,6 +4345,8 @@ export class KnowledgeBaseService {
             title?: string;
             autoClassify?: boolean;
             reviewState?: KbReviewState;
+            /** A retry's empty stub ({@link retryTargetOf}): the text fills it instead of a new document. */
+            into?: WorkKnowledgeDocument;
         },
     ): Promise<WorkKnowledgeDocument | null> {
         let body: string | null = null;
@@ -4335,7 +4420,7 @@ export class KnowledgeBaseService {
             await this.uploadRepository.update(upload.id, {
                 extractionStatus: KbUploadExtractionStatus.SKIPPED,
                 extractionFinishedAt: new Date(),
-                extractionError: `No extractor route for ${input.file.mimeType} yet (PDF/DOCX/XLSX/PPTX/Notion arrive in follow-up Phase 1B/c commits)`,
+                extractionError: `No extractor route for ${input.file.mimeType}. The original file is kept, but no text was taken from it. To use its text, upload a Markdown or plain-text copy.`,
             });
             await this.recordUploadActivity(
                 input.workId,
@@ -4371,6 +4456,9 @@ export class KnowledgeBaseService {
         const title = input.title?.trim() || this.humanizeFilename(input.file.originalFilename);
 
         try {
+            if (input.into) {
+                return await this.fillUploadStub(upload, input.into, body, extractedVia, input);
+            }
             const doc = await this.createDocument({
                 workId: input.workId,
                 userId: input.userId,
@@ -4390,24 +4478,7 @@ export class KnowledgeBaseService {
                 throw new NotFoundException(`KB document vanished mid-ingest: ${doc.id}`);
             }
 
-            await this.uploadRepository.update(upload.id, {
-                extractionStatus: KbUploadExtractionStatus.SUCCEEDED,
-                extractionFinishedAt: new Date(),
-                extractedDocumentId: docRow.id,
-            });
-
-            await this.recordUploadActivity(
-                input.workId,
-                input.userId,
-                ActivityActionType.KB_UPLOAD_EXTRACTED,
-                `Extracted ${input.file.originalFilename}`,
-                {
-                    uploadId: upload.id,
-                    documentId: docRow.id,
-                    extractedVia,
-                    mimeType: input.file.mimeType,
-                },
-            );
+            await this.markUploadExtracted(upload, docRow, extractedVia, input);
             await this.recordUploadActivity(
                 input.workId,
                 input.userId,
@@ -4441,6 +4512,69 @@ export class KnowledgeBaseService {
             );
             throw error;
         }
+    }
+
+    /**
+     * Put a retried extraction's text into the stub the failed pass linked,
+     * so the upload keeps a single document. Written as an edit: 409
+     * `KbContentConflict` when the stub's body changed since it was read,
+     * and the stub's locks apply.
+     */
+    private async fillUploadStub(
+        upload: WorkKnowledgeUpload,
+        stub: WorkKnowledgeDocument,
+        body: string,
+        extractedVia: string | null,
+        input: {
+            workId: string;
+            userId: string;
+            file: { mimeType: string; originalFilename: string };
+            reviewState?: KbReviewState;
+        },
+    ): Promise<WorkKnowledgeDocument> {
+        const edit: UpdateDocumentInput = { body };
+        if (input.reviewState !== undefined) {
+            edit.reviewState = input.reviewState;
+        }
+        await this.updateDocument(input.workId, stub.id, input.userId, edit, {
+            baseContentHash: this.contentHashOf(stub),
+        });
+        const docRow = await this.documentRepository.findById(input.workId, stub.id);
+        if (!docRow) {
+            throw new NotFoundException(`KB document vanished mid-ingest: ${stub.id}`);
+        }
+        await this.markUploadExtracted(upload, docRow, extractedVia, input);
+        return docRow;
+    }
+
+    /** The upload's terminal SUCCEEDED state, linked to `docRow`, and its activity row. */
+    private async markUploadExtracted(
+        upload: WorkKnowledgeUpload,
+        docRow: WorkKnowledgeDocument,
+        extractedVia: string | null,
+        input: {
+            workId: string;
+            userId: string;
+            file: { mimeType: string; originalFilename: string };
+        },
+    ): Promise<void> {
+        await this.uploadRepository.update(upload.id, {
+            extractionStatus: KbUploadExtractionStatus.SUCCEEDED,
+            extractionFinishedAt: new Date(),
+            extractedDocumentId: docRow.id,
+        });
+        await this.recordUploadActivity(
+            input.workId,
+            input.userId,
+            ActivityActionType.KB_UPLOAD_EXTRACTED,
+            `Extracted ${input.file.originalFilename}`,
+            {
+                uploadId: upload.id,
+                documentId: docRow.id,
+                extractedVia,
+                mimeType: input.file.mimeType,
+            },
+        );
     }
 
     /**
@@ -4594,9 +4728,10 @@ export class KnowledgeBaseService {
      *
      * Body is empty — no text was extracted. The upload's terminal
      * `extractionStatus` (SKIPPED / FAILED) is left exactly as the caller
-     * set it; only `extractedDocumentId` is linked to the stub, so
-     * retry-extraction still applies. Returns null (and logs) if the stub
-     * itself can't be created so a viewer gap never fails the POST.
+     * set it; only `extractedDocumentId` is linked to the stub, and a
+     * retry-extraction fills this stub ({@link retryTargetOf}). Returns null
+     * (and logs) if the stub itself can't be created so a viewer gap never
+     * fails the POST.
      */
     private async createViewableUploadStub(
         upload: WorkKnowledgeUpload,

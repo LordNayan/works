@@ -177,10 +177,10 @@ Every one of them writes `.content/kb/<class>/<slug>.md` plus its `.yml` sidecar
 
 A lock is what stops a scheduled regeneration from quietly rewriting your lawyer's paragraph.
 
-| Mode             | Effect                                                            | Use it for                                                |
-| ---------------- | ----------------------------------------------------------------- | --------------------------------------------------------- |
-| `full`           | Every edit is refused, a person's included, until it is unlocked. | Legal copy, approved brand statements                     |
-| `additions-only` | Agents may append; existing body and metadata are frozen.         | Research dossiers you want to keep growing, not rewritten |
+| Mode             | Effect                                                                                                                                                              | Use it for                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `full`           | Every edit is refused, a person's included, until it is unlocked.                                                                                                   | Legal copy, approved brand statements                     |
+| `additions-only` | Text may only be added after the existing body: an edit or removal of existing text, a delete and a restore are refused. Title, description and tags stay editable. | Research dossiers you want to keep growing, not rewritten |
 
 Locking takes **manager or owner** role on the Work. A `full` lock also disables Rename, Duplicate and Delete in the context menu, and an agent's write comes back as a refusal rather than a silent no-op.
 

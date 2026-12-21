@@ -453,6 +453,46 @@ describe('KnowledgeBaseService.moveDocument — rename a Work document', () => {
         expect(docs.updates).toHaveLength(0);
     });
 
+    it('refuses the move when an ADDITIONS-ONLY document links to the old path (409): its existing text cannot change', async () => {
+        docs.add(
+            buildDocument({
+                ...docs.rows.get(LINKING_ID)!,
+                locked: true,
+                lockMode: KbLockMode.ADDITIONS_ONLY,
+            }),
+        );
+        const error = await build()
+            .moveDocument(WORK_ID, DOC_ID, USER_ID, { path: 'brand/tone.md' })
+            .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(ConflictException);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+            code: 'KbLinkedFromLockedDocument',
+            documentIds: [LINKING_ID],
+        });
+        expect(docs.updates).toHaveLength(0);
+    });
+
+    it('refuses to move an additions-only document whose text links to itself (403), writing nothing', async () => {
+        docs.add(
+            buildDocument({
+                locked: true,
+                lockMode: KbLockMode.ADDITIONS_ONLY,
+                metadata: { body: '# Voice\n\nSee the top of [[brand/voice.md]].' },
+            }),
+        );
+        const error = await build()
+            .moveDocument(WORK_ID, DOC_ID, USER_ID, { path: 'brand/tone.md' })
+            .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(ForbiddenException);
+        expect(String((error as ForbiddenException).message)).toContain(
+            'locked (mode=additions-only)',
+        );
+        expect(docs.updates).toHaveLength(0);
+        expect(docs.rows.get(DOC_ID)!.path).toBe('brand/voice.md');
+    });
+
     it.each([
         ['no .md', 'brand/tone'],
         ['an unknown class folder', 'notes/tone.md'],

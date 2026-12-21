@@ -208,10 +208,10 @@ every change is a git commit with full history.
 A **lock** stops Agents from changing a document during scheduled
 regeneration or autonomous runs. Two modes:
 
-| Mode             | Effect                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `full`           | All agent edits are rejected. Humans can still edit via the workbench.                                        |
-| `additions-only` | Agents may **append** new content (typically new research notes) but cannot modify existing body or metadata. |
+| Mode             | Effect                                                                                                                                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `full`           | All agent edits are rejected. Humans can still edit via the workbench.                                                                                                                                                                        |
+| `additions-only` | New content may only be **appended** after the existing body (typically new research notes). The server refuses an edit or removal of existing text, a delete and a restore of an earlier version. Title, description and tags stay editable. |
 
 Lock / unlock is exposed in the workbench (the padlock icon), via the
 CLI (`ever-works kb lock <workId> <idOrPath> --mode=full`), and via
