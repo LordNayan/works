@@ -22,15 +22,23 @@ export function toggledSidebarOpen(state: SidebarOpenState, isDesktop: boolean):
     return !isOpenNow;
 }
 
-/** Where the side menu stands: off screen, beside the page, or over it. */
-export function sidebarPositionClasses(state: SidebarOpenState): string {
+/**
+ * Where the side menu stands: off screen, beside the page, or over it. Between
+ * `lg` and `xl` a closed menu still sits in the row beside the page, so its
+ * negative margin must equal its own width: a larger one pulls the page off
+ * the left edge, a smaller one leaves a gap.
+ */
+export function sidebarPositionClasses(state: SidebarOpenState, isCollapsed: boolean): string {
     if (state === null) {
         return '-left-80 lg:left-0';
     }
     if (state) {
         return 'left-0';
     }
-    return '-left-80 lg:-ml-80';
+    if (isCollapsed) {
+        return '-left-80 lg:-ml-16';
+    }
+    return '-left-80 lg:-ml-60';
 }
 
 /** The header's menu button hides where the menu already stands beside the page. */

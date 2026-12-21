@@ -83,6 +83,7 @@ export function DashboardHeader({
                             <Tooltip content={t('tooltips.openSidebar')} position="bottom">
                                 <button
                                     onClick={onMenuClick}
+                                    aria-label={t('tooltips.openSidebar')}
                                     className={cn(
                                         'p-2 rounded-md',
                                         menuButtonHiddenFrom(isSidebarOpen),

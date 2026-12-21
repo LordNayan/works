@@ -299,7 +299,7 @@ export function DashboardSidebar({
                 'border-r border-border dark:border-border-dark',
                 'shrink-0',
                 isCollapsed ? 'w-16' : 'w-60',
-                sidebarPositionClasses(isOpen),
+                sidebarPositionClasses(isOpen, isCollapsed),
                 'xl:left-0! xl:ml-0!',
             )}
         >
