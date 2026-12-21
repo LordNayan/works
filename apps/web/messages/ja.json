@@ -10370,7 +10370,8 @@
                 "inheritedDescription": "特定のテンプレートをピン止めするまで、このワークは現在のデフォルトテンプレートに従います。",
                 "pinnedTitle": "ピン止めされたテンプレート",
                 "pinnedDescription": "デフォルトが後で変更されても、このワークはこのテンプレートを使い続けます。"
-            }
+            },
+            "noBlueprintsForKind": "この種類のワークにはまだブループリントがありません。"
         },
         "workPlugins": {
             "title": "ワークプラグイン",

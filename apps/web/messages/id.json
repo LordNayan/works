@@ -10370,7 +10370,8 @@
                 "inheritedDescription": "Kerja ini akan mengikuti template default Anda saat ini hingga Anda menempelkan satu yang spesifik.",
                 "pinnedTitle": "Template yang ditempelkan",
                 "pinnedDescription": "Kerja ini akan terus menggunakan template ini meski default Anda berubah nanti."
-            }
+            },
+            "noBlueprintsForKind": "Belum ada blueprint untuk jenis Karya ini."
         },
         "workPlugins": {
             "title": "Plugin Karya",

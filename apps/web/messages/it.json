@@ -10370,7 +10370,8 @@
                 "inheritedDescription": "Questo lavoro seguirà il tuo modello predefinito corrente finché non fissi uno specifico.",
                 "pinnedTitle": "Modello fissato",
                 "pinnedDescription": "Questo lavoro continuerà a utilizzare questo modello anche se il tuo predefinito cambia in seguito."
-            }
+            },
+            "noBlueprintsForKind": "Non esistono ancora blueprint per questo tipo di lavoro."
         },
         "workPlugins": {
             "title": "Plugin lavori",

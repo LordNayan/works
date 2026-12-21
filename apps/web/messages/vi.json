@@ -10370,7 +10370,8 @@
                 "inheritedDescription": "Công việc này sẽ tuân theo mẫu mặc định hiện tại của bạn cho đến khi bạn ghim một mẫu cụ thể.",
                 "pinnedTitle": "Mẫu đã ghim",
                 "pinnedDescription": "Công việc này sẽ tiếp tục sử dụng mẫu này ngay cả khi mặc định của bạn thay đổi sau này."
-            }
+            },
+            "noBlueprintsForKind": "Chưa có blueprint nào cho loại Công việc này."
         },
         "workPlugins": {
             "title": "Plugin công việc",

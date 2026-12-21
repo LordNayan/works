@@ -10370,7 +10370,8 @@
                 "inheritedDescription": "특정 템플릿을 고정할 때까지 이 작업은 현재 기본 템플릿을 따릅니다.",
                 "pinnedTitle": "고정된 템플릿",
                 "pinnedDescription": "기본값이 나중에 바뀌어도 이 작업은 이 템플릿을 계속 사용합니다."
-            }
+            },
+            "noBlueprintsForKind": "이 종류의 워크에는 아직 블루프린트가 없습니다."
         },
         "workPlugins": {
             "title": "워크 플러그인",

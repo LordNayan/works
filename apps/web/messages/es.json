@@ -10443,7 +10443,8 @@
                 "inheritedDescription": "Este trabajo seguirá su plantilla predeterminada actual hasta que fije una específica.",
                 "pinnedTitle": "Plantilla fijada",
                 "pinnedDescription": "Este trabajo seguirá usando esta plantilla incluso si su predeterminado cambia más tarde."
-            }
+            },
+            "noBlueprintsForKind": "Todavía no hay blueprints para este tipo de trabajo."
         },
         "workPlugins": {
             "title": "Complementos de trabajo",

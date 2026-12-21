@@ -10370,7 +10370,8 @@
                 "inheritedDescription": "此工作将遵循您当前的默认模板，直到您固定一个特定模板。",
                 "pinnedTitle": "固定模板",
                 "pinnedDescription": "即使您以后更改默认模板，此工作仍将继续使用此模板。"
-            }
+            },
+            "noBlueprintsForKind": "此类作品暂无蓝图。"
         },
         "workPlugins": {
             "title": "作品插件",

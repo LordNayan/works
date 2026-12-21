@@ -10443,7 +10443,8 @@
                 "inheritedDescription": "Diese Arbeit wird Ihrer aktuellen Standardvorlage folgen, bis Sie eine bestimmte festlegen.",
                 "pinnedTitle": "Fixierte Vorlage",
                 "pinnedDescription": "Diese Arbeit wird diese Vorlage weiterhin verwenden, auch wenn Ihre Standardvorlage später geändert wird."
-            }
+            },
+            "noBlueprintsForKind": "Für diese Art von Werk gibt es noch keine Blueprints."
         },
         "workPlugins": {
             "title": "Werk-Plugins",

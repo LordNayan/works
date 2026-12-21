@@ -10370,7 +10370,8 @@
                 "inheritedDescription": "Ta praca będzie podążać za bieżącym domyślnym szablonem, aż nie przypniesz konkretnego.",
                 "pinnedTitle": "Przypięty szablon",
                 "pinnedDescription": "Ta praca będzie nadal używać tego szablonu nawet jeśli Twój domyślny zmieni się później."
-            }
+            },
+            "noBlueprintsForKind": "Dla tego rodzaju Pracy nie ma jeszcze blueprintów."
         },
         "workPlugins": {
             "title": "Wtyczki pracy",

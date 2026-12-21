@@ -10370,7 +10370,8 @@
                 "inheritedDescription": "Bu iş, belirli bir şablonu sabitleyeene kadar geçerli varsayılan şablonu takip edecek.",
                 "pinnedTitle": "Sabitlenen şablon",
                 "pinnedDescription": "Bu iş, varsayılanınız değiştirilse bile bu şablonu kullanmaya devam edecek."
-            }
+            },
+            "noBlueprintsForKind": "Bu iş türü için henüz blueprint yok."
         },
         "workPlugins": {
             "title": "İş Eklentileri",

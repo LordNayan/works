@@ -13210,7 +13210,8 @@
                 "inheritedDescription": "This work will follow your current default template until you pin a specific one.",
                 "pinnedTitle": "Pinned template",
                 "pinnedDescription": "This work will keep using this template even if your default changes later."
-            }
+            },
+            "noBlueprintsForKind": "No blueprints exist for this kind of Work yet."
         },
         "workPlugins": {
             "title": "Work Plugins",

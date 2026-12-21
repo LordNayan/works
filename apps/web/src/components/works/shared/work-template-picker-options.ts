@@ -90,10 +90,10 @@ export function buildTemplatePickerOptions({
 }: {
     customTemplates: WebsiteTemplateOption[];
     blueprints: WorkBlueprintEntry[];
-    /** The chip the user is looking at; blueprints are filtered by it. */
-    selectedChip: string;
+    /** The chip the user is looking at; blueprints are filtered by it. None lists no blueprint. */
+    selectedChip: string | null;
     /** The chip of the Work kind being created; custom rows are tagged with it. */
-    currentChipType: string;
+    currentChipType: string | null;
     /** The Work kind being created; none is stored as the column default `default`. */
     workKind?: string;
 }): TemplatePickerOptions {
@@ -149,7 +149,7 @@ export function buildTemplatePickerOptions({
             group: 'yours',
             featured: false,
             isDefault: isDefaultOption(template.id, template.isDefault),
-            chipType: currentChipType,
+            chipType: currentChipType ?? undefined,
         }));
 
     return { customOptions, blueprintOptions };

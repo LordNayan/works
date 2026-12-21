@@ -10370,7 +10370,8 @@
                 "inheritedDescription": "Dit werk volgt je huidige standaardsjabloon totdat je een specifieke sjabloon vastzet.",
                 "pinnedTitle": "Vastgezette sjabloon",
                 "pinnedDescription": "Dit werk blijft deze sjabloon gebruiken, zelfs als je standaard later verandert."
-            }
+            },
+            "noBlueprintsForKind": "Er zijn nog geen blueprints voor dit soort Work."
         },
         "workPlugins": {
             "title": "Werkplug-ins",

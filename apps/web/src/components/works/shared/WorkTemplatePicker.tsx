@@ -58,11 +58,9 @@ type ChipTypeName = (typeof CHIP_TYPE_ORDER)[number];
 /**
  * Maps a Work-kind chip value to the manifest `chipType` facet.
  *
- * `repo` is intentionally absent: a Repository Work has no website template
- * facet (`WORK_KIND_CAPABILITIES.repo.repos.website` is false), and
- * `WorkAICreator` never mounts this picker for the kind. Should it ever be
- * reached with `kind: 'repo'`, the lookup yields `undefined` and the picker
- * renders no template list — which is the right answer, not a gap.
+ * A kind with no facet of its own (`knowledge-base`, `app`, `repo`) is
+ * absent on purpose: the picker then offers no chips and no blueprints, and
+ * says none exist for the kind yet, rather than another kind's blueprints.
  */
 const KIND_TO_CHIP_TYPE: Record<string, ChipTypeName> = {
     website: 'website',
@@ -73,6 +71,14 @@ const KIND_TO_CHIP_TYPE: Record<string, ChipTypeName> = {
     store: 'store',
     company: 'company',
 };
+
+/** The kind's own chip. No kind yet is the create form's default kind, Website. */
+function chipTypeForKind(workKind?: string): ChipTypeName | null {
+    if (!workKind) {
+        return 'website';
+    }
+    return KIND_TO_CHIP_TYPE[workKind] ?? null;
+}
 
 /** Curated lucide icons for chip types + blueprint `iconName` fields.
  *  Imported explicitly (not a dynamic barrel) to keep the bundle lean. */
@@ -132,12 +138,15 @@ export function WorkTemplatePicker({
 }: WorkTemplatePickerProps) {
     const t = useTranslations('dashboard.templateSelector');
 
-    const currentChipType: ChipTypeName =
-        (workKind ? KIND_TO_CHIP_TYPE[workKind] : undefined) ?? 'website';
+    const currentChipType = chipTypeForKind(workKind);
+    const hasOwnChip = currentChipType !== null;
 
     // Chip row = the current kind's chipType FIRST, then every other chipType
     // that has ≥1 pickable (non-placeholder) blueprint.
     const chipTypes = useMemo<ChipTypeName[]>(() => {
+        if (currentChipType === null) {
+            return [];
+        }
         const withBlueprints = new Set<string>();
         for (const b of blueprints) {
             if (b.status !== 'placeholder') withBlueprints.add(b.chipType);
@@ -205,10 +214,33 @@ export function WorkTemplatePicker({
         });
     }, [allOptions, normalizedQuery]);
 
+    const header = (
+        <div className="space-y-1">
+            <label className="text-sm font-medium text-text dark:text-text-dark">
+                {t('label')}
+            </label>
+            {helperText ? (
+                <p className="text-xs text-text-muted dark:text-text-muted-dark">{helperText}</p>
+            ) : null}
+            {!hasOwnChip && (
+                <p
+                    className="text-xs text-text-muted dark:text-text-muted-dark"
+                    data-testid="work-template-no-blueprints"
+                >
+                    {t('noBlueprintsForKind')}
+                </p>
+            )}
+        </div>
+    );
+
     // Selector visibility rule — only render when the chip resolves to ≥1
-    // pickable template.
+    // pickable template. A kind with no chip of its own still says why its
+    // list holds no blueprints.
     if (allOptions.length === 0) {
-        return null;
+        if (hasOwnChip) {
+            return null;
+        }
+        return <div className={cn('space-y-3', className)}>{header}</div>;
     }
 
     const yoursVisible = visibleOptions.filter((o) => o.group === 'yours');
@@ -216,16 +248,7 @@ export function WorkTemplatePicker({
 
     return (
         <div className={cn('space-y-3', className)}>
-            <div className="space-y-1">
-                <label className="text-sm font-medium text-text dark:text-text-dark">
-                    {t('label')}
-                </label>
-                {helperText ? (
-                    <p className="text-xs text-text-muted dark:text-text-muted-dark">
-                        {helperText}
-                    </p>
-                ) : null}
-            </div>
+            {header}
 
             {/* Type chips — filter the blueprint list by chipType. */}
             {chipTypes.length > 1 ? (
