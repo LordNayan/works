@@ -3362,6 +3362,15 @@
                 "exportDescription": "İşler, eklenti ayarları ve profil bilgilerini içeren hesap verilerinizi JSON dosyası olarak indirin.",
                 "includeSecrets": "Gizli ayarları dahil et (API anahtarları, token'lar) — maskelenmiş değerler olarak dışa aktarılır",
                 "secretsWarning": "Gizli ayarlar maskelenmiş değerler olarak dışa aktarılacaktır. İçe aktarmadan önce bunları gerçek kimlik bilgilerinizle manuel olarak değiştirmeniz gerekecek.",
+                "sections": {
+                    "alsoExport": "Bunları da dışa aktar",
+                    "alsoSync": "Bunları da eşitle",
+                    "agents": "Ajanlar",
+                    "skills": "Yetenekler ve bağlantıları",
+                    "tasks": "Görevler",
+                    "taskChat": "Görev sohbet dizileri",
+                    "taskChatNote": "Sohbet dizileri boyutu çok büyütebilir. Yalnızca gerektiğinde açın."
+                },
                 "exportButton": "Veriyi Dışa Aktar",
                 "exporting": "Dışa aktarılıyor...",
                 "exportSuccess": "Veri başarıyla dışa aktarıldı",
@@ -3642,6 +3651,9 @@
                     "revokeSuccess": "API anahtarı başarıyla iptal edildi",
                     "revokeError": "API anahtarı iptal edilemedi",
                     "copyError": "Panoya kopyalanamadı"
+                },
+                "integration": {
+                    "ownerOnly": "Entegrasyon anahtarlarını yalnızca çalışma alanı sahibi veya bir kuruluş yöneticisi oluşturabilir. Yönetici, kendi oluşturduğu anahtarları yönetir."
                 }
             },
             "billing": {

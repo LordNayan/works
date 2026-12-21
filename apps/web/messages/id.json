@@ -3362,6 +3362,15 @@
                 "exportDescription": "Unduh data akun Anda termasuk karya, pengaturan plugin, dan informasi profil sebagai file JSON.",
                 "includeSecrets": "Sertakan pengaturan rahasia (kunci API, token) — diekspor sebagai nilai tersembunyi",
                 "secretsWarning": "Pengaturan rahasia akan diekspor sebagai nilai tersembunyi. Anda perlu menggantinya secara manual dengan kredensial asli sebelum mengimpor.",
+                "sections": {
+                    "alsoExport": "Ekspor juga",
+                    "alsoSync": "Sinkronkan juga",
+                    "agents": "Agen",
+                    "skills": "Keterampilan dan penyambungannya",
+                    "tasks": "Tugas",
+                    "taskChat": "Utas obrolan tugas",
+                    "taskChatNote": "Utas obrolan bisa membuat ukurannya jauh lebih besar. Aktifkan hanya saat Anda membutuhkannya."
+                },
                 "exportButton": "Ekspor Data",
                 "exporting": "Mengekspor...",
                 "exportSuccess": "Data berhasil diekspor",
@@ -3642,6 +3651,9 @@
                     "revokeSuccess": "Kunci API berhasil dicabut",
                     "revokeError": "Gagal mencabut kunci API",
                     "copyError": "Gagal menyalin ke clipboard"
+                },
+                "integration": {
+                    "ownerOnly": "Hanya pemilik ruang kerja atau admin organisasi yang dapat membuat kunci integrasi. Admin mengelola kunci yang dibuatnya."
                 }
             },
             "billing": {

@@ -3362,6 +3362,15 @@
                 "exportDescription": "Download je accountgegevens inclusief werken, plugin-instellingen en profielinformatie als een JSON-bestand.",
                 "includeSecrets": "Geheime instellingen opnemen (API-sleutels, tokens) — geëxporteerd als gemaskeerde waarden",
                 "secretsWarning": "Geheime instellingen worden geëxporteerd als gemaskeerde waarden. Je moet ze handmatig vervangen door echte credentials voordat je importeert.",
+                "sections": {
+                    "alsoExport": "Ook exporteren",
+                    "alsoSync": "Ook synchroniseren",
+                    "agents": "Agenten",
+                    "skills": "Vaardigheden en hun bindings",
+                    "tasks": "Taken",
+                    "taskChat": "Chatgesprekken van taken",
+                    "taskChatNote": "Chatgesprekken kunnen het geheel flink groter maken. Zet ze alleen aan als je ze nodig hebt."
+                },
                 "exportButton": "Gegevens exporteren",
                 "exporting": "Bezig met exporteren...",
                 "exportSuccess": "Gegevens succesvol geëxporteerd",
@@ -3642,6 +3651,9 @@
                     "revokeSuccess": "API-sleutel succesvol ingetrokken",
                     "revokeError": "Kon API-sleutel niet intrekken",
                     "copyError": "Kon niet kopiëren naar klembord"
+                },
+                "integration": {
+                    "ownerOnly": "Alleen de eigenaar van de werkruimte of een beheerder van een organisatie kan integratiesleutels maken. Een beheerder beheert de zelf gemaakte sleutels."
                 }
             },
             "billing": {

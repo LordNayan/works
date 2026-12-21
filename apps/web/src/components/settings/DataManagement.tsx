@@ -11,6 +11,7 @@ import { exportAccountData } from '@/app/actions/account-transfer';
 
 export function DataManagement() {
     const t = useTranslations('dashboard.settings.data');
+    const tSections = useTranslations('dashboard.settings.data.sections');
     const [includeSecrets, setIncludeSecrets] = useState(false);
     // Phase 19.6 — per-feature v2 payload tail toggles. All default
     // off so a v1 user gets a v1-shaped payload exactly as before.
@@ -97,7 +98,7 @@ export function DataManagement() {
                             v1 user gets the same payload they always did. */}
                         <fieldset className="space-y-2 pt-2 border-t border-border/40 dark:border-border-dark/40">
                             <legend className="text-[10px] uppercase tracking-wide text-text-muted dark:text-text-muted-dark mb-1">
-                                Additional sections (v2 payload)
+                                {tSections('alsoExport')}
                             </legend>
                             <label className="inline-flex items-center gap-2.5 cursor-pointer select-none group">
                                 <input
@@ -107,7 +108,7 @@ export function DataManagement() {
                                     className="rounded border-border dark:border-border-dark"
                                 />
                                 <span className="text-xs text-text-secondary dark:text-text-secondary-dark group-hover:text-text dark:group-hover:text-text-dark transition-colors">
-                                    Include Agents
+                                    {tSections('agents')}
                                 </span>
                             </label>
                             <label className="inline-flex items-center gap-2.5 cursor-pointer select-none group ml-3">
@@ -118,7 +119,7 @@ export function DataManagement() {
                                     className="rounded border-border dark:border-border-dark"
                                 />
                                 <span className="text-xs text-text-secondary dark:text-text-secondary-dark group-hover:text-text dark:group-hover:text-text-dark transition-colors">
-                                    Include Skills (+ bindings)
+                                    {tSections('skills')}
                                 </span>
                             </label>
                             <label className="inline-flex items-center gap-2.5 cursor-pointer select-none group ml-3">
@@ -132,7 +133,7 @@ export function DataManagement() {
                                     className="rounded border-border dark:border-border-dark"
                                 />
                                 <span className="text-xs text-text-secondary dark:text-text-secondary-dark group-hover:text-text dark:group-hover:text-text-dark transition-colors">
-                                    Include Tasks
+                                    {tSections('tasks')}
                                 </span>
                             </label>
                             <label
@@ -150,13 +151,12 @@ export function DataManagement() {
                                     className="rounded border-border dark:border-border-dark"
                                 />
                                 <span className="text-xs text-text-secondary dark:text-text-secondary-dark group-hover:text-text dark:group-hover:text-text-dark transition-colors">
-                                    Include Task chat threads
+                                    {tSections('taskChat')}
                                 </span>
                             </label>
                             {includeTaskChat && includeTasks && (
                                 <p className="text-[11px] text-text-muted dark:text-text-muted-dark pl-8 leading-relaxed">
-                                    Chat threads bloat the payload — only enable when you actually
-                                    need them.
+                                    {tSections('taskChatNote')}
                                 </p>
                             )}
                         </fieldset>

@@ -3436,6 +3436,15 @@
                 "exportDescription": "Téléchargez vos données de compte incluant les travaux, les paramètres des plugins et les informations de profil sous forme de fichier JSON.",
                 "includeSecrets": "Inclure les paramètres secrets (clés API, jetons) — exportés comme valeurs masquées",
                 "secretsWarning": "Les paramètres secrets seront exportés comme valeurs masquées. Vous devrez les remplacer manuellement par de véritables identifiants avant l’importation.",
+                "sections": {
+                    "alsoExport": "Exporter aussi",
+                    "alsoSync": "Synchroniser aussi",
+                    "agents": "Agents",
+                    "skills": "Compétences et leurs associations",
+                    "tasks": "Tâches",
+                    "taskChat": "Fils de discussion des tâches",
+                    "taskChatNote": "Les fils de discussion peuvent beaucoup alourdir le contenu. Activez-les uniquement si vous en avez besoin."
+                },
                 "exportButton": "Exporter les données",
                 "exporting": "Exportation…",
                 "exportSuccess": "Données exportées avec succès",
@@ -3716,6 +3725,9 @@
                     "revokeSuccess": "Clé API révoquée avec succès",
                     "revokeError": "Échec de la révocation de la clé API",
                     "copyError": "Échec de la copie dans le presse-papiers"
+                },
+                "integration": {
+                    "ownerOnly": "Seul le propriétaire de l'espace de travail ou un admin d'organisation peut créer des clés d'intégration. Un admin gère les clés qu'il a créées."
                 }
             },
             "billing": {

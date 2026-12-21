@@ -5292,6 +5292,15 @@
                 "exportDescription": "Download your account data including works, plugin settings, and profile information as a JSON file.",
                 "includeSecrets": "Include secret settings (API keys, tokens) — exported as masked values",
                 "secretsWarning": "Secret settings will be exported as masked values. You will need to manually replace them with real credentials before importing.",
+                "sections": {
+                    "alsoExport": "Also export",
+                    "alsoSync": "Also sync",
+                    "agents": "Agents",
+                    "skills": "Skills and their bindings",
+                    "tasks": "Tasks",
+                    "taskChat": "Task chat threads",
+                    "taskChatNote": "Chat threads can make this much larger. Turn them on only when you need them."
+                },
                 "exportButton": "Export Data",
                 "exporting": "Exporting...",
                 "exportSuccess": "Data exported successfully",
@@ -5587,7 +5596,7 @@
                     "subtitle": "Keys for other systems, such as Ever Gauzy. Each key is pinned to organizations, carries only the scopes you grant, and can never manage keys, your account or billing.",
                     "create": "New integration key",
                     "empty": "No integration keys yet.",
-                    "ownerOnly": "Only the workspace owner can create and manage integration keys.",
+                    "ownerOnly": "Only the workspace owner or an Organization admin can create integration keys. An admin manages the keys they created.",
                     "kinds": {
                         "ever-gauzy": "Ever Gauzy",
                         "ever-si": "Ever SI",

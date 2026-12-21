@@ -3362,6 +3362,15 @@
                 "exportDescription": "以 JSON 文件形式下载您的帐户数据，包括作品、插件设置和个人资料信息。",
                 "includeSecrets": "包含机密设置（API 密钥、令牌）—以掩码值导出",
                 "secretsWarning": "机密设置将以掩码值导出。导入前，您需要手动用真实凭据替换它们。",
+                "sections": {
+                    "alsoExport": "同时导出",
+                    "alsoSync": "同时同步",
+                    "agents": "代理",
+                    "skills": "技能及其绑定",
+                    "tasks": "任务",
+                    "taskChat": "任务聊天记录",
+                    "taskChatNote": "聊天记录可能会让体积大幅增加。仅在需要时开启。"
+                },
                 "exportButton": "导出数据",
                 "exporting": "正在导出...",
                 "exportSuccess": "数据导出成功",
@@ -3642,6 +3651,9 @@
                     "revokeSuccess": "API 密钥撤销成功",
                     "revokeError": "撤销 API 密钥失败",
                     "copyError": "复制到剪贴板失败"
+                },
+                "integration": {
+                    "ownerOnly": "只有工作区所有者或组织管理员可以创建集成密钥。管理员管理自己创建的密钥。"
                 }
             },
             "billing": {

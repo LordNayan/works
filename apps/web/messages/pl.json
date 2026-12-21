@@ -3362,6 +3362,15 @@
                 "exportDescription": "Pobierz dane konta, w tym prace, ustawienia wtyczek i informacje profilu, jako plik JSON.",
                 "includeSecrets": "Dołącz tajne ustawienia (klucze API, tokeny) — eksportowane jako zamaskowane wartości",
                 "secretsWarning": "Tajne ustawienia zostaną wyeksportowane jako zamaskowane wartości. Będziesz musiał ręcznie zastąpić je prawdziwymi poświadczeniami przed importem.",
+                "sections": {
+                    "alsoExport": "Eksportuj też",
+                    "alsoSync": "Synchronizuj też",
+                    "agents": "Agenci",
+                    "skills": "Umiejętności i ich powiązania",
+                    "tasks": "Zadania",
+                    "taskChat": "Wątki czatu zadań",
+                    "taskChatNote": "Wątki czatu mogą znacznie zwiększyć rozmiar. Włączaj je tylko wtedy, gdy ich potrzebujesz."
+                },
                 "exportButton": "Eksportuj dane",
                 "exporting": "Eksportowanie...",
                 "exportSuccess": "Dane wyeksportowane pomyślnie",
@@ -3642,6 +3651,9 @@
                     "revokeSuccess": "Klucz API cofnięty pomyślnie",
                     "revokeError": "Nie udało się cofnąć klucza API",
                     "copyError": "Nie udało się skopiować do schowka"
+                },
+                "integration": {
+                    "ownerOnly": "Klucze integracji może tworzyć tylko właściciel obszaru roboczego lub administrator organizacji. Administrator zarządza kluczami, które sam utworzył."
                 }
             },
             "billing": {

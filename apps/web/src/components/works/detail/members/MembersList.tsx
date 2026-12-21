@@ -35,7 +35,7 @@ export function MembersList({
                                 {owner.username}
                             </span>
                             <span className="px-2 py-0.5 text-xs rounded-full bg-primary/10 text-primary">
-                                {t('roles.creator')}
+                                {t('roles.owner')}
                             </span>
                         </div>
                         <p className="text-sm text-text-secondary dark:text-text-secondary-dark truncate">

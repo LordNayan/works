@@ -31,6 +31,8 @@ const PATHS = [
     'dashboard.proposals.actions.createAgent',
     'dashboard.workDetail.items.addModal.categoriesRequired',
     'dashboard.workDetail.items.addModal.errors.requiredFields',
+    'dashboard.settings.data.sections',
+    'dashboard.settings.apiKeys.integration.ownerOnly',
 ] as const;
 
 /** An identifier, the same in every language. */
@@ -43,6 +45,8 @@ const SAME_AS_ENGLISH_IN: Record<string, string[]> = {
     'dashboard.workDetail.tabs.pullRequests': ['nl'],
     'dashboard.missionDetail.tabs.agents': ['fr'],
     'notifications-v2.emails.columns.direction': ['fr'],
+    'dashboard.settings.data.sections.agents': ['fr', 'vi'],
+    'dashboard.settings.data.sections.tasks': ['vi'],
 };
 
 const SAMPLE_VALUES = {
@@ -127,5 +131,13 @@ describe('dashboard copy moved out of the components', () => {
         }
 
         expect(errors).toEqual([]);
+    });
+});
+
+describe('integration keys rule', () => {
+    it('names the Organization admins who may create keys alongside the workspace owner', () => {
+        const rule = at(en, 'dashboard.settings.apiKeys.integration.ownerOnly');
+
+        expect(rule).toMatch(/workspace owner or an Organization admin can create/);
     });
 });

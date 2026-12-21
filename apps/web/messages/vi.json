@@ -3362,6 +3362,15 @@
                 "exportDescription": "Tải xuống dữ liệu tài khoản của bạn bao gồm công việc, cài đặt plugin và thông tin hồ sơ dưới dạng tệp JSON.",
                 "includeSecrets": "Bao gồm cài đặt bí mật (khóa API, token) — xuất dưới dạng giá trị bị che",
                 "secretsWarning": "Cài đặt bí mật sẽ được xuất dưới dạng giá trị bị che. Bạn cần thay thế thủ công chúng bằng thông tin xác thực thực trước khi nhập.",
+                "sections": {
+                    "alsoExport": "Xuất thêm",
+                    "alsoSync": "Đồng bộ thêm",
+                    "agents": "Agents",
+                    "skills": "Skills và các ràng buộc",
+                    "tasks": "Tasks",
+                    "taskChat": "Chuỗi trò chuyện của Tasks",
+                    "taskChatNote": "Chuỗi trò chuyện có thể làm dung lượng tăng lên nhiều. Chỉ bật khi bạn thật sự cần."
+                },
                 "exportButton": "Xuất dữ liệu",
                 "exporting": "Đang xuất...",
                 "exportSuccess": "Xuất dữ liệu thành công",
@@ -3642,6 +3651,9 @@
                     "revokeSuccess": "Thu hồi khóa API thành công",
                     "revokeError": "Không thể thu hồi khóa API",
                     "copyError": "Không thể sao chép vào bảng tạm"
+                },
+                "integration": {
+                    "ownerOnly": "Chỉ chủ sở hữu không gian làm việc hoặc quản trị viên của tổ chức mới có thể tạo khóa tích hợp. Quản trị viên quản lý các khóa do mình tạo."
                 }
             },
             "billing": {

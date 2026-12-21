@@ -3436,6 +3436,15 @@
                 "exportDescription": "Laden Sie Ihre Kontodaten inklusive Werke, Plugin-Einstellungen und Profilinformationen als JSON-Datei herunter.",
                 "includeSecrets": "Geheime Einstellungen (API-Schlüssel, Tokens) einbeziehen — als maskierte Werte exportiert",
                 "secretsWarning": "Geheime Einstellungen werden als maskierte Werte exportiert. Sie müssen sie manuell vor dem Importieren durch echte Anmeldeinformationen ersetzen.",
+                "sections": {
+                    "alsoExport": "Zusätzlich exportieren",
+                    "alsoSync": "Zusätzlich synchronisieren",
+                    "agents": "Agenten",
+                    "skills": "Fähigkeiten und ihre Bindungen",
+                    "tasks": "Aufgaben",
+                    "taskChat": "Chatverläufe der Aufgaben",
+                    "taskChatNote": "Chatverläufe können den Umfang stark vergrößern. Aktivieren Sie sie nur, wenn Sie sie brauchen."
+                },
                 "exportButton": "Daten exportieren",
                 "exporting": "Exportiere…",
                 "exportSuccess": "Daten erfolgreich exportiert",
@@ -3716,6 +3725,9 @@
                     "revokeSuccess": "API-Schlüssel erfolgreich widerrufen",
                     "revokeError": "Fehler beim Widerrufen des API-Schlüssels",
                     "copyError": "Fehler beim Kopieren in die Zwischenablage"
+                },
+                "integration": {
+                    "ownerOnly": "Nur der Inhaber des Arbeitsbereichs oder ein Admin einer Organisation kann Integrationsschlüssel erstellen. Ein Admin verwaltet die Schlüssel, die er erstellt hat."
                 }
             },
             "billing": {

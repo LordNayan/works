@@ -3362,6 +3362,15 @@
                 "exportDescription": "워크, 플러그인 설정 및 프로필 정보를 포함한 계정 데이터를 JSON 파일로 다운로드하세요.",
                 "includeSecrets": "비밀 설정(API 키, 토큰) 포함 — 마스킹된 값으로 내보내기",
                 "secretsWarning": "비밀 설정은 마스킹된 값으로 내보내집니다. 가져오기 전에 실제 자격 증명으로 수동으로 교체해야 합니다.",
+                "sections": {
+                    "alsoExport": "함께 내보내기",
+                    "alsoSync": "함께 동기화",
+                    "agents": "에이전트",
+                    "skills": "기술 및 바인딩",
+                    "tasks": "작업",
+                    "taskChat": "작업 채팅 스레드",
+                    "taskChatNote": "채팅 스레드를 포함하면 크기가 크게 늘어날 수 있습니다. 필요할 때만 켜세요."
+                },
                 "exportButton": "데이터 내보내기",
                 "exporting": "내보내는 중...",
                 "exportSuccess": "데이터가 성공적으로 내보내졌습니다",
@@ -3642,6 +3651,9 @@
                     "revokeSuccess": "API 키가 성공적으로 취소되었습니다",
                     "revokeError": "API 키 취소에 실패했습니다",
                     "copyError": "클립보드에 복사하는 데 실패했습니다"
+                },
+                "integration": {
+                    "ownerOnly": "워크스페이스 소유자 또는 조직 관리자만 통합 키를 만들 수 있습니다. 관리자는 자신이 만든 키를 관리합니다."
                 }
             },
             "billing": {

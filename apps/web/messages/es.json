@@ -3436,6 +3436,15 @@
                 "exportDescription": "Descarga los datos de tu cuenta, incluyendo trabajos, configuraciones de plugins e información de perfil, en un archivo JSON.",
                 "includeSecrets": "Incluir configuraciones secretas (claves API, tokens) — exportadas como valores enmascarados",
                 "secretsWarning": "Las configuraciones secretas se exportarán como valores enmascarados. Deberás reemplazarlos manualmente con credenciales reales antes de importar.",
+                "sections": {
+                    "alsoExport": "Exportar también",
+                    "alsoSync": "Sincronizar también",
+                    "agents": "Agentes",
+                    "skills": "Habilidades y sus vínculos",
+                    "tasks": "Tareas",
+                    "taskChat": "Hilos de chat de las tareas",
+                    "taskChatNote": "Los hilos de chat pueden aumentar mucho el tamaño. Actívalos solo cuando los necesites."
+                },
                 "exportButton": "Exportar datos",
                 "exporting": "Exportando...",
                 "exportSuccess": "Datos exportados correctamente",
@@ -3716,6 +3725,9 @@
                     "revokeSuccess": "Clave API revocada correctamente",
                     "revokeError": "Error al revocar clave API",
                     "copyError": "Error al copiar al portapapeles"
+                },
+                "integration": {
+                    "ownerOnly": "Solo el propietario del espacio de trabajo o un administrador de la organización puede crear claves de integración. Un administrador gestiona las claves que creó."
                 }
             },
             "billing": {
