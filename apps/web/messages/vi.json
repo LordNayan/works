@@ -5014,16 +5014,41 @@
                     "success": "Đã mời thành viên thành công.",
                     "modes": {
                         "direct": {
+                            "label": "Mời trực tiếp",
                             "description": "Thêm người dùng hiện có thành thành viên ngay lập tức qua email của họ. Họ sẽ ngay lập tức nhận vai trò được gán."
                         },
                         "link": {
-                            "description": "Tạo liên kết dùng một lần để chia sẻ. Người nhận sẽ đổi lấy để tham gia — hoặc yêu cầu quyền sở hữu nếu bạn tạo liên kết yêu cầu quyền sở hữu."
+                            "label": "Liên kết nhận quyền",
+                            "description": "Tạo liên kết dùng một lần để chia sẻ. Người nhận sẽ đổi lấy để tham gia — hoặc yêu cầu quyền sở hữu nếu bạn tạo liên kết yêu cầu quyền sở hữu.",
+                            "submit": "Tạo liên kết",
+                            "createdTitle": "Đã tạo lời mời",
+                            "createdDescription": "Liên kết dùng một lần chỉ hiển thị một lần. Hãy chia sẻ với người nhận.",
+                            "copy": "Sao chép URL",
+                            "copied": "Đã sao chép!",
+                            "done": "Xong"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Chủ sở hữu (nhận quyền)",
+                        "description": "Chuyển quyền sở hữu công việc khi chấp nhận.",
+                        "usernameLabel": "Tên người dùng tại nhà cung cấp (ví dụ: tên đăng nhập GitHub)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "Địa chỉ email (không bắt buộc)",
+                        "emailPlaceholder": "để trống để tự gửi"
                     },
                     "errors": {
                         "emailRequired": "Địa chỉ email là bắt buộc.",
+                        "providerUsernameRequired": "Lời mời nhận quyền sở hữu cần tên người dùng tại nhà cung cấp.",
                         "failed": "Không thể mời thành viên. Vui lòng thử lại."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Lời mời đang chờ",
+                    "description": "Liên kết dùng một lần đang chờ được chấp nhận.",
+                    "linkOnly": "(chỉ liên kết)",
+                    "expires": "Hết hạn {date}",
+                    "revoke": "Thu hồi",
+                    "revoking": "Đang thu hồi…"
                 },
                 "confirmRemove": {
                     "title": "Xóa thành viên",
@@ -5804,6 +5829,7 @@
                 "unconfiguredProviders": "{providers} chưa được cấu hình. Truy cập Cài đặt → Plugins để thiết lập trước khi tạo.",
                 "operationStartedSuccessfully": "Hoạt động đã bắt đầu thành công",
                 "failedToStartOperation": "Không thể bắt đầu hoạt động",
+                "templateSwitched": "Đã thay đổi mẫu. Hãy bắt đầu tạo lại để tiếp tục với mẫu mới.",
                 "loadingFormSchema": "Đang tải cấu hình biểu mẫu...",
                 "failedToLoadFormSchema": "Không thể tải cấu hình biểu mẫu",
                 "selectOption": "Chọn một tùy chọn",
@@ -5949,6 +5975,7 @@
                     "processing": "Đang xử lý..."
                 },
                 "progress": "Tiến độ",
+                "itemsGenerated": "{count, plural, other {Đã tạo # mục}}",
                 "closeNote": "Có thể mất vài phút. Bạn có thể đóng trang này và quay lại sau.",
                 "showLogs": "Hiển thị nhật ký bước",
                 "hideLogs": "Ẩn nhật ký bước",
@@ -6788,6 +6815,7 @@
                 "noTokenAlert": {
                     "title": "Cần Token {provider}",
                     "description": "Để triển khai công việc của bạn, bạn cần cấu hình token API {provider} trong Cài đặt Plugin.",
+                    "unknownProvider": "Nhà cung cấp triển khai",
                     "configureButton": "Cấu hình trong Cài đặt Plugin",
                     "getTokenButton": "Lấy Token API",
                     "howTo": {
@@ -6808,6 +6836,7 @@
                         "title": "Triển khai Công việc",
                         "description": "Triển khai kho lưu trữ Công việc của bạn.",
                         "deployButton": "Triển khai đến {provider}",
+                        "unknownProvider": "Nhà cung cấp",
                         "deployingButton": "Đang triển khai...",
                         "deployingStateButton": "Đang triển khai ({state})...",
                         "successMessage": "Trang web của bạn đã được triển khai thành công!",

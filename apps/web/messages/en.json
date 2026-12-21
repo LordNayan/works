@@ -7276,16 +7276,41 @@
                     "success": "Member invited successfully.",
                     "modes": {
                         "direct": {
+                            "label": "Direct invite",
                             "description": "Add an existing user as a member right away by their email. They get the assigned role immediately."
                         },
                         "link": {
-                            "description": "Generate a single-use link to share. The recipient redeems it to join — or claim ownership, if you create an owner-claim link."
+                            "label": "Claim link",
+                            "description": "Generate a single-use link to share. The recipient redeems it to join — or claim ownership, if you create an owner-claim link.",
+                            "submit": "Create link",
+                            "createdTitle": "Invitation created",
+                            "createdDescription": "Single-use link shown only once. Share it with the recipient.",
+                            "copy": "Copy URL",
+                            "copied": "Copied!",
+                            "done": "Done"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Owner (claim)",
+                        "description": "Transfer work ownership on accept.",
+                        "usernameLabel": "Provider username (e.g. GitHub login)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "Email address (optional)",
+                        "emailPlaceholder": "leave blank to deliver manually"
                     },
                     "errors": {
                         "emailRequired": "Email address is required.",
+                        "providerUsernameRequired": "Provider username is required for owner-claim invitations.",
                         "failed": "Failed to invite member. Please try again."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Pending invitations",
+                    "description": "Single-use links awaiting acceptance.",
+                    "linkOnly": "(link-only)",
+                    "expires": "Expires {date}",
+                    "revoke": "Revoke",
+                    "revoking": "Revoking…"
                 },
                 "confirmRemove": {
                     "title": "Remove Member",
@@ -8066,6 +8091,7 @@
                 "unconfiguredProviders": "{providers} not configured. Visit Settings → Plugins to set up before generating.",
                 "operationStartedSuccessfully": "Operation started successfully",
                 "failedToStartOperation": "Failed to start operation",
+                "templateSwitched": "Template changed. Start generation again to continue with the new template.",
                 "loadingFormSchema": "Loading form configuration...",
                 "failedToLoadFormSchema": "Failed to load form configuration",
                 "selectOption": "Select an option",
@@ -8211,6 +8237,7 @@
                     "processing": "Processing..."
                 },
                 "progress": "Progress",
+                "itemsGenerated": "{count, plural, one {# item generated} other {# items generated}}",
                 "closeNote": "This may take a few minutes. You can close this page and come back later.",
                 "showLogs": "Show step logs",
                 "hideLogs": "Hide step logs",
@@ -9310,6 +9337,7 @@
                 "noTokenAlert": {
                     "title": "{provider} Token Required",
                     "description": "To deploy your Work, you need to configure your {provider} API token in Plugin Settings.",
+                    "unknownProvider": "Deployment Provider",
                     "configureButton": "Configure in Plugin Settings",
                     "getTokenButton": "Get API Token",
                     "howTo": {
@@ -9330,6 +9358,7 @@
                         "title": "Deploy Work",
                         "description": "Deploy your Work repository.",
                         "deployButton": "Deploy to {provider}",
+                        "unknownProvider": "Provider",
                         "deployingButton": "Deploying...",
                         "deployingStateButton": "Deploying ({state})...",
                         "successMessage": "Your website has been successfully deployed!",

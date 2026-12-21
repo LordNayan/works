@@ -5014,16 +5014,41 @@
                     "success": "Anggota berhasil diundang.",
                     "modes": {
                         "direct": {
+                            "label": "Undangan langsung",
                             "description": "Tambahkan pengguna yang sudah ada sebagai anggota segera melalui emailnya. Mereka mendapatkan peran yang ditetapkan segera."
                         },
                         "link": {
-                            "description": "Hasilkan tautan sekali pakai untuk dibagikan. Penerima dapat menukarnya untuk bergabung — atau mengklaim kepemilikan, jika Anda membuat tautan klaim kepemilikan."
+                            "label": "Tautan klaim",
+                            "description": "Hasilkan tautan sekali pakai untuk dibagikan. Penerima dapat menukarnya untuk bergabung — atau mengklaim kepemilikan, jika Anda membuat tautan klaim kepemilikan.",
+                            "submit": "Buat tautan",
+                            "createdTitle": "Undangan dibuat",
+                            "createdDescription": "Tautan sekali pakai hanya ditampilkan sekali. Bagikan kepada penerima.",
+                            "copy": "Salin URL",
+                            "copied": "Disalin!",
+                            "done": "Selesai"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Pemilik (klaim)",
+                        "description": "Alihkan kepemilikan karya saat diterima.",
+                        "usernameLabel": "Nama pengguna penyedia (mis. login GitHub)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "Alamat email (opsional)",
+                        "emailPlaceholder": "kosongkan untuk kirim manual"
                     },
                     "errors": {
                         "emailRequired": "Alamat email wajib diisi.",
+                        "providerUsernameRequired": "Nama pengguna penyedia wajib diisi untuk undangan klaim kepemilikan.",
                         "failed": "Gagal mengundang anggota. Silakan coba lagi."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Undangan tertunda",
+                    "description": "Tautan sekali pakai yang menunggu diterima.",
+                    "linkOnly": "(hanya tautan)",
+                    "expires": "Kedaluwarsa {date}",
+                    "revoke": "Cabut",
+                    "revoking": "Mencabut…"
                 },
                 "confirmRemove": {
                     "title": "Hapus Anggota",
@@ -5804,6 +5829,7 @@
                 "unconfiguredProviders": "{providers} belum dikonfigurasi. Kunjungi Pengaturan → Plugin untuk menyiapkannya sebelum menghasilkan.",
                 "operationStartedSuccessfully": "Operasi dimulai dengan sukses",
                 "failedToStartOperation": "Gagal memulai operasi",
+                "templateSwitched": "Template diubah. Mulai pembuatan lagi untuk melanjutkan dengan template baru.",
                 "loadingFormSchema": "Memuat konfigurasi formulir...",
                 "failedToLoadFormSchema": "Gagal memuat konfigurasi formulir",
                 "selectOption": "Pilih opsi",
@@ -5949,6 +5975,7 @@
                     "processing": "Memproses..."
                 },
                 "progress": "Kemajuan",
+                "itemsGenerated": "{count, plural, other {# item dibuat}}",
                 "closeNote": "Ini mungkin memakan waktu beberapa menit. Anda dapat menutup halaman ini dan kembali nanti.",
                 "showLogs": "Tampilkan log langkah",
                 "hideLogs": "Sembunyikan log langkah",
@@ -6788,6 +6815,7 @@
                 "noTokenAlert": {
                     "title": "{provider} Token Diperlukan",
                     "description": "Untuk menyebarkan karya Anda, Anda perlu mengonfigurasi token API {provider} Anda di Pengaturan Plugin.",
+                    "unknownProvider": "Penyedia Penyebaran",
                     "configureButton": "Konfigurasi di Pengaturan Plugin",
                     "getTokenButton": "Dapatkan Token API",
                     "howTo": {
@@ -6808,6 +6836,7 @@
                         "title": "Sebarkan Karya",
                         "description": "Sebarkan repositori Karya Anda.",
                         "deployButton": "Sebarkan ke {provider}",
+                        "unknownProvider": "Penyedia",
                         "deployingButton": "Menyusun...",
                         "deployingStateButton": "Menyusun ({state})...",
                         "successMessage": "Situs web Anda telah berhasil disebarkan!",

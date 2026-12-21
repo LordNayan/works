@@ -5088,16 +5088,41 @@
                     "success": "Mitglied erfolgreich eingeladen.",
                     "modes": {
                         "direct": {
+                            "label": "Direkte Einladung",
                             "description": "Fügen Sie einen bestehenden Benutzer per E-Mail sofort als Mitglied hinzu. Sie erhalten sofort die zugewiesene Rolle."
                         },
                         "link": {
-                            "description": "Erzeugen Sie einen Einmal-Link zum Teilen. Der Empfänger löst ihn ein, um beizutreten — oder beansprucht die Eigentümerschaft, wenn Sie einen Eigentümer-Claim-Link erzeugen."
+                            "label": "Einladungslink",
+                            "description": "Erzeugen Sie einen Einmal-Link zum Teilen. Der Empfänger löst ihn ein, um beizutreten — oder beansprucht die Eigentümerschaft, wenn Sie einen Eigentümer-Claim-Link erzeugen.",
+                            "submit": "Link erstellen",
+                            "createdTitle": "Einladung erstellt",
+                            "createdDescription": "Einmal-Link, der nur einmal angezeigt wird. Teilen Sie ihn mit dem Empfänger.",
+                            "copy": "URL kopieren",
+                            "copied": "Kopiert!",
+                            "done": "Fertig"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Eigentümer (Übernahme)",
+                        "description": "Überträgt die Eigentümerschaft des Werks bei Annahme.",
+                        "usernameLabel": "Benutzername beim Anbieter (z. B. GitHub-Login)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "E-Mail-Adresse (optional)",
+                        "emailPlaceholder": "leer lassen für manuelle Übergabe"
                     },
                     "errors": {
                         "emailRequired": "E-Mail-Adresse ist erforderlich.",
+                        "providerUsernameRequired": "Für Einladungen zur Eigentümerübernahme ist der Benutzername beim Anbieter erforderlich.",
                         "failed": "Fehler beim Einladen des Mitglieds. Bitte versuchen Sie es erneut."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Ausstehende Einladungen",
+                    "description": "Einmal-Links, die auf Annahme warten.",
+                    "linkOnly": "(nur Link)",
+                    "expires": "Läuft ab am {date}",
+                    "revoke": "Widerrufen",
+                    "revoking": "Wird widerrufen…"
                 },
                 "confirmRemove": {
                     "title": "Mitglied entfernen",
@@ -5878,6 +5903,7 @@
                 "unconfiguredProviders": "{providers} nicht konfiguriert. Besuchen Sie Einstellungen → Plugins, um vor der Generierung einzurichten.",
                 "operationStartedSuccessfully": "Vorgang erfolgreich gestartet",
                 "failedToStartOperation": "Fehler beim Starten des Vorgangs",
+                "templateSwitched": "Vorlage geändert. Starten Sie die Generierung erneut, um mit der neuen Vorlage fortzufahren.",
                 "loadingFormSchema": "Lade Formular-Konfiguration…",
                 "failedToLoadFormSchema": "Fehler beim Laden der Formular-Konfiguration",
                 "selectOption": "Option auswählen",
@@ -6023,6 +6049,7 @@
                     "processing": "Verarbeiten…"
                 },
                 "progress": "Fortschritt",
+                "itemsGenerated": "{count, plural, one {# Element generiert} other {# Elemente generiert}}",
                 "closeNote": "Dies kann einige Minuten dauern. Sie können diese Seite schließen und später zurückkommen.",
                 "showLogs": "Schritt-Logs anzeigen",
                 "hideLogs": "Schritt-Logs ausblenden",
@@ -6862,6 +6889,7 @@
                 "noTokenAlert": {
                     "title": "{provider} Token erforderlich",
                     "description": "Um Ihr Werk bereitzustellen, müssen Sie Ihr {provider}-API-Token in den Plugin-Einstellungen konfigurieren.",
+                    "unknownProvider": "Bereitstellungsanbieter",
                     "configureButton": "In Plugin-Einstellungen konfigurieren",
                     "getTokenButton": "API-Token abrufen",
                     "howTo": {
@@ -6882,6 +6910,7 @@
                         "title": "Werk bereitstellen",
                         "description": "Stellen Sie Ihr Werk-Repository bereit.",
                         "deployButton": "Zu {provider} bereitstellen",
+                        "unknownProvider": "Anbieter",
                         "deployingButton": "Wird bereitgestellt…",
                         "deployingStateButton": "Wird bereitgestellt ({state})…",
                         "successMessage": "Ihre Website wurde erfolgreich bereitgestellt!",

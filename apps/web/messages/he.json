@@ -5088,16 +5088,41 @@
                     "success": "החבר הוזמן בהצלחה.",
                     "modes": {
                         "direct": {
+                            "label": "הזמנה ישירה",
                             "description": "הוסף משתמש קיים כחבר באופן מיידי באמצעות כתובת האימייל שלו. הוא יקבל את התפקיד שהוקצה מיד."
                         },
                         "link": {
-                            "description": "צור קישור חד-פעמי לשיתוף. הנמען יוכל לממש אותו כדי להצטרף — או לבקש בעלות, אם יצרת קישור בעלות."
+                            "label": "קישור תביעה",
+                            "description": "צור קישור חד-פעמי לשיתוף. הנמען יוכל לממש אותו כדי להצטרף — או לבקש בעלות, אם יצרת קישור בעלות.",
+                            "submit": "צור קישור",
+                            "createdTitle": "ההזמנה נוצרה",
+                            "createdDescription": "קישור חד-פעמי שמוצג פעם אחת בלבד. שתף אותו עם הנמען.",
+                            "copy": "העתק כתובת URL",
+                            "copied": "הועתק!",
+                            "done": "סיום"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "בעלים (תביעה)",
+                        "description": "העברת הבעלות על העבודה עם הקבלה.",
+                        "usernameLabel": "שם משתמש אצל הספק (למשל שם משתמש ב-GitHub)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "כתובת דוא\"ל (אופציונלי)",
+                        "emailPlaceholder": "השאר ריק כדי למסור ידנית"
                     },
                     "errors": {
                         "emailRequired": "כתובת דוא\"ל נדרשת.",
+                        "providerUsernameRequired": "בהזמנות לתביעת בעלות נדרש שם משתמש אצל הספק.",
                         "failed": "נכשל בהזמנת החבר. נסה שוב."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "הזמנות ממתינות",
+                    "description": "קישורים חד-פעמיים שממתינים לאישור.",
+                    "linkOnly": "(קישור בלבד)",
+                    "expires": "פג תוקף ב-{date}",
+                    "revoke": "בטל",
+                    "revoking": "מבטל…"
                 },
                 "confirmRemove": {
                     "title": "הסר חבר",
@@ -5878,6 +5903,7 @@
                 "unconfiguredProviders": "{providers} לא מוגדרים. בקר בהגדרות → תוספים כדי להגדיר לפני היצירה.",
                 "operationStartedSuccessfully": "הפעולה התחילה בהצלחה",
                 "failedToStartOperation": "נכשל בהתחלת הפעולה",
+                "templateSwitched": "התבנית שונתה. הפעל שוב את היצירה כדי להמשיך עם התבנית החדשה.",
                 "loadingFormSchema": "טוען הגדרת טופס...",
                 "failedToLoadFormSchema": "נכשל בטעינת הגדרת הטופס",
                 "selectOption": "בחר אפשרות",
@@ -6023,6 +6049,7 @@
                     "processing": "מעבד..."
                 },
                 "progress": "התקדמות",
+                "itemsGenerated": "{count, plural, one {נוצר פריט אחד} other {נוצרו # פריטים}}",
                 "closeNote": "זה עשוי לקחת מספר דקות. ניתן לסגור את הדף ולחזור מאוחר יותר.",
                 "showLogs": "הצג יומני שלבים",
                 "hideLogs": "הסתר יומני שלבים",
@@ -6862,6 +6889,7 @@
                 "noTokenAlert": {
                     "title": "נדרש אסימון {provider}",
                     "description": "כדי לפרוס את העבודה שלך, עליך להגדיר את אסימון API של {provider} בהגדרות התוסף.",
+                    "unknownProvider": "ספק פריסה",
                     "configureButton": "הגדר בהגדרות התוסף",
                     "getTokenButton": "קבל אסימון API",
                     "howTo": {
@@ -6882,6 +6910,7 @@
                         "title": "פרוס עבודה",
                         "description": "פרוס את מאגר העבודה שלך.",
                         "deployButton": "פרוס ל-{provider}",
+                        "unknownProvider": "ספק",
                         "deployingButton": "מפריס...",
                         "deployingStateButton": "מפריס ({state})...",
                         "successMessage": "האתר שלך פורס בהצלחה!",

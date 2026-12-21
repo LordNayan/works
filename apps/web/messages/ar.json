@@ -5088,16 +5088,41 @@
                     "success": "تم دعوة العضو بنجاح.",
                     "modes": {
                         "direct": {
+                            "label": "دعوة مباشرة",
                             "description": "أضف مستخدمًا موجودًا كعضو فورًا عبر بريده الإلكتروني. يحصل على الدور المعين فورًا."
                         },
                         "link": {
-                            "description": "أنشئ رابطًا للاستخدام مرة واحدة للمشاركة. يستخدم المستلم الرابط للانضمام — أو يدعي الملكية، إذا أنشأت رابطًا لاسترداد الملكية."
+                            "label": "رابط المطالبة",
+                            "description": "أنشئ رابطًا للاستخدام مرة واحدة للمشاركة. يستخدم المستلم الرابط للانضمام — أو يدعي الملكية، إذا أنشأت رابطًا لاسترداد الملكية.",
+                            "submit": "إنشاء الرابط",
+                            "createdTitle": "تم إنشاء الدعوة",
+                            "createdDescription": "رابط للاستخدام مرة واحدة ويظهر مرة واحدة فقط. شاركه مع المستلم.",
+                            "copy": "نسخ الرابط",
+                            "copied": "تم النسخ!",
+                            "done": "تم"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "مالك (مطالبة)",
+                        "description": "نقل ملكية العمل عند القبول.",
+                        "usernameLabel": "اسم المستخدم لدى المزود (مثل اسم الدخول في GitHub)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "عنوان البريد الإلكتروني (اختياري)",
+                        "emailPlaceholder": "اتركه فارغًا لتسليمه يدويًا"
                     },
                     "errors": {
                         "emailRequired": "عنوان البريد الإلكتروني مطلوب.",
+                        "providerUsernameRequired": "اسم المستخدم لدى المزود مطلوب لدعوات المطالبة بالملكية.",
                         "failed": "فشل في دعوة العضو. يرجى المحاولة مرة أخرى."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "الدعوات المعلقة",
+                    "description": "روابط للاستخدام مرة واحدة بانتظار القبول.",
+                    "linkOnly": "(رابط فقط)",
+                    "expires": "تنتهي في {date}",
+                    "revoke": "إبطال",
+                    "revoking": "جارٍ الإبطال…"
                 },
                 "confirmRemove": {
                     "title": "إزالة عضو",
@@ -5878,6 +5903,7 @@
                 "unconfiguredProviders": "{providers} غير مُهيأ. قم بزيارة الإعدادات → الإضافات لإعدادها قبل التوليد.",
                 "operationStartedSuccessfully": "تم بدء العملية بنجاح",
                 "failedToStartOperation": "فشل في بدء العملية",
+                "templateSwitched": "تم تغيير القالب. ابدأ التوليد مرة أخرى للمتابعة بالقالب الجديد.",
                 "loadingFormSchema": "جارٍ تحميل تكوين النموذج...",
                 "failedToLoadFormSchema": "فشل في تحميل تكوين النموذج",
                 "selectOption": "اختر خيارًا",
@@ -6023,6 +6049,7 @@
                     "processing": "معالجة..."
                 },
                 "progress": "التقدم",
+                "itemsGenerated": "{count, plural, one {تم إنشاء عنصر واحد} two {تم إنشاء عنصرين} few {تم إنشاء # عناصر} many {تم إنشاء # عنصرًا} other {تم إنشاء # عنصر}}",
                 "closeNote": "قد يستغرق هذا بضع دقائق. يمكنك إغلاق هذه الصفحة والعودة لاحقًا.",
                 "showLogs": "إظهار سجلات الخطوات",
                 "hideLogs": "إخفاء سجلات الخطوات",
@@ -6862,6 +6889,7 @@
                 "noTokenAlert": {
                     "title": "مطلوب رمز {provider}",
                     "description": "لنشر عملك، تحتاج إلى تكوين رمز واجهة برمجة التطبيقات {provider} في إعدادات الإضافة.",
+                    "unknownProvider": "مزود النشر",
                     "configureButton": "تكوين في إعدادات الإضافة",
                     "getTokenButton": "احصل على رمز API",
                     "howTo": {
@@ -6882,6 +6910,7 @@
                         "title": "نشر العمل",
                         "description": "انشر مستودع عملك.",
                         "deployButton": "نشر إلى {provider}",
+                        "unknownProvider": "المزود",
                         "deployingButton": "جاري النشر...",
                         "deployingStateButton": "جاري النشر ({state})...",
                         "successMessage": "تم نشر موقعك بنجاح!",

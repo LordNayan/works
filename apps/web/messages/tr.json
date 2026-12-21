@@ -5014,16 +5014,41 @@
                     "success": "Üye başarıyla davet edildi.",
                     "modes": {
                         "direct": {
+                            "label": "Doğrudan davet",
                             "description": "Mevcut bir kullanıcıyı e-posta adresiyle hemen üye olarak ekleyin. Atanan rolü hemen alır."
                         },
                         "link": {
-                            "description": "Paylaşmak için tek kullanımlık bir bağlantı oluşturun. Alıcı bu bağlantıyı kullanarak katılabilir — veya sahip olma talebinde bulunabilir, eğer bir sahip-claim bağlantısı oluşturduysanız."
+                            "label": "Talep bağlantısı",
+                            "description": "Paylaşmak için tek kullanımlık bir bağlantı oluşturun. Alıcı bu bağlantıyı kullanarak katılabilir — veya sahip olma talebinde bulunabilir, eğer bir sahip-claim bağlantısı oluşturduysanız.",
+                            "submit": "Bağlantı oluştur",
+                            "createdTitle": "Davet oluşturuldu",
+                            "createdDescription": "Tek kullanımlık bağlantı yalnızca bir kez gösterilir. Alıcıyla paylaşın.",
+                            "copy": "URL'yi kopyala",
+                            "copied": "Kopyalandı!",
+                            "done": "Tamam"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Sahip (talep)",
+                        "description": "Kabul edildiğinde işin sahipliğini devreder.",
+                        "usernameLabel": "Sağlayıcı kullanıcı adı (ör. GitHub kullanıcı adı)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "E-posta adresi (isteğe bağlı)",
+                        "emailPlaceholder": "elle iletmek için boş bırakın"
                     },
                     "errors": {
                         "emailRequired": "E-posta adresi gereklidir.",
+                        "providerUsernameRequired": "Sahiplik talebi davetleri için sağlayıcı kullanıcı adı gereklidir.",
                         "failed": "Üye davet etme başarısız. Lütfen tekrar deneyin."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Bekleyen davetler",
+                    "description": "Kabul edilmeyi bekleyen tek kullanımlık bağlantılar.",
+                    "linkOnly": "(yalnızca bağlantı)",
+                    "expires": "Son geçerlilik: {date}",
+                    "revoke": "İptal et",
+                    "revoking": "İptal ediliyor…"
                 },
                 "confirmRemove": {
                     "title": "Üye Kaldır",
@@ -5804,6 +5829,7 @@
                 "unconfiguredProviders": "{providers} yapılandırılmamış. Oluşturmadan önce Ayarlar → Eklentiler'e giderek ayarlayın.",
                 "operationStartedSuccessfully": "İşlem başarıyla başlatıldı",
                 "failedToStartOperation": "İşlem başlatılamadı",
+                "templateSwitched": "Şablon değiştirildi. Yeni şablonla devam etmek için oluşturmayı yeniden başlatın.",
                 "loadingFormSchema": "Form yapılandırması yükleniyor...",
                 "failedToLoadFormSchema": "Form yapılandırması yüklenemedi",
                 "selectOption": "Bir seçenek seçin",
@@ -5949,6 +5975,7 @@
                     "processing": "İşleniyor..."
                 },
                 "progress": "İlerleme",
+                "itemsGenerated": "{count, plural, other {# öğe oluşturuldu}}",
                 "closeNote": "Bu birkaç dakika sürebilir. Bu sayfayı kapatıp daha sonra geri dönebilirsiniz.",
                 "showLogs": "Adım günlüklerini göster",
                 "hideLogs": "Adım günlüklerini gizle",
@@ -6788,6 +6815,7 @@
                 "noTokenAlert": {
                     "title": "{provider} Token Gerekli",
                     "description": "İşini dağıtmak için {provider} API token'ınızı Eklenti Ayarlarında yapılandırmanız gerekir.",
+                    "unknownProvider": "Dağıtım sağlayıcısı",
                     "configureButton": "Eklenti Ayarlarında Yapılandır",
                     "getTokenButton": "API Token Al",
                     "howTo": {
@@ -6808,6 +6836,7 @@
                         "title": "İşi Dağıt",
                         "description": "İş deponuzu dağıtın.",
                         "deployButton": "{provider}'a Dağıt",
+                        "unknownProvider": "Sağlayıcı",
                         "deployingButton": "Dağıtılıyor...",
                         "deployingStateButton": "Dağıtılıyor ({state})...",
                         "successMessage": "Web siteniz başarıyla dağıtıldı!",

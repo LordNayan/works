@@ -338,10 +338,7 @@ export function GeneratorForm({
             }
 
             setTemplateSwitchModeEnabled(false);
-            toast.success(
-                templateSwitch.data?.message ||
-                    'Template changed. Start generation again to continue with the new template.',
-            );
+            toast.success(templateSwitch.data?.message || t('templateSwitched'));
             router.refresh();
         });
     };

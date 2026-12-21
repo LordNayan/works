@@ -5014,16 +5014,41 @@
                     "success": "Członek został pomyślnie zaproszony.",
                     "modes": {
                         "direct": {
+                            "label": "Zaproszenie bezpośrednie",
                             "description": "Dodaj istniejącego użytkownika jako członka od razu za pomocą ich adresu e-mail. Otrzymają przypisaną rolę od razu."
                         },
                         "link": {
-                            "description": "Wygeneruj jednorazowy link do udostępnienia. Odbiorca może go wykorzystać, aby dołączyć — lub przejąć własność, jeśli utworzysz link do żądania własności."
+                            "label": "Link do odebrania",
+                            "description": "Wygeneruj jednorazowy link do udostępnienia. Odbiorca może go wykorzystać, aby dołączyć — lub przejąć własność, jeśli utworzysz link do żądania własności.",
+                            "submit": "Utwórz link",
+                            "createdTitle": "Zaproszenie utworzone",
+                            "createdDescription": "Link jednorazowy, wyświetlany tylko raz. Udostępnij go odbiorcy.",
+                            "copy": "Kopiuj URL",
+                            "copied": "Skopiowano!",
+                            "done": "Gotowe"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Właściciel (przejęcie)",
+                        "description": "Przekazuje własność pracy po akceptacji.",
+                        "usernameLabel": "Nazwa użytkownika u dostawcy (np. login GitHub)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "Adres e-mail (opcjonalnie)",
+                        "emailPlaceholder": "zostaw puste, aby przekazać ręcznie"
                     },
                     "errors": {
                         "emailRequired": "Adres e-mail jest wymagany.",
+                        "providerUsernameRequired": "Nazwa użytkownika u dostawcy jest wymagana dla zaproszeń do przejęcia własności.",
                         "failed": "Nie udało się zaprosić członka. Spróbuj ponownie."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Oczekujące zaproszenia",
+                    "description": "Linki jednorazowe czekające na akceptację.",
+                    "linkOnly": "(tylko link)",
+                    "expires": "Wygasa {date}",
+                    "revoke": "Unieważnij",
+                    "revoking": "Unieważnianie…"
                 },
                 "confirmRemove": {
                     "title": "Usuń członka",
@@ -5804,6 +5829,7 @@
                 "unconfiguredProviders": "{providers} nieskonfigurowane. Odwiedź Ustawienia → Wtyczki, aby skonfigurować przed generowaniem.",
                 "operationStartedSuccessfully": "Operacja rozpoczęta pomyślnie",
                 "failedToStartOperation": "Nie udało się uruchomić operacji",
+                "templateSwitched": "Szablon został zmieniony. Uruchom generowanie ponownie, aby kontynuować z nowym szablonem.",
                 "loadingFormSchema": "Ładowanie konfiguracji formularza...",
                 "failedToLoadFormSchema": "Nie udało się załadować konfiguracji formularza",
                 "selectOption": "Wybierz opcję",
@@ -5949,6 +5975,7 @@
                     "processing": "Przetwarzanie..."
                 },
                 "progress": "Postęp",
+                "itemsGenerated": "{count, plural, one {Wygenerowano # element} few {Wygenerowano # elementy} many {Wygenerowano # elementów} other {Wygenerowano # elementu}}",
                 "closeNote": "To może zająć kilka minut. Możesz zamknąć tę stronę i wrócić później.",
                 "showLogs": "Pokaż logi kroków",
                 "hideLogs": "Ukryj logi kroków",
@@ -6788,6 +6815,7 @@
                 "noTokenAlert": {
                     "title": "{provider} Token wymagany",
                     "description": "Aby wdrożyć praca, musisz skonfigurować token API {provider} w Ustawieniach wtyczek.",
+                    "unknownProvider": "Dostawca wdrożenia",
                     "configureButton": "Konfiguruj w ustawieniach wtyczek",
                     "getTokenButton": "Pobierz token API",
                     "howTo": {
@@ -6808,6 +6836,7 @@
                         "title": "Wdróż Pracę",
                         "description": "Wdróż repozytorium swojej Pracy.",
                         "deployButton": "Wdróż do {provider}",
+                        "unknownProvider": "Dostawca",
                         "deployingButton": "Wdróż...",
                         "deployingStateButton": "Wdróż ({state})...",
                         "successMessage": "Twoja strona została pomyślnie wdrożona!",

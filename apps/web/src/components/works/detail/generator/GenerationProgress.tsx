@@ -145,7 +145,9 @@ export function GenerationProgress({ work }: GenerationProgressProps) {
     const isGenerating = generateStatus?.status === GenerateStatusType.GENERATING;
     const progressPercentage = getStepProgress(generateStatus);
     const stepText = getStepText(generateStatus, t('steps.processing'));
-    const itemsText = getItemsProcessedText(generateStatus);
+    const itemsText = getItemsProcessedText(generateStatus, (count) =>
+        t('itemsGenerated', { count }),
+    );
     const recentLogs = generateStatus?.recentLogs ?? [];
     const hasLogs = recentLogs.length > 0;
 

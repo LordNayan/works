@@ -5014,16 +5014,41 @@
                     "success": "成员邀请成功。",
                     "modes": {
                         "direct": {
+                            "label": "直接邀请",
                             "description": "通过电子邮件立即将现有用户添加为成员。他们将立即获得分配的角色。"
                         },
                         "link": {
-                            "description": "生成一个一次性链接以供共享。接收者兑换它以加入——或如果您创建了所有者认领链接，则可以认领所有权。"
+                            "label": "认领链接",
+                            "description": "生成一个一次性链接以供共享。接收者兑换它以加入——或如果您创建了所有者认领链接，则可以认领所有权。",
+                            "submit": "创建链接",
+                            "createdTitle": "邀请已创建",
+                            "createdDescription": "一次性链接只显示一次。请分享给收件人。",
+                            "copy": "复制 URL",
+                            "copied": "已复制！",
+                            "done": "完成"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "所有者（认领）",
+                        "description": "接受后转移作品的所有权。",
+                        "usernameLabel": "提供商用户名（例如 GitHub 登录名）",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "电子邮件地址（可选）",
+                        "emailPlaceholder": "留空以手动发送"
                     },
                     "errors": {
                         "emailRequired": "电子邮件地址为必填项。",
+                        "providerUsernameRequired": "所有者认领邀请需要填写提供商用户名。",
                         "failed": "邀请成员失败。请重试。"
                     }
+                },
+                "pendingInvitations": {
+                    "title": "待处理的邀请",
+                    "description": "等待接受的一次性链接。",
+                    "linkOnly": "（仅链接）",
+                    "expires": "过期时间：{date}",
+                    "revoke": "撤销",
+                    "revoking": "正在撤销…"
                 },
                 "confirmRemove": {
                     "title": "移除成员",
@@ -5804,6 +5829,7 @@
                 "unconfiguredProviders": "{providers} 未配置。请访问 设置 → 插件 在生成前进行设置。",
                 "operationStartedSuccessfully": "操作启动成功",
                 "failedToStartOperation": "启动操作失败",
+                "templateSwitched": "模板已更改。请重新开始生成，以使用新模板继续。",
                 "loadingFormSchema": "正在加载表单配置...",
                 "failedToLoadFormSchema": "加载表单配置失败",
                 "selectOption": "选择选项",
@@ -5949,6 +5975,7 @@
                     "processing": "处理中..."
                 },
                 "progress": "进度",
+                "itemsGenerated": "{count, plural, other {已生成 # 个项目}}",
                 "closeNote": "这可能需要几分钟。您可以关闭此页面并稍后返回。",
                 "showLogs": "显示步骤日志",
                 "hideLogs": "隐藏步骤日志",
@@ -6788,6 +6815,7 @@
                 "noTokenAlert": {
                     "title": "{provider} 令牌必需",
                     "description": "要部署您的作品，您需要在插件设置中配置 {provider} API 令牌。",
+                    "unknownProvider": "部署提供商",
                     "configureButton": "在插件设置中配置",
                     "getTokenButton": "获取 API 令牌",
                     "howTo": {
@@ -6808,6 +6836,7 @@
                         "title": "部署作品",
                         "description": "部署您的作品仓库。",
                         "deployButton": "部署到 {provider}",
+                        "unknownProvider": "提供商",
                         "deployingButton": "正在部署...",
                         "deployingStateButton": "正在部署 ({state})...",
                         "successMessage": "您的网站已成功部署！",

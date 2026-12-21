@@ -73,6 +73,7 @@ export function DeployForm({
     canRedeployAfterTemplateUpdates = false,
 }: DeployFormProps) {
     const t = useTranslations('dashboard.workDetail.deploy');
+    const deployProviderName = providerName || t('form.deployment.unknownProvider');
     const [isPending, startTransition] = useTransition();
     const router = useRouter();
     const [isConfigDialogOpen, setIsConfigDialogOpen] = useState(false);
@@ -268,12 +269,12 @@ export function DeployForm({
                                               ).toLowerCase(),
                                           })
                                         : t('form.deployment.deployButton', {
-                                              provider: providerName || 'Provider',
+                                              provider: deployProviderName,
                                           })}
                                 </span>
                             ) : (
                                 t('form.deployment.deployButton', {
-                                    provider: providerName || 'Provider',
+                                    provider: deployProviderName,
                                 })
                             )}
                         </Button>
@@ -409,7 +410,7 @@ function WebsiteTemplateSettings({
                     router.refresh();
                 } else if ('requiresGitProvider' in result && result.requiresGitProvider) {
                     setAutoUpdate(!checked); // Revert on failure
-                    toast.error(result.error || 'Git provider connection required');
+                    toast.error(result.error || t('form.websiteTemplate.githubRequired'));
                 } else {
                     setAutoUpdate(!checked); // Revert on failure
                     toast.error(result.error || t('form.websiteTemplate.updateFailed'));

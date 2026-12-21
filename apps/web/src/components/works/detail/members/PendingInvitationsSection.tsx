@@ -1,9 +1,17 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { revokeInvitation } from '@/app/actions/invitations';
-import type { WorkInvitation } from '@/lib/api/invitations';
+import type { InvitationRole, WorkInvitation } from '@/lib/api/invitations';
+
+const ROLE_LABEL_KEYS = {
+    manager: 'roles.manager',
+    editor: 'roles.editor',
+    viewer: 'roles.viewer',
+    'owner-claim': 'invite.ownerClaim.label',
+} as const satisfies Record<InvitationRole, string>;
 
 interface PendingInvitationsSectionProps {
     workId: string;
@@ -16,6 +24,7 @@ export function PendingInvitationsSection({
     invitations: initial,
     canManage,
 }: PendingInvitationsSectionProps) {
+    const t = useTranslations('dashboard.workDetail.members');
     const [invitations, setInvitations] = useState<WorkInvitation[]>(initial);
     const [pending, setPending] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -40,9 +49,9 @@ export function PendingInvitationsSection({
     return (
         <div className="rounded-lg border border-border bg-card p-4 space-y-3">
             <div>
-                <h3 className="text-base font-semibold">Pending invitations</h3>
+                <h3 className="text-base font-semibold">{t('pendingInvitations.title')}</h3>
                 <p className="text-xs text-text-secondary mt-0.5">
-                    Single-use links awaiting acceptance.
+                    {t('pendingInvitations.description')}
                 </p>
             </div>
 
@@ -58,6 +67,18 @@ export function PendingInvitationsSection({
                     const username =
                         (invitation.metadata?.expectedProviderUsername as string | undefined) ??
                         null;
+                    const roleLabelKey = ROLE_LABEL_KEYS[invitation.role];
+                    // A role the API adds before this page knows it keeps its raw name.
+                    let roleLabel: string = invitation.role;
+                    if (roleLabelKey) {
+                        roleLabel = t(roleLabelKey);
+                    }
+                    const isRevoking = pending === invitation.id;
+                    let revokeLabel = t('pendingInvitations.revoke');
+                    if (isRevoking) {
+                        revokeLabel = t('pendingInvitations.revoking');
+                    }
+                    const expiresAt = new Date(invitation.tokenExpiresAt).toLocaleString();
                     return (
                         <li
                             key={invitation.id}
@@ -73,18 +94,20 @@ export function PendingInvitationsSection({
                                                 : 'bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200')
                                         }
                                     >
-                                        {invitation.role}
+                                        {roleLabel}
                                     </span>
                                     {invitation.email ? (
                                         <span className="truncate">{invitation.email}</span>
                                     ) : username ? (
                                         <span className="truncate">@{username}</span>
                                     ) : (
-                                        <span className="text-text-secondary">(link-only)</span>
+                                        <span className="text-text-secondary">
+                                            {t('pendingInvitations.linkOnly')}
+                                        </span>
                                     )}
                                 </div>
                                 <p className="text-xs text-text-secondary mt-0.5">
-                                    Expires {new Date(invitation.tokenExpiresAt).toLocaleString()}
+                                    {t('pendingInvitations.expires', { date: expiresAt })}
                                 </p>
                             </div>
                             {canManage ? (
@@ -92,9 +115,9 @@ export function PendingInvitationsSection({
                                     variant="secondary"
                                     size="sm"
                                     onClick={() => handleRevoke(invitation.id)}
-                                    disabled={pending === invitation.id}
+                                    disabled={isRevoking}
                                 >
-                                    {pending === invitation.id ? 'Revoking…' : 'Revoke'}
+                                    {revokeLabel}
                                 </Button>
                             ) : null}
                         </li>

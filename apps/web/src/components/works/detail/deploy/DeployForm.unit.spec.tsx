@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Work } from '@/lib/api';
+import { localeMessages } from '@/lib/__tests__/locale-messages';
 
 const actions = vi.hoisted(() => ({
     deploy: vi.fn(),
@@ -12,8 +13,9 @@ const actions = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+const translate = vi.hoisted(() => vi.fn((key: string) => key));
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({ useTranslations: () => translate }));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/i18n/navigation', () => ({
     Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
@@ -118,5 +120,56 @@ describe('DeployForm: redeploy after template updates', () => {
         fireEvent.click(autoUpdate);
 
         await waitFor(() => expect(screen.getByTestId(SWITCH)).toBeTruthy());
+    });
+});
+
+describe('DeployForm: words it fills in itself', () => {
+    beforeEach(() => {
+        actions.getDeploymentTeams.mockResolvedValue({ teams: [] });
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+        translate.mockImplementation((key: string) => key);
+    });
+
+    it('shows the deploy button in French, unknown provider included, on a French page', async () => {
+        const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl');
+        const french = createTranslator({
+            locale: 'fr',
+            messages: localeMessages('fr'),
+            namespace: 'dashboard.workDetail.deploy',
+        });
+        translate.mockImplementation((key: string, values?: Record<string, string>) =>
+            french(key as never, values as never),
+        );
+
+        renderForm();
+
+        expect(screen.getByRole('button', { name: 'Déployer sur le fournisseur' })).toBeTruthy();
+    });
+
+    it('names a provider it does not know in the language of the page', () => {
+        renderForm();
+
+        expect(translate).toHaveBeenCalledWith('form.deployment.deployButton', {
+            provider: 'form.deployment.unknownProvider',
+        });
+    });
+
+    it('says a git provider connection is missing in the language of the page', async () => {
+        actions.updateWebsiteTemplateSettings.mockResolvedValue({
+            success: false,
+            requiresGitProvider: true,
+        });
+        renderForm({ websiteTemplateAutoUpdate: false });
+
+        const [autoUpdate] = screen.getAllByRole('switch');
+        fireEvent.click(autoUpdate);
+
+        await waitFor(() =>
+            expect(toast.error).toHaveBeenCalledWith('form.websiteTemplate.githubRequired'),
+        );
     });
 });

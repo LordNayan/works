@@ -5014,16 +5014,41 @@
                     "success": "Membro convidado com sucesso.",
                     "modes": {
                         "direct": {
+                            "label": "Convite direto",
                             "description": "Adicione um usuário existente como membro imediatamente pelo e‑mail. Eles recebem a função atribuída imediatamente."
                         },
                         "link": {
-                            "description": "Gere um link de uso único para compartilhar. O destinatário o resgata para entrar — ou reivindicar a propriedade, se você criar um link de reivindicação de dono."
+                            "label": "Link de resgate",
+                            "description": "Gere um link de uso único para compartilhar. O destinatário o resgata para entrar — ou reivindicar a propriedade, se você criar um link de reivindicação de dono.",
+                            "submit": "Criar link",
+                            "createdTitle": "Convite criado",
+                            "createdDescription": "Link de uso único exibido apenas uma vez. Compartilhe-o com o destinatário.",
+                            "copy": "Copiar URL",
+                            "copied": "Copiado!",
+                            "done": "Concluído"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Proprietário (resgate)",
+                        "description": "Transfere a propriedade do trabalho ao aceitar.",
+                        "usernameLabel": "Nome de usuário no provedor (ex.: login do GitHub)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "Endereço de e-mail (opcional)",
+                        "emailPlaceholder": "deixe vazio para entrega manual"
                     },
                     "errors": {
                         "emailRequired": "Endereço de e-mail é obrigatório.",
+                        "providerUsernameRequired": "O nome de usuário no provedor é obrigatório para convites de resgate de propriedade.",
                         "failed": "Falha ao convidar membro. Tente novamente."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Convites pendentes",
+                    "description": "Links de uso único aguardando aceitação.",
+                    "linkOnly": "(somente link)",
+                    "expires": "Expira em {date}",
+                    "revoke": "Revogar",
+                    "revoking": "Revogando…"
                 },
                 "confirmRemove": {
                     "title": "Remover Membro",
@@ -5804,6 +5829,7 @@
                 "unconfiguredProviders": "{providers} não configurados. Visite Configurações → Plugins para configurar antes de gerar.",
                 "operationStartedSuccessfully": "Operação iniciada com sucesso",
                 "failedToStartOperation": "Falha ao iniciar operação",
+                "templateSwitched": "Modelo alterado. Inicie a geração novamente para continuar com o novo modelo.",
                 "loadingFormSchema": "Carregando configuração do formulário...",
                 "failedToLoadFormSchema": "Falha ao carregar configuração do formulário",
                 "selectOption": "Selecione uma opção",
@@ -5949,6 +5975,7 @@
                     "processing": "Processando..."
                 },
                 "progress": "Progresso",
+                "itemsGenerated": "{count, plural, one {# item gerado} other {# itens gerados}}",
                 "closeNote": "Isso pode levar alguns minutos. Você pode fechar esta página e voltar depois.",
                 "showLogs": "Mostrar logs de etapas",
                 "hideLogs": "Ocultar logs de etapas",
@@ -6788,6 +6815,7 @@
                 "noTokenAlert": {
                     "title": "Token do {provider} Necessário",
                     "description": "Para implantar seu trabalho, você precisa configurar seu token de API do {provider} em Configurações do Plugin.",
+                    "unknownProvider": "provedor de implantação",
                     "configureButton": "Configurar em Configurações do Plugin",
                     "getTokenButton": "Obter Token de API",
                     "howTo": {
@@ -6808,6 +6836,7 @@
                         "title": "Implantar Trabalho",
                         "description": "Implantar o repositório do seu Trabalho.",
                         "deployButton": "Implantar no {provider}",
+                        "unknownProvider": "provedor",
                         "deployingButton": "Implantando...",
                         "deployingStateButton": "Implantando ({state})...",
                         "successMessage": "Seu site foi implantado com sucesso!",

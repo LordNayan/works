@@ -5088,16 +5088,41 @@
                     "success": "Miembro invitado exitosamente.",
                     "modes": {
                         "direct": {
+                            "label": "Invitación directa",
                             "description": "Agregue un usuario existente como miembro de inmediato por su correo electrónico. Obtendrá el rol asignado inmediatamente."
                         },
                         "link": {
-                            "description": "Genere un enlace de un solo uso para compartir. El destinatario lo canjea para unirse — o reclamar la propiedad, si crea un enlace de reclamación de propietario."
+                            "label": "Enlace de reclamación",
+                            "description": "Genere un enlace de un solo uso para compartir. El destinatario lo canjea para unirse — o reclamar la propiedad, si crea un enlace de reclamación de propietario.",
+                            "submit": "Crear enlace",
+                            "createdTitle": "Invitación creada",
+                            "createdDescription": "Enlace de un solo uso que se muestra una sola vez. Compártalo con el destinatario.",
+                            "copy": "Copiar URL",
+                            "copied": "¡Copiado!",
+                            "done": "Listo"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Propietario (reclamación)",
+                        "description": "Transfiere la propiedad del trabajo al aceptar.",
+                        "usernameLabel": "Nombre de usuario del proveedor (p. ej., usuario de GitHub)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "Dirección de correo electrónico (opcional)",
+                        "emailPlaceholder": "déjelo vacío para entrega manual"
                     },
                     "errors": {
                         "emailRequired": "La dirección de correo electrónico es obligatoria.",
+                        "providerUsernameRequired": "El nombre de usuario del proveedor es obligatorio para las invitaciones de reclamación de propiedad.",
                         "failed": "No se pudo invitar al miembro. Inténtalo de nuevo."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Invitaciones pendientes",
+                    "description": "Enlaces de un solo uso a la espera de aceptación.",
+                    "linkOnly": "(solo enlace)",
+                    "expires": "Caduca el {date}",
+                    "revoke": "Revocar",
+                    "revoking": "Revocando…"
                 },
                 "confirmRemove": {
                     "title": "Eliminar miembro",
@@ -5878,6 +5903,7 @@
                 "unconfiguredProviders": "{providers} no configurado. Visita Configuración → Plugins para configurarlo antes de generar.",
                 "operationStartedSuccessfully": "Operación iniciada correctamente",
                 "failedToStartOperation": "Error al iniciar la operación",
+                "templateSwitched": "Plantilla cambiada. Inicie la generación de nuevo para continuar con la nueva plantilla.",
                 "loadingFormSchema": "Cargando configuración del formulario...",
                 "failedToLoadFormSchema": "Error al cargar la configuración del formulario",
                 "selectOption": "Selecciona una opción",
@@ -6023,6 +6049,7 @@
                     "processing": "Procesando..."
                 },
                 "progress": "Progreso",
+                "itemsGenerated": "{count, plural, one {# elemento generado} other {# elementos generados}}",
                 "closeNote": "Esto puede tomar unos minutos. Puedes cerrar esta página y volver más tarde.",
                 "showLogs": "Mostrar registros de pasos",
                 "hideLogs": "Ocultar registros de pasos",
@@ -6862,6 +6889,7 @@
                 "noTokenAlert": {
                     "title": "Se requiere token de {provider}",
                     "description": "Para desplegar tu trabajo, necesitas configurar tu token de API de {provider} en Configuración de Plugins.",
+                    "unknownProvider": "proveedor de despliegue",
                     "configureButton": "Configurar en Configuración de Plugins",
                     "getTokenButton": "Obtener Token de API",
                     "howTo": {
@@ -6882,6 +6910,7 @@
                         "title": "Desplegar Trabajo",
                         "description": "Despliega el repositorio de tu trabajo.",
                         "deployButton": "Desplegar en {provider}",
+                        "unknownProvider": "el proveedor",
                         "deployingButton": "Desplegando...",
                         "deployingStateButton": "Desplegando ({state})...",
                         "successMessage": "¡Tu sitio web se ha desplegado exitosamente!",

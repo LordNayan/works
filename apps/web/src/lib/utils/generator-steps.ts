@@ -43,12 +43,15 @@ export function getStepText(status: GenerateStatus | undefined, fallbackText: st
 }
 
 /**
- * Get items-processed text when available.
- * Returns e.g. "27 items generated" or undefined when not applicable.
+ * Get items-processed text when available, worded by `formatItemsProcessed`
+ * in the reader's language. Returns undefined when not applicable.
  */
-export function getItemsProcessedText(status: GenerateStatus | undefined): string | undefined {
+export function getItemsProcessedText(
+    status: GenerateStatus | undefined,
+    formatItemsProcessed: (count: number) => string,
+): string | undefined {
     if (status?.itemsProcessed !== undefined && status.itemsProcessed > 0) {
-        return `${status.itemsProcessed} items generated`;
+        return formatItemsProcessed(status.itemsProcessed);
     }
     return undefined;
 }

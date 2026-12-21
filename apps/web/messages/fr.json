@@ -5088,16 +5088,41 @@
                     "success": "Membre invité avec succès.",
                     "modes": {
                         "direct": {
+                            "label": "Invitation directe",
                             "description": "Ajoutez un utilisateur existant en tant que membre immédiatement par son adresse e-mail. Ils obtiennent le rôle attribué immédiatement."
                         },
                         "link": {
-                            "description": "Générez un lien à usage unique à partager. Le destinataire peut l'utiliser pour rejoindre — ou revendiquer la propriété, si vous créez un lien de réclamation de propriétaire."
+                            "label": "Lien de réclamation",
+                            "description": "Générez un lien à usage unique à partager. Le destinataire peut l'utiliser pour rejoindre — ou revendiquer la propriété, si vous créez un lien de réclamation de propriétaire.",
+                            "submit": "Créer le lien",
+                            "createdTitle": "Invitation créée",
+                            "createdDescription": "Lien à usage unique affiché une seule fois. Partagez-le avec le destinataire.",
+                            "copy": "Copier l'URL",
+                            "copied": "Copié !",
+                            "done": "Terminé"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Propriétaire (réclamation)",
+                        "description": "Transférer la propriété du travail à l'acceptation.",
+                        "usernameLabel": "Nom d'utilisateur chez le fournisseur (par ex. identifiant GitHub)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "Adresse e-mail (facultatif)",
+                        "emailPlaceholder": "laisser vide pour remise manuelle"
                     },
                     "errors": {
                         "emailRequired": "L'adresse e-mail est requise.",
+                        "providerUsernameRequired": "Le nom d'utilisateur chez le fournisseur est requis pour les invitations de réclamation de propriété.",
                         "failed": "Échec de l'invitation du membre. Veuillez réessayer."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Invitations en attente",
+                    "description": "Liens à usage unique en attente d'acceptation.",
+                    "linkOnly": "(lien uniquement)",
+                    "expires": "Expire le {date}",
+                    "revoke": "Révoquer",
+                    "revoking": "Révocation…"
                 },
                 "confirmRemove": {
                     "title": "Supprimer le membre",
@@ -5878,6 +5903,7 @@
                 "unconfiguredProviders": "{providers} non configurés. Visitez Paramètres → Plugins pour les configurer avant de générer.",
                 "operationStartedSuccessfully": "Opération démarrée avec succès",
                 "failedToStartOperation": "Échec du démarrage de l'opération",
+                "templateSwitched": "Modèle modifié. Relancez la génération pour continuer avec le nouveau modèle.",
                 "loadingFormSchema": "Chargement de la configuration du formulaire...",
                 "failedToLoadFormSchema": "Échec du chargement de la configuration du formulaire",
                 "selectOption": "Sélectionner une option",
@@ -6023,6 +6049,7 @@
                     "processing": "Traitement..."
                 },
                 "progress": "Progression",
+                "itemsGenerated": "{count, plural, one {# élément généré} other {# éléments générés}}",
                 "closeNote": "Cela peut prendre quelques minutes. Vous pouvez fermer cette page et revenir plus tard.",
                 "showLogs": "Afficher les journaux des étapes",
                 "hideLogs": "Masquer les journaux des étapes",
@@ -6862,6 +6889,7 @@
                 "noTokenAlert": {
                     "title": "Jeton {provider} requis",
                     "description": "Pour déployer votre travail, vous devez configurer votre jeton API {provider} dans les Paramètres du plugin.",
+                    "unknownProvider": "fournisseur de déploiement",
                     "configureButton": "Configurer dans les Paramètres du plugin",
                     "getTokenButton": "Obtenir le jeton API",
                     "howTo": {
@@ -6882,6 +6910,7 @@
                         "title": "Déployer le travail",
                         "description": "Déployez le dépôt de votre travail.",
                         "deployButton": "Déployer sur {provider}",
+                        "unknownProvider": "le fournisseur",
                         "deployingButton": "Déploiement en cours...",
                         "deployingStateButton": "Déploiement ({state}) en cours...",
                         "successMessage": "Votre site web a été déployé avec succès !",

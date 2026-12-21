@@ -5014,16 +5014,41 @@
                     "success": "Lid succesvol uitgenodigd.",
                     "modes": {
                         "direct": {
+                            "label": "Directe uitnodiging",
                             "description": "Voeg een bestaande gebruiker direct als lid toe via hun e‑mail. Ze krijgen meteen de toegewezen rol."
                         },
                         "link": {
-                            "description": "Genereer een eenmalige link om te delen. De ontvanger kan deze inwisselen om lid te worden — of eigendom te claimen, als je een eigenaarsclaim-link maakt."
+                            "label": "Uitnodigingslink",
+                            "description": "Genereer een eenmalige link om te delen. De ontvanger kan deze inwisselen om lid te worden — of eigendom te claimen, als je een eigenaarsclaim-link maakt.",
+                            "submit": "Link maken",
+                            "createdTitle": "Uitnodiging gemaakt",
+                            "createdDescription": "Link voor eenmalig gebruik, wordt maar één keer getoond. Deel hem met de ontvanger.",
+                            "copy": "URL kopiëren",
+                            "copied": "Gekopieerd!",
+                            "done": "Klaar"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Eigenaar (overdracht)",
+                        "description": "Draagt het eigendom van het werk over bij acceptatie.",
+                        "usernameLabel": "Gebruikersnaam bij de aanbieder (bijv. GitHub-login)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "E-mailadres (optioneel)",
+                        "emailPlaceholder": "leeg laten om zelf te bezorgen"
                     },
                     "errors": {
                         "emailRequired": "E-mailadres is verplicht.",
+                        "providerUsernameRequired": "Voor uitnodigingen tot eigendomsoverdracht is de gebruikersnaam bij de aanbieder verplicht.",
                         "failed": "Kon lid niet uitnodigen. Probeer het opnieuw."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Openstaande uitnodigingen",
+                    "description": "Links voor eenmalig gebruik die wachten op acceptatie.",
+                    "linkOnly": "(alleen link)",
+                    "expires": "Verloopt op {date}",
+                    "revoke": "Intrekken",
+                    "revoking": "Bezig met intrekken…"
                 },
                 "confirmRemove": {
                     "title": "Lid verwijderen",
@@ -5804,6 +5829,7 @@
                 "unconfiguredProviders": "{providers} niet geconfigureerd. Ga naar Instellingen → Plugins om in te stellen voordat u genereert.",
                 "operationStartedSuccessfully": "Operatie succesvol gestart",
                 "failedToStartOperation": "Kon operatie niet starten",
+                "templateSwitched": "Template gewijzigd. Start de generatie opnieuw om verder te gaan met de nieuwe template.",
                 "loadingFormSchema": "Laden formulierconfiguratie...",
                 "failedToLoadFormSchema": "Kon formulierconfiguratie niet laden",
                 "selectOption": "Selecteer een optie",
@@ -5949,6 +5975,7 @@
                     "processing": "Verwerken..."
                 },
                 "progress": "Voortgang",
+                "itemsGenerated": "{count, plural, one {# item gegenereerd} other {# items gegenereerd}}",
                 "closeNote": "Dit kan enkele minuten duren. Je kunt deze pagina sluiten en later terugkomen.",
                 "showLogs": "Staplogs tonen",
                 "hideLogs": "Staplogs verbergen",
@@ -6788,6 +6815,7 @@
                 "noTokenAlert": {
                     "title": "{provider} Token vereist",
                     "description": "Om uw werk uit te rollen, moet u uw {provider} API-token configureren in de plug-ininstellingen.",
+                    "unknownProvider": "Uitrolprovider",
                     "configureButton": "Configureren in plug-ininstellingen",
                     "getTokenButton": "API-token ophalen",
                     "howTo": {
@@ -6808,6 +6836,7 @@
                         "title": "Work uitrollen",
                         "description": "Rol uw Work-repository uit.",
                         "deployButton": "Uitrollen naar {provider}",
+                        "unknownProvider": "Aanbieder",
                         "deployingButton": "Uitrollen...",
                         "deployingStateButton": "Uitrollen ({state})...",
                         "successMessage": "Uw website is succesvol uitgerold!",

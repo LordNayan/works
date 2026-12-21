@@ -105,7 +105,7 @@ export function InviteMemberDialog({
             return;
         }
         if (isOwnerClaim && !providerUsername.trim()) {
-            setError('Provider username is required for owner-claim invitations.');
+            setError(t('invite.errors.providerUsernameRequired'));
             return;
         }
 
@@ -168,14 +168,26 @@ export function InviteMemberDialog({
             ? [
                   {
                       value: 'owner-claim' as InvitationRole,
-                      label: 'Owner (claim)',
-                      desc: 'Transfer work ownership on accept.',
+                      label: t('invite.ownerClaim.label'),
+                      desc: t('invite.ownerClaim.description'),
                   },
               ]
             : []),
     ];
 
     const isOwnerClaimMode = mode === 'link' && linkRole === 'owner-claim';
+
+    let linkEmailLabel = t('invite.emailLabel');
+    let linkEmailPlaceholder = t('invite.emailPlaceholder');
+    if (isOwnerClaimMode) {
+        linkEmailLabel = t('invite.ownerClaim.emailLabel');
+        linkEmailPlaceholder = t('invite.ownerClaim.emailPlaceholder');
+    }
+
+    let copyButtonLabel = t('invite.modes.link.copy');
+    if (copied) {
+        copyButtonLabel = t('invite.modes.link.copied');
+    }
 
     return (
         <Dialog open={open} onOpenChange={handleClose}>
@@ -207,7 +219,7 @@ export function InviteMemberDialog({
                             )}
                             disabled={isSubmitting}
                         >
-                            {m === 'direct' ? 'Direct invite' : 'Claim link'}
+                            {t(`invite.modes.${m}.label`)}
                         </button>
                     ))}
                 </div>
@@ -223,9 +235,11 @@ export function InviteMemberDialog({
                 {claimUrl ? (
                     <div className="space-y-3 mt-4">
                         <div className="rounded-md border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950 p-3 text-sm">
-                            <p className="font-medium mb-2">Invitation created</p>
+                            <p className="font-medium mb-2">
+                                {t('invite.modes.link.createdTitle')}
+                            </p>
                             <p className="text-xs text-text-secondary dark:text-text-secondary-dark mb-2">
-                                Single-use link shown only once. Share it with the recipient.
+                                {t('invite.modes.link.createdDescription')}
                             </p>
                             <code className="block break-all rounded bg-background/60 dark:bg-background/40 p-2 text-xs">
                                 {claimUrl}
@@ -233,10 +247,10 @@ export function InviteMemberDialog({
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="secondary" onClick={handleCopy}>
-                                {copied ? 'Copied!' : 'Copy URL'}
+                                {copyButtonLabel}
                             </Button>
                             <Button type="button" onClick={handleClose}>
-                                Done
+                                {t('invite.modes.link.done')}
                             </Button>
                         </DialogFooter>
                     </div>
@@ -313,8 +327,8 @@ export function InviteMemberDialog({
                         {isOwnerClaimMode ? (
                             <Input
                                 type="text"
-                                label="Provider username (e.g. GitHub login)"
-                                placeholder="avelino"
+                                label={t('invite.ownerClaim.usernameLabel')}
+                                placeholder={t('invite.ownerClaim.usernamePlaceholder')}
                                 value={providerUsername}
                                 onChange={(e) => setProviderUsername(e.target.value)}
                                 disabled={isSubmitting}
@@ -324,16 +338,8 @@ export function InviteMemberDialog({
 
                         <Input
                             type="email"
-                            label={
-                                isOwnerClaimMode
-                                    ? `${t('invite.emailLabel')} (optional)`
-                                    : t('invite.emailLabel')
-                            }
-                            placeholder={
-                                isOwnerClaimMode
-                                    ? 'leave blank to deliver manually'
-                                    : t('invite.emailPlaceholder')
-                            }
+                            label={linkEmailLabel}
+                            placeholder={linkEmailPlaceholder}
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             error={error}
@@ -350,7 +356,7 @@ export function InviteMemberDialog({
                                 {t('invite.cancel')}
                             </Button>
                             <Button type="submit" loading={isSubmitting}>
-                                Create link
+                                {t('invite.modes.link.submit')}
                             </Button>
                         </DialogFooter>
                     </form>

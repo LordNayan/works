@@ -5014,16 +5014,41 @@
                     "success": "Membro invitato con successo.",
                     "modes": {
                         "direct": {
+                            "label": "Invito diretto",
                             "description": "Aggiungi immediatamente un utente esistente come membro tramite la loro email. Otterranno subito il ruolo assegnato."
                         },
                         "link": {
-                            "description": "Genera un link monouso da condividere. Il destinatario lo riscatta per unirsi — o per rivendicare la proprietà, se crei un link di richiesta di proprietà."
+                            "label": "Link di rivendicazione",
+                            "description": "Genera un link monouso da condividere. Il destinatario lo riscatta per unirsi — o per rivendicare la proprietà, se crei un link di richiesta di proprietà.",
+                            "submit": "Crea link",
+                            "createdTitle": "Invito creato",
+                            "createdDescription": "Link monouso mostrato una sola volta. Condividilo con il destinatario.",
+                            "copy": "Copia URL",
+                            "copied": "Copiato!",
+                            "done": "Fine"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "Proprietario (rivendicazione)",
+                        "description": "Trasferisce la proprietà del lavoro all'accettazione.",
+                        "usernameLabel": "Nome utente presso il fornitore (ad es. login GitHub)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "Indirizzo email (facoltativo)",
+                        "emailPlaceholder": "lascia vuoto per consegna manuale"
                     },
                     "errors": {
                         "emailRequired": "L'indirizzo email è obbligatorio.",
+                        "providerUsernameRequired": "Il nome utente presso il fornitore è obbligatorio per gli inviti di rivendicazione della proprietà.",
                         "failed": "Impossibile invitare il membro. Riprova."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "Inviti in sospeso",
+                    "description": "Link monouso in attesa di accettazione.",
+                    "linkOnly": "(solo link)",
+                    "expires": "Scade il {date}",
+                    "revoke": "Revoca",
+                    "revoking": "Revoca in corso…"
                 },
                 "confirmRemove": {
                     "title": "Rimuovi membro",
@@ -5804,6 +5829,7 @@
                 "unconfiguredProviders": "{providers} non configurati. Visita Impostazioni → Plugin per configurarli prima di generare.",
                 "operationStartedSuccessfully": "Operazione avviata con successo",
                 "failedToStartOperation": "Impossibile avviare l'operazione",
+                "templateSwitched": "Modello cambiato. Avvia di nuovo la generazione per continuare con il nuovo modello.",
                 "loadingFormSchema": "Caricamento configurazione modulo...",
                 "failedToLoadFormSchema": "Impossibile caricare la configurazione del modulo",
                 "selectOption": "Seleziona un'opzione",
@@ -5949,6 +5975,7 @@
                     "processing": "Elaborazione..."
                 },
                 "progress": "Progresso",
+                "itemsGenerated": "{count, plural, one {# elemento generato} other {# elementi generati}}",
                 "closeNote": "Potrebbe richiedere alcuni minuti. Puoi chiudere questa pagina e tornare dopo.",
                 "showLogs": "Mostra log passi",
                 "hideLogs": "Nascondi log passi",
@@ -6788,6 +6815,7 @@
                 "noTokenAlert": {
                     "title": "Token {provider} Richiesto",
                     "description": "Per distribuire la tua lavori, devi configurare il tuo token API {provider} in Impostazioni Plugin.",
+                    "unknownProvider": "fornitore di distribuzione",
                     "configureButton": "Configura in Impostazioni Plugin",
                     "getTokenButton": "Ottieni Token API",
                     "howTo": {
@@ -6808,6 +6836,7 @@
                         "title": "Distribuisci Lavori",
                         "description": "Distribuisci il tuo repository Lavori.",
                         "deployButton": "Distribuisci su {provider}",
+                        "unknownProvider": "fornitore",
                         "deployingButton": "Distribuzione in corso...",
                         "deployingStateButton": "Distribuzione ({state}) in corso...",
                         "successMessage": "Il tuo sito web è stato distribuito con successo!",

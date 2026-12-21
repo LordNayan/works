@@ -22,7 +22,7 @@ export function DeployTokenAlert({
 }: DeployTokenAlertProps) {
     const t = useTranslations('dashboard.workDetail.deploy');
 
-    const displayName = providerName || providerId || 'Deployment Provider';
+    const displayName = providerName || providerId || t('noTokenAlert.unknownProvider');
     // Security: reject non-https URLs (e.g. javascript:) from plugin manifests to prevent XSS via href
     const rawTokenUrl = providerHomepage || '';
     const tokenUrl = rawTokenUrl.startsWith('https://') ? rawTokenUrl : '';

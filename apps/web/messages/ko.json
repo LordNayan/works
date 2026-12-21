@@ -5014,16 +5014,41 @@
                     "success": "멤버 초대 성공.",
                     "modes": {
                         "direct": {
+                            "label": "직접 초대",
                             "description": "이메일을 사용하여 기존 사용자를 바로 멤버로 추가합니다. 할당된 역할을 즉시 받게 됩니다."
                         },
                         "link": {
-                            "description": "공유용 일회용 링크를 생성합니다. 수신자는 해당 링크를 사용하여 참여하거나, 소유자 청구 링크를 만든 경우 소유권을 주장할 수 있습니다."
+                            "label": "청구 링크",
+                            "description": "공유용 일회용 링크를 생성합니다. 수신자는 해당 링크를 사용하여 참여하거나, 소유자 청구 링크를 만든 경우 소유권을 주장할 수 있습니다.",
+                            "submit": "링크 만들기",
+                            "createdTitle": "초대가 생성되었습니다",
+                            "createdDescription": "일회용 링크는 한 번만 표시됩니다. 수신자와 공유하세요.",
+                            "copy": "URL 복사",
+                            "copied": "복사됨!",
+                            "done": "완료"
                         }
+                    },
+                    "ownerClaim": {
+                        "label": "소유자(청구)",
+                        "description": "수락 시 워크 소유권을 이전합니다.",
+                        "usernameLabel": "제공자 사용자 이름(예: GitHub 로그인)",
+                        "usernamePlaceholder": "example-user",
+                        "emailLabel": "이메일 주소(선택 사항)",
+                        "emailPlaceholder": "직접 전달하려면 비워 두세요"
                     },
                     "errors": {
                         "emailRequired": "이메일 주소가 필요합니다.",
+                        "providerUsernameRequired": "소유권 청구 초대에는 제공자 사용자 이름이 필요합니다.",
                         "failed": "멤버 초대 실패. 다시 시도해 주세요."
                     }
+                },
+                "pendingInvitations": {
+                    "title": "대기 중인 초대",
+                    "description": "수락을 기다리는 일회용 링크입니다.",
+                    "linkOnly": "(링크 전용)",
+                    "expires": "{date}에 만료",
+                    "revoke": "취소",
+                    "revoking": "취소하는 중…"
                 },
                 "confirmRemove": {
                     "title": "멤버 제거",
@@ -5804,6 +5829,7 @@
                 "unconfiguredProviders": "{providers}가 구성되지 않았습니다. 생성 전에 설정 → 플러그인으로 이동하여 설정하세요.",
                 "operationStartedSuccessfully": "작업이 성공적으로 시작되었습니다",
                 "failedToStartOperation": "작업 시작에 실패했습니다",
+                "templateSwitched": "템플릿이 변경되었습니다. 새 템플릿으로 계속하려면 생성을 다시 시작하세요.",
                 "loadingFormSchema": "양식 구성 로딩 중...",
                 "failedToLoadFormSchema": "양식 구성 로딩에 실패했습니다",
                 "selectOption": "옵션 선택",
@@ -5949,6 +5975,7 @@
                     "processing": "처리 중..."
                 },
                 "progress": "진행 상황",
+                "itemsGenerated": "{count, plural, other {항목 #개 생성됨}}",
                 "closeNote": "몇 분 정도 걸릴 수 있습니다. 이 페이지를 닫고 나중에 다시 방문할 수 있습니다.",
                 "showLogs": "단계 로그 표시",
                 "hideLogs": "단계 로그 숨기기",
@@ -6788,6 +6815,7 @@
                 "noTokenAlert": {
                     "title": "{provider} 토큰 필요",
                     "description": "워크를 배포하려면 플러그인 설정에서 {provider} API 토큰을 구성해야 합니다.",
+                    "unknownProvider": "배포 제공자",
                     "configureButton": "플러그인 설정에서 구성",
                     "getTokenButton": "API 토큰 가져오기",
                     "howTo": {
@@ -6808,6 +6836,7 @@
                         "title": "워크 배포",
                         "description": "워크 저장소를 배포하세요.",
                         "deployButton": "{provider}로 배포",
+                        "unknownProvider": "제공자",
                         "deployingButton": "배포 중...",
                         "deployingStateButton": "배포 중 ({state})...",
                         "successMessage": "웹사이트가 성공적으로 배포되었습니다!",
