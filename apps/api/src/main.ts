@@ -4,13 +4,14 @@
 // a `.env` loaded later is invisible to it. Pinned by `__tests__/load-env.spec.ts`.
 import './load-env';
 import { NestFactory } from '@nestjs/core';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { SwaggerModule } from '@nestjs/swagger';
 import { serveIntegrationOpenApi } from './integrations-api/v1/integration-openapi';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { apiReference } from '@scalar/nestjs-api-reference';
 import { ApiModule } from './api.module';
 import { buildOpenApiConfig } from './openapi/openapi-document.config';
+import { GlobalValidationPipe } from './common/pipes/global-validation.pipe';
 import helmet from 'helmet';
 import { initSentry, initPostHog, PostHogLoggerService } from '@ever-works/monitoring';
 import { IncomingMessage, ServerResponse } from 'http';
@@ -286,7 +287,7 @@ async function bootstrap() {
     );
 
     app.useGlobalPipes(
-        new ValidationPipe({
+        new GlobalValidationPipe({
             whitelist: true,
             transform: true,
             forbidNonWhitelisted: true,

@@ -38,8 +38,8 @@ import { API_BASE, authedHeaders, registerUserViaAPI } from './helpers/api';
  *           error: "Bad Request", statusCode: 400 }
  *   - nested message missing role          → 400 ("messages.0.role must be a string")
  *   - temperature wrong type (string)      → 400 ("temperature must be a number ...")
- *   - unknown top-level field (seed/logprobs) → 400 ("property X should not exist")
- *         (global forbidNonWhitelisted in effect)
+ *   - unknown top-level field (seed/logprobs) → stripped, passes validation → 422
+ *         (the request class opts out of the global forbidNonWhitelisted)
  *   - DECLARED @Allow() field stream_options alone → passes validation → 422
  *   - tools[] function-tool def            → passes validation → 422
  *   - empty messages [] (passes IsArray)   → 422 (reaches provider)
@@ -161,19 +161,6 @@ test.describe('v1 OpenAI-compat — request validation (400 matrix)', () => {
         const body = await res.json();
         expect((body.message as string[]).join(' ')).toMatch(/temperature must be a number/i);
     });
-
-    test('unknown top-level field → 400 "property X should not exist" (forbidNonWhitelisted)', async ({
-        request,
-    }, testInfo) => {
-        const token = await freshToken(request, testInfo.title);
-        const res = await request.post(url(V1_COMPLETIONS), {
-            headers: authedHeaders(token),
-            data: { ...validBody(), seed: 42 },
-        });
-        expect(res.status(), 'unknown field is rejected, not silently stripped').toBe(400);
-        const body = await res.json();
-        expect((body.message as string[]).join(' ')).toMatch(/property seed should not exist/i);
-    });
 });
 
 test.describe('v1 OpenAI-compat — accepted bodies (validation passes, keyless → 422)', () => {
@@ -261,6 +248,35 @@ test.describe('v1 OpenAI-compat — accepted bodies (validation passes, keyless 
         // [] satisfies @IsArray; the controller does not enforce min-length,
         // so it reaches the provider rather than 400-ing.
         expect([200, 422], `empty messages → got ${res.status()}`).toContain(res.status());
+    });
+
+    // OpenAI-compatible clients send fields this route does not declare; they
+    // are stripped, never refused (the request class opts out of the global
+    // forbidNonWhitelisted rule).
+    test('unknown top-level field is stripped, not refused (→ 422, not 400)', async ({
+        request,
+    }, testInfo) => {
+        const token = await freshToken(request, testInfo.title);
+        const res = await request.post(url(V1_COMPLETIONS), {
+            headers: authedHeaders(token),
+            data: { ...validBody(), seed: 42, logprobs: false },
+        });
+        expect([200, 422], `unknown fields should not 400; got ${res.status()}`).toContain(
+            res.status(),
+        );
+    });
+
+    test('provider in the body → 400 pointing to the X-Provider-Override header', async ({
+        request,
+    }, testInfo) => {
+        const token = await freshToken(request, testInfo.title);
+        const res = await request.post(url(V1_COMPLETIONS), {
+            headers: authedHeaders(token),
+            data: { ...validBody(), provider: 'openai' },
+        });
+        expect(res.status(), 'a body provider is refused, not stripped').toBe(400);
+        const body = await res.json();
+        expect((body.message as string[]).join(' ')).toMatch(/X-Provider-Override/);
     });
 });
 

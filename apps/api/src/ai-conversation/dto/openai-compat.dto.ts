@@ -1,13 +1,17 @@
 import {
+    Equals,
     IsArray,
     IsBoolean,
     IsNumber,
     IsOptional,
     IsString,
     Allow,
+    ValidateIf,
     ValidateNested,
 } from 'class-validator';
+import { ApiHideProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { AcceptsUnknownFields } from '../../common/pipes/global-validation.pipe';
 
 // ────────────────────────────────────────────────────────────────
 // Request types (OpenAI wire format)
@@ -63,6 +67,7 @@ export class OpenAiMessageDto {
     tool_call_id?: string;
 }
 
+@AcceptsUnknownFields()
 export class OpenAiChatCompletionRequestDto {
     @IsOptional()
     @IsString()
@@ -122,6 +127,18 @@ export class OpenAiChatCompletionRequestDto {
     @IsOptional()
     @IsString()
     user?: string;
+
+    /**
+     * Not a body field: the provider override travels in the
+     * `X-Provider-Override` header. Declared only to refuse it with a message
+     * that says so, where stripping it would silently ignore the override.
+     */
+    @ApiHideProperty()
+    @ValidateIf((_, value) => value !== undefined)
+    @Equals(undefined, {
+        message: 'provider is not a body field: send it in the X-Provider-Override header',
+    })
+    provider?: never;
 }
 
 // ────────────────────────────────────────────────────────────────

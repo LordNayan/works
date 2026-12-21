@@ -209,8 +209,8 @@ describe('fleet node contract — the wire a deployed node actually speaks', () 
         // fixture records the triple; this asserts main.ts still has it.
         const mainSource = readFileSync(resolve(__dirname, '../../main.ts'), 'utf8');
         const block = mainSource.slice(
-            mainSource.indexOf('new ValidationPipe({'),
-            mainSource.indexOf('new ValidationPipe({') + 200,
+            mainSource.indexOf('new GlobalValidationPipe({'),
+            mainSource.indexOf('new GlobalValidationPipe({') + 200,
         );
         for (const [option, value] of Object.entries(baseline.globalValidationPipe)) {
             if (option.startsWith('_')) continue;

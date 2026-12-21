@@ -38,9 +38,11 @@ export class OpenAiCompatController {
     /**
      * OpenAI-compatible chat completions endpoint.
      *
-     * Uses a permissive validation pipe (whitelist without forbidNonWhitelisted)
-     * because AI SDK clients send many optional/extra fields (stream_options,
-     * logprobs, etc.) that we don't need but shouldn't reject.
+     * Unknown fields are stripped, not refused: AI SDK clients send many
+     * optional/extra fields (logprobs, seed, parallel_tool_calls, etc.) that we don't need
+     * but shouldn't reject. The request class carries `@AcceptsUnknownFields()`
+     * for that; this route's own pipe alone could not do it, because the global
+     * pipe runs first.
      */
     @Post('chat/completions')
     @HttpCode(200)
