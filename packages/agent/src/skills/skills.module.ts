@@ -16,6 +16,7 @@ import { McpServerConnectionRepository } from '../database/repositories/mcp-serv
 import { SkillReadinessService } from './skill-readiness.service';
 import { SkillsService } from './skills.service';
 import { SkillFilesService } from './skill-files.service';
+import { GeneratorSkillsService } from './generator-skills.service';
 import { AgentRepository } from '../database/repositories/agent.repository';
 import { WorkProposalRepository } from '../user-research/work-proposal.repository';
 import { ActivityLogModule } from '../activity-log/activity-log.module';
@@ -68,6 +69,7 @@ import { PolicyModule } from '../policy/policy.module';
         SkillTagRepository,
         McpServerConnectionRepository,
         SkillReadinessService,
+        GeneratorSkillsService,
     ],
     exports: [
         SkillRepository,
@@ -77,6 +79,7 @@ import { PolicyModule } from '../policy/policy.module';
         SkillFilesService,
         SkillTagRepository,
         SkillReadinessService,
+        GeneratorSkillsService,
     ],
 })
 export class SkillsModule {}

@@ -5,6 +5,7 @@ export * from './skills.service';
 export * from './skill-files.service';
 export * from './skill-invocation';
 export * from './skill-readiness.service';
+export * from './generator-skills.service';
 export {
     carryRunSuppressions,
     decideSkillReadiness,

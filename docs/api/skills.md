@@ -41,6 +41,15 @@ with `injectIntoAgent=false` are excluded from AI-run prompt
 assembly; `injectIntoGenerator=true` surfaces them on Work
 generator runs.
 
+A Work generator run applies the `injectIntoGenerator=true` bindings
+of the user it runs as (the one who started it, or the schedule's
+owner): their bindings on that Work plus their tenant bindings. They
+are kept in priority order within 4000 tokens (the default an Agent
+run gets) and appended to each structured AI instruction of the step
+pipeline (`standard-pipeline`, `gtm-pipeline`). The Work's prompt and
+stored request are not changed. Self-managed pipelines
+(`agent-pipeline`, the CLI pipelines) do not receive them yet.
+
 | Method | Path                       | Description                                                                                                   |
 | ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | GET    | `/api/skills/:id/bindings` | List all bindings of one Skill.                                                                               |
@@ -51,8 +60,9 @@ generator runs.
 
 - `SkillBindingRepository.resolveActive()` is the single source
   of truth for "which skills apply to this AI run?". Used by
-  `AgentRunService` (Phase 10), `SkillsService.resolveActiveForAgent()`
-  and the agent's skill tools.
+  `AgentRunService` (Phase 10), `SkillsService.resolveActiveForAgent()`,
+  the agent's skill tools and, for Work generator runs,
+  `GeneratorSkillsService`.
 - Activity-log rows: `SKILL_INSTALLED`, `SKILL_ATTACHED_TO_AGENT`,
   `SKILL_INVOKED`, `SKILL_FILE_EDITED`.
 - All body writes are secret-scanned (hard-reject) and capped at

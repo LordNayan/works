@@ -2297,13 +2297,67 @@ describe('TriggerInternalController', () => {
             ).rejects.toThrow('Unknown remote target: FleetAiCompletionService');
         });
 
-        it('appends the service last, in the @Optional() tail', () => {
+        it('appends the service in the @Optional() tail', () => {
             const paramTypes: unknown[] =
                 Reflect.getMetadata('design:paramtypes', TriggerInternalController) ?? [];
             const optionalIndices: number[] =
                 Reflect.getMetadata('optional:paramtypes', TriggerInternalController) ?? [];
             const at = paramTypes.findIndex(
                 (type) => (type as { name?: string })?.name === 'FleetAiCompletionService',
+            );
+
+            // In the tail (generator skills appended one more after it).
+            expect(at).toBeGreaterThan(0);
+            expect(at).toBeLessThan(paramTypes.length);
+            expect(optionalIndices).toContain(at);
+        });
+    });
+
+    /**
+     * Skills feature: a Work generation the Trigger.dev worker runs reads the skills
+     * bound for the generator from the API, which holds the binding table.
+     */
+    describe('the GeneratorSkillsService remote target (generator-bound skills)', () => {
+        const call = (method: string, args: unknown[]) => ({
+            name: 'GeneratorSkillsService',
+            method,
+            args: superjson.serialize(args) as any,
+        });
+
+        class GeneratorSkillsStub {
+            resolveForGeneration = jest.fn().mockResolvedValue('## Skills');
+        }
+
+        it('reaches resolveForGeneration over the hop', async () => {
+            const skills = new GeneratorSkillsStub();
+            (controller as any).generatorSkillsService = skills;
+            controller.onModuleInit();
+
+            const response = await controller.callRemote(
+                VALID_SECRET,
+                call('resolveForGeneration', ['user-1', 'work-1']),
+            );
+
+            expect(skills.resolveForGeneration).toHaveBeenCalledWith('user-1', 'work-1');
+            expect(superjson.deserialize(response.result as any)).toBe('## Skills');
+        });
+
+        it('is an unknown target without the service', async () => {
+            (controller as any).generatorSkillsService = undefined;
+            controller.onModuleInit();
+
+            await expect(
+                controller.callRemote(VALID_SECRET, call('resolveForGeneration', ['u', 'w'])),
+            ).rejects.toThrow('Unknown remote target: GeneratorSkillsService');
+        });
+
+        it('appends the service last, in the @Optional() tail', () => {
+            const paramTypes: unknown[] =
+                Reflect.getMetadata('design:paramtypes', TriggerInternalController) ?? [];
+            const optionalIndices: number[] =
+                Reflect.getMetadata('optional:paramtypes', TriggerInternalController) ?? [];
+            const at = paramTypes.findIndex(
+                (type) => (type as { name?: string })?.name === 'GeneratorSkillsService',
             );
 
             expect(at).toBe(paramTypes.length - 1);

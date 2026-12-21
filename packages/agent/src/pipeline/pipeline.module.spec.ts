@@ -7,6 +7,9 @@ jest.mock('../services/knowledge-base.module', () => ({
 jest.mock('../environments/environments.module', () => ({
     EnvironmentsModule: class EnvironmentsModule {},
 }));
+jest.mock('../skills/skills.module', () => ({
+    SkillsModule: class SkillsModule {},
+}));
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -21,6 +24,7 @@ import { PipelineFacadeService } from './pipeline-facade.service';
 import { PluginRegistryService } from '../plugins/services/plugin-registry.service';
 import { PluginContextFactoryService } from '../plugins/services/plugin-context-factory.service';
 import { KnowledgeBaseService } from '../services/knowledge-base.service';
+import { GeneratorSkillsService } from '../skills/generator-skills.service';
 
 // Silence loggers for the runtime-DI block — keeps assertion failures front-and-centre.
 jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -63,7 +67,7 @@ describe('PipelineModule', () => {
         expect(exports).toHaveLength(5);
     });
 
-    it('imports FacadesModule + KnowledgeBaseModule + EnvironmentsModule (PluginsModule stays globally-registered)', () => {
+    it('imports FacadesModule + KnowledgeBaseModule + EnvironmentsModule + SkillsModule (PluginsModule stays globally-registered)', () => {
         const imports = meta('imports') as Array<{ name?: string }>;
         const names = imports.map((m) => m?.name);
         // FacadesModule for AI/Search/Screenshot/etc. facades.
@@ -77,15 +81,18 @@ describe('PipelineModule', () => {
         // full executor's @Optional() EnvironmentsService injection
         // (agentId → runtime Environment resolution) resolves at runtime.
         expect(names).toContain('EnvironmentsModule');
+        // Skills: SkillsModule must be in scope so the step executor's
+        // @Optional() GeneratorSkillsService injection resolves at runtime.
+        expect(names).toContain('SkillsModule');
         // PluginsModule stays globally-registered via forRoot() at the
         // app root; the pipeline module specifically does NOT import
         // it directly (documentation comment pins this contract).
         expect(names).not.toContain('PluginsModule');
     });
 
-    it('keeps the imports list at the documented 3-module shape', () => {
+    it('keeps the imports list at the documented 4-module shape', () => {
         // Pin so a future silent extra-import is a deliberate change.
-        expect(meta('imports')).toHaveLength(3);
+        expect(meta('imports')).toHaveLength(4);
     });
 });
 
@@ -175,6 +182,31 @@ describe('PipelineModule — runtime DI resolution (row 33c)', () => {
         // undefined. (If row 32c flipped @Optional() to required, this
         // would have thrown at `.compile()` time.)
         expect((service as any).knowledgeBaseService).toBeUndefined();
+    });
+
+    it('StepPipelineExecutorService resolves GeneratorSkillsService through its module scope when wired', async () => {
+        const generatorSkillsStub = { resolveForGeneration: jest.fn() };
+
+        const module: TestingModule = await Test.createTestingModule({
+            providers: [
+                StepPipelineExecutorService,
+                PipelineBuilderService,
+                ...baseProviders(),
+                { provide: GeneratorSkillsService, useValue: generatorSkillsStub },
+            ],
+        }).compile();
+
+        const service = module.get(StepPipelineExecutorService);
+        expect((service as any).generatorSkills).toBe(generatorSkillsStub);
+    });
+
+    it('StepPipelineExecutorService: @Optional() injection leaves generatorSkills undefined when not in scope', async () => {
+        const module: TestingModule = await Test.createTestingModule({
+            providers: [StepPipelineExecutorService, PipelineBuilderService, ...baseProviders()],
+        }).compile();
+
+        const service = module.get(StepPipelineExecutorService);
+        expect((service as any).generatorSkills).toBeUndefined();
     });
 
     it('FullPipelineExecutorService resolves KnowledgeBaseService through its module scope when wired', async () => {

@@ -40,6 +40,8 @@ import { PluginContextFactoryService } from '../plugins/services/plugin-context-
 import { ExecutablePipelineRunner } from './executable-pipeline.class';
 import { KnowledgeBaseService } from '../services/knowledge-base.service';
 import { KbToolsFacadeAdapter } from '../services/kb-tools-facade.adapter';
+import { GeneratorSkillsService } from '../skills/generator-skills.service';
+import { withGeneratorSkills } from './with-generator-skills';
 
 export interface CheckpointData {
     stepIndex: number;
@@ -140,6 +142,11 @@ export class StepPipelineExecutorService {
         // `knowledgeBaseService` — deployments without the KB module
         // keep constructing identically.
         @Optional() private readonly kbToolsFacade?: KbToolsFacadeAdapter,
+        // Skills feature: the skills bound for the generator, resolved once
+        // per run for the run's user and appended to every step's `askJson`.
+        // Optional like the KB services: absent, steps get exactly the
+        // context they got before.
+        @Optional() private readonly generatorSkills?: GeneratorSkillsService,
     ) {}
 
     /**
@@ -186,6 +193,24 @@ export class StepPipelineExecutorService {
         return this.kbToolsFacade;
     }
 
+    /**
+     * Skills feature: the skills block for this run, or `undefined`. Same
+     * posture as `resolveKbContextSafe`: a failure is logged and the run
+     * goes on without skills.
+     */
+    private async resolveGeneratorSkillsSafe(work: WorkReference): Promise<string | undefined> {
+        const userId = work.user?.id;
+        if (!this.generatorSkills || !work.id || !userId) return undefined;
+        try {
+            return await this.generatorSkills.resolveForGeneration(userId, work.id);
+        } catch (err) {
+            this.logger.warn(
+                `Generator skills resolution failed for work=${work.id}: ${(err as Error).message}. Continuing without skills.`,
+            );
+            return undefined;
+        }
+    }
+
     async execute(
         plugin: IPipelinePlugin,
         work: WorkReference,
@@ -227,6 +252,7 @@ export class StepPipelineExecutorService {
         // tools facade once per run; both fan out to every step.
         const kbContext = await this.resolveKbContextSafe(work, request);
         const kbTools = this.resolveKbToolsFacadeSafe(work);
+        const generatorSkills = await this.resolveGeneratorSkillsSafe(work);
 
         try {
             return await this.executePipeline(
@@ -236,6 +262,7 @@ export class StepPipelineExecutorService {
                 onProgress,
                 kbContext,
                 kbTools,
+                generatorSkills,
             );
         } finally {
             removeInterceptor?.();
@@ -249,6 +276,7 @@ export class StepPipelineExecutorService {
         onProgress?: PipelineProgressCallback,
         kbContext?: KbContextBundleData,
         kbTools?: IKbToolsFacade,
+        generatorSkills?: string,
     ): Promise<PipelineResult> {
         const startTime = Date.now();
         const work = context.work;
@@ -312,6 +340,7 @@ export class StepPipelineExecutorService {
                                 onProgress,
                                 kbContext,
                                 kbTools,
+                                generatorSkills,
                             ),
                         ),
                     );
@@ -331,6 +360,7 @@ export class StepPipelineExecutorService {
                                 onProgress,
                                 kbContext,
                                 kbTools,
+                                generatorSkills,
                             ),
                     );
                     await this.runWithConcurrencyLimit(stepThunks, concurrency);
@@ -439,6 +469,7 @@ export class StepPipelineExecutorService {
         onProgress?: PipelineProgressCallback,
         kbContext?: KbContextBundleData,
         kbTools?: IKbToolsFacade,
+        generatorSkills?: string,
     ): Promise<void> {
         const onLogEntry = options?.onLogEntry;
 
@@ -510,7 +541,16 @@ export class StepPipelineExecutorService {
                 throw new Error(`No executor found for step "${step.id}"`);
             }
 
-            await this.executeStep(step, executor, plugin, context, options, kbContext, kbTools);
+            await this.executeStep(
+                step,
+                executor,
+                plugin,
+                context,
+                options,
+                kbContext,
+                kbTools,
+                generatorSkills,
+            );
 
             const durationMs = Date.now() - stepStartTime;
             const metrics = this.createStepMetrics(step, stepStartTime, true);
@@ -573,7 +613,16 @@ export class StepPipelineExecutorService {
         // as a fresh run.
         const kbContext = await this.resolveKbContextSafe(context.work, context.request);
         const kbTools = this.resolveKbToolsFacadeSafe(context.work);
-        return this.executePipeline(plugin, context, options, onProgress, kbContext, kbTools);
+        const generatorSkills = await this.resolveGeneratorSkillsSafe(context.work);
+        return this.executePipeline(
+            plugin,
+            context,
+            options,
+            onProgress,
+            kbContext,
+            kbTools,
+            generatorSkills,
+        );
     }
 
     async resumeFromCheckpoint(
@@ -630,8 +679,9 @@ export class StepPipelineExecutorService {
         options?: PipelineExecutionOptions,
         kbContext?: KbContextBundleData,
         kbTools?: IKbToolsFacade,
+        generatorSkills?: string,
     ): Promise<void> {
-        const execContext = this.facadeService.createStepExecutionContext(
+        const facadeContext = this.facadeService.createStepExecutionContext(
             context.work,
             context.request.providers,
             context.request.aiModel,
@@ -640,6 +690,7 @@ export class StepPipelineExecutorService {
             kbTools,
             options?.memorySessionId,
         );
+        const execContext = withGeneratorSkills(facadeContext, generatorSkills);
 
         if (executor.type === 'builtin') {
             await plugin.executeStep!(step.id, context, execContext, {

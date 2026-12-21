@@ -49,6 +49,7 @@ import { createAgentRunAbortSource } from './agent-run-abort';
 import { TOOL_GRANT_ENFORCER, type ToolGrantEnforcer } from '../policy/tool-grant.enforcer';
 import { filterSkillsByToolGrants } from '../policy/skill-activation';
 import { withRunSuppression } from '../skills/skill-readiness.ladder';
+import { fitSkillsToTokenBudget } from '../skills/skill-budget';
 import { isGenerationCancelledError } from '../utils/generation-cancellation.utils';
 import { redactSecrets } from '../utils/secret-scan';
 // FL-19 P2 — a held fleet act files a Decision. A LEAF module (contracts only), so the
@@ -2785,31 +2786,23 @@ export class AgentRunService {
         runId: string,
     ): T[] {
         if (resolved.length === 0) return [];
-        const sorted = [...resolved].sort((a, b) => a.priority - b.priority);
-        const kept: typeof sorted = [];
-        let used = 0;
-        for (const skill of sorted) {
-            const cost = estimateTokens(skill.body);
-            if (used + cost <= capTokens) {
-                kept.push(skill);
-                used += cost;
-            } else {
-                void this.runLogs
-                    ?.append({
-                        runId,
-                        level: 'WARN',
-                        step: 'skill-injection',
-                        message: `Skill "${skill.slug}" dropped — would exceed maxSkillContextTokens (${capTokens}).`,
-                        metadata: {
-                            skillSlug: skill.slug,
-                            priority: skill.priority,
-                            skillTokens: cost,
-                            usedTokens: used,
-                            capTokens,
-                        },
-                    })
-                    .catch(() => undefined);
-            }
+        const { kept, dropped } = fitSkillsToTokenBudget(resolved, capTokens);
+        for (const { skill, skillTokens, usedTokens } of dropped) {
+            void this.runLogs
+                ?.append({
+                    runId,
+                    level: 'WARN',
+                    step: 'skill-injection',
+                    message: `Skill "${skill.slug}" dropped — would exceed maxSkillContextTokens (${capTokens}).`,
+                    metadata: {
+                        skillSlug: skill.slug,
+                        priority: skill.priority,
+                        skillTokens,
+                        usedTokens,
+                        capTokens,
+                    },
+                })
+                .catch(() => undefined);
         }
         return kept;
     }

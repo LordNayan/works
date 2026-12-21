@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { FacadesModule } from '../facades/facades.module';
 import { KnowledgeBaseModule } from '../services/knowledge-base.module';
 import { EnvironmentsModule } from '../environments/environments.module';
+import { SkillsModule } from '../skills/skills.module';
 
 import { PipelineBuilderService } from './pipeline-builder.service';
 import { StepPipelineExecutorService } from './step-pipeline-executor.service';
@@ -50,9 +51,15 @@ const EXPORTS = [
  * resolution) only resolves when the provider is in THIS module's scope.
  * `EnvironmentsModule` is a leaf (two forFeature'd entities), so no
  * cascade is introduced.
+ *
+ * Skills: `SkillsModule` is imported for the `@Optional()
+ * GeneratorSkillsService` on `StepPipelineExecutorService` (the skills
+ * bound for the generator). It imports only `DatabaseModule`,
+ * `ActivityLogModule` and the `PolicyModule` leaf, none of which reach
+ * back here.
  */
 @Module({
-    imports: [FacadesModule, KnowledgeBaseModule, EnvironmentsModule],
+    imports: [FacadesModule, KnowledgeBaseModule, EnvironmentsModule, SkillsModule],
     providers: PROVIDERS,
     exports: EXPORTS,
 })
