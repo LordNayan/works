@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AiProviderRegistryService } from '../ai-providers/ai-provider-registry.service';
+import { readSavedAiProviderValue } from '../ai-providers/ai-provider-config-keys';
 import { AiFacadeService } from '@ever-works/agent/facades';
 import ora from 'ora';
 import { BasePromptService } from '@ever-works/cli-shared';
@@ -168,12 +169,19 @@ export class AiProviderPromptService extends BasePromptService {
         this.displayInfo(`Website: ${providerInfo.websiteUrl}`);
         this.displayInfo(`Documentation: ${providerInfo.docsUrl}`);
 
-        const upperProvider = providerName.toUpperCase();
-        const existingApiKey = existingConfig?.[`${upperProvider}_API_KEY`];
-        const existingModel = existingConfig?.[`${upperProvider}_MODEL`];
-        const existingTemperature = existingConfig?.[`${upperProvider}_TEMPERATURE`];
-        const existingMaxTokens = existingConfig?.[`${upperProvider}_MAX_TOKENS`];
-        const existingBaseUrl = existingConfig?.[`${upperProvider}_BASE_URL`];
+        const existingApiKey = readSavedAiProviderValue(existingConfig, providerName, 'apiKey');
+        const existingModel = readSavedAiProviderValue(existingConfig, providerName, 'model');
+        const existingTemperature = readSavedAiProviderValue(
+            existingConfig,
+            providerName,
+            'temperature',
+        );
+        const existingMaxTokens = readSavedAiProviderValue(
+            existingConfig,
+            providerName,
+            'maxTokens',
+        );
+        const existingBaseUrl = readSavedAiProviderValue(existingConfig, providerName, 'baseUrl');
 
         if (existingApiKey) {
             this.displayInfo(`Found existing configuration for ${providerInfo.displayName}`);

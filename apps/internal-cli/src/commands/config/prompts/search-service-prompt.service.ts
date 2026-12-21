@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BasePromptService } from '@ever-works/cli-shared';
+import { PartialEverWorksConfig } from '../../../config/config.interface';
 
 export interface SearchServiceConfig {
     extractContentService: 'tavily' | 'local';
@@ -57,9 +58,16 @@ export class SearchServicePromptService extends BasePromptService {
                 'Tavily provides high-quality AI-powered search and content extraction',
             );
 
+            const savedTavilyApiKey = this.findSavedTavilyApiKey(existingConfig);
+
             while (true) {
                 try {
-                    tavilyApiKey = await this.promptPassword('Enter your Tavily API key:');
+                    tavilyApiKey = await this.promptTavilyApiKey(Boolean(savedTavilyApiKey));
+                    if (!tavilyApiKey) {
+                        tavilyApiKey = savedTavilyApiKey;
+                        this.displayInfo('Using existing Tavily API key');
+                        break;
+                    }
 
                     const validation = this.validateApiKeyWithProvider(tavilyApiKey, 'Tavily');
                     if (validation !== true) {
@@ -101,6 +109,27 @@ export class SearchServicePromptService extends BasePromptService {
             webSearchService,
             tavilyApiKey,
         };
+    }
+
+    /**
+     * Setup saved the key as `TAVILY_API_KEY` before the Tavily plugin read
+     * `PLUGIN_TAVILY_API_KEY`.
+     */
+    private findSavedTavilyApiKey(existingConfig?: PartialEverWorksConfig): string | undefined {
+        if (existingConfig?.PLUGIN_TAVILY_API_KEY) {
+            return existingConfig.PLUGIN_TAVILY_API_KEY;
+        }
+        return existingConfig?.TAVILY_API_KEY;
+    }
+
+    private async promptTavilyApiKey(hasSavedKey: boolean): Promise<string> {
+        if (hasSavedKey) {
+            return this.promptPasswordRequired(
+                'Enter your Tavily API key: (leave empty to keep current)',
+                false,
+            );
+        }
+        return this.promptPassword('Enter your Tavily API key:');
     }
 
     private async testTavilyApiKey(apiKey: string): Promise<boolean> {

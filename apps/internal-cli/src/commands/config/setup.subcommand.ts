@@ -8,6 +8,7 @@ import { GitPromptService } from './prompts/git-prompt.service';
 import { DeploymentPromptService } from './prompts/deployment-prompt.service';
 import { AiProviderPromptService } from './prompts/ai-provider-prompt.service';
 import { SearchServicePromptService } from './prompts/search-service-prompt.service';
+import { aiProviderConfigKeys } from './ai-providers/ai-provider-config-keys';
 
 import { PartialEverWorksConfig } from '../../config/config.interface';
 import { COMMAND } from '../../config';
@@ -115,19 +116,14 @@ export class SetupSubCommand extends CommandRunner {
 
                 // Add AI provider configurations
                 for (const provider of aiConfig.providers) {
-                    const upperProvider = provider.name.toUpperCase();
-                    config[`${upperProvider}_API_KEY` as keyof PartialEverWorksConfig] =
-                        provider.apiKey;
-                    config[`${upperProvider}_MODEL` as keyof PartialEverWorksConfig] =
-                        provider.model;
-                    config[`${upperProvider}_TEMPERATURE` as keyof PartialEverWorksConfig] =
-                        provider.temperature.toString();
-                    config[`${upperProvider}_MAX_TOKENS` as keyof PartialEverWorksConfig] =
-                        provider.maxTokens.toString();
+                    const keys = aiProviderConfigKeys(provider.name);
+                    config[keys.apiKey] = provider.apiKey;
+                    config[keys.model] = provider.model;
+                    config[keys.temperature] = provider.temperature.toString();
+                    config[keys.maxTokens] = provider.maxTokens.toString();
 
                     if (provider.baseUrl) {
-                        config[`${upperProvider}_BASE_URL` as keyof PartialEverWorksConfig] =
-                            provider.baseUrl;
+                        config[keys.baseUrl] = provider.baseUrl;
                     }
                 }
             }
