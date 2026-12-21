@@ -45,6 +45,7 @@ import {
     parseCadenceMinutes,
     parseCapCents,
 } from '@/components/work-agent';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 interface WorkAgentSettingsProps {
     preferences: WorkAgentPreferences;
@@ -449,6 +450,8 @@ export function WorkAgentSettings({
                         title={t('sections.autoGenerateIdeas.title')}
                         description={t('sections.autoGenerateIdeas.description')}
                     />
+
+                    <AccountRequiredNote action="schedule" className="ml-11 mb-4" />
 
                     <div className="pl-11 grid gap-3 @3xl/main:grid-cols-2">
                         <NumberField

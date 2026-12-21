@@ -20,6 +20,7 @@ import { inviteMember } from '@/app/actions/dashboard/members';
 import { createInvitation } from '@/app/actions/invitations';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils/cn';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 type Mode = 'direct' | 'link';
 
@@ -185,6 +186,8 @@ export function InviteMemberDialog({
                     </DialogTitle>
                     <DialogDescription>{t('invite.description')}</DialogDescription>
                 </DialogHeader>
+
+                <AccountRequiredNote action="share" className="mt-4" />
 
                 <div className="flex items-center gap-1 rounded-lg border border-border dark:border-border-dark bg-muted/40 dark:bg-muted/10 p-1 mt-4 w-fit">
                     {(['direct', 'link'] as const).map((m) => (

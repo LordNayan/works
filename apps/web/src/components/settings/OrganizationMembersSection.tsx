@@ -12,6 +12,7 @@ import {
     type InviteErrorCode,
 } from '@/app/actions/dashboard/org-members';
 import type { OrgInvitation, OrgMember } from '@/lib/api/org-members';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 interface Props {
     organizationId: string;
@@ -33,6 +34,7 @@ interface Props {
  */
 export function OrganizationMembersSection({ organizationId }: Props) {
     const t = useTranslations('organizations.settings.members');
+    const tRequired = useTranslations('anonymousAccount.required');
     const [pending, startTransition] = useTransition();
     const [email, setEmail] = useState('');
     const [members, setMembers] = useState<OrgMember[]>([]);
@@ -91,6 +93,8 @@ export function OrganizationMembersSection({ organizationId }: Props) {
                 // A 400 that is really a success — see the action's comment.
                 toast.success(t('addedDirectly', { email: trimmed }));
                 setEmail('');
+            } else if (result.code === 'account_required') {
+                toast.error(tRequired('share'));
             } else {
                 toast.error(t(`errors.${result.code}` as never));
             }
@@ -106,6 +110,8 @@ export function OrganizationMembersSection({ organizationId }: Props) {
                 <h3 className="text-lg font-medium">{t('title')}</h3>
                 <p className="text-sm text-text-secondary">{t('subtitle')}</p>
             </div>
+
+            <AccountRequiredNote action="share" />
 
             <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
                 <div className="flex-1 min-w-0">

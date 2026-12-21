@@ -169,6 +169,24 @@ describe('serverFetch demo error codes', () => {
         expect(translationsMock).toHaveBeenCalledWith('demo.errors');
     });
 
+    it('words a refusal to a temporary account by what it asked for', async () => {
+        failWith(403, {
+            statusCode: 403,
+            code: 'ACCOUNT_REQUIRED',
+            action: 'publish',
+            message: 'raw api text',
+        });
+
+        await expect(
+            serverFetch('/deploy/works/w-1', { method: 'POST', body: '{}' }),
+        ).rejects.toMatchObject({
+            message: 'publish',
+            statusCode: 403,
+            code: 'ACCOUNT_REQUIRED',
+        });
+        expect(translationsMock).toHaveBeenCalledWith('anonymousAccount.required');
+    });
+
     // R42 f: which quota (the sandbox's own cap or the instance's day) and the configured host.
     it('words a used-up quota by its quotaScope, with the configured sign-up host', async () => {
         const t = vi.fn((key: string) => key);

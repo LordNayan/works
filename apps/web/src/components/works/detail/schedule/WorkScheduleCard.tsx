@@ -19,6 +19,7 @@ import { useWorkDetail } from '../WorkDetailContext';
 import { ActiveProvidersBar, FieldCard, HelperPill, type ResolvedProvider } from '../shared';
 import { ROUTES } from '@/lib/constants';
 import { useRouter } from '@/i18n/navigation';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 export type { ResolvedProvider };
 
@@ -413,6 +414,8 @@ function ScheduleFormContent({
                     )}
                 </button>
             </header>
+
+            <AccountRequiredNote action="schedule" />
 
             {/* Summary chips */}
             <div className="grid gap-3 @sm/main:grid-cols-2 @3xl/main:grid-cols-4">

@@ -17,6 +17,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Link } from '@/i18n/navigation';
+import { ACCOUNT_REQUIRED_CODE } from '@/lib/anonymous/account-required';
 import { cn } from '@/lib/utils/cn';
 import { pauseSchedule, resumeSchedule } from '@/app/actions/dashboard/schedules';
 import { runScheduleNowAskingPastLimit } from './run-schedule-now';
@@ -112,6 +113,7 @@ export function ScheduleRowMenu({
     onChanged?: (updated?: ScheduleEntry) => void;
 }) {
     const t = useTranslations('dashboard.schedules');
+    const tRequired = useTranslations('anonymousAccount.required');
     const [pending, startTransition] = useTransition();
     const [missionConfirmOpen, setMissionConfirmOpen] = useState(false);
     const controls = schedule.controls;
@@ -181,7 +183,8 @@ export function ScheduleRowMenu({
         startTransition(async () => {
             const response = await resumeSchedule(schedule.id);
             if (!response.ok) {
-                toast.error(t('resumeFailed'));
+                const needsAccount = response.code === ACCOUNT_REQUIRED_CODE;
+                toast.error(needsAccount ? tRequired('schedule') : t('resumeFailed'));
                 return;
             }
             toast.success(t('resumeToast'));

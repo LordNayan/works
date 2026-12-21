@@ -11733,5 +11733,16 @@
                 "failed": "The company could not be created. Try again."
             }
         }
+    },
+    "anonymousAccount": {
+        "required": {
+            "publish": "公開するには登録してください。",
+            "share": "メンバーの招待や共有には登録してください。",
+            "payment": "プランやクレジットの購入には登録してください。",
+            "domain": "独自ドメインを追加するには登録してください。",
+            "apiKey": "API キーを作成するには登録してください。",
+            "schedule": "スケジュールで実行するには登録してください。",
+            "save": "アカウントを保存"
+        }
     }
 }

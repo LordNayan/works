@@ -11733,5 +11733,16 @@
                 "failed": "The company could not be created. Try again."
             }
         }
+    },
+    "anonymousAccount": {
+        "required": {
+            "publish": "Daftar untuk memublikasikan ini.",
+            "share": "Daftar untuk mengundang orang atau membagikan ini.",
+            "payment": "Daftar untuk membeli paket atau kredit.",
+            "domain": "Daftar untuk menambahkan domain Anda sendiri.",
+            "apiKey": "Daftar untuk membuat kunci API.",
+            "schedule": "Daftar untuk menjalankan ini sesuai jadwal.",
+            "save": "Simpan akun saya"
+        }
     }
 }

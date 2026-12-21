@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 interface DomainManagementProps {
     work: Work;
@@ -157,6 +158,8 @@ function DomainManagementContent({ work }: DomainManagementProps) {
                     <p className="text-text-secondary dark:text-text-secondary-dark mb-4">
                         {t('description')}
                     </p>
+
+                    <AccountRequiredNote action="domain" className="mb-4" />
 
                     {/* Add domain form */}
                     <div className="flex gap-2 mb-4">

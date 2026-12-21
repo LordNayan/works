@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils/cn';
 import type { Task } from '@/lib/api/tasks';
 import { scheduleTaskAction, unscheduleTaskAction } from '@/app/actions/tasks';
 import { TaskRecurringSection } from './TaskRecurringSection';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 /**
  * Tasks upgrades — the Task-detail Schedule section.
@@ -215,6 +216,7 @@ function ScheduledPanel({ task }: { task: Task }) {
 
     return (
         <div className="space-y-2">
+            <AccountRequiredNote action="schedule" />
             <p className="text-xs text-text-muted dark:text-text-muted-dark">
                 {t('scheduledHint')}
             </p>

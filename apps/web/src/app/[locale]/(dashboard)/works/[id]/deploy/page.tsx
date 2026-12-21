@@ -16,6 +16,7 @@ import { isAppWorkKind } from '@ever-works/contracts';
 import { appRuntimeAPI } from '@/lib/api/app-runtime';
 import { deriveAppTargetFromProvider, type AppTargetView } from '@/lib/api/app-runtime.types';
 import { AppDeployPage } from '@/components/works/detail/deploy/app/AppDeployPage';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations('metadata.pages');
@@ -84,6 +85,7 @@ export default async function DeployPage({ params }: DeployPageParams) {
         ]);
         return (
             <div className="space-y-4">
+                <AccountRequiredNote action="publish" />
                 <AppDeployPage
                     work={{ id: work.id, slug: work.slug, name: work.name }}
                     initialTarget={appTarget}
@@ -132,7 +134,14 @@ export default async function DeployPage({ params }: DeployPageParams) {
     // If no provider is selected, show just the selector
     if (!work.deployProvider) {
         return (
-            <DeployProviderSelector workId={work.id} providers={providers} currentProviderId="" />
+            <div className="space-y-4">
+                <AccountRequiredNote action="publish" />
+                <DeployProviderSelector
+                    workId={work.id}
+                    providers={providers}
+                    currentProviderId=""
+                />
+            </div>
         );
     }
 
@@ -145,6 +154,7 @@ export default async function DeployPage({ params }: DeployPageParams) {
         // For owned works, show the provider selector + token configuration alert
         return (
             <div className="space-y-4">
+                <AccountRequiredNote action="publish" />
                 <DeployProviderSelector
                     workId={work.id}
                     providers={providers}
@@ -176,6 +186,7 @@ export default async function DeployPage({ params }: DeployPageParams) {
 
     return (
         <div className="space-y-4">
+            <AccountRequiredNote action="publish" />
             <DeployProviderSelector
                 workId={work.id}
                 providers={providers}

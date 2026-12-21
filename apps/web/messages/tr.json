@@ -11733,5 +11733,16 @@
                 "failed": "The company could not be created. Try again."
             }
         }
+    },
+    "anonymousAccount": {
+        "required": {
+            "publish": "Bunu yayınlamak için kaydolun.",
+            "share": "Kişileri davet etmek veya bunu paylaşmak için kaydolun.",
+            "payment": "Plan veya kredi satın almak için kaydolun.",
+            "domain": "Kendi alan adınızı eklemek için kaydolun.",
+            "apiKey": "API anahtarı oluşturmak için kaydolun.",
+            "schedule": "Bunu zamanlanmış olarak çalıştırmak için kaydolun.",
+            "save": "Hesabımı kaydet"
+        }
     }
 }

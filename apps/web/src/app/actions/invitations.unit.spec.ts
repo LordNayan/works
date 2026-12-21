@@ -37,6 +37,16 @@ describe('createInvitation', () => {
         });
     });
 
+    it('keeps the reason when a temporary account must sign up first', async () => {
+        const reason = 'Sign up to invite people or share this.';
+        createMock.mockRejectedValue(apiError(reason, 403, 'ACCOUNT_REQUIRED'));
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        await expect(
+            createInvitation('w-1', { email: 'a@example.test', role: 'editor' } as never),
+        ).resolves.toEqual({ ok: false, error: reason });
+    });
+
     it.each([
         ['another API refusal', apiError('email already invited', 409, 'ALREADY_INVITED')],
         ['a 403 without a demo code', apiError('Forbidden', 403)],

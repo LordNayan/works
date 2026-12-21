@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { Key, Copy, Trash2, AlertTriangle } from 'lucide-react';
 import type { ApiKeyListItem } from '@/lib/api/api-keys';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 interface ApiKeysSettingsProps {
     initialKeys: ApiKeyListItem[];
@@ -140,6 +141,8 @@ export function ApiKeysSettings({ initialKeys }: ApiKeysSettingsProps) {
                     {t('create')}
                 </Button>
             </div>
+
+            <AccountRequiredNote action="apiKey" />
 
             {/* Keys List */}
             {keys.length === 0 ? (

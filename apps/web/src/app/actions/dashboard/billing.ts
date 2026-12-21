@@ -9,6 +9,7 @@ import { ROUTES } from '@/lib/constants';
 // Security: map ApiResponseError HTTP status codes to generic client-safe
 // messages instead of forwarding raw backend strings.
 import { ApiResponseError } from '@/lib/api/server-api';
+import { accountRequiredMessageOf } from '@/lib/anonymous/account-required';
 
 /**
  * Wave 13 — server action for the Billing page's plan switcher.
@@ -42,7 +43,11 @@ export async function changePlanAction(planCode: string) {
                 message = 'Plan not found.';
             }
         }
-        return { success: false as const, plan: null, error: message };
+        return {
+            success: false as const,
+            plan: null,
+            error: accountRequiredMessageOf(error) ?? message,
+        };
     }
 }
 
@@ -76,7 +81,11 @@ export async function startCreditCheckoutAction(packId: string) {
                 message = 'That credit pack is no longer available.';
             }
         }
-        return { success: false as const, url: null, error: message };
+        return {
+            success: false as const,
+            url: null,
+            error: accountRequiredMessageOf(error) ?? message,
+        };
     }
 }
 
@@ -115,7 +124,11 @@ export async function startPlanCheckoutAction(planCode: string, options: PlanChe
                 message = 'Plan not found.';
             }
         }
-        return { success: false as const, url: null, error: message };
+        return {
+            success: false as const,
+            url: null,
+            error: accountRequiredMessageOf(error) ?? message,
+        };
     }
 }
 
@@ -146,7 +159,11 @@ export async function updateAutoRechargeAction(settings: {
                 message = 'Those auto-recharge settings are not valid.';
             }
         }
-        return { success: false as const, enabled: null, error: message };
+        return {
+            success: false as const,
+            enabled: null,
+            error: accountRequiredMessageOf(error) ?? message,
+        };
     }
 }
 
@@ -181,7 +198,11 @@ export async function updatePaygAction(settings: {
                 message = 'That monthly cap is outside the allowed range.';
             }
         }
-        return { success: false as const, payg: null, error: message };
+        return {
+            success: false as const,
+            payg: null,
+            error: accountRequiredMessageOf(error) ?? message,
+        };
     }
 }
 
@@ -209,7 +230,11 @@ export async function updateSeatsAction(seats: number) {
                 message = 'Card payments are not enabled on this deployment yet.';
             }
         }
-        return { success: false as const, seats: null, error: message };
+        return {
+            success: false as const,
+            seats: null,
+            error: accountRequiredMessageOf(error) ?? message,
+        };
     }
 }
 
@@ -266,7 +291,11 @@ export async function resumeSubscriptionAction() {
                 message = 'Card payments are not enabled on this deployment yet.';
             }
         }
-        return { success: false as const, subscription: null, error: message };
+        return {
+            success: false as const,
+            subscription: null,
+            error: accountRequiredMessageOf(error) ?? message,
+        };
     }
 }
 
@@ -323,7 +352,11 @@ export async function startPaymentMethodSetupAction() {
         if (error instanceof ApiResponseError && error.statusCode === 503) {
             message = 'Card payments are not enabled on this deployment yet.';
         }
-        return { success: false as const, url: null, error: message };
+        return {
+            success: false as const,
+            url: null,
+            error: accountRequiredMessageOf(error) ?? message,
+        };
     }
 }
 

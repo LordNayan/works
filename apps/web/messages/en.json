@@ -13902,6 +13902,15 @@
         }
     },
     "anonymousAccount": {
+        "required": {
+            "publish": "Sign up to publish this.",
+            "share": "Sign up to invite people or share this.",
+            "payment": "Sign up to buy a plan or credits.",
+            "domain": "Sign up to add your own domain.",
+            "apiKey": "Sign up to create API keys.",
+            "schedule": "Sign up to run this on a schedule.",
+            "save": "Save my account"
+        },
         "strip": {
             "message": "You're using a temporary account. Sign up to keep your Works.",
             "deletedInDays": "Deleted in {days, plural, one {# day} other {# days}} {hours} h",

@@ -11733,5 +11733,16 @@
                 "failed": "The company could not be created. Try again."
             }
         }
+    },
+    "anonymousAccount": {
+        "required": {
+            "publish": "게시하려면 가입하세요.",
+            "share": "사람을 초대하거나 공유하려면 가입하세요.",
+            "payment": "플랜이나 크레딧을 구매하려면 가입하세요.",
+            "domain": "내 도메인을 추가하려면 가입하세요.",
+            "apiKey": "API 키를 만들려면 가입하세요.",
+            "schedule": "예약 실행하려면 가입하세요.",
+            "save": "내 계정 저장"
+        }
     }
 }

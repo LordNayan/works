@@ -109,6 +109,7 @@ import { PrReviewApiModule } from './pr-review/pr-review.module';
 import { TelemetryModule } from './telemetry/telemetry.module';
 import { UsersModule } from './users/users.module';
 import { ScopeModule } from './scope/scope.module';
+import { AccountRequiredGuard } from './auth/account-required/account-required.guard';
 import { ScopeOwnershipGuard } from './scope/scope-ownership.guard';
 import { SessionScopeGuard } from './scope/session-scope.guard';
 import { IntegrationPrincipalGuard } from './auth/integration/integration-principal.guard';
@@ -623,6 +624,13 @@ import { DemoModule } from './demo/demo.module';
         {
             provide: APP_GUARD,
             useClass: ScopeOwnershipGuard,
+        },
+        // Publishing, inviting, paying, domains, API keys and schedules need a saved account:
+        // refused to a temporary one with `403 ACCOUNT_REQUIRED`. Runs after the session guard
+        // (who is calling) and the scope checks (so it never answers for someone else's Work).
+        {
+            provide: APP_GUARD,
+            useClass: AccountRequiredGuard,
         },
         {
             provide: APP_GUARD,

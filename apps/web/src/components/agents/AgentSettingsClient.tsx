@@ -40,6 +40,7 @@ import type { MergePolicyOverride } from '@ever-works/contracts';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select';
 import { PluginModelSelect } from '@/components/plugins/form/PluginModelSelect';
 import type { Agent, AgentIdleBehavior, AgentPermissions } from '@/lib/api/agents';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 /** `UpdateAgentDto.capabilities` @MaxLength. */
 const CAPABILITIES_MAX_LENGTH = 5000;
@@ -308,6 +309,8 @@ export function AgentSettingsClient({
     const canPause = agent.status === 'active';
     const canResume =
         agent.status === 'draft' || agent.status === 'paused' || agent.status === 'error';
+    const cadence = heartbeatCadence.trim();
+    const runsOnItsOwn = cadence !== '' && cadence !== 'manual';
 
     return (
         <div className="p-6 max-w-screen-2xl mx-auto space-y-4">
@@ -530,6 +533,9 @@ export function AgentSettingsClient({
                         customPlaceholder="0 9 * * *"
                         testId="agent-heartbeat-cadence"
                     />
+                    {runsOnItsOwn && (
+                        <AccountRequiredNote action="schedule" className="md:col-span-2" />
+                    )}
                     <div>
                         <label className="block text-xs font-medium text-text dark:text-text-dark mb-2">
                             Idle behavior

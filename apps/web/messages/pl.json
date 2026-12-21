@@ -11733,5 +11733,16 @@
                 "failed": "The company could not be created. Try again."
             }
         }
+    },
+    "anonymousAccount": {
+        "required": {
+            "publish": "Zarejestruj się, aby to opublikować.",
+            "share": "Zarejestruj się, aby zapraszać osoby lub to udostępnić.",
+            "payment": "Zarejestruj się, aby kupić plan lub kredyty.",
+            "domain": "Zarejestruj się, aby dodać własną domenę.",
+            "apiKey": "Zarejestruj się, aby tworzyć klucze API.",
+            "schedule": "Zarejestruj się, aby uruchamiać to według harmonogramu.",
+            "save": "Zapisz moje konto"
+        }
     }
 }

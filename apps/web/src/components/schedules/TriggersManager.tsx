@@ -24,6 +24,7 @@ import {
 } from '@/app/actions/dashboard/inbound-triggers';
 import type { InboundTriggerView, InboundTriggerWithSecret } from '@/lib/api/inbound-triggers';
 import { ActivityTimestamp } from '@/components/activity-log/ActivityTimestamp';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 /**
  * Inbound Triggers management — the write surface for the signed
@@ -168,6 +169,8 @@ export function TriggersManager({ createRef }: { createRef?: RefObject<(() => vo
                     {t('new')}
                 </Button>
             </div>
+
+            <AccountRequiredNote action="schedule" className="mb-4" />
 
             {loading ? (
                 <div className="flex items-center justify-center py-8 text-text-muted dark:text-text-muted-dark">

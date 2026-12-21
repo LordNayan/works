@@ -12,6 +12,7 @@ import { clearTaskRecurringAction, setTaskRecurringAction } from '@/app/actions/
 import { MaxOpenInstancesEditor, MaxOpenInstancesField } from './TaskRecurringOverlapControl';
 import { parseMaxOpenInstances } from './recurring-overlap';
 import { recurrenceEndsAtFor } from '@/lib/tasks/recurrence-ends-at.shared';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 /**
  * Agents/Skills/Tasks PR #1017 — Phase 17.8 UI.
@@ -375,6 +376,7 @@ function InactivePanel({ task }: { task: Task }) {
                 <Repeat className="w-3.5 h-3.5" />
                 {t('promoteToRecurring')}
             </h2>
+            <AccountRequiredNote action="schedule" className="mb-3" />
             <div className="grid grid-cols-1 @md/main:grid-cols-2 gap-3">
                 <Field htmlFor="task-recurring-frequency" label={t('frequency')}>
                     <Select

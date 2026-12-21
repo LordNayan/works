@@ -7,6 +7,7 @@ import {
     type CreateInvitationResponse,
     type WorkInvitation,
 } from '@/lib/api/invitations';
+import { accountRequiredMessageOf } from '@/lib/anonymous/account-required';
 import { demoErrorMessageOf } from '@/lib/demo/demo-errors';
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -35,11 +36,14 @@ export async function createInvitation(
         return { ok: true, data: res as unknown as CreateInvitationResponse };
     } catch (err) {
         // Security: log full error server-side only; return generic message to avoid info-leak.
-        // A demo refusal keeps the demo's own friendly text (`serverFetch` translated it).
+        // A refusal of a demo or temporary account keeps its own text (`serverFetch` translated it).
         console.error('[invitations] createInvitation error:', err);
         return {
             ok: false,
-            error: demoErrorMessageOf(err) ?? 'Failed to send invitation. Please try again.',
+            error:
+                demoErrorMessageOf(err) ??
+                accountRequiredMessageOf(err) ??
+                'Failed to send invitation. Please try again.',
         };
     }
 }

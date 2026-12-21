@@ -84,6 +84,7 @@ import {
     type SubscriptionState,
 } from '@/lib/api/billing.shared';
 import { safeHttpsUrl } from '@/lib/utils/safe-link';
+import { AccountRequiredNote } from '@/components/anonymous/AccountRequiredNote';
 
 interface BillingSettingsProps {
     paymentsEnabled: boolean;
@@ -646,6 +647,8 @@ export function BillingSettings({
                 </h2>
                 <p className="text-text-muted dark:text-text-muted-dark text-sm">{t('subtitle')}</p>
             </div>
+
+            <AccountRequiredNote action="payment" />
 
             {/* ── Just-completed checkout ──────────────────────────────────
                 A perpetual licence deliberately writes no subscription row and

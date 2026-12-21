@@ -13,6 +13,7 @@ import {
 import type { ActiveScopeResponse } from '@ever-works/contracts/api';
 import { demoErrorKey, demoErrorValues } from '../demo/demo-errors';
 import { getDemoConfig } from '../feature-flags/demo';
+import { accountRequiredKey } from '../anonymous/account-required';
 
 export class ApiResponseError extends Error {
     constructor(
@@ -209,6 +210,12 @@ export async function serverFetch<T>(
                 demoKey,
                 demoErrorValues(signUpUrl),
             );
+        }
+
+        // A temporary account reached something it must sign up for first.
+        const accountKey = accountRequiredKey(errorCode, errorDetails?.action);
+        if (accountKey) {
+            errorMessage = (await getTranslations('anonymousAccount.required'))(accountKey);
         }
 
         // Handle authentication errors

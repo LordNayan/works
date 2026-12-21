@@ -377,5 +377,39 @@ if (process.env[CHILD_FLAG] === undefined) {
                 'DemoModule:DemoRestrictionsGuard',
             ]);
         });
+
+        // The same scan of the API serves the table of what a temporary account must sign up for.
+        describe('ACCOUNT_REQUIRED_ROUTES', () => {
+            const { ACCOUNT_REQUIRED_ACTIONS, ACCOUNT_REQUIRED_ROUTES } = jest.requireActual<
+                typeof import('../../auth/account-required/account-required-routes')
+            >('../../auth/account-required/account-required-routes');
+            const reachedBy = (entry: (typeof ACCOUNT_REQUIRED_ROUTES)[number]) =>
+                report.routes.filter(
+                    (route) =>
+                        methodServes(route, entry.method) &&
+                        entry.path.test(samplePathOf(route.path)),
+                );
+
+            it('every entry matches a real route, and none sweeps a whole controller', () => {
+                for (const entry of ACCOUNT_REQUIRED_ROUTES) {
+                    const label = `${entry.method} ${entry.path.source}`;
+                    const reached = reachedBy(entry).length;
+                    expect([label, reached >= 1, reached <= 3]).toEqual([label, true, true]);
+                }
+            });
+
+            it('covers every action', () => {
+                const covered = new Set(ACCOUNT_REQUIRED_ROUTES.map((entry) => entry.action));
+                expect([...covered].sort()).toEqual([...ACCOUNT_REQUIRED_ACTIONS].sort());
+            });
+
+            it('runs after the session guard and the scope checks, once', () => {
+                const order = report.guards.map((entry) => entry.guard);
+                const guard = order.indexOf('AccountRequiredGuard');
+                expect(guard).toBeGreaterThan(order.indexOf('AuthSessionGuard'));
+                expect(guard).toBeGreaterThan(order.indexOf('ScopeOwnershipGuard'));
+                expect(order.lastIndexOf('AccountRequiredGuard')).toBe(guard);
+            });
+        });
     });
 }

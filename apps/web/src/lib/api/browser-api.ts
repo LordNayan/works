@@ -4,6 +4,7 @@ import {
     serializeWorkspaceScope,
 } from '../workspace-scope';
 import { reportDemoErrorResponse } from '../demo/demo-client-errors';
+import { reportAccountRequiredResponse } from '../anonymous/account-required-client';
 
 /**
  * Stamp the per-tab workspace selector onto an outgoing header set.
@@ -54,6 +55,7 @@ export function browserApiFetch(
             // Platform demo mode: a demo error code becomes a friendly toast; the caller still
             // gets the untouched response.
             reportDemoErrorResponse(response);
+            reportAccountRequiredResponse(response);
             return response;
         },
     );
