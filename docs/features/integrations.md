@@ -29,7 +29,7 @@ Events arrive two ways:
 - **Pull** — the `event-ingest-tick` cron drives every enabled `event-source` plugin with a resumable per-(plugin, user) cursor and a page budget.
 - **Push** — `POST /api/ingest/events` accepts up to 100 envelopes per call.
 
-Ingest is a **dedupe-insert**, so retries are free: the response reports `{ inserted, duplicates, rejected }`. Events land owner-scoped, and dedupe is per owner — the same source event may legitimately land for two different accounts.
+Ingest is a **dedupe-insert**, so retries are free: the response reports `{ inserted, duplicates, rejected, filtered }`. Events land owner-scoped, and dedupe is per owner — the same source event may legitimately land for two different accounts.
 
 Ingested events fan out to your Activity feed and, where relevant, to memory.
 
@@ -179,13 +179,13 @@ The triage filer's issue-level dedup is still separate and stronger: it keeps **
 | Connector   | Direction          | Brings in                                                         |
 | ----------- | ------------------ | ----------------------------------------------------------------- |
 | **Slack**   | inbound + outbound | Channel messages, mentions; posts replies                         |
-| **Discord** | inbound + outbound | Channel messages; posts replies                                   |
+| **Discord** | outbound           | Nothing; posts channel messages                                   |
 | **Linear**  | inbound + outbound | Issue activity; posts comments                                    |
 | **Jira**    | inbound + outbound | Issue activity (poll + Cloud webhooks, see above); posts comments |
 | **Notion**  | inbound + outbound | Page activity; appends comments                                   |
 | **Zoom**    | inbound            | Completed cloud recordings → Meetings                             |
 
-Enable them like any other [plugin](../plugin-system/index.md), under **Settings → Integrations**.
+Enable them like any other [plugin](../plugin-system/index.md), under **Settings → Plugins → Connectors** (`/settings/plugins/connector`). [Connectors](./connectors.md) lists every connector.
 
 ## Meetings
 

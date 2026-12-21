@@ -30,7 +30,7 @@ nothing on the Task page changes.
 
 ## Fix with an agent on this computer
 
-**Run with agent** dispatches a headless Task run wherever the routing rules put it. **Fix with an agent on this
+**Run** (pick the Agent under **Run with**) dispatches a headless Task run wherever the routing rules put it. **Fix with an agent on this
 computer** (on Task detail — or press `F` — and on every board card) starts a persistent
 [session](./fleet-sessions.md) on a computer **you** choose, so you can watch, steer and finish it:
 

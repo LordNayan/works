@@ -7,12 +7,12 @@ description: The top-bar row of tiles that opens the Ever apps and your live Wor
 
 # App Launcher
 
-The App Launcher is the row of tiles in the top bar that opens the Ever apps and the Works you have deployed.
+The App Launcher is the panel of tiles that opens the Ever apps and the Works you have deployed.
 It is a launcher, not a dashboard: every tile is a link out, and nothing on the surface holds state of its own
 beyond your own arrangement of it.
 
 :::note Where to find it
-The **App Launcher** control in the top bar opens the panel. Your pins, hides and order are also under
+The **App Launcher** control opens the panel. By default it is the Ever mark at the top of the sidebar; under **Position** in **Settings → Preferences** you can move it to the **Top bar** or a **Left rail** of app icons (this browser only). Your pins, hides and order are also under
 **Settings → App Launcher** (`/settings/app-launcher`), and a Work's **Show in App Launcher** switch is in that
 Work's **Settings → General** and on a card on its Overview. All of them appear only while the launcher is switched
 on — see [Turning it off](#turning-it-off). The launcher ships with [App Works](./app-works.md), which are a preview.
@@ -78,9 +78,9 @@ The contract such an app builds against is published as an OpenAPI document,
 
 ## What the launcher does not do
 
-- **It never signs you in.** A tile opens an address in a new tab. You may need to sign in to that app, and the
+- **It never signs you in.** A tile opens its address in the same tab (Ctrl, Cmd or a middle click opens a new one). You may need to sign in to that app, and the
   address may ask for its own credentials; the launcher has no shared session, no shared account and no token for
-  another app. The footer says exactly that: _Opens in a new tab. You may need to sign in._
+  another app. The footer says so: _You may need to sign in._
 - **It does not host anything.** Tiles point at addresses that the platform's hosting or your own cluster
   already publishes; nothing starts, stops or scales because you opened the panel.
 - **It does not collect Work content.** A preference row holds an item key, a scope, a visibility flag, a pin

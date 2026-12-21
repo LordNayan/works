@@ -7,7 +7,7 @@ sidebar_position: 2
 
 # Community PR Processing
 
-Community PR Processing automates the handling of pull requests submitted by external contributors to a work's GitHub repository. When someone opens a PR that adds new tools, resources, or listings, the platform uses AI to extract structured items from the PR diff and commits them directly to the data repository — no manual review needed.
+Community PR Processing automates the handling of pull requests submitted by external contributors to a work's GitHub repository. When someone opens a PR that adds new tools, resources, or listings, the platform uses AI to extract structured items from the PR diff and commits them directly to the data repository, with no manual review, once auto-apply is switched on (see [Prerequisites](#prerequisites)).
 
 :::tip When to use this
 Enable Community PR Processing on works that accept public contributions. Contributors open PRs against the main (Markdown) repository, and the platform takes care of parsing, categorizing, and storing the new items automatically.
@@ -21,10 +21,11 @@ Before enabling Community PR Processing, make sure the following are in place:
 2. **Main repository linked** — The work must have a connected GitHub main repository.
 3. **Data repository linked** — The work must have a connected GitHub data repository where items are stored.
 4. **AI provider active** — At least one AI provider plugin must be enabled for item extraction (see [AI & Generation](/ai-agents)).
+5. **Auto-apply switched on**: the API must run with `COMMUNITY_PR_AUTO_APPLY=true`. While it is off (the default), open PRs are left untouched for a maintainer.
 
 ## How It Works
 
-1. **Discovery** — The system queries GitHub for open PRs on the work's main repository. PRs that have already been processed are skipped (tracked internally by PR number).
+1. **Discovery** — The system queries GitHub for open PRs on the work's main repository. PRs that have already been processed are skipped unless they were updated since (tracked by PR number and last update time).
 2. **Analysis** — For each new PR, file diffs are fetched and combined with the work's context (name, description, existing categories) and the PR's title and body.
 3. **AI Extraction** — The combined context is sent to the configured AI provider, which returns structured item data: name, description, source URL, category, and tags.
 4. **Data Sync** — Extracted items are written to the data repository, committed with a message linking back to the original PR, and pushed.
@@ -101,14 +102,14 @@ Contributors open a pull request against the work's main GitHub repository. The 
 
 > Thank you for your contribution! The following items have been added to the work:
 >
-> - **Acme Tool** — A modern build system for JavaScript projects
-> - **WidgetKit** — Open-source UI component library
+> - Acme Tool
+> - WidgetKit
 >
 > The data repository has been updated automatically.
 
 **No items found:**
 
-> Thank you for your pull request! After analyzing the changes, no new work items could be extracted. This may happen if the PR contains formatting changes, documentation updates, or content that doesn't match the work's scope.
+No comment is posted, and the PR is left open.
 
 ## Related
 

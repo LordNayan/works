@@ -32,21 +32,27 @@ ever-works fleet tools            # what this deployment ships
 ever-works fleet tools --planned  # also the families that have not landed yet
 ```
 
-| Family     | Reads                                                  | Acts (class)                                                                                     |
-| ---------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| status     | `fleet_status` — computers, needs-a-look, stop switch  | —                                                                                                |
-| nodes      | `fleet_nodes_list`, `_get`, `_health`, `_needs_a_look` | `fleet_nodes_wake` (plain)                                                                       |
-| sessions   | `fleet_sessions_list`, `_read`, `_question`            | `_start`, `_send`, `_rename` (plain) · `_answer`, `_end` (confirm)                               |
-| logs       | `fleet_logs_sources`, `fleet_logs_read`                | —                                                                                                |
-| services   | `fleet_services_list`                                  | `fleet_services_action` (confirm; blast-radius when the computer warns)                          |
-| processes  | `fleet_processes_list`                                 | `fleet_processes_signal` (confirm)                                                               |
-| docker     | containers, images, Compose projects                   | container / image / Compose actions (confirm; remove is confirm-destructive), `fleet_docker_run` |
-| ports      | `fleet_ports_list`                                     | `fleet_ports_open`, previews (plain)                                                             |
-| files      | roots, list, stat                                      | (with [Files](./fleet-files.md))                                                                 |
-| commands   | `fleet_commands_list`, `_get`                          | `fleet_commands_run` (confirm, always held for a person), `_cancel`                              |
-| checkouts  | `fleet_checkouts_list`, `_get`                         | create, sync, archive, delete                                                                    |
-| virtual    | `fleet_virtual_list`, `_options`                       | create, power, destroy ([Virtual computers](./fleet-virtual-computers.md))                       |
-| operations | `fleet_operations_get`, `_list`                        | `fleet_operations_cancel` (plain)                                                                |
+| Family     | Reads                                                  | Acts (class)                                                                                                                  |
+| ---------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| status     | `fleet_status` — computers, needs-a-look, stop switch  | —                                                                                                                             |
+| nodes      | `fleet_nodes_list`, `_get`, `_health`, `_needs_a_look` | `fleet_nodes_wake` (plain)                                                                                                    |
+| sessions   | `fleet_sessions_list`, `_read`, `_question`            | `_start`, `_send`, `_rename` (plain) · `_answer`, `_end` (confirm)                                                            |
+| desktop    | `fleet_desktop_displays`                               | —                                                                                                                             |
+| logs       | `fleet_logs_sources`, `fleet_logs_read`                | —                                                                                                                             |
+| services   | `fleet_services_list`                                  | `fleet_services_action` (confirm; blast-radius when the computer warns)                                                       |
+| processes  | `fleet_processes_list`                                 | `fleet_processes_signal` (confirm)                                                                                            |
+| docker     | containers, images, Compose projects                   | container / image / Compose actions (confirm; remove is confirm-destructive), `fleet_docker_run`                              |
+| ports      | `fleet_ports_list`                                     | `fleet_ports_open`, previews (plain)                                                                                          |
+| files      | roots, list, stat                                      | `fleet_files_copy` (confirm), `fleet_files_delete` (confirm-destructive), see [Files](./fleet-files.md)                       |
+| commands   | `fleet_commands_list`, `_get`                          | `fleet_commands_run` (confirm, always held for a person), `_cancel`                                                           |
+| schedules  | `fleet_schedules_list`, `_get`, `_runs`                | create, update, run, delete (confirm) · pause, resume (plain) ([Schedules](./fleet-schedules.md))                             |
+| checkouts  | `fleet_checkouts_list`, `_get`                         | create, sync, archive, delete                                                                                                 |
+| tasks      | `fleet_tasks_handoff_options`                          | — ([Tasks and GitHub](./fleet-tasks-and-github.md))                                                                           |
+| virtual    | `fleet_virtual_list`, `_options`                       | create, power, destroy ([Virtual computers](./fleet-virtual-computers.md))                                                    |
+| cloud      | `fleet_cloud_list`, `_options`, `_usage`               | create, power (confirm) · destroy (confirm-destructive) · idle policy (plain) ([Cloud computers](./fleet-cloud-computers.md)) |
+| runners    | `fleet_runners_list`, `_jobs`                          | install, action, cancel run (confirm) · remove (confirm-destructive) ([Actions runners](./fleet-actions-runners.md))          |
+| usage      | `fleet_usage_get`                                      | — ([Usage](./fleet-usage.md))                                                                                                 |
+| operations | `fleet_operations_get`, `_list`                        | `fleet_operations_cancel` (plain)                                                                                             |
 
 Every tool description ends with the same sentence: the tool **spends no credits by itself**; the Agent's own Run
 carries the cost of its reasoning.
@@ -64,13 +70,13 @@ An Agent may act on a computer only when **three things agree**:
 The checks run in this order — the fleet stop switch, the Workspace pause, the Agent pause, grants, ladder, limits,
 then the computer — and **the first refusal is the one named**, with what would fix it:
 
-| Refusal                                                              | Code                | Fix                                      |
-| -------------------------------------------------------------------- | ------------------- | ---------------------------------------- |
-| _"clear it under Settings → Fleet"_                                  | `kill_switch`       | clear the stop                           |
-| _"fleet_files_write is denied by a tool grant at Work scope"_        | `permission_denied` | change the grant                         |
-| _"'Change a computer' is Off for Nina — raise it on her Safety tab"_ | `permission_denied` | raise the rung                           |
-| _"ask the owner of build-02 to allow org members: services"_         | `permission_denied` | the computer's owner widens the audience |
-| _"start the node with ever-works-node start --manage on build-01"_   | `consent_missing`   | restart the node with the consent        |
+| Refusal                                                                 | Code                | Fix                                      |
+| ----------------------------------------------------------------------- | ------------------- | ---------------------------------------- |
+| _"clear it under Settings → Fleet"_                                     | `kill_switch`       | clear the stop                           |
+| _"fleet_files_delete is denied by a tool grant at Work scope"_          | `permission_denied` | change the grant                         |
+| _"'Change a computer' is Off for Nina — raise it on Nina's Safety tab"_ | `permission_denied` | raise the rung                           |
+| _"ask the owner of build-02 to allow org members: services"_            | `permission_denied` | the computer's owner widens the audience |
+| _"start the node with ever-works-node start --manage on build-01"_      | `consent_missing`   | restart the node with the consent        |
 
 **Reads keep working** while the stop switch is on, and are never held by the ladder; they still need their grant,
 the computer's audience and its consent.

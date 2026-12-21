@@ -75,7 +75,7 @@ An operator can stop new changes to every App Work (`EVER_WORKS_APP_CHANGES_ENAB
 
 ## Not yet
 
-- **Safety-rail holds** that block a Task with the rail's reason when a guardrail refuses an action mid-run.
+- Nothing is listed here today. **Safety-rail holds** have shipped: when a safety rail refuses an action mid-run, the Task is **blocked** and your Inbox gets one escalation naming the rail. A run a person stopped or paused only waits.
 
 ## Related
 

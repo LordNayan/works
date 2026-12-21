@@ -11,7 +11,7 @@ The **Fleet hub** is where your computers live in the app: one **Fleet** entry i
 
 :::info Status: shipped behind a flag
 
-The hub ships behind `FLEET_HUB_ENABLED` (default off), on top of `FLEET_ENABLED`. With it off, the sidebar, **Settings → Fleet**, the runner pill and the command palette are exactly what they were. **Sessions**, **Checkouts**, **Commands** and **Usage**, and most computer-page tabs, say which part of the Fleet program brings them until it ships — never a spinner that waits for nothing.
+The hub ships behind `FLEET_HUB_ENABLED` (default off), on top of `FLEET_ENABLED`. With it off, the sidebar, **Settings → Fleet**, the runner pill and the command palette are exactly what they were. **Sessions**, **Checkouts**, **Commands** and **Usage**, and most computer-page tabs, say they are switched off on this deployment while their flag is off, never a spinner that waits for nothing.
 
 The hub itself spends no tokens or credits.
 
@@ -44,7 +44,7 @@ The **Computers** tab is the machine table that used to live on **Settings → F
 
 ## A computer's page
 
-`/fleet/computers/<id>` is one computer: its header — name, state in words, OS, when it last checked in, how long it has been up — and twelve tabs (**Overview**, **Sessions**, **Desktop**, **Logs**, **Services**, **Docker**, **Processes**, **Ports**, **Files**, **Schedules**, **Checkouts**, **Settings**). A tab that is not shipped yet names what brings it; a tab that needs the machine's management consent shows the exact command that grants it (`ever-works-node start --manage`) with a copy button; a tab that cannot apply to this kind of computer says so. **New session** and **Desktop** in the header are disabled until their parts of the program ship.
+`/fleet/computers/<id>` is one computer: its header — name, state in words, OS, when it last checked in, how long it has been up — and twelve tabs (**Overview**, **Sessions**, **Desktop**, **Logs**, **Services**, **Docker**, **Processes**, **Ports**, **Files**, **Schedules**, **Checkouts**, **Settings**). A tab that is not shipped yet names what brings it; a tab that needs the machine's management consent shows the exact command that grants it (`ever-works-node start --manage`) with a copy button; a tab that cannot apply to this kind of computer says so. **New session** in the header starts a session when Sessions are switched on. **Desktop** in the header is still disabled.
 
 A computer that does not exist and a computer you may not see are the same 404 page.
 
@@ -65,11 +65,11 @@ An act you may not use is shown disabled with the reason beside it — "Only the
 
 **Who can do what on build-01.** A computer's owner decides, per action family, who besides them may act: **Only me**, **Organization admins** or **Organization members**.
 
-| Family                                                                                                       | Covers                                                                                           |
-| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| View                                                                                                         | Seeing the computer in the hub and opening its page (listing only)                               |
-| Sessions · Desktop · Logs · Services · Docker · Processes · Ports · Files · Commands · Schedules · Checkouts | The matching tabs and their acts, as each ships                                                  |
-| Lifecycle                                                                                                    | Rename, pause, drain, remove (and, as they ship, wake, VMs, cloud computers and Actions runners) |
+| Family                                                                                                       | Covers                                                                       |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| View                                                                                                         | Seeing the computer in the hub and opening its page (listing only)           |
+| Sessions · Desktop · Logs · Services · Docker · Processes · Ports · Files · Commands · Schedules · Checkouts | The matching tabs and their acts, as each ships                              |
+| Lifecycle                                                                                                    | Rename, pause, drain, remove, wake, VMs, cloud computers and Actions runners |
 
 Defaults: **View** is Organization members; every other family is **Only me**. **Desktop** is the take-over policy computers already had — a computer set to "Organization admins may take control" reads exactly that. Every change writes one `node.policy.change` audit row per family, naming the old and the new audience.
 
@@ -86,7 +86,7 @@ Every decision is made by the server, from your role on the computer:
 | A member of that Organization                                                     | What each family allows **Organization members**   |
 | Anyone else                                                                       | Nothing: the computer does not exist for you (404) |
 
-A computer bound to no Organization is its owner's alone. Today nothing in the product binds a computer to an Organization yet, so every computer is visible to its owner only; the roles and the families take effect the day it can be shared.
+A computer bound to no Organization is its owner's alone. Today a computer is bound to an Organization only when a cloud computer is created through the API with an `organizationId`, or when it is a virtual computer on a host that is bound. Every other computer is visible to its owner only.
 
 A computer shared with you shows only what its owner decided to share — never its job history, load, cost ceiling, credential details or the owner's favourites.
 

@@ -13,7 +13,7 @@ Reach for a Team when you have enough Agents that "which one owns this?" has sto
 :::danger Teams only exist inside an organization — create one first
 If your account has no organization, `/teams` shows **"Teams live inside an organization"** and nothing else. The **Create Organization** button in that empty state does **not** open a create form — it links to the dashboard home page.
 
-The real action lives in the **workspace switcher at the top of the dashboard sidebar** (the row showing your logo or organization name, `aria-label` **"Switch Organization"**). Click it, then choose **+ Create Organization**. When the sidebar is collapsed the switcher is just the icon at the top — clicking it still opens the same menu.
+The real action lives in the **workspace switcher at the top of the dashboard sidebar** (the row showing your logo or organization name, announced to screen readers as **"Switch organization"**). With no organization yet, the switcher itself reads **Create organization** and opens the create dialog in one click. Once organizations exist, its menu ends with **+ Add organization**. When the sidebar is collapsed the switcher is just the icon at the top, and clicking it does the same.
 
 Until an organization exists, `/teams`, `/teams/new` and `/teams/org-chart` all stay gated, and `/teams/<id>` returns a 404 page.
 :::
@@ -39,7 +39,7 @@ From the dashboard sidebar, open **Teams**, then **New Team** (or **Create a tea
 | Field             | Required | Notes                                                                                 |
 | ----------------- | -------- | ------------------------------------------------------------------------------------- |
 | **Name**          | Yes      | Up to 200 characters. The field stops you at 200 and the API enforces the same cap.   |
-| **Description**   | No       | Up to 4000 characters, enforced by the API only — see the caution below.              |
+| **Description**   | No       | Up to 4000 characters. The field stops you at 4000 and the API enforces the same cap. |
 | **Parent team**   | No       | Defaults to **No parent (top level)**. Lists the existing teams in this organization. |
 | **Manager agent** | No       | Defaults to **No manager**. Lists your Agents.                                        |
 
@@ -53,8 +53,8 @@ You never type a slug. It is generated from the name — lowercased, accents str
 `Engineering`, `engineering` and `Engineering!` all slugify to `engineering`. The second one you create is rejected by the API with a slug conflict, but the page only shows the generic toast **"Could not create the team"** — it does not mention the slug or the team it collided with. If a create fails and the name looks fine, check whether an existing team would produce the same slug.
 :::
 
-:::caution The description field does not enforce its own limit
-**Name** stops accepting input at 200 characters. **Description** has no such stop in the browser, but the API rejects anything over 4000. Paste a long brief in and the save fails with the same generic **"Could not create the team"** / **"Could not update the team"** toast.
+:::caution A failed save shows only a generic toast
+**Name** stops accepting input at 200 characters and **Description** at 4000, matching the API caps. When a save still fails, the page shows only the generic **"Could not create the team"** / **"Could not update the team"** toast.
 :::
 
 ## The team page
@@ -65,10 +65,10 @@ Opening a team shows its name, description, a **Manager** chip if one is set, a 
 
 The **Add member** row at the bottom of the Roster takes a type, a **Who** picker, a role, and an **Add** button. Each row on the roster gets a **Remove** button, which acts immediately — there is no confirmation step.
 
-:::warning You can only add Agents, and the "Type" dropdown does nothing
-The **Type** dropdown lists **Agent** and **Member**, but **Member** is permanently disabled, and the value you pick is never used — the form always sends `agent` regardless. The **Who** picker only ever lists Agents. There is no way to add a human teammate to a team from this screen.
+:::note The roster takes Agents and people
+The **Type** dropdown lists **Agent** and **Member**. Pick **Agent** to choose one of your Agents in the **Who** picker, or **Member** to choose a person from the organization, listed by username and email.
 
-The API does accept human members (`memberType: "user"`), and the Org Chart draws them, so a roster populated another way will display correctly. The UI just has no path in.
+The API takes the same two types (`memberType: "agent"` or `"user"`), and the Org Chart draws both.
 :::
 
 :::caution Only your first 100 Agents appear in the pickers
@@ -84,8 +84,8 @@ The **Manager agent** select, the roster's **Who** select, and the Resources **A
 
 Neither role grants anything. The **Manager agent** on a team is descriptive in the same way — it labels the team and positions the Agent on the Org Chart, it does not give that Agent authority over the roster or the team's Works.
 
-:::note There are no per-organization roles yet
-Access to teams is checked at the organization level and is all-or-nothing: if the organization belongs to your account, you can create, edit, re-parent and delete every team in it. There is no admin-vs-member split inside an organization, and the Lead/Member labels above are not part of any check.
+:::note Organization roles do not limit teams by default
+Access to teams is checked at the organization level: by default, if the organization belongs to your account, you can create, edit, re-parent and delete every team in it. A roster member can hold the `admin` or `member` role (see [Organizations](./organizations.md)), but by default that role is not part of the team checks, and the Lead/Member labels above are not part of any check.
 :::
 
 ## Resources — what a team owns
@@ -94,7 +94,7 @@ The **Resources** section records that a Work or an Agent belongs to this team. 
 
 The **Attach a resource** form offers a type (**Work** or **Agent**), a search box, and a picker filtered to items not already attached.
 
-The section displays five groups — **Works, Agents, Missions, Ideas, Tasks**. Missions, Ideas and Tasks can be attached through the API and will render here if they are, but the Attach form only offers Work and Agent.
+The section displays six groups — **Works, Agents, Missions, Goals, Ideas, Tasks**. Missions, Goals, Ideas and Tasks can be attached through the API and will render here if they are, but the Attach form only offers Work and Agent.
 
 An attached item must belong to the same organization as the team. Attaching something from elsewhere fails as "not found" rather than "not allowed", so a failed attach on an item you can see in another organization is expected behaviour, not a bug.
 

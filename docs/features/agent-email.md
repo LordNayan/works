@@ -13,11 +13,11 @@ This turns email from a thing the platform occasionally _sends_ (password resets
 
 :::info Status — what ships today
 
-The REST API, the five provider plugins, the inbound dispatcher, the Agent tools and the per-Agent inbox UI all ship. Three links in the chain do **not**, and this page names them at each step rather than assuming them:
+The REST API, the six provider plugins, the inbound dispatcher, the Agent tools, the add-address wizard, mailbox assignment and the per-Agent inbox UI all ship:
 
-- **The Email Addresses settings page is a v0 shell.** `/settings/integrations/emails` renders the address table (Address · Direction · Provider · Verified · Edit), but **Add address** is stubbed: it pops an alert reading _"Add-address wizard: implementation in follow-up tick"_, and the per-row **Edit** button is inert. Register addresses over the API today — see [How to register an address](#how-to-register-an-address-today).
-- **Nothing in the product assigns a mailbox to an Agent yet.** The `agent_email_assignments` table, its dispatch modes and its priority ordering are real, and they are read on every send and every inbound webhook — but no REST route, dashboard screen or chat verb writes a row (`AgentEmailAssignmentRepository.save` has no caller outside tests). Until the assignment surface ships, only a self-hosted operator with database access can bind an address to an Agent.
-- **There is no "Identity → Email addresses" panel on the Agent detail page.** An earlier draft of this page described one; it does not exist. An Agent's ten tabs are listed in [Agents](./agents.md#the-ten-tabs), and its mail surface is the **Inbox** route documented below.
+- **The Email Addresses settings page has its wizard.** `/settings/integrations/emails` lists your addresses (Address · Direction · Provider · Verified), **Add address** opens a four-step wizard, and each row offers **Send confirmation** until the address is confirmed, **Disable** or **Enable**, and **Remove**. See [How to register an address](#how-to-register-an-address-today).
+- **Mailboxes are assigned to an Agent on its Inbox tab.** The **Addresses** panel there assigns one of your addresses for **Sending** or **Receiving**, and `POST /api/email/agents/:agentId/assignments` does the same over the API, where `priority` and `dispatchMode` can be set too. See [Assigning mailboxes to an Agent](#assigning-mailboxes-to-an-agent).
+- **There is no "Identity → Email addresses" panel on the Agent detail page.** An earlier draft of this page described one; it does not exist. An Agent's tabs are listed in [Agents](./agents.md#the-ten-tabs), and its mail surface is the **Inbox** tab documented below.
 
 Everything else on this page is shipped and reachable.
 
@@ -49,9 +49,9 @@ Each address carries an address, a direction, a provider plugin id, a per-plugin
 | `verified`          | boolean                         | Set when the confirmation link is clicked. Verification tokens expire after **24 h**. |
 | `defaultForReplies` | boolean                         | Marks the address the platform prefers when replying.                                 |
 
-:::caution The add-address wizard is not in the UI
+:::note Adding an address in the app
 
-The settings page lists addresses and nothing more: **Add address** raises a placeholder alert instead of opening a wizard, and the row-level **Edit** control does not open an editor. Direction pickers, provider pickers and the verify step described below are all real **API** operations — drive them with the REST calls in the next section, or with any HTTP client, until the wizard lands.
+**Add address** opens a four-step wizard: what the address is for (**Send**, **Receive** or **Send and receive**), which provider handles it, the address with an optional sender name, then **Send confirmation email** for an address that sends. For a receiving address it shows the inbound webhook URL to register at the provider. Each row also offers **Send confirmation** until the address is confirmed, **Disable** or **Enable**, and **Remove**. Every step is also a REST call, shown in the next section.
 
 With no addresses registered, the page shows its empty state: _"No email addresses yet. Click **Add address** to register a Postmark / Resend / Mailgun / Sendgrid / Mailchimp inbox."_
 
@@ -93,7 +93,7 @@ The addresses on this page carry _Agent_ mail. The platform's own transactional 
 
 ## How to register an address today
 
-**In the app:** Settings → Integrations → Email addresses → **Add address**. The wizard asks what the address is for (send, receive or both), which provider handles it (only Postmark and Mailgun can receive), the address and sender name, shows the inbound webhook URL to register at the provider, and sends the confirmation email for a sending address. Each address in the list can be sent a new confirmation, disabled or enabled, and removed.
+**In the app:** Settings → Integrations → Email Addresses → **Add address**. The wizard asks what the address is for (send, receive or both), which provider handles it (Postmark, Mailgun and the Ever Email Router can receive, and only Postmark and Mailgun can both send and receive), the address and sender name, shows the inbound webhook URL to register at the provider, and sends the confirmation email for a sending address. Each address in the list can be sent a new confirmation, disabled or enabled, and removed.
 
 **An address must be confirmed before agents can send from it.** The confirmation email links to a page where you click **Confirm this address**; the link works for 24 hours, and a new one can be sent once a minute. Sending from an unconfirmed address is refused (`403`) with a message saying how to confirm it. Receiving needs no confirmation. Addresses that were already in use when this rule arrived (assigned to an agent, already sending, or pinned on an agent's inbox) were confirmed automatically. A self-hosted install with no platform mail can turn the rule off with `EMAIL_SENDER_VERIFICATION_REQUIRED=false` (that exact string).
 
@@ -143,17 +143,17 @@ An address becomes an Agent's mailbox through a row in `agent_email_assignments`
 
 The unique key is `(agentId, emailAddressId, direction)`, so one address can serve several Agents — and serve them differently, because `dispatchMode` lives on the assignment rather than on the address.
 
-:::caution No product surface writes these rows yet
+:::caution An Agent needs an assignment before mail flows
 
-There is no Agent screen, no `POST /api/agents/:id/email-addresses` route, and no chat verb that creates an assignment. Every reader of the table is wired and tested; the writer is the missing piece.
+Assign an address on the Agent's **Inbox** tab, in the **Addresses** panel: choose one of your addresses, pick **Sending** or **Receiving**, and press **Assign**. The panel uses the default `priority` and `task-spawn`. Over the API, `POST /api/email/agents/:agentId/assignments` takes `emailAddressId`, `direction` and optional `priority` and `dispatchMode`. `GET` on the same path lists the assignments, and `DELETE /api/email/assignments/:id` removes one. A disabled address cannot be assigned, and an address that only sends or only receives can be assigned for that direction only.
 
 The consequences are concrete and worth planning around:
 
-- `sendEmail` and the composer both fail with **"Agent has no outbound email address assigned"** until an outbound row exists (unless the caller passes an explicit `fromAddressId` it owns).
+- `sendEmail` and the composer both fail with **"Agent has no outbound email address assigned"** until an outbound row exists (unless the caller passes an explicit `fromAddressId` it owns, or the Agent's inbox settings pin a sending address).
 - An inbound webhook for an address with no inbound row is accepted, then dropped with the reason _"address has no inbound agent assignment"_ — the message is not persisted.
 - `messageAgent` errors when the **target** Agent has no inbound address — and, because it delivers by sending a real email, it also needs an outbound row on the **calling** Agent and a live inbound webhook on the target's address.
 
-If you self-host, you can insert the row directly against your own database using the columns above. On managed hosting, treat Agent mailboxes as not yet available.
+Assigning an address, on the Agent's **Inbox** tab or through the API, is the step each of these needs.
 
 :::
 
@@ -208,15 +208,15 @@ Delivery events arriving on `/api/email/events/:pluginId` — bounces, opens, cl
 
 ## The per-Agent Inbox
 
-Every Agent has a mail surface at `/agents/:id/inbox`. It is deliberately **not** in the Agent tab strip — the ten tabs are listed in [Agents](./agents.md#the-ten-tabs).
+Every Agent has a mail surface at `/agents/:id/inbox`, reached from its **Inbox** tab. The tabs are listed in [Agents](./agents.md#the-ten-tabs).
 
-| Route                          | What it is                                                                                                                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `/agents/:id/inbox`            | The message list — **Direction** (↓ in / ↑ out), **From**, **Subject**, **When**, **Status** — plus a **Compose** button. |
-| `/agents/:id/inbox/:messageId` | One message: subject, direction, timestamp, the plugin it came through, delivery status, From / To / Cc, and the body.    |
-| `/agents/:id/inbox/compose`    | The composer.                                                                                                             |
+| Route                          | What it is                                                                                                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/agents/:id/inbox`            | The message list (**Direction** ↓ in / ↑ out, **From**, **Subject**, **When**, **Status**) with a **Compose** button, **Approve & send** and **Discard** on held drafts, then the **Sending policy** and **Addresses** panels. |
+| `/agents/:id/inbox/:messageId` | One message: subject, direction, timestamp, the plugin it came through, delivery status, From / To / Cc, and the body.                                                                                                         |
+| `/agents/:id/inbox/compose`    | The composer.                                                                                                                                                                                                                  |
 
-The list loads the 50 most recent messages server-side. With none, it says: _"No messages yet. Assign an inbound email address to this agent under Settings → Integrations → Emails to start receiving mail."_ — which, per the callout above, is the step that is not yet possible from the product.
+The list loads the 50 most recent messages server-side. With none, it says: _"No messages yet. Assign an inbound email address to this agent under Settings → Integrations → Emails to start receiving mail."_ The assignment itself is made in the **Addresses** panel on this tab, below the list.
 
 A message detail view renders an HTML body inside a **sandboxed iframe** and otherwise falls back to plain text. Inbound `from`, `subject` and body fields are attacker-controlled by definition, so they are only ever rendered as escaped text or inside that sandbox — never as raw markup.
 
@@ -230,9 +230,9 @@ A message detail view renders an HTML body inside a **sandboxed iframe** and oth
 
 The composer is plain text: **To / Cc / Subject / Message**. The rich editor, live preview and React-Email template picker are a follow-up — the templates themselves exist and are reachable from the API and the `sendEmail` tool, just not from this form.
 
-:::note Live updates are not wired into the list yet
+:::note Live updates
 
-The server-sent-events endpoint is shipped: `GET /api/email/messages/stream?agentId=…` primes on the current backlog, polls every 5 s and emits each new message as a `message` event, with a 15 s heartbeat comment and a 10-minute lifetime cap so a dropped connection cannot keep its timers alive. The client hook (`useInboxStream`, which degrades to a 30 s poll without `EventSource`) is written and exported — but no inbox component subscribes to it today, so the list refreshes when you reload the page. The stream is usable directly from your own client.
+The server-sent-events endpoint is shipped: `GET /api/email/messages/stream?agentId=…` primes on the current backlog, polls every 5 s and emits each new message as a `message` event, with a 15 s heartbeat comment and a 10-minute lifetime cap so a dropped connection cannot keep its timers alive. The inbox list subscribes to it through the client hook `useInboxStream`, which falls back to a 30 s poll when `EventSource` is missing or the stream drops, so new mail shows up without a reload. The stream is usable directly from your own client.
 
 :::
 
@@ -240,10 +240,10 @@ The server-sent-events endpoint is shipped: `GET /api/email/messages/stream?agen
 
 An Agent gets a `sendEmail` tool when `canCallExternalTools` is on and an email facade is bound. The "at least one outbound address" requirement is enforced at invoke time, not at tool-resolution time, so a mailbox-less Agent sees the tool and gets a clear error from it.
 
-| Tool           | Arguments                                                                                                                                                      | Behaviour                                                                                                                                                                                                                                                          |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sendEmail`    | `to[]`, `subject`, `bodyText` / `bodyHtml` **or** `template`, optional `cc[]`, optional `fromAddressId`                                                        | Sends from the Agent's primary outbound assignment (or the pinned `fromAddressId`). Returns the provider message id plus accepted/rejected recipient lists.                                                                                                        |
-| `messageAgent` | `targetAgentId`, `subject`, `body`, optional `attachReferences[]` (`workId` / `taskId` / `missionId`) — accepted by the schema, ignored by the shipped adapter | Resolves the target's primary inbound address and sends it an ordinary email from the calling Agent's outbound address. What the target does with it follows that inbound assignment's `dispatchMode`. Prefer it over `sendEmail` for Agent-to-Agent coordination. |
+| Tool           | Arguments                                                                                                                                                      | Behaviour                                                                                                                                                                                                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sendEmail`    | `to[]`, `subject`, `bodyText` / `bodyHtml` **or** `template`, optional `cc[]`, optional `fromAddressId`, optional `inReplyToMessageId`                         | Sends from the pinned `fromAddressId`, else the address pinned in the Agent's inbox settings, else its primary outbound assignment. Returns the provider message id plus accepted/rejected recipient lists, or `held: true` with a `messageId` when the message waits for a person to approve it. |
+| `messageAgent` | `targetAgentId`, `subject`, `body`, optional `attachReferences[]` (`workId` / `taskId` / `missionId`) — accepted by the schema, ignored by the shipped adapter | Resolves the target's primary inbound address and sends it an ordinary email from the calling Agent's outbound address. What the target does with it follows that inbound assignment's `dispatchMode`. Prefer it over `sendEmail` for Agent-to-Agent coordination.                                |
 
 `messageAgent` is a convenience over `sendEmail`, not a private in-process channel. The adapter resolves the target's lowest-priority `inbound` assignment, reads that assignment's tenant address, and calls the same send path `sendEmail` uses with a plain `to` / `subject` / `bodyText` — so the message leaves through the calling Agent's outbound provider and comes back in through the **target address's inbound webhook**. From there it is dispatched by that assignment's `dispatchMode`: a new [Task](./tasks.md) under the default `task-spawn`, and a conversation thread only when the inbound row is explicitly set to `conversation`. Both ends have to be registered, verified and webhook-wired for anything to arrive.
 
@@ -255,7 +255,7 @@ Every send persists an `email_messages` row and emits a `PluginUsageEvent` with 
 
 :::caution Sends are not written to the activity log
 
-Earlier drafts of this page promised an `EMAIL_SENT` activity-log entry. No such entry type exists. A send is recorded in two places — the `email_messages` row (visible in the Agent's inbox as an ↑ out row) and the usage event — and nowhere else. Do not build an audit trail on the [Activity](./activity.md) feed for email.
+Earlier drafts of this page promised an `EMAIL_SENT` activity-log entry. No such entry type exists. A send is recorded in the `email_messages` row (visible in the Agent's inbox as an ↑ out row), in the usage event and, for a message in an organization, as an `email.message.sent` domain event. A draft held for review also shows in the approvals queue. Do not build an audit trail on the [Activity](./activity.md) feed for email.
 
 :::
 
@@ -273,6 +273,16 @@ Earlier drafts of this page promised an `EMAIL_SENT` activity-log entry. No such
 | `GET`    | `/api/email/messages/stream?agentId=`         | Bearer    | SSE stream of new inbound messages.                              |
 | `GET`    | `/api/email/messages/:id`                     | Bearer    | One message, scoped to you.                                      |
 | `POST`   | `/api/email/messages`                         | Bearer    | Compose + send from an Agent's outbound address (`201`).         |
+| `POST`   | `/api/email/messages/:id/approve`             | Bearer    | Approve and send a held Agent draft.                             |
+| `POST`   | `/api/email/messages/:id/discard`             | Bearer    | Discard a held Agent draft. Nothing is sent.                     |
+| `GET`    | `/api/email/agents/:agentId/assignments`      | Bearer    | List the addresses assigned to an Agent.                         |
+| `POST`   | `/api/email/agents/:agentId/assignments`      | Bearer    | Assign one of your addresses to an Agent (`201`).                |
+| `DELETE` | `/api/email/assignments/:id`                  | Bearer    | Remove an assignment (`204`).                                    |
+| `GET`    | `/api/email/inboxes`                          | Bearer    | List your Agents' inbox settings.                                |
+| `GET`    | `/api/email/agents/:agentId/send-policy`      | Bearer    | An Agent's approval mode and send limits, with live usage.       |
+| `PUT`    | `/api/email/agents/:agentId/inbox`            | Bearer    | Create or change an Agent's inbox settings.                      |
+| `GET`    | `/api/email/organization/send-policy`         | Bearer    | Your active organization's sending policy.                       |
+| `PATCH`  | `/api/email/organization/send-policy`         | Bearer    | Change it (organization admin).                                  |
 | `POST`   | `/api/email/inbound/:pluginId`                | Signature | Provider inbound webhook (`202`, 600 req/min per client).        |
 | `POST`   | `/api/email/events/:pluginId`                 | Signature | Provider delivery-event webhook (`202`, 600 req/min per client). |
 

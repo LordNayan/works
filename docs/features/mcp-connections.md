@@ -150,14 +150,14 @@ All endpoints take a bearer token ([API Keys](./api-keys.md)) and are scoped to 
 
 ### The registry
 
-| Method   | Endpoint                        | What it does                                                                                                   |
-| -------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/mcp-connections`          | List your connections, masked (header names only).                                                             |
-| `GET`    | `/api/mcp-connections/:id`      | Read one, masked.                                                                                              |
-| `POST`   | `/api/mcp-connections`          | Create one — `{ name, url, transport, authHeaders? }`. Also creates the workspace-wide inherit binding.        |
-| `PATCH`  | `/api/mcp-connections/:id`      | Update `name`, `url`, `transport`, `authHeaders` (`null` clears them) or `enabled`.                            |
-| `DELETE` | `/api/mcp-connections/:id`      | Delete it; bindings cascade.                                                                                   |
-| `POST`   | `/api/mcp-connections/:id/test` | Connect and list tools; returns `{ ok, toolCount, tools, error? }` and stamps `lastConnectedAt` / `lastError`. |
+| Method   | Endpoint                        | What it does                                                                                                               |
+| -------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/mcp-connections`          | List your connections, masked (header names only).                                                                         |
+| `GET`    | `/api/mcp-connections/:id`      | Read one, masked.                                                                                                          |
+| `POST`   | `/api/mcp-connections`          | Create one — `{ name, url, transport, authHeaders?, researchProvider? }`. Also creates the workspace-wide inherit binding. |
+| `PATCH`  | `/api/mcp-connections/:id`      | Update `name`, `url`, `transport`, `authHeaders` (`null` clears them) or `enabled`.                                        |
+| `DELETE` | `/api/mcp-connections/:id`      | Delete it; bindings cascade.                                                                                               |
+| `POST`   | `/api/mcp-connections/:id/test` | Connect and list tools; returns `{ ok, toolCount, tools, error? }` and stamps `lastConnectedAt` / `lastError`.             |
 
 ```bash
 curl -X POST https://api.ever.works/api/mcp-connections \

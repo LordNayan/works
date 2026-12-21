@@ -6,18 +6,18 @@ sidebar_label: Mission Templates
 
 # Mission Templates
 
-A **Mission Template** is a pre-built [Mission](./missions.md) setup someone has packaged for re-use. It comes with a description, a recommended cadence, default guardrails, and (optionally) a seed knowledge-base the spawned Mission inherits at fork time.
+A **Mission Template** is a pre-built [Mission](./missions.md) setup someone has packaged for re-use. It comes with a description, a recommended cadence, default guardrails, and (optionally) a list of knowledge-base seed files (`kb.seedPaths`), which the platform checks but does not use yet.
 
 If you've ever wanted to start a Mission without having to write the prompt + tune the cap + pick a cadence from scratch, that's what a template is for.
 
 ## Where templates live
 
-The **Templates Catalog** at `/templates` shows both Work templates and Mission templates. Switch between the two via the **Kind** chip at the top.
+The **Templates Catalog** at `/templates` shows Mission templates, Work templates and Website templates. Switch between them with the **Mission Templates** / **Work Templates** / **Website Templates** switcher at the top.
 
 A Mission template card shows:
 
 - The template's **name** + **description**.
-- A **Use this Template** primary action.
+- A **Use** primary action (**Use this Template** on hover).
 - The source repo (templates are backed by a Git repo, just like Work templates).
 
 ## Curated vs custom
@@ -112,20 +112,20 @@ suggestedGoals:
           - 'At least one Task filed by this Mission reached Live on {appWork}'
 ```
 
-| Section                        | What it does                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `version`                      | Manifest schema version. Bump it when making breaking changes.                                    |
-| `defaults`                     | Mission-row defaults the fork carries unless you override.                                        |
-| `defaults.cadence`             | 5-field cron string. Omit (or `null`) = the Mission stays one-shot.                               |
-| `defaults.outstandingIdeasCap` | Cap on un-built Ideas. `-1` = unlimited; omit = inherit account default.                          |
-| `defaults.guardrails`          | WorkAgent guardrails the Mission's builds inherit.                                                |
-| `defaults.outputMode`          | `ideas`, `tasks` or `both` — what the Mission's tick files.                                       |
-| `defaults.taskOutput`          | `tasksPerTick` (1–3) and `openTasksCap` (1–10) for Tasks on attached App or Repository Works.     |
-| `kb.seedPaths`                 | Files from the template repo the scaffolder copies into the new Mission's repo at fork time.      |
-| `recommendedWorkTemplates`     | Work-template IDs the Idea→Work scaffolder pre-picks when building Ideas spawned by this Mission. |
-| `appWork.requiredRelation`     | `improves` or `operates` — how the chosen App Work is attached. Present = the form asks for one.  |
-| `appWork.recommendedAppSpec`   | App spec rules the template recommends; offered as **Propose these rules**, never applied.        |
-| `suggestedGoals`               | Up to 10 draft delivery Goals (`title`, `goalKind: delivery`, 1–10 `dodCriteria`).                |
+| Section                        | What it does                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `version`                      | Manifest schema version. Bump it when making breaking changes.                                   |
+| `defaults`                     | Mission-row defaults the fork carries unless you override.                                       |
+| `defaults.cadence`             | 5-field cron string. Omit (or `null`) = the Mission stays one-shot.                              |
+| `defaults.outstandingIdeasCap` | Cap on un-built Ideas. `-1` = unlimited; omit = inherit account default.                         |
+| `defaults.guardrails`          | WorkAgent guardrails the Mission's builds inherit.                                               |
+| `defaults.outputMode`          | `ideas`, `tasks` or `both` — what the Mission's tick files.                                      |
+| `defaults.taskOutput`          | `tasksPerTick` (1–3) and `openTasksCap` (1–10) for Tasks on attached App or Repository Works.    |
+| `kb.seedPaths`                 | Files from the template repo meant to seed the new Mission's knowledge. Checked, not used yet.   |
+| `recommendedWorkTemplates`     | Work-template IDs meant for building this Mission's Ideas. Checked, not used yet.                |
+| `appWork.requiredRelation`     | `improves` or `operates` — how the chosen App Work is attached. Present = the form asks for one. |
+| `appWork.recommendedAppSpec`   | App spec rules the template recommends; offered as **Propose these rules**, never applied.       |
+| `suggestedGoals`               | Up to 10 draft delivery Goals (`title`, `goalKind: delivery`, 1–10 `dodCriteria`).               |
 
 The manifest is **optional**: empty / null / comment-only manifests count as the all-defaults case, not a schema error. A manifest the platform cannot find is treated like one it cannot read — the Mission keeps the values you gave and the answer carries `templateManifestUnreadable` (a missing file and a repository your git connection cannot see look the same from outside).
 
@@ -141,12 +141,12 @@ A template is a Git repo with:
 
 - A clear **README.md** describing the Mission's goal.
 - A `.works/mission.yml` with the defaults you want users to inherit.
-- Any files referenced in `kb.seedPaths` (prompts, briefs, style guides — whatever the Mission's WorkAgent should read at build time).
+- Any files referenced in `kb.seedPaths` (prompts, briefs, style guides). The platform checks the list but does not read the files yet.
 
 To publish, fork it into your account via the Templates Catalog and toggle it visible. The catalog row pulls `name` + `description` from your `package.json` or `README` frontmatter.
 
 ## Where to go next
 
 - [Missions](./missions.md) — the lifecycle a forked template enters once you click **Use this Template**.
-- [Website Templates](./website-templates.md) — the Work-level equivalent. Mission templates can pre-select these via `recommendedWorkTemplates`.
+- [Website Templates](./website-templates.md) — the Work-level equivalent. A Mission template can list some in `recommendedWorkTemplates`; nothing uses that list yet.
 - [Budgets & Usage](./budgets-and-usage.md) — caps that gate every Mission spawned from a template.

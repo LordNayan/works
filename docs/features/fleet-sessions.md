@@ -11,7 +11,7 @@ A **session** is an interactive terminal on one of your [Fleet](./fleet.md) comp
 
 :::info Status: shipped behind a flag
 
-Sessions are available with `FLEET_SESSIONS_ENABLED=true` (default off). They ride the [node link](./fleet-node-link.md), so the deployment also needs `FLEET_NODE_LINK_ENABLED=true`. With the flag off the Sessions tab, its routes and the tools are not there at all. A session spends no Ever Works tokens unless an Agent works in it (see below).
+Sessions are available with `FLEET_SESSIONS_ENABLED=true` (default off). They ride the [node link](./fleet-node-link.md), so the deployment also needs `FLEET_NODE_LINK_ENABLED=true`. With the flag off the Sessions tab says sessions are switched off on this deployment, and its routes and the tools are not there at all. A session spends no Ever Works tokens unless an Agent works in it (see below).
 
 :::
 

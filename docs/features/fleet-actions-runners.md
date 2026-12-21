@@ -52,7 +52,8 @@ Open the computer's page. The **Actions runners** block has **Install runners**:
 - **Names** — `<computer>-1`, `<computer>-2`, … by default, editable, unique on the computer. A name GitHub already
   lists for another machine is refused; Ever Works only replaces a name it registered for this runner itself.
 - **Extra labels** — GitHub adds `self-hosted`, the OS and the architecture itself.
-- **Mode** — **Service** (the only mode in this release; Docker-isolated runners come later on Linux).
+- **Run as**: **Service** (the only mode on Windows), or **Container-isolated** on a Linux computer whose node
+  reaches Docker (see [Container-isolated runners](#container-isolated-runners)).
 
 The confirmation names the target, the count, the mode and the computer, and says no credits are spent. Install
 writes the runner rows first (state **installing**) and queues one durable job on that computer, so the install

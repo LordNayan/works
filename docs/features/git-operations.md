@@ -19,7 +19,7 @@ The facade resolves the correct Git provider plugin at runtime through the plugi
 
 ```
 GitFacadeService
-  -> PluginRegistryService (find plugin with 'git' capability)
+  -> PluginRegistryService (find plugin with 'git-provider' capability)
   -> IGitProviderPlugin (provider-specific implementation)
 ```
 
@@ -28,7 +28,7 @@ GitFacadeService
 | Package              | Purpose                                                |
 | -------------------- | ------------------------------------------------------ |
 | `isomorphic-git`     | Local Git operations (clone, add, commit, push, pull)  |
-| `@octokit/rest`      | GitHub REST API (repos, PRs, file content, branches)   |
+| `octokit`            | GitHub REST API (repos, PRs, file content, branches)   |
 | `@ever-works/plugin` | Plugin interfaces (`IGitProviderPlugin`, `IGitFacade`) |
 
 ## Facade Operations
@@ -39,9 +39,9 @@ GitFacadeService
 | --------------------------------------------- | ---------------------------- |
 | `getRepository(owner, repo, options)`         | Get repository metadata      |
 | `repositoryExists(owner, repo, options)`      | Check if a repository exists |
-| `createRepository(owner, repo, options)`      | Create a new repository      |
+| `createRepository(createOptions, options)`    | Create a new repository      |
 | `hasRepositoryAccess(owner, repo, options)`   | Verify write access          |
-| `getWorkContents(owner, repo, path, options)` | List files in a work         |
+| `getWorkContents(owner, repo, path, options)` | List files at a path         |
 | `getFileContent(owner, repo, path, options)`  | Read a file's content        |
 | `getReadme(owner, repo, options)`             | Fetch the README file        |
 
@@ -65,10 +65,10 @@ GitFacadeService
 
 ### Branch and History
 
-| Method                               | Description              |
-| ------------------------------------ | ------------------------ |
-| `listBranches(owner, repo, options)` | List repository branches |
-| `getCommits(owner, repo, options)`   | List commit history      |
+| Method                                               | Description                          |
+| ---------------------------------------------------- | ------------------------------------ |
+| `listBranches(owner, repo, options)`                 | List repository branches             |
+| `listFileCommits(owner, repo, path, options, limit)` | List the commits that touched a file |
 
 ### URL Utilities
 
@@ -82,13 +82,13 @@ GitFacadeService
 
 The facade resolves Git credentials automatically from the user's OAuth tokens:
 
-1. Look up the user's OAuth token for the specified Git provider via `OAuthTokenRepository`.
-2. If a `token` is explicitly passed in options, use that instead.
+1. If a `token` is explicitly passed in options, use it.
+2. Otherwise, look up the user's connected account for the Git provider, then a personal access token saved in the plugin settings.
 3. Throw `NoGitCredentialsError` if no token is available.
 
 ```typescript
 interface GitFacadeOptions {
-	readonly userId: string;
+	readonly userId?: string; // Required unless a token is passed
 	readonly providerId: string;
 	readonly workId?: string;
 	readonly token?: string; // Optional explicit token
@@ -99,18 +99,20 @@ interface GitFacadeOptions {
 
 The facade defines a typed error hierarchy for clear error handling:
 
-| Error Class                | When                                                   |
-| -------------------------- | ------------------------------------------------------ |
-| `GitFacadeError`           | Base class for all Git facade errors                   |
-| `NoGitProviderError`       | No Git provider plugin is configured or available      |
-| `GitProviderNotFoundError` | Specified provider ID does not match any loaded plugin |
-| `NoGitCredentialsError`    | No OAuth token found for the user/provider combination |
+| Error Class                     | When                                                    |
+| ------------------------------- | ------------------------------------------------------- |
+| `GitFacadeError`                | Base class for all Git facade errors                    |
+| `NoGitProviderError`            | No Git provider plugin is configured or available       |
+| `GitProviderNotFoundError`      | Specified provider ID does not match any loaded plugin  |
+| `NoGitCredentialsError`         | No token found for the user/provider combination        |
+| `MergePolicyRefusedError`       | The effective merge policy refused a pull request merge |
+| `GitOperationNotSupportedError` | The provider does not implement the requested operation |
 
 ## Clone and Pull Strategy
 
 The `cloneOrPull()` method implements an efficient local caching strategy:
 
-1. **First call**: Clone the repository to a local work (managed per user/repo).
+1. **First call**: Clone the repository to a local directory (managed per user/repo).
 2. **Subsequent calls**: Pull latest changes instead of re-cloning.
 3. **Branch handling**: Optionally auto-switch to the main branch.
 
@@ -151,4 +153,4 @@ await gitFacade.push({ dir: repoDir, force: false, maxRetries: 3 }, gitOptions);
 
 The Git provider plugin interface (`IGitProviderPlugin`) defines the full contract that provider implementations must satisfy. Currently, the GitHub plugin (`packages/plugins/github/`) is the primary implementation, wrapping Octokit for API calls and isomorphic-git for local operations.
 
-Additional providers (GitLab, Bitbucket) can be added by implementing the same plugin interface and registering them with the `git` capability.
+Additional providers (GitLab, Bitbucket) can be added by implementing the same plugin interface and registering them with the `git-provider` capability.

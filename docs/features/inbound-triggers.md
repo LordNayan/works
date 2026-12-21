@@ -258,20 +258,21 @@ Triggers belong to the user who created them, inside the Organization scope that
 
 ## API reference
 
-| Method + path                                  | What it does                                                                     |
-| ---------------------------------------------- | -------------------------------------------------------------------------------- |
-| `GET /api/inbound-triggers`                    | List your triggers (never any secret material)                                   |
-| `POST /api/inbound-triggers`                   | Create one; the response carries the raw secret **once**                         |
-| `GET /api/inbound-triggers/:id`                | Read one                                                                         |
-| `PATCH /api/inbound-triggers/:id`              | Update name, description, agent, templates, variables, auto-start, replay window |
-| `POST /api/inbound-triggers/:id/rotate-secret` | Mint a new secret (returned once); the old one verifies for 24 hours             |
-| `POST /api/inbound-triggers/:id/pause`         | Pause — fires then answer `409`                                                  |
-| `POST /api/inbound-triggers/:id/resume`        | Resume                                                                           |
-| `POST /api/inbound-triggers/:id/test-fire`     | Rehearsal Task labelled `trigger-test`; no dispatch, no counters                 |
-| `POST /api/inbound-triggers/:id/fire-now`      | Owner-initiated real fire                                                        |
-| `GET /api/inbound-triggers/:id/fires`          | The 50 most recent fires                                                         |
-| `DELETE /api/inbound-triggers/:id`             | Delete, irreversibly                                                             |
-| `POST /api/inbound-triggers/:id/fire`          | **Public**, HMAC-signed delivery endpoint                                        |
+| Method + path                                      | What it does                                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /api/inbound-triggers`                        | List your triggers (never any secret material)                                   |
+| `POST /api/inbound-triggers`                       | Create one; the response carries the raw secret **once**                         |
+| `POST /api/inbound-triggers/presets/github-for-me` | Create the **GitHub: things for me** trigger in one call                         |
+| `GET /api/inbound-triggers/:id`                    | Read one                                                                         |
+| `PATCH /api/inbound-triggers/:id`                  | Update name, description, agent, templates, variables, auto-start, replay window |
+| `POST /api/inbound-triggers/:id/rotate-secret`     | Mint a new secret (returned once); the old one verifies for 24 hours             |
+| `POST /api/inbound-triggers/:id/pause`             | Pause — fires then answer `409`                                                  |
+| `POST /api/inbound-triggers/:id/resume`            | Resume                                                                           |
+| `POST /api/inbound-triggers/:id/test-fire`         | Rehearsal Task labelled `trigger-test`; no dispatch, no counters                 |
+| `POST /api/inbound-triggers/:id/fire-now`          | Owner-initiated real fire                                                        |
+| `GET /api/inbound-triggers/:id/fires`              | The 50 most recent fires                                                         |
+| `DELETE /api/inbound-triggers/:id`                 | Delete, irreversibly                                                             |
+| `POST /api/inbound-triggers/:id/fire`              | **Public**, HMAC-signed delivery endpoint                                        |
 
 Everything except the last row is session-authenticated and scoped to you.
 

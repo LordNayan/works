@@ -49,7 +49,7 @@ metric Goal the form collects:
 | **Provider plugin ID** | yes      | The metrics plugin that supplies the number — see below.                         |
 | **Metric ID**          | yes      | Which metric to read from that plugin.                                           |
 | **Parameters (JSON)**  | no       | Passed to the provider, e.g. `{ "currency": "usd" }`. Must be a JSON **object**. |
-| **Direction**          | yes      | _At least_ (grow to target) or _At most_ (stay under it).                        |
+| **Direction**          | yes      | _At least_ (grow to target) or _At most_ (shrink to target).                     |
 | **Target value**       | yes      | The number you are aiming at. See the note below.                                |
 | **Unit**               | yes      | Free text — `usd`, `tickets`, `signups`.                                         |
 | **Window**             | yes      | Daily, Weekly, Monthly, Total, or Point-in-time.                                 |
@@ -188,7 +188,7 @@ A Goal moves through four states:
 | **completed** | finished, with an optional outcome recorded.      |
 
 The action bar shows only the transitions that make sense for the current state — a draft Goal offers
-**Activate** and **Delete**; an active one offers **Evaluate now** and **Pause**.
+**Activate**; an active one offers **Evaluate now** and **Pause**. **Archive** and **Delete** are offered in every state. An archived Goal moves to the catalog's **Archived** view and keeps its history; **Unarchive** brings it back.
 
 ### Evaluate now
 

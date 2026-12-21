@@ -35,7 +35,7 @@ On installations where Ever ID is turned on, the CLI can sign you in without a k
 | -------- | ------------------------- | -------------------------------------------- |
 | Prefix   | `ew_live_`                | Fixed prefix identifying Ever Works API keys |
 | Secret   | `a1b2c3d4...`             | 64 random hex characters (256 bits)          |
-| Full key | `ew_live_a1b2c3d4e5f6...` | 76 characters total — shown only at creation |
+| Full key | `ew_live_a1b2c3d4e5f6...` | 72 characters total, shown only at creation  |
 
 After creation, only the first 12 characters (the display prefix) are stored in plain text. The full key is hashed and cannot be recovered.
 
@@ -132,6 +132,14 @@ curl http://localhost:3100/api/auth/api-keys \
 ```
 
 The full key is never returned in list responses — only the display prefix.
+
+### Rotate API Key
+
+| Method | Endpoint                        | Description                              |
+| ------ | ------------------------------- | ---------------------------------------- |
+| `POST` | `/api/auth/api-keys/:id/rotate` | Replace the secret and keep the key's id |
+
+The optional body `{"graceHours": 24}` sets how long the previous secret keeps working: 0 to 168 hours, 24 by default. The new secret is returned once, as at creation.
 
 ### Revoke API Key
 

@@ -37,6 +37,7 @@ the general-purpose `web` template while a **Directory** Work starts from
 | `website`                                          | `web`             | Kind default map                                    |
 | `landing-page` (and the `landing` alias)           | `web`             | Kind default map                                    |
 | `blog`                                             | `web`             | Kind default map                                    |
+| `knowledge-base`                                   | `web`             | Kind default map                                    |
 | `directory`                                        | `classic`         | No kind entry — falls through to the system default |
 | `awesome-repo`                                     | `classic`         | Same                                                |
 | `company`, `campaign`, `default`, anything unknown | `classic`         | Same                                                |
@@ -62,7 +63,7 @@ flowchart TD
     B -- yes --> U[Use it<br/>catalog first, then built-in registry]
     B -- no --> C{Saved default for the website kind?}
     C -- yes --> U
-    C -- no --> D{Work kind is website,<br/>landing-page or blog?}
+    C -- no --> D{Work kind is website,<br/>landing-page, blog<br/>or knowledge-base?}
     D -- yes --> W[Use the web template]
     D -- no --> S[System default<br/>WEBSITE_TEMPLATE_DEFAULT_ID = classic]
 ```
@@ -117,9 +118,9 @@ Templates the Works platform supports:
   analytics, related items). No auth, no database, no payments by default —
   add as plugins when needed.
 - **Status:** ✅ Available; opt-in by setting the `minimal` template id when
-  creating a Work, or via the website-template selector in Work settings.
-- **Enable in API:** set the `WEBSITE_TEMPLATE_MINIMAL_REPO` env var to
-  `directory-web-minimal-template` to register it in
+  creating a Work, or via the **Work template** selector on the Work's **Deploy** tab.
+- **Enable in API:** registered by default; `WEBSITE_TEMPLATE_MINIMAL_REPO` (default
+  `directory-web-minimal-template`) picks the repository behind it in
   [`website-template.config.ts`](https://github.com/ever-co/works/blob/main/packages/agent/src/generators/website-generator/config/website-template.config.ts).
 
 ### 3. `web` — web-template (Next.js, general-purpose)
@@ -331,8 +332,8 @@ improvements reach your website repository on their own.
 
 1. Go to `/works/:id/deploy` → **Automatic Template Updates**.
 2. Switch **Update automatically** on. A connected Git provider is required
-   — without one the toggle reverts with "GitHub connection required. Please
-   connect your GitHub account in Settings to enable automatic updates."
+   — without one the toggle reverts with "OAuth connection required. Please
+   connect your github account first."
 3. Optionally switch **Use beta version of template** on to track the
    template's beta branch instead of its stable branch.
 4. Watch **Last checked** and **Last updated** on the same card. A failed run

@@ -59,7 +59,7 @@ An Agent computer's live view needs the owner's quality and refresh requests, th
 
 ## The management lane
 
-Machine jobs — creating and controlling virtual machines, installing and controlling Actions runners, the usage scan — run on a third lease loop beside the work lane and the live-view lane: one job at a time, never counted against `--concurrency`, never leased by the work lane, and only while the consent each kind needs is on (`--manage` for VMs, `--work` for runners, the usage-scan consent for the scan). It ships empty: no node starts it until those features register their job kinds.
+Machine jobs — creating and controlling virtual machines, installing and controlling Actions runners, the usage scan — run on a third lease loop beside the work lane and the live-view lane: one job at a time, never counted against `--concurrency`, never leased by the work lane, and only while the consent each kind needs is on (`--manage` for VMs, `--work` for runners, the usage-scan consent for the scan). A node starts it only when at least one of those consents is on.
 
 ## Keeping nodes current: opt-in self-update
 

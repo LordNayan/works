@@ -17,7 +17,7 @@ Connect the MCP server to Claude Desktop, Claude Code, or any MCP-compatible cli
 
 - A running Ever Works API instance
 - An [API key](./api-keys.md) for authentication
-- Node.js 20 or later
+- Node.js 26 or later
 
 ## Architecture
 
@@ -34,13 +34,15 @@ This means tool descriptions, parameter names, types, and validation rules are a
 
 ### Environment Variables
 
-| Variable                | Required | Default                 | Description                                                                           |
-| ----------------------- | -------- | ----------------------- | ------------------------------------------------------------------------------------- |
-| `EVER_WORKS_API_KEY`    | Yes      | —                       | API key for authentication                                                            |
-| `EVER_WORKS_API_URL`    | No       | `http://localhost:3100` | Base URL of the Ever Works API                                                        |
-| `EVER_WORKS_MCP_PORT`   | No       | `3200`                  | Port for HTTP transport mode                                                          |
-| `MCP_TRANSPORT`         | No       | `stdio`                 | Transport: `stdio` or `streamable-http`                                               |
-| `EVER_WORKS_SCOPE_SLUG` | No       | — (personal scope)      | Organization slug every tool call runs under, sent as `x-scope-slug` (or `@personal`) |
+| Variable                   | Required | Default                 | Description                                                                                                                                    |
+| -------------------------- | -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EVER_WORKS_API_KEY`       | Yes      | —                       | API key for authentication. Not needed when `EVER_WORKS_MCP_AUTH_MODE=per-user-jwt`                                                            |
+| `EVER_WORKS_API_URL`       | No       | `http://localhost:3100` | Base URL of the Ever Works API                                                                                                                 |
+| `EVER_WORKS_MCP_PORT`      | No       | `3200`                  | Port for HTTP transport mode                                                                                                                   |
+| `MCP_TRANSPORT`            | No       | `stdio`                 | Transport: `stdio` or `streamable-http`                                                                                                        |
+| `EVER_WORKS_SCOPE_SLUG`    | No       | — (personal scope)      | Organization slug every tool call runs under, sent as `x-scope-slug` (or `@personal`)                                                          |
+| `EVER_WORKS_MCP_AUTH_MODE` | No       | `hybrid`                | `shared-key`, `shared-key-jwt`, `per-user-jwt` or `hybrid`. With `NODE_ENV=production` the server refuses to start in `hybrid` or `shared-key` |
+| `MCP_PRIVILEGED_TOOLS`     | No       | off                     | `true` also registers the privileged tools (see the tool tables below)                                                                         |
 
 ### Organization scope
 
@@ -97,7 +99,7 @@ EVER_WORKS_API_KEY=ew_live_... pnpm --filter=ever-works-mcp start:stdio
 EVER_WORKS_API_KEY=ew_live_... pnpm --filter=ever-works-mcp start:http
 ```
 
-In HTTP mode, all requests to the `/mcp` endpoint require an `Authorization: Bearer <API_KEY>` header.
+In HTTP mode, every request to the `/mcp` endpoint needs a credential: an `Authorization: Bearer <API_KEY>` header, a per-user JWT in `x-ever-works-jwt`, or both, as `EVER_WORKS_MCP_AUTH_MODE` requires.
 
 ## Claude Desktop Integration
 
@@ -150,7 +152,7 @@ Add the MCP server to your project's `.mcp.json`:
 
 The MCP server exposes 243 tools from the OpenAPI whitelist (all of them with `MCP_PRIVILEGED_TOOLS=true`; the privileged ones stay unregistered while it is off, the default), organized by domain below. The tables cover the main domains; the fleet machine tools (computers, sessions, checkouts, logs, commands, schedules, ports, files, virtual and cloud computers, Actions runners, usage) follow the fleet tool catalogue in `packages/contracts/src/fleet/fleet-tools.types.ts`. Each one's parameters and descriptions are auto-generated from the API's OpenAPI specification. The authoritative list is `apps/mcp/src/openapi-tools/whitelist.ts`; `apps/mcp/test/whitelist-tasks-inbox-goals-fleet.spec.ts` checks the counts on this page against it.
 
-Seven more tools are hand-written rather than derived from the spec and so are not in the whitelist or the tables below: the five `kb.*` Knowledge Base tools (`kb.list`, `kb.get`, `kb.create`, `kb.update`, `kb.lock`), `register_work` and `ping`. A connected client therefore sees at most **250 tools** in all: that count is with `MCP_PRIVILEGED_TOOLS=true`. With the switch off (the default) the privileged tools — deploy, plugin settings, run starters, destructive tools and the state-changing App Works tools — are not registered, so a client sees fewer. There is deliberately no `kb.unlock`: a lock is how the owner keeps agents off a document, so unlocking is a person's decision (works-security lane 3a, 2026-10-18); a person unlocks in the app, the API or the CLI. Every `kb.*` result is fenced as untrusted data.
+Seven more tools are hand-written rather than derived from the spec and so are not in the whitelist or the tables below: the five `kb.*` Knowledge Base tools (`kb.list`, `kb.get`, `kb.create`, `kb.update`, `kb.lock`), `register_work` and `ping`. A connected client therefore sees at most **250 tools** in all: that count is with `MCP_PRIVILEGED_TOOLS=true`. With the switch off (the default) the privileged tools — deploy, plugin settings, run starters, destructive tools and the state-changing App Works tools — are not registered, so a client sees 207 tools (243 minus the 43 privileged ones, plus the seven hand-written tools). There is deliberately no `kb.unlock`: a lock is how the owner keeps agents off a document, so unlocking is a person's decision; a person unlocks in the app, the API or the CLI. Every `kb.*` result is fenced as untrusted data.
 
 ### Human-in-the-loop gates are not tools
 
@@ -402,7 +404,7 @@ The tool's description, parameters, and validation are derived automatically fro
 - **Human gates stay human** — the routes that answer an approval, resolve an escalation, approve a definition of done, force a Task past its approvers or switch its approver policy off (`requireAllApprovers`) are not tools, so an Agent bound to this server cannot approve its own work; never bind the server to an Agent with the owner's credentials
 - **Scope selection, not widening** — `EVER_WORKS_SCOPE_SLUG` is forwarded as `x-scope-slug` and the API authorises the caller against it the same way it does for the web client
 - **Fleet run tokens are the narrowest credential here** — a run on one of your machines authenticates with an `ew_run_…` token bound to one job, one run, one Organization and one machine, expiring with that job's lease and revoked when it settles. It reaches the tool surface only: not `/api/auth/**`, not the fleet lease protocol, and not the fleet mutations. See [From a fleet run](#from-a-fleet-run)
-- **Request timeout** — API calls time out after 2 minutes
+- **Request timeout** — API calls time out after 30 seconds
 
 ## Use it from any Agent Plugins client
 

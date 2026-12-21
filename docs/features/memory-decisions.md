@@ -38,9 +38,9 @@ Retrieval is decision-aware: accepted decisions rank ahead of general notes for 
 
 ## Review state
 
-Anything an Agent writes or synthesizes lands as `reviewState: proposed`. Proposed documents are **excluded from context injection** at all three retrieval paths — an Agent cannot bootstrap its own claims into its own future context.
+Anything an Agent writes or synthesizes lands as `reviewState: proposed`. So does a document written with a personal API key (an MCP client or the CLI) instead of in the app, unless the operator sets `KB_NON_SESSION_WRITES_PROPOSED=false`. Proposed documents are **excluded from context injection** at all three retrieval paths — an Agent cannot bootstrap its own claims into its own future context.
 
-Absent or `null` review state is treated as `accepted`, so everything written before this feature (and everything a human writes) keeps feeding context exactly as before.
+Absent or `null` review state is treated as `accepted`, so everything written before this feature (and everything a person writes in the app) keeps feeding context exactly as before.
 
 ### Acting on a proposal
 
@@ -65,7 +65,7 @@ Both are the same circuit breaker seen from two scopes: nothing in either list i
 ### How to clear a Work's review queue
 
 1. Open the Work's Knowledge Base at **`/works/:id/kb`** and click **Review** in the tree header — the badge next to it is how many documents are waiting. (**`/works/:id/kb/review`** takes you straight there.)
-2. Read the **Memory health** panel above the queue first: it reports the backlog and its age ("23 documents waiting, the oldest for 41 days") and the gap topics retrieval could not answer, so you can tell which proposals actually close a measured hole. See [Memory health](./memory.md#memory-health).
+2. Read the **Memory health** panel above the queue first: it reports the backlog under **Awaiting review** with its age ("Oldest has waited 41 days; average 12 days") and the gap topics retrieval could not answer, so you can tell which proposals actually close a measured hole. See [Memory health](./memory.md#memory-health).
 3. Expand a row (**Toggle content preview**) to read the start of the body without leaving the queue — the list itself is metadata-only, so the body is fetched for that one document on demand.
 4. Press **Accept** to admit it, or **Edit & accept** to open it in the workbench editor first. On that page a banner says _"This document is awaiting review — it is not feeding agent context yet. Edit it if needed, then accept."_ and carries its own **Accept** and **Archive** buttons, so you fix the wording and accept in place.
 5. On a `decision`-class document a **Supersede** action appears as well: choose the surviving decision in the **Replaced by** picker and confirm.

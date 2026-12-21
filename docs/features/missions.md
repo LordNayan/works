@@ -30,7 +30,7 @@ From `/new`:
 2. Pick the **Mission** chip.
 3. Submit.
 
-The Mission is created as **one-shot** by default — it runs once and stops. To make it recurring, open the Mission detail page and flip it to **scheduled**, then set a cron expression (e.g. `0 9 * * *` = every day at 09:00 UTC).
+The Mission is created as **one-shot** by default — it runs once and stops. To make it recurring, use **Create manually** on `/missions` (`/missions/new`), set the type to **Scheduled — run repeatedly** and give a cron expression (e.g. `0 9 * * *` = every day at 09:00 UTC). The detail page edits the schedule of a scheduled Mission. To turn an existing one-shot Mission into a scheduled one, send `type: "scheduled"` and a `schedule` to `PATCH /api/me/missions/:id`.
 
 You can also land on `/new` pre-filled by clicking **Use this Template** on any [Mission Template](./mission-templates.md) — the template's name + description seed the prompt and the spawned Mission carries a back-link to the source template.
 

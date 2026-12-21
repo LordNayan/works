@@ -20,7 +20,7 @@ Open **Plugins** in the dashboard sidebar (`/plugins`) to see every plugin your 
 | Change which plugin serves a capability inside one Work          | That Work's **Plugins** tab → **Capability Providers**                              |
 | Connect Slack / GitHub / meetings so their activity streams in   | [Integrations](./integrations.md) — connector plugins plus the pipeline around them |
 
-`/settings/plugins` has no page of its own: it redirects to the **AI Providers** category, and each category page lists only the plugins in that category you have already enabled. Every category except **Pipeline** answers with a _page not found_ when that list comes back empty — so until you have enabled an AI provider, following the redirect lands on a 404 rather than an empty page.
+`/settings/plugins` has no page of its own: it redirects to the **AI Providers** category, and each category page lists only the plugins in that category you have already enabled. Every category except **Pipeline** answers with a _page not found_ when that list comes back empty — so if no AI provider is enabled for you, following the redirect lands on a 404 rather than an empty page. OpenRouter is switched on by default, so a new account does not start there.
 
 ## What the page shows
 
@@ -213,7 +213,7 @@ Everything above assumes the plugin's code already sits on the server. Whether t
 | `bundled` **(default)** | Every plugin, discovered at boot.                                                 | Never. No registry calls, no network dependency, nothing to install.                                                                                                                                                                             |
 | `dynamic`               | Only plugins whose manifest declares `distribution: "core"`, plus system plugins. | On demand and per replica, from the configured registry — every other plugin is treated as `distribution: "registry"`. The field is optional and derived when omitted: `systemPlugin: true` implies `core`, everything else falls to `registry`. |
 
-Anything other than the exact string `dynamic` — empty, unset, `BUNDLED`, a typo — coerces to `bundled`. The fail-safe is always the offline one.
+Anything other than `dynamic` in any letter case, such as empty, unset, `BUNDLED` or a typo, coerces to `bundled`. The fail-safe is always the offline one.
 
 ### What an operator sets
 
@@ -333,8 +333,8 @@ Install is idempotent — repeating it after a success is a no-op — and rate-l
 
 On a bundled install the catalog is not an error either: with no catalog service wired it answers an empty list flagged `degraded: true`, so the same scripts and screens run everywhere.
 
-:::caution The four CLI subcommands do not work yet
-`plugins catalog`, `plugins install`, `plugins uninstall` and `plugins install-status` are registered and appear in `ever-works plugins --help`, but their handlers call raw `get` / `post` / `delete` verbs that the CLI's API service does not expose — each one fails before a request leaves your machine and exits non-zero. Until that wiring lands, call the REST endpoints above directly, or manage plugins from `/plugins` and `/settings/plugins`. See [CLI commands](../cli/commands.md#dynamic-distribution-subcommands).
+:::note The four CLI subcommands
+`plugins catalog`, `plugins install`, `plugins uninstall` and `plugins install-status` call the same REST endpoints from the command line. You can also manage plugins from `/plugins` and `/settings/plugins`. See [CLI commands](../cli/commands.md#dynamic-distribution-subcommands).
 :::
 
 ### How to install a distributable plugin

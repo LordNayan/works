@@ -41,7 +41,7 @@ The `campaign` kind is declared in the shared capability registry (`packages/con
 
 `Conversions` is provider-backed: it reads `not_configured` until an analytics provider is connected to the Work. The other three tiles are computed by the platform and work immediately.
 
-A campaign Work is also **never minted by the ordinary create path**. It is deliberately absent from `USER_SELECTABLE_WORK_KINDS`, so `POST /api/works` with `kind: "campaign"` is normalised to `default`. Campaign activation is the only door. See [Work Kinds & Capabilities](./work-kinds.md) for the full kind matrix.
+A campaign Work is also **never minted by the ordinary create path**. It is deliberately absent from `USER_SELECTABLE_WORK_KINDS`, so `POST /api/works` with `kind: "campaign"` is refused with a `400`. Campaign activation is the only door. See [Work Kinds & Capabilities](./work-kinds.md) for the full kind matrix.
 
 ## Before you start: enable the pipeline
 
@@ -123,7 +123,7 @@ Because the campaign selects agents by the pipeline they declare, adding a new g
 
 ## The go-to-market Skills
 
-Sixteen first-party Skills back those templates. They are typed definitions in `@ever-works/contracts`, projected into ordinary catalog entries by the first-party skills provider — so they install, render and attach through exactly the same path as a `SKILL.md` from the public catalog repo, and a published Skill with the same slug wins over the built-in one. Browse them in the **Skills** block at the bottom of **Teams → Agents** (`/agents#skills`); see [Skills Catalog](./skills-catalog.md).
+Sixteen first-party Skills back those templates. They are typed definitions in `@ever-works/contracts`, projected into ordinary catalog entries by the first-party skills provider — so they install, render and attach through exactly the same path as a `SKILL.md` from the public catalog repo, and a published Skill with the same slug wins over the built-in one. Browse them on the **Skills** tab of the Agents hub (`/agents/skills`); see [Skills Catalog](./skills-catalog.md).
 
 | Stage       | Skill                    | Slug                       | What it produces                                                                                 |
 | ----------- | ------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -206,18 +206,18 @@ Nothing in the dashboard reads or writes `approved_draft_refs` today. Approvals 
 
 Activation creates one [Goal](./goals.md) from your objective, and it is an ordinary Goal in every respect — it appears at `/goals`, it can be edited, paused and deleted there, and it is created in **draft**.
 
-| Goal field   | Value from a campaign brief                                                          |
-| ------------ | ------------------------------------------------------------------------------------ |
-| Title        | `"<campaign name> — <objective>"`, truncated to 200 characters                       |
-| Description  | `Campaign objective: <objective>`, plus a `Channels:` line when you listed any       |
-| Provider     | `work-metrics`, with `params: { workId }` so it reads this campaign's own numbers    |
-| Metric       | `conversions` by default; the API also accepts `agents`, `open-tasks`, `days-active` |
-| Direction    | _At least_ (`gte`)                                                                   |
-| Target value | Your target, or `10`                                                                 |
-| Unit         | Your unit, or `conversions`                                                          |
-| Window       | Monthly, unless the API caller sends another window                                  |
+| Goal field   | Value from a campaign brief                                                           |
+| ------------ | ------------------------------------------------------------------------------------- |
+| Title        | `"<campaign name> — <objective>"`, truncated to 200 characters                        |
+| Description  | `Campaign objective: <objective>`, plus a `Channels:` line when you listed any        |
+| Provider     | `work-metrics`, with `params: { workId }`. No metrics provider with that id ships yet |
+| Metric       | `conversions` by default; the API also accepts `agents`, `open-tasks`, `days-active`  |
+| Direction    | _At least_ (`gte`)                                                                    |
+| Target value | Your target, or `10`                                                                  |
+| Unit         | Your unit, or `conversions`                                                           |
+| Window       | Monthly, unless the API caller sends another window                                   |
 
-**Nothing is evaluated until you activate it.** Open the Goal from `/goals` and press **Activate**; an active Goal then offers **Evaluate now** and **Pause**. Note that `conversions` is provider-backed — it reports `not_configured` until an analytics provider is connected to the Work — which is precisely why the Goal starts in draft rather than reporting a misleading zero.
+**Nothing is evaluated until you activate it.** Open the Goal from `/goals` and press **Activate**; an active Goal then offers **Evaluate now** and **Pause**. Note that no metrics provider named `work-metrics` ships yet, so evaluating this Goal fails today instead of reading the campaign's numbers. The Goal starts in draft, so nothing is evaluated until you activate it.
 
 An unsupported metric id is rejected at activation with a `400` naming the allowed set, and a target value that is not a positive number is rejected the same way.
 

@@ -11,13 +11,14 @@ Work Import lets you bootstrap a new work from an existing source rather than st
 
 ## Import Types at a Glance
 
-The platform supports three import types, each suited to a different starting point:
+The platform supports four import types, each suited to a different starting point:
 
-| Type                | Source                                                   | What Happens                                                                | AI Required | Async     |
-| ------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------- | ----------- | --------- |
-| **Data Repository** | An Ever Works-format repo (`.works/works.yml` + `data/`) | Clones and copies all items, categories, tags verbatim                      | No          | Yes       |
-| **Awesome README**  | Any curated list repo (e.g., `awesome-react`)            | Uses source as research seeds, then AI discovers and enriches far beyond it | Yes         | Yes       |
-| **Link Existing**   | A data repo you already own                              | Links without copying — the platform manages your existing repo             | No          | No (sync) |
+| Type                | Source                                                                 | What Happens                                                                  | AI Required | Async     |
+| ------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------- | --------- |
+| **Data Repository** | An Ever Works-format repo (`.works/works.yml` + `data/`)               | Clones and copies all items, categories, tags verbatim                        | No          | Yes       |
+| **Awesome README**  | Any curated list repo (e.g., `awesome-react`)                          | Uses source as research seeds, then AI discovers and enriches far beyond it   | Yes         | Yes       |
+| **Link Existing**   | A data repo you already own                                            | Links without copying — the platform manages your existing repo               | No          | No (sync) |
+| **Works Config**    | A repo with `.works/works.yml` but no `data/` folder or awesome README | Generates a new work from the file's `initial_prompt` through the AI pipeline | Yes         | Yes       |
 
 ## How It Works — The Full Lifecycle
 
@@ -45,13 +46,14 @@ Before any import begins, the platform analyzes the source repository to underst
 
 **URL parsing.** The system extracts the owner and repository name from the URL. It supports GitHub, GitLab, and Bitbucket URL formats, and handles variations like trailing slashes and `.git` suffixes.
 
-**Type detection.** The analyzer inspects the root work contents of the repository:
+**Type detection.** The analyzer inspects the root directory contents of the repository:
 
-- If the repo contains a root `.works/works.yml` **and** a `data/` work, it's classified as a **data repository** — an existing Ever Works-format repo with structured items.
-- If the repo contains a `README.md` that has section headers and multiple categorized links (at least 5 list-style links, or 3+ internal work links for multi-file awesome lists), it's classified as an **Awesome README**.
-- If neither pattern matches, the type is `null` and the import cannot proceed.
+- If the repo contains a root `.works/works.yml` **and** a `data/` folder, it's classified as a **data repository** — an existing Ever Works-format repo with structured items.
+- If the repo contains a `README.md` that has section headers and multiple categorized links (at least 5 list-style links, or 3+ links to internal folders for multi-file awesome lists), it's classified as an **Awesome README**.
+- If the repo has a root `.works/works.yml` but neither of the above, it's classified as **works_config**: a new work is generated from the file's `initial_prompt`.
+- If none of these patterns match, the type is `null` and the import cannot proceed.
 
-**Structure inspection.** For data repos, the analyzer counts items (subworks inside `data/`) and categories (entries in `categories.yml`). For Awesome READMEs, it estimates item count from list links and category count from section headers. This gives the user a preview of what the import will contain.
+**Structure inspection.** For data repos, the analyzer counts items (subfolders inside `data/`) and categories (entries in `categories.yml`). For Awesome READMEs, it estimates item count from list links and category count from section headers. This gives the user a preview of what the import will contain.
 
 **Ecosystem detection.** The analyzer checks whether companion repositories exist using the naming convention: `{slug}-data`, `{slug}`, `{slug}-website`. This is particularly useful for linking workflows where a user already has a partial ecosystem.
 
@@ -65,7 +67,7 @@ For Awesome README imports, the platform also stores the source repository metad
 
 ### Phase 3 — Import Execution
 
-This is where the three import types diverge significantly.
+This is where the import types diverge significantly.
 
 #### Data Repository Import
 
@@ -159,7 +161,7 @@ flowchart LR
 6. **Emit completion event.** A `WorkGenerationCompletedEvent` is emitted, triggering any downstream actions (notifications, etc.).
 
 :::info
-The entire link existing operation completes **synchronously**. The API returns `200 OK` immediately — no background task is dispatched via Trigger.dev. This makes it the fastest import path, completing in under a second.
+The entire link existing operation completes **synchronously**. The API answers `202 Accepted`, like every import, but no background task is dispatched via Trigger.dev. This makes it the fastest import path, completing in under a second.
 :::
 
 **Key differences from other import types:**
@@ -248,6 +250,7 @@ The import system uses typed error codes to communicate failures:
 | `CREATE_REPO_FAILED` | Failed to initialize the new data repository                     |
 | `ENRICHMENT_FAILED`  | The AI pipeline encountered an error during enrichment           |
 | `GENERATION_FAILED`  | The data generation step failed                                  |
+| `UNKNOWN_ERROR`      | An unexpected failure that matches no other code                 |
 
 Each error is returned with a human-readable message explaining what went wrong and, where possible, how to fix it (e.g., "Repository not found. It may be private — please connect your git provider account.").
 
@@ -284,7 +287,7 @@ Detect what import type a repository URL supports before importing.
 | `sourceUrl`   | string | Yes      | Full URL to the repository                   |
 | `gitProvider` | string | No       | e.g., `github`. Inferred from URL if omitted |
 
-The response includes `detectedType` (`data_repo`, `awesome_readme`, or `null`), visibility (`isPublic`), estimated `itemCount` and `categoryCount`, and any `slugConflict` information.
+The response includes `detectedType` (`data_repo`, `awesome_readme`, `works_config`, or `null`), visibility (`isPublic`), estimated `itemCount` and `categoryCount`, and any `slugConflict` information.
 
 ### Analyze for Linking
 
@@ -304,20 +307,23 @@ The response includes `canLink`, `hasWriteAccess`, and `relatedRepos` showing wh
 
 **Request body:**
 
-| Field                | Type    | Required | Description                                                                      |
-| -------------------- | ------- | -------- | -------------------------------------------------------------------------------- |
-| `sourceUrl`          | string  | Yes      | Full URL to the source repository                                                |
-| `sourceType`         | string  | Yes      | `data_repo`, `awesome_readme`, or `link_existing`                                |
-| `name`               | string  | Yes      | Work name (max 100 characters)                                                   |
-| `gitProvider`        | string  | Yes      | Git provider ID, e.g., `github`                                                  |
-| `owner`              | string  | No       | Git account/org to create repos under (defaults to your username)                |
-| `organization`       | boolean | No       | Whether `owner` is an organization                                               |
-| `createMissingRepos` | boolean | No       | For `link_existing`: create missing markdown/website repos                       |
-| `sync`               | boolean | No       | For `awesome_readme`: `false` to skip weekly sync schedule                       |
-| `deployProvider`     | string  | No       | Deployment provider, e.g., `vercel`                                              |
-| `providers`          | object  | No       | Override AI/pipeline provider: `{ ai: "openai", pipeline: "standard-pipeline" }` |
+| Field                     | Type    | Required | Description                                                                      |
+| ------------------------- | ------- | -------- | -------------------------------------------------------------------------------- |
+| `sourceUrl`               | string  | Yes      | Full URL to the source repository                                                |
+| `sourceType`              | string  | Yes      | `data_repo`, `awesome_readme`, `link_existing`, or `works_config`                |
+| `name`                    | string  | Yes      | Work name (max 100 characters)                                                   |
+| `gitProvider`             | string  | Yes      | Git provider ID, e.g., `github`                                                  |
+| `owner`                   | string  | No       | Git account/org to create repos under (defaults to your username)                |
+| `organization`            | boolean | No       | Whether `owner` is an organization                                               |
+| `createMissingRepos`      | boolean | No       | For `link_existing`: create missing markdown/website repos                       |
+| `sync`                    | boolean | No       | For `awesome_readme`: `false` to skip weekly sync schedule                       |
+| `deployProvider`          | string  | No       | Deployment provider, e.g., `vercel`                                              |
+| `providers`               | object  | No       | Override AI/pipeline provider: `{ ai: "openai", pipeline: "standard-pipeline" }` |
+| `awesomeReadmeImportMode` | string  | No       | For `awesome_readme`: `clone` or `reuse_source` (reuse the source repository)    |
+| `restoreWorksConfig`      | boolean | No       | `false` to ignore the source's `.works/works.yml`                                |
+| `enrichmentConfig`        | object  | No       | `{ expansionFactor }`: target ratio of final to seed items (default 2.5)         |
 
-Returns `202 Accepted` for `data_repo`/`awesome_readme` (async), `200 OK` for `link_existing` (sync). The response includes `workId` and `historyId` for tracking progress.
+Returns `202 Accepted` for every source type. `data_repo`, `awesome_readme` and `works_config` continue in the background; `link_existing` runs synchronously. The response includes `workId` and `historyId` for tracking progress.
 
 ### List Repositories
 
@@ -336,6 +342,7 @@ Browse your git repositories to find one to import.
 | `perPage`     | number | No       | Results per page (default 30) |
 | `search`      | string | No       | Filter by name or description |
 | `owner`       | string | No       | Filter by repo owner          |
+| `type`        | string | No       | `user` or `org`               |
 
 ## Related
 

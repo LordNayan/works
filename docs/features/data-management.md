@@ -45,7 +45,7 @@ All three are accessible from **Settings > Data** in the web dashboard.
 
 ### What Gets Exported
 
-The export produces a versioned JSON file (currently v1) containing:
+The export produces a versioned JSON file (v1, or v2 when Agents, Skills or Tasks are included) containing:
 
 | Data                              | Details                                                            |
 | --------------------------------- | ------------------------------------------------------------------ |
@@ -121,14 +121,18 @@ The masked format shows the first 3 and last 4 characters of the original value 
 ### API Endpoint
 
 ```
-POST /api/account/export
+GET /api/account/export
 ```
 
 **Query parameters:**
 
-| Parameter        | Type    | Default | Description                                  |
-| ---------------- | ------- | ------- | -------------------------------------------- |
-| `includeSecrets` | boolean | `false` | Include masked secret settings in the export |
+| Parameter         | Type    | Default | Description                                  |
+| ----------------- | ------- | ------- | -------------------------------------------- |
+| `includeSecrets`  | boolean | `false` | Include masked secret settings in the export |
+| `includeAgents`   | boolean | `false` | Include Agents                               |
+| `includeSkills`   | boolean | `false` | Include Skills                               |
+| `includeTasks`    | boolean | `false` | Include Tasks                                |
+| `includeTaskChat` | boolean | `false` | Include Task chat                            |
 
 **Response**: JSON file download with `Content-Disposition: attachment`.
 
@@ -260,7 +264,7 @@ GET  /api/account/sync/status
 POST /api/account/sync/configure
 POST /api/account/sync/push
 POST /api/account/sync/pull
-POST /api/account/sync/apply-pull
+POST /api/account/sync/pull/apply
 DELETE /api/account/sync
 ```
 
@@ -291,7 +295,7 @@ When a Work is split across a **data repository** (Markdown + YAML edited direct
 Two transports drive the sync:
 
 - **Webhook (default when the Ever Works GitHub App is installed)** — push events on the data repo's default branch debounce for 30 seconds, then call `MarkdownGeneratorService.syncFromDataRepo()` and push the resulting diff to the main repo. End-to-end latency is typically well under one minute.
-- **Poller (fallback when the App is not installed)** — `WorkScheduleDispatcherService` ticks every minute and, for each Work whose `lastDataRepoCheckedAt` is older than `syncIntervalMinutes`, calls GitHub to compare the data-repo HEAD against `lastSyncedDataRepoSha`. A delta enqueues the same `syncFromDataRepo` path used by the webhook.
+- **Poller (fallback when the App is not installed)** — `DataSyncDispatcherService` ticks every minute and, for each Work whose `lastPolledAt` is older than `syncIntervalMinutes`, calls GitHub to compare the data-repo HEAD against `lastSyncedDataRepoSha`. A delta enqueues the same `syncFromDataRepo` path used by the webhook.
 
 Both transports share a single `runExclusive` mutex on the Work, so an in-progress generation pipeline blocks a sync (and vice versa) — the deferred attempt is reflected as a `data-sync.skipped { reason: "generation-in-progress" }` row in the activity feed and resumes on the next tick.
 
@@ -306,6 +310,6 @@ A force-sync endpoint is also exposed for operators and dashboards:
 POST /api/works/:id/sync
 ```
 
-It returns `202` with either `{ status: "enqueued", activityRowId }` or `{ status: "skipped", reason }` (the latter when the mutex / generation pipeline blocks the run). It never throws on the "already in progress" path — that is a normal, expected outcome.
+It returns `202` with `{ status: "enqueued", outcome, stats }`, `{ status: "skipped", reason }` or `{ status: "failed", errorClass, errorTail }` (the latter when the mutex / generation pipeline blocks the run). It never throws on the "already in progress" path — that is a normal, expected outcome.
 
 For the full design — debounce / lock TTL tunables, telemetry contract, render-parity guarantees, and acceptance matrix — see [`docs/specs/features/data-repo-instant-sync/spec.md`](../specs/features/data-repo-instant-sync/spec.md) and the linked decision record [`docs/specs/decisions/005-cache-and-lock-pluggability.md`](../specs/decisions/005-cache-and-lock-pluggability.md).

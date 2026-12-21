@@ -10,7 +10,7 @@ the managed target does, what the operator has to set, and the RBAC its credenti
 ## How it works
 
 - **Plugin.** A builtin plugin, `k8s-apps-tier` (`packages/plugins/k8s-apps-tier`), declares the
-  `deployment` and `apps-tier` capabilities.
+  `deployment`, `apps-tier` and `app-dependency` capabilities.
     - It reuses the Kubernetes plugin's App renderer, deployer, lifecycle and status reader, and serves
       the `ever-works-apps` target only.
     - It is hidden from the deploy-provider lists and refuses website deploys.
@@ -29,6 +29,7 @@ the managed target does, what the operator has to set, and the RBAC its credenti
         - `ew-allow-same-namespace`;
         - `ew-allow-egress`, which allows DNS and the internet but no cluster-internal ranges;
         - `ew-allow-ingress`, which admits traffic **only from the ingress controller's namespace**;
+        - `ew-allow-deps`, which lets the App's pods reach its dependencies and its own published address;
     - the workloads themselves. Every pod runs as non-root, drops all capabilities, uses the
       `RuntimeDefault` seccomp profile and runs in the tier's `runtimeClassName`.
 - **Host.** The app is published at `<label>.<EVER_WORKS_APPS_MANAGED_DOMAIN>`, through an Ingress of
@@ -45,14 +46,15 @@ the managed target does, what the operator has to set, and the RBAC its credenti
 - **Web.** The Deploy tab's target card enables **Ever Works (managed)** when `GET
 /api/works/:id/app-target` reports `eligibility.managed.eligible: true`.
 
-## Dependencies (Postgres, Redis, object storage)
+## Dependencies (Postgres, Redis, object storage, mail) {#dependencies-postgres-redis-object-storage}
 
 An App spec's `dependencies` are provisioned **inside the App's own `ewapp-*` namespace** by the
 same in-cluster providers the Kubernetes plugin uses on Your cluster:
 
 - the inline Postgres, or a CloudNativePG `Cluster` when the operator's CRD is served;
 - Redis;
-- an S3-compatible object store.
+- an S3-compatible object store;
+- mail (SMTP): a mail sink in the namespace that keeps every message and sends nothing on, or your own SMTP server when you enter its details.
 
 The `k8s-apps-tier` plugin publishes these providers for the `ever-works-apps` target only (labelled
 **On Ever Works**). The dependency job runs in the isolated worker and dials them with the platform
@@ -62,7 +64,7 @@ credential, through the same runtime facade as deploys. As a result:
 - the namespace's NetworkPolicies make them reachable from the App's own pods only;
 - they are **deleted with the namespace** when the App is removed.
 
-The quota defaults below are sized for an App plus all three dependencies at their default sizes:
+The quota defaults below are sized for an App plus the three dependencies that keep a volume, at their default sizes (the mail sink keeps none):
 Postgres 10Gi, Redis 1Gi, object storage 20Gi.
 
 **Cluster prerequisite — a StorageClass that can actually provision.** The Postgres, Redis and

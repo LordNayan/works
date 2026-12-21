@@ -38,7 +38,7 @@ The hostname label is the Work's **managed subdomain**. On the first deploy Ever
 
 ## Configure the provider
 
-Open **Settings → Plugins → Deployment**, find **Cloudflare Workers** and click **Configure**.
+Open **Settings → Plugins → Deployment** and open the **Cloudflare Workers** card.
 
 | Field                     | Required                                   | Notes                                                                                                  |
 | ------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
@@ -47,7 +47,7 @@ Open **Settings → Plugins → Deployment**, find **Cloudflare Workers** and cl
 | **Zone**                  | no                                         | Defaults to `ever.works`. With your own account, set it to a zone of that account, e.g. `example.com`. |
 | **Worker name prefix**    | no                                         | Defaults to `ew-`.                                                                                     |
 
-**Validate** checks the token on the account (`/accounts/{id}/tokens/verify`, which is the endpoint that accepts account-owned tokens), that the token can read the account's Workers, and that the zone is in the account.
+**Save Settings** also checks the token on the account (`/accounts/{id}/tokens/verify`, which is the endpoint that accepts account-owned tokens), that the token can read the account's Workers, and that the zone is in the account.
 
 ### Token permissions
 
@@ -82,7 +82,7 @@ Keep Workers that are not Work sites out of the `ew-` name space on the platform
 
 ## Custom domains
 
-With your own Cloudflare account, the Work's **Domains** panel adds, lists, verifies and removes Workers Custom Domains on the Work's Worker. The domain's zone must be on Cloudflare, in the same account. Cloudflare creates the DNS record and certificate, so there is nothing to verify by hand. Sites hosted on the platform's Cloudflare account cannot add or remove custom domains at all.
+With your own Cloudflare account, the Work's **Custom Domains** panel adds, lists, verifies and removes Workers Custom Domains on the Work's Worker. The domain's zone must be on Cloudflare, in the same account. Cloudflare creates the DNS record and certificate, so there is nothing to verify by hand. Sites hosted on the platform's Cloudflare account cannot add or remove custom domains at all.
 
 :::warning
 `wrangler deploy` replaces a Worker's custom domains with the ones its configuration lists, and the template's workflow lists only the Work's hostname. A domain added from the Domains panel therefore stays attached only until the next deploy. Add it to the workflow's `routes` if it must survive redeploys.

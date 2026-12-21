@@ -11,8 +11,8 @@ An **outbound webhook** is a URL of yours that Ever Works calls when something h
 
 This is the mirror image of [Inbound Triggers](/features/inbound-triggers). A trigger is _the outside world calling the platform_; a webhook subscription is _the platform calling the outside world_.
 
-:::note This surface is API-only today
-There is no Webhooks screen in the dashboard and no `ever-works webhooks` CLI command. Subscriptions are created, listed, paused, rotated and deleted over REST at `/api/webhooks`, and the delivery log is read the same way. Everything below is written against that API.
+:::note Dashboard screen and API
+**Settings → Webhooks** (`/settings/integrations/webhooks`) creates, pauses, resumes, tests, rotates and deletes subscriptions and shows their deliveries. There is no `ever-works webhooks` CLI command. The same actions are available over REST at `/api/webhooks`, and everything below is written against that API.
 :::
 
 :::info Not the same thing as the internal event bus
@@ -23,16 +23,16 @@ There is no Webhooks screen in the dashboard and no `ever-works webhooks` CLI co
 
 Every route is authenticated. Send either your dashboard session cookie or an [API key](/features/api-keys) as `x-api-key: ew_live_…` (or `Authorization: Bearer ew_live_…`). Anything belonging to another account answers **404**, never 403 — the API refuses to confirm that an id it does not own exists.
 
-| Route                                            | Method   | What it does                                                                | Rate limit |
-| ------------------------------------------------ | -------- | --------------------------------------------------------------------------- | ---------- |
-| `/api/webhooks`                                  | `GET`    | List your **active** subscriptions. No secret material is ever returned.    | global     |
-| `/api/webhooks`                                  | `POST`   | Create a subscription. Returns the raw `signingSecret` **once**.            | 10 / min   |
-| `/api/webhooks/:id`                              | `PATCH`  | Pause a subscription (`{"status":"paused"}`).                               | 20 / min   |
-| `/api/webhooks/:id`                              | `DELETE` | Delete a subscription. Irreversible; answers `204`.                         | global     |
-| `/api/webhooks/:id/test`                         | `POST`   | Fire a synthetic `webhook.test` delivery now and return the outcome inline. | 5 / min    |
-| `/api/webhooks/:id/rotate-secret`                | `POST`   | Mint a new signing secret. The old one is irretrievable afterwards.         | 5 / min    |
-| `/api/webhooks/deliveries`                       | `GET`    | The 50 most recent deliveries across all your subscriptions, newest first.  | global     |
-| `/api/webhooks/deliveries/:deliveryId/redeliver` | `POST`   | Re-enqueue one past delivery, reusing its original payload. Answers `202`.  | 10 / min   |
+| Route                                            | Method   | What it does                                                                                                                                                                                 | Rate limit |
+| ------------------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `/api/webhooks`                                  | `GET`    | List your subscriptions, whatever their status (active, paused, failed or disabled). No secret material is ever returned.                                                                    | global     |
+| `/api/webhooks`                                  | `POST`   | Create a subscription. Returns the raw `signingSecret` **once**.                                                                                                                             | 10 / min   |
+| `/api/webhooks/:id`                              | `PATCH`  | Pause (`{"status":"paused"}`) or resume (`{"status":"active"}`) a subscription. A v2 subscription can also change `url`, `events`, `organizationIds`, `excludeOriginTags` and `description`. | 20 / min   |
+| `/api/webhooks/:id`                              | `DELETE` | Delete a subscription. Irreversible; answers `204`.                                                                                                                                          | global     |
+| `/api/webhooks/:id/test`                         | `POST`   | Fire a synthetic `webhook.test` delivery now and return the outcome inline.                                                                                                                  | 5 / min    |
+| `/api/webhooks/:id/rotate-secret`                | `POST`   | Mint a new signing secret. The old one is irretrievable afterwards.                                                                                                                          | 5 / min    |
+| `/api/webhooks/deliveries`                       | `GET`    | Recent deliveries across your subscriptions, newest first. Optional `subscriptionId` and `limit` (default 50, at most 200).                                                                  | global     |
+| `/api/webhooks/deliveries/:deliveryId/redeliver` | `POST`   | Re-enqueue one past delivery, reusing its original payload. Answers `202`.                                                                                                                   | 10 / min   |
 
 ## Which events fire
 
@@ -47,7 +47,7 @@ A subscription is either **account-scoped** (no `workId`) or **Work-scoped** (`w
 | `deployment.failed`         | A deployment reaches a terminal failure | `workId`, `providerId`, `providerName`, `terminalState`, `error` |
 | `webhook.test`              | You call `POST /api/webhooks/:id/test`  | `note`                                                           |
 
-That is the whole catalog today. There is no per-subscription event filter — a subscription receives every event in its scope.
+That is the whole catalog of a v1 subscription, which receives every event in its scope. A v2 subscription picks its own `events` (catalog types, `<prefix>.*` or `*`) and the `organizationIds` it covers.
 
 ## What arrives on the wire
 
@@ -65,7 +65,7 @@ Every delivery is a single `POST` whose body is JSON. The envelope always carrie
 }
 ```
 
-Four headers ride with it:
+Four headers ride with a v1 delivery. A v2 delivery keeps `X-Ever-Works-Event` and `X-Ever-Works-Delivery`, replaces the two `sha256=` headers with `X-Ever-Works-Signature: t=<unix>,v1=<hex>` (an HMAC-SHA256 of `<t>.<raw body>`), and adds `X-Ever-Works-Event-Id`. The v1 headers:
 
 | Header                       | Value                                                                       |
 | ---------------------------- | --------------------------------------------------------------------------- |
@@ -143,16 +143,16 @@ A delivery is attempted, classified, and retried only when retrying could plausi
 Retries use exponential backoff with jitter, starting around 30 s and capping at 24 h, for up to `WEBHOOK_MAX_CONSECUTIVE_FAILURES` attempts (default `10`).
 
 :::warning A dead-lettered subscription does not resume by itself
-After that many **consecutive** failures the subscription flips to `status: failed` and stops receiving deliveries. Because `GET /api/webhooks` lists only `active` rows, a dead-lettered subscription also disappears from the listing. Fix your endpoint, then create a fresh subscription — there is no un-fail endpoint.
+After that many **consecutive** failures the subscription flips to `status: failed` and stops receiving deliveries. It stays in `GET /api/webhooks`. Fix your endpoint, then resume it with `PATCH /api/webhooks/:id` and `{"status":"active"}`, which resets the failure streak. A resumed subscription counts toward the limit of 25 active subscriptions.
 :::
 
 ## Pausing, rotating and deleting
 
 - **Pause** — `PATCH /api/webhooks/:id` with `{"status":"paused"}`. Deliveries stop.
-- **Resume is not implemented.** `PATCH` with `{"status":"active"}` deliberately answers **400** rather than silently doing nothing. To start receiving again, create a new subscription.
-- **Rotate the secret** — `POST /api/webhooks/:id/rotate-secret` returns a new raw secret once and invalidates the old one immediately. Deploy the new secret to your receiver in the same change window.
+- **Resume**: `PATCH /api/webhooks/:id` with `{"status":"active"}`. Deliveries start again and the failure streak resets. A `disabled` subscription cannot be resumed: create a new one.
+- **Rotate the secret** — `POST /api/webhooks/:id/rotate-secret` returns a new raw secret once. On a v1 subscription the old secret stops at once, so deploy the new one to your receiver in the same change window. On a v2 subscription the old secret keeps signing as a second `v1=` value for 24 hours by default.
 - **Delete** — `DELETE /api/webhooks/:id`, answering `204`. There is no undo.
-- **Changing the URL is not an edit.** `PATCH` only moves `status`; a new destination means a new subscription, so whoever owns the old endpoint gets a clear signal (deliveries stop) instead of a silent redirect.
+- **Changing the URL of a v1 subscription is not an edit.** `PATCH` only moves its `status`; a new destination means a new subscription, so whoever owns the old endpoint gets a clear signal (deliveries stop) instead of a silent redirect. A v2 subscription accepts a new `url` in the same `PATCH`.
 
 ## Limits and guardrails
 
@@ -165,7 +165,7 @@ After that many **consecutive** failures the subscription flips to `status: fail
 | Body size            | 1 MiB, enforced before signing                                                                                                                                  |
 | Per-attempt timeout  | 10 s                                                                                                                                                            |
 | Secret at rest       | AES-256-GCM under `PLATFORM_ENCRYPTION_KEY`. Without that key set, a non-local instance **refuses** to mint a signing secret rather than store one in cleartext |
-| Delivery log page    | 50 most recent rows, newest first. There are no filter or paging query parameters yet                                                                           |
+| Delivery log page    | Newest first. `limit` defaults to 50 and is capped at 200; `subscriptionId` narrows it to one subscription                                                      |
 
 ## Replaying a delivery
 

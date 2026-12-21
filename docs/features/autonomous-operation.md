@@ -30,7 +30,7 @@ Autonomy isn't one feature — it's several, working together:
 - **Scheduled Missions** — a [Mission](./missions.md) can tick on a cadence, generating fresh Ideas each time as the world changes.
 - **Auto-build** — turn it on and accepted Ideas become Works without you clicking anything.
 - **Background workers** — the [Workers](./workers.md) layer runs all of this reliably in the background, in parallel, with retries.
-- **Community PR processing** — incoming contributions are triaged and merged into your data automatically.
+- **Community PR processing** — incoming contributions can be read and their items added to your data automatically. It is off until the operator sets `COMMUNITY_PR_AUTO_APPLY=true`.
 
 ```mermaid
 flowchart LR

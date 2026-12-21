@@ -21,11 +21,11 @@ Enable scheduled updates on works where the underlying data changes frequently �
 
 ## How It Works
 
-1. **Schedule creation** — You set a cadence (hourly, daily, weekly, monthly) via the API or the Web Dashboard. The platform calculates the next run time.
+1. **Schedule creation** — You set a cadence (one of the seven below, from hourly to monthly) via the API or the Web Dashboard. The platform calculates the next run time.
 2. **Automatic execution** — When `nextRunAt` arrives, the platform triggers a generation run using the work's existing config.
 3. **Success** — On completion, `nextRunAt` advances to the next cadence interval and the failure counter resets.
 4. **Failure handling** — On error, the run is retried after 15 minutes. If failures exceed the `maxFailureBeforePause` threshold (default 3), the schedule is automatically paused and you receive a notification.
-5. **Stuck run recovery** — Runs stuck in a "generating" state for over 1 hour are automatically marked as failed.
+5. **Stuck run recovery** — Runs stuck in a "generating" state for over 3 hours (`SCHEDULE_STUCK_TIMEOUT_MINUTES`, default 180) are automatically marked as failed.
 
 ## Configuration
 
@@ -39,7 +39,7 @@ Enable scheduled updates on works where the underlying data changes frequently �
 | `every_12_hours` | Every 12 hours |
 | `daily`          | Every 24 hours |
 | `weekly`         | Every 7 days   |
-| `monthly`        | Every 30 days  |
+| `monthly`        | Every month    |
 
 Available cadences may depend on your subscription plan. Cadences not included in your plan can still be used with pay-per-use billing.
 
@@ -144,6 +144,7 @@ curl -X PUT http://localhost:3100/api/works/<work-id>/schedule \
 | `maxFailureBeforePause`   | number         | 1–10                                                                                          |
 | `alwaysCreatePullRequest` | boolean        | Force PR on every run                                                                         |
 | `providerOverrides`       | object or null | Plugin overrides (set to `null` to clear)                                                     |
+| `runImmediately`          | boolean        | `true` starts a run right after saving an active schedule                                     |
 
 **Errors:**
 

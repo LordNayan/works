@@ -7,7 +7,7 @@ sidebar_position: 13
 
 # Kubernetes Deployment
 
-Deploy your works to a Kubernetes cluster you control, as an alternative to the default Vercel deployment provider. Once configured, publishing a work builds a container image, pushes it to your registry, and applies a `Deployment`, `Service`, and (optionally) `Ingress` to your cluster.
+Deploy your works to a Kubernetes cluster you control, as an alternative to the Vercel deployment provider. Once configured, publishing a work builds a container image, pushes it to your registry, and applies a `Deployment`, `Service`, and (optionally) `Ingress` to your cluster.
 
 :::tip When to use this
 Use the Kubernetes provider when you need to host on your own infrastructure — your own EKS / GKE / AKS / k3s cluster, an on-prem cluster, or a managed K8s offering — rather than a managed PaaS like Vercel. Choose Vercel for the fastest path to a public URL with no infrastructure to operate.
@@ -24,28 +24,28 @@ Use the Kubernetes provider when you need to host on your own infrastructure —
 ## How it works
 
 1. **Configure once** — paste your `kubeconfig` and registry credentials in the Kubernetes plugin settings.
-2. **Pick the provider** — set `deployProvider: k8s` on a work (Settings → Deployment, or `.works/works.yml`).
+2. **Pick the provider** — set `deployProvider: k8s` on a work (the Work's **Deploy** tab, or `.works/works.yml`).
 3. **Deploy** — the platform builds a container image of your generated website, pushes it to your registry with a deterministic tag, and applies the manifests to your namespace using server-side apply.
 4. **Status** — the deployment facade polls the rollout state. Once the `Deployment` is `Available`, your work is reported as `ready`.
 5. **Redeploy** — subsequent deploys are rolling updates of the same `Deployment`, so previous versions stay in the rollout history.
 
 ## Configure the plugin
 
-1. Open **Settings → Plugins → Deployment** (`/en/settings/plugins/deployment`).
-2. Find the **Kubernetes** card and click **Configure**.
+1. Open **Settings → Plugins → Deployment** (`/settings/plugins/deployment`).
+2. Open the **Kubernetes** card.
 3. Fill in the form:
 
-| Field                    | Required                     | Notes                                                                                                                                                                                          |
-| ------------------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Target cluster**       | yes                          | Where to deploy — see [Target cluster](#target-cluster) below. Defaults to `k8s-works-shared`, the Ever Works shared customer cluster.                                                         |
-| **kubeconfig**           | only for `custom-kubeconfig` | Paste the contents of your `~/.kube/config` (or a service-account-scoped equivalent). Stored encrypted, never returned by the API. Only needed when **Target cluster** is `custom-kubeconfig`. |
-| **Context**              | no                           | Defaults to the kubeconfig's `current-context`. Set this if you want to target a non-default context without editing the file.                                                                 |
-| **Namespace**            | no                           | Defaults to `ever-works`. The namespace must already exist or your kubeconfig must have permission to create it.                                                                               |
-| **Registry**             | no                           | Defaults to **GitHub Container Registry** using your connected GitHub account. Switch to **Docker Hub** or **Generic** to use a different registry. See [Registries](#registries) below.       |
-| **Ingress class**        | no                           | Populated from your cluster's `IngressClass` resources. Leave blank to use the cluster default.                                                                                                |
-| **Default ingress host** | no                           | Used when a work has no custom domain configured.                                                                                                                                              |
-| **TLS issuer**           | no                           | Name of a cert-manager `ClusterIssuer`. Adds the necessary annotations on the Ingress.                                                                                                         |
-| **Replicas**             | no                           | Defaults to `1`. Min 1, max 10 in v1.                                                                                                                                                          |
+| Field                    | Required                     | Notes                                                                                                                                                                                                                               |
+| ------------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Target cluster**       | yes                          | Where to deploy — see [Target cluster](#target-cluster) below. `k8s-works-shared`, the Ever Works shared customer cluster, is listed first as the recommended choice; a Work with no choice saved deploys with `custom-kubeconfig`. |
+| **kubeconfig**           | only for `custom-kubeconfig` | Paste the contents of your `~/.kube/config` (or a service-account-scoped equivalent). Stored encrypted, never returned by the API. Only needed when **Target cluster** is `custom-kubeconfig`.                                      |
+| **Context**              | no                           | Defaults to the kubeconfig's `current-context`. Set this if you want to target a non-default context without editing the file.                                                                                                      |
+| **Namespace**            | no                           | Defaults to `ever-works`. The namespace must already exist or your kubeconfig must have permission to create it.                                                                                                                    |
+| **Container registry**   | no                           | Defaults to **GitHub Container Registry** using your connected GitHub account. Switch to **Docker Hub** or **Generic** to use a different registry. See [Registries](#registries) below.                                            |
+| **Ingress class**        | no                           | Populated from your cluster's `IngressClass` resources. Leave blank to use the cluster default.                                                                                                                                     |
+| **Default ingress host** | no                           | Used when a work has no custom domain configured.                                                                                                                                                                                   |
+| **cert-manager issuer**  | no                           | Name of a cert-manager `ClusterIssuer`. Adds the necessary annotations on the Ingress.                                                                                                                                              |
+| **Replicas**             | no                           | Defaults to `1`. Min 1, max 10 in v1.                                                                                                                                                                                               |
 
 4. Click **Save & verify**. For `custom-kubeconfig`, the platform validates the kubeconfig against the cluster API and reports back the cluster name, server URL, Kubernetes server version, and the list of ingress controllers it detected. For the platform-managed clusters there is nothing to validate against your session — the platform owns those credentials.
 
@@ -55,7 +55,7 @@ The **Target cluster** setting decides where your work is published:
 
 | Option              | What it is                                                                                                                                                     | Who can pick it                                                                                     |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `k8s-works-shared`  | The **Ever Works shared customer cluster** — the default. No cluster credentials to manage; the platform runs it for you.                                      | Everyone (the customer default).                                                                    |
+| `k8s-works-shared`  | The **Ever Works shared customer cluster**, the recommended choice. No cluster credentials to manage; the platform runs it for you.                            | Everyone.                                                                                           |
 | `k8s-works`         | The **Ever Works internal cluster**. Admin-only, and the work's website repo must live in the `ever-works` GitHub org.                                         | **Platform admins only** — this option is hidden from everyone else, and the deploy API rejects it. |
 | `custom-kubeconfig` | **Bring your own cluster** — paste your own kubeconfig (see the field table above). Not available when the website repo is in an Ever Works-shared GitHub org. | Anyone whose website repo is in their own GitHub org.                                               |
 
@@ -130,15 +130,15 @@ kubectl create rolebinding ever-works \
 
 ## Pick the provider for a work
 
-Either via the dashboard (Work → Settings → Deployment → Provider → **Kubernetes**) or in your work's `.works/works.yml`:
+Either via the dashboard (Work → **Deploy** → **Deploy Provider** → **Kubernetes**) or in your work's `.works/works.yml`:
 
 ```yaml
 deployProvider: k8s
 ```
 
-The same `deployProvider` field works for any deploy plugin (`vercel`, `k8s`, future providers). When `.works/works.yml` and the dashboard disagree, the data repo wins (Ever Works treats the data repo as the source of truth) and a `deploy_provider_conflict` activity-log entry tells you about the change.
+The same `deployProvider` field works for any deploy plugin (`vercel`, `k8s`, `cloudflare`). When `.works/works.yml` and the dashboard disagree, the data repo wins (Ever Works treats the data repo as the source of truth). Changing the provider in the dashboard writes the new value to `.works/works.yml`.
 
-Once selected, the **Deploy** button on the work runs through the Kubernetes plugin instead of Vercel.
+Once selected, the **Deploy to Kubernetes** button on the work runs through the Kubernetes plugin instead of Vercel.
 
 ## Custom domains
 
@@ -188,7 +188,7 @@ If a work was deployed to Vercel and you switch it to Kubernetes (or vice-versa)
 - **"kubeconfig is missing a current-context"** — set `current-context:` in the file or fill the **Context** field.
 - **"x509: certificate has expired"** — your cluster CA or client cert is expired; regenerate the kubeconfig.
 - **"403 Forbidden" applying manifests** — your service account lacks `edit` on the namespace. Bind it with `kubectl create rolebinding`.
-- **Deploy stuck at `deploying`** — the new pod isn't passing readiness. `kubectl -n <ns> describe pod -l app.kubernetes.io/name=<slug>` to see why; the deploy facade gives up after ~10 minutes and reports `error`.
+- **Deploy stuck at `deploying`** — the new pod isn't passing readiness. `kubectl -n <ns> describe pod -l app.kubernetes.io/name=<slug>` to see why; the platform stops waiting after 13 minutes and reports `TIMEOUT`.
 - **Image pull `ErrImagePull`** — registry credentials are wrong, or the registry is unreachable from the cluster. Verify with `kubectl run debug --image=<image>:<tag> --rm -it`.
 
 ## Limits and out-of-scope (v1)

@@ -12,12 +12,12 @@ When you create a new work, the platform presents three creation methods. Each m
 
 ## Start from `/new`
 
-`/works/new` is never a page you land on empty. Opening it with no query string redirects to [`/new`](./new-page.md) — the single prompt-and-chips creation surface behind the sidebar's **+ New** button. Picking a Work chip there brings you back here with the kind already chosen and your prompt already in the AI chat.
+`/works/new` is never a page you land on empty. Opening it with no query string redirects to [`/new`](./new-page.md) — the single prompt-and-chips creation surface behind **More…** in the sidebar's **+** menu. Picking a Work chip there brings you back here with the kind already chosen and your prompt already in the AI chat.
 
 ```mermaid
 flowchart LR
-    N["/new — prompt + chip"] -->|Website · Landing Page · Blog<br/>Directory · Awesome Repo| Q["/works/new?mode=ai&kind=…"]
-    I["Idea card → Build"] --> P["/works/new?proposal=…"]
+    N["/new — prompt + chip"] -->|Website · Landing Page · Blog<br/>Directory · Awesome Repo<br/>Knowledge Base · Store| Q["/works/new?mode=ai&kind=…"]
+    I["Idea card → Build dialog"] --> P["/works/new?proposal=…&kind=…"]
     Q --> F["Create-Work form"]
     P --> F
     F -->|Back to options| E["Entry view: prompt + kind chips<br/>Manual · Import · Campaign"]
@@ -49,15 +49,15 @@ Click **← Back to options** at the top of the form and the page swaps to its e
 - The **work-kind chips**, and a one-line description of the selected kind underneath them.
 - An **or** row with three buttons: **Create Work Manually**, **Import Existing Work**, and **Start a campaign**.
 
-Submitting the prompt does not create anything on its own. The text is handed to the AI chat panel prefixed with the kind you picked ("website", "landing page", "blog", "directory", "awesome list repo") plus links to any attachments, the panel opens, and the canvas switches to the AI creation form. That form deliberately starts **empty**: the chat carries your brief, so you are never asked to confirm the same sentence twice.
+Submitting the prompt does not create anything on its own. The text is handed to the AI chat panel prefixed with the kind you picked ("website", "landing page", "blog", "directory", "awesome list repo", "knowledge base", "store") plus links to any attachments, the panel opens, and the canvas switches to the AI creation form. That form deliberately starts **empty**: the chat carries your brief, so you are never asked to confirm the same sentence twice. To create from the form itself, fill in **Describe Your Work**, which it requires. With **Repository** or **App** selected there is no chat turn: the text opens their form as the repository URL.
 
 ### Pick a kind
 
-The chip row offers the five user-selectable [work kinds](./work-kinds.md) — **Website**, **Landing Page**, **Blog**, **Directory**, **Awesome Repo** — followed by **Store** and **Company**, which render here as inert **Soon** chips (the live Company chip lives on `/new`, and `store` has no entry in the kind vocabulary yet).
+The chip row offers the user-selectable [work kinds](./work-kinds.md): **Website**, **Landing Page**, **Blog**, **Directory**, **Awesome Repo**, **Knowledge Base**, **Repository**, **App** (only where App Works are switched on) and **Store** (an inert **Soon** chip while the `works-store` flag is off), followed by **Company**, which renders here as an inert **Soon** chip (the live Company chip lives on `/new`).
 
 - **Picking a chip writes that kind's first example prompt into the box**, so you start from real text you can edit rather than a placeholder hint. It only ever replaces its own seed: once you have edited the text — or arrived with a `?prompt=` handoff — switching chips never overwrites what is in the box.
 - The line under the row explains the selected kind, for example _"A focused one-pager — waitlists, product launches, webinar signups, lead capture."_
-- Every chip is gated by a `works-<kind>` PostHog flag evaluated server-side, and the gate **fails open** — no PostHog key, a missing flag, or an error all leave the chip enabled, so self-hosted installs get every kind. Only a flag that resolves strictly to `false` turns a chip into "Soon".
+- Every chip is gated by a `works-<kind>` PostHog flag evaluated server-side, and the gate **fails open** — no PostHog key, a missing flag, or an error all leave the chip enabled, so self-hosted installs get every kind. Only a flag that resolves strictly to `false` turns a chip into "Soon". **App** is the exception: it fails closed and stays out of the row unless App Works are switched on (see [Work Kinds](./work-kinds.md)).
 - A disabled kind can never be submitted: it is not selectable, it cannot be deep-linked through `?kind=`, and the form falls back to the first live kind.
 - The chosen kind travels with the create call as the Work's `kind`, and kind is **create-only** — `PUT /api/works/:id` will not change it later.
 
@@ -97,13 +97,13 @@ flowchart TD
     J --> K[Import runs in background]
 ```
 
-| Method                        | Best For                                         | AI Required            | Produces Content                                 | Provider Selection                                         |
-| ----------------------------- | ------------------------------------------------ | ---------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
-| **AI Creation**               | Starting from a topic or idea                    | Yes                    | Yes — AI researches, discovers, and writes items | Full (pipeline, AI, search, screenshot, content extractor) |
-| **Manual**                    | Setting up structure first, adding content later | No                     | No — creates an empty work scaffold              | None                                                       |
-| **Import**                    | Bootstrapping from an existing repository        | Depends on source type | Yes (for Awesome README) or copies existing data | Depends on source type                                     |
-| **Repository**                | Attaching agents to a code repository you own    | No                     | No — the repository is used as-is                | None                                                       |
-| **App** _(preview, API only)_ | Running and evolving an existing GitHub project  | No                     | No — the repository is the app's code            | Deploy target only                                         |
+| Method                  | Best For                                         | AI Required            | Produces Content                                 | Provider Selection                                         |
+| ----------------------- | ------------------------------------------------ | ---------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
+| **AI Creation**         | Starting from a topic or idea                    | Yes                    | Yes — AI researches, discovers, and writes items | Full (pipeline, AI, search, screenshot, content extractor) |
+| **Manual** _(API, CLI)_ | Setting up structure first, adding content later | No                     | No — creates an empty work scaffold              | None                                                       |
+| **Import**              | Bootstrapping from an existing repository        | Depends on source type | Yes (for Awesome README) or copies existing data | Depends on source type                                     |
+| **Repository**          | Attaching agents to a code repository you own    | No                     | No — the repository is used as-is                | None                                                       |
+| **App** _(preview)_     | Running and evolving an existing GitHub project  | No                     | No — the repository is the app's code            | Deploy target only                                         |
 
 ## AI Creation
 
@@ -111,7 +111,7 @@ AI creation is the most powerful method. You provide a topic and a prompt, and t
 
 ### What You Provide
 
-- **Work name** (required) — the title of your work (e.g., "Best React Component Libraries").
+- **Work name** (required) — the title of your work (e.g., "Best React Component Libraries"). The **Work Slug** under it is derived from the name and stays editable: lowercase letters, numbers and hyphens, at most 92 characters, because it also names the repositories.
 - **Prompt** (required) — instructions telling the AI what kind of work to build, what to include, and how to organize it. The prompt is the most important input — it guides the entire generation process.
 
 The form offers example prompts to help you get started (e.g., "Create a comprehensive work of...").
@@ -132,7 +132,7 @@ The pipeline plugin is the **orchestrator** — it decides how items are discove
 | **SIM AI**            | Delegates to an external SIM AI workflow. The platform sends a structured payload and receives items back.                                                                                                                                                                | Custom workflows where you've built a SIM AI pipeline tailored to your domain.                                      |
 
 :::tip
-If you don't select a pipeline, the platform uses the **default pipeline** configured by the admin. If no default is set, the system resolves one automatically. Admins can enforce a specific pipeline globally from **Settings**, which locks all users to that pipeline.
+If you don't select a pipeline, the platform uses your **Default Pipeline** from **Settings → Plugins → Pipeline**. If no default is set, the system resolves one automatically. With **Enforce this default** on, the form always preselects that pipeline, even for a Work that has its own, and you can still switch pipelines in the form.
 :::
 
 #### AI Provider
@@ -155,7 +155,7 @@ Different search providers have different strengths — Exa excels at neural/sem
 
 #### Screenshot Provider
 
-The screenshot provider captures website screenshots for items that have URLs. These screenshots appear as visual previews on item cards in the work. Options include ScreenshotOne and Urlbox.
+The screenshot provider captures website screenshots for items that have URLs. These screenshots appear as visual previews on item cards in the work. Options include Gotenberg (self-hosted, the default), ScreenshotOne, Urlbox and Scrapfly.
 
 #### Content Extractor
 
@@ -175,7 +175,7 @@ These fields change dynamically when you switch pipelines.
 
 ### What Happens After Submission
 
-1. The platform uses the selected AI provider to generate work details from your name and prompt: a URL-friendly slug, a description, and seed keywords.
+1. The platform uses the selected AI provider to generate work details from your name and prompt: a URL-friendly slug (unless you typed one in **Work Slug**), a description, and seed keywords.
 2. A new work is created with the generated metadata.
 3. Three git repositories are created: `{slug}-data` (structured item data), `{slug}` (rendered markdown), and `{slug}-website` (deployable static site).
 4. The generation is dispatched as a background task. The selected pipeline plugin takes over and runs autonomously — discovering items, enriching content, and building the work.
@@ -183,7 +183,7 @@ These fields change dynamically when you switch pipelines.
 
 ## Manual Creation
 
-Manual creation is the simplest method. It creates an empty work scaffold — no AI, no generation, no items. You fill in the metadata yourself and add content later.
+Manual creation is the simplest method. It creates an empty work scaffold — no AI, no generation, no items. You fill in the metadata yourself and add content later. This is what `POST /api/works` and the CLI's `work create` do; in the dashboard, **Create Work Manually** opens the same form as AI creation, which starts a generation.
 
 ### What You Provide
 
@@ -235,20 +235,20 @@ For Awesome README imports, you can also configure the **expansion factor** — 
 
 ## From an Idea
 
-Every [Idea](./ideas.md) card carries a **Build** button. It routes to `/works/new?proposal=<id>`, and the create form opens already filled in from the Idea:
+Every [Idea](./ideas.md) card carries a **Build** button. It opens the [Build dialog](./ideas.md#the-build-dialog), where you pick a Work type (the type the AI suggested is preselected), the plugins, or an existing Work to improve. **Continue to the Work form** routes to `/works/new?proposal=<id>&kind=<type>`, and the create form opens already filled in from the Idea, on that type (an Idea that is already building opens the form directly):
 
-| Form field             | Filled from                                                                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Work Name**          | The Idea's title.                                                                                                                                  |
-| **Work Slug**          | The Idea's slug suggestion, falling back to the slugified title. Still editable, and still live-checked for availability as you type.              |
-| **Describe Your Work** | The Idea's AI-refined generated prompt, falling back to its description — so an Idea you wrote by hand still lands your own words in the textarea. |
+| Form field             | Filled from                                                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Work Name**          | The Idea's title.                                                                                                                                           |
+| **Work Slug**          | The Idea's slug suggestion, cut to 92 characters, falling back to the slugified title. Still editable, and still live-checked for availability as you type. |
+| **Describe Your Work** | The Idea's AI-refined generated prompt, falling back to its description — so an Idea you wrote by hand still lands your own words in the textarea.          |
 
 Four rules make the handoff safe:
 
 1. A `?proposal=` always opens in **AI mode**, whatever `mode` says.
 2. If the Idea was already accepted **and** its Work exists, you are redirected straight to that Work instead of starting a duplicate.
 3. Any other status — pending, queued, building, failed, dismissed, or accepted without a Work — still prefills the form, because the dashboard surfaces Ideas of every status and **Build** routes here from all of them.
-4. If the Idea cannot be fetched (deleted, not yours, or a transient blip), the form opens blank rather than erroring the whole route.
+4. If the Idea cannot be fetched (deleted, not yours, or a transient blip), the page opens without the Idea's details (on its entry view unless the address also carries a `mode`) rather than erroring the whole route.
 
 When you submit, the Idea's id travels with the create call, so the resulting Work is recorded as built from that Idea.
 
@@ -326,20 +326,20 @@ What is different from every other kind:
 
 The API equivalent is `POST /api/works` with `kind: "repo"` and
 `repositoryUrl`; the call is rejected when the URL is missing or is not a
-`https://<github.com|gitlab.com|bitbucket.org>/<owner>/<repo>` address.
+`https://github.com/<owner>/<repo>` address (only GitHub is supported today).
 
 ## App Works
 
 :::warning Preview — off by default
 App Works are switched off on every installation until an operator sets `EVER_WORKS_APP_WORKS_ENABLED=true`, and
-the dashboard has no **App** chip or form for them yet.
+the dashboard shows the **App** chip and its **New App Work** form only once it is on (where PostHog is configured, the `works-app` flag must be on too).
 :::
 
 An App Work runs an existing GitHub repository — yours or an open-source project — as a Work: the platform links
 it, forks it or makes a private copy of it in your own GitHub account, and your agents then change it through Tasks.
 Unlike a Repository Work it is meant to be deployed, and unlike every generated kind nothing is generated into it.
 
-Today it is created through the API: `POST /api/works/app-source/inspect` previews a repository without writing
+In the dashboard, pick the **App** chip on `/new` or `/works/new` and paste the repository URL. Through the API, `POST /api/works/app-source/inspect` previews a repository without writing
 anything, then `POST /api/works` with `kind: "app"`, `repositoryUrl`, `repositoryMode` (`link`, `fork` or
 `private-copy`) and, for a fork or a copy, `targetOwner`. See [App Works](./app-works.md) for the whole flow and for
 what the preview can and cannot do yet.
@@ -348,7 +348,7 @@ what the preview can and cannot do yet.
 
 ### Git Provider
 
-All three creation methods require a **connected GitHub account**. GitHub is the only git provider implemented today; GitLab and Bitbucket can be added by implementing the same git-provider plugin interface (see [Git Operations](./git-operations.md)). The git provider stores the work's repositories. You select it in the sidebar before choosing a creation method, and can connect via OAuth if not already linked.
+All three creation methods require a **connected GitHub account**. GitHub is the only git provider implemented today; GitLab and Bitbucket can be added by implementing the same git-provider plugin interface (see [Git Operations](./git-operations.md)). The git provider stores the work's repositories. You select it in the sidebar of the create form, after choosing a creation method, and can connect via OAuth if not already linked.
 
 If GitHub is not connected, the AI and Manual methods will show an error prompting you to connect it. The Import method requires it for accessing source repositories.
 
@@ -358,12 +358,13 @@ Optionally, you can select a **deploy provider** (e.g., Vercel) in the sidebar. 
 
 ### Deploy Provider Selector — What Is in the List
 
-The sidebar selector lists the **loaded deployment plugins**, not every deploy target the platform knows about. Today that means two rows:
+The sidebar selector lists the **loaded deployment plugins**, not every deploy target the platform knows about. Today that means three rows:
 
-| Row            | Provider id | You supply                                               | Notes                                                                                                           |
-| -------------- | ----------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| **Vercel**     | `vercel`    | A Vercel API token.                                      | Becomes the default as soon as its token is connected.                                                          |
-| **Kubernetes** | `k8s`       | A kubeconfig, or the platform's shared customer cluster. | Needs no external account, so it is the zero-config fallback. See [Kubernetes Deployment](./k8s-deployment.md). |
+| Row                    | Provider id  | You supply                                                                   | Notes                                                                                                           |
+| ---------------------- | ------------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Vercel**             | `vercel`     | A Vercel API token.                                                          | Becomes the default as soon as its token is connected.                                                          |
+| **Cloudflare Workers** | `cloudflare` | A Cloudflare API token and account ID, unless the platform hosts your sites. | Hosts the website as static files. See [Cloudflare Workers Deployment](./cloudflare-deployment.md).             |
+| **Kubernetes**         | `k8s`        | A kubeconfig, or the platform's shared customer cluster.                     | Needs no external account, so it is the zero-config fallback. See [Kubernetes Deployment](./k8s-deployment.md). |
 
 Each row shows **Ready to deploy** or **Not configured**. Selecting a row that is enabled but not configured reveals a **Configure** link straight to that plugin's settings page at `/plugins/<id>`.
 
@@ -380,7 +381,7 @@ The preselected provider is resolved server-side in this order:
 
 ### Git Provider Picker — Connection States
 
-The **Git Provider** block above the deploy selector lists each available provider with its live connection state, and offers **Connect** for any that is not linked. Connecting starts the OAuth flow and returns you to `/works/new` when it completes.
+The **Git Provider** block above the deploy selector lists each available provider with its live connection state, and offers **Connect** for any that is not linked. Connecting starts the OAuth flow; when it completes it sends you back to `/works/new`, which opens `/new`, so you start the form again.
 
 Two behaviours are worth knowing:
 
@@ -402,7 +403,7 @@ The platform resolves providers through a cascade:
 
 1. **Your selection** in the form (highest priority).
 2. **Work-level defaults** — if you're regenerating an existing work, the providers from the last generation are pre-selected.
-3. **Admin-enforced pipeline** — if the admin has enforced a specific pipeline in Settings, that pipeline is locked and you cannot change it.
+3. **Enforced default pipeline**: if you turned on **Enforce this default** for your Default Pipeline in Settings, that pipeline is preselected even when the Work has its own; you can still switch it in the form.
 4. **System defaults** — each provider category has a default plugin (e.g., Tavily is the default search provider, the Local Content Extractor is the default content extractor).
 
 If you don't explicitly select providers, the platform uses the defaults. The form shows which providers are configured (green checkmark) and which are not (grayed out). You cannot select a provider that isn't configured — you need to set it up in the plugin settings first.

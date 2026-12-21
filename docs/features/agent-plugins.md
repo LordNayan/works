@@ -55,7 +55,7 @@ Three ways, in increasing order of how much the platform does for you:
 2. **From git or npm.** Requires an **allowlist entry** for that exact package
    name or git URL. Fetching code on someone's behalf is an operator decision,
    so it is one you have to make explicitly.
-3. **Built by Ever Works.** Export your own skills as a package — see below.
+3. **Built by Ever Works.** The platform can build a package from your own skills, though no screen or command starts that export yet (see below).
 
 A fetched package is validated before it is kept. One that fails is **deleted**,
 not left on disk, so it cannot be picked up later by the directory scanner.
@@ -96,8 +96,9 @@ allow it.
 
 ## Exporting your own skills
 
-Skills you have written can be exported as a conformant package for use in any
-other client:
+The platform can build a conformant package from skills you have written, for
+use in any other client. No screen, API route or CLI command starts that export
+yet. To see the packages installed here, run:
 
 ```bash
 ever-works plugins agent-plugins list

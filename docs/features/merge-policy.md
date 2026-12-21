@@ -34,7 +34,7 @@ Resolution is a **deep merge, not a replace**: the most specific scope that decl
 
 ### Writing a policy
 
-Each scope accepts an additive optional `mergePolicy` object on its existing update endpoint:
+Each scope has a **Merge policy** card in its settings (the Work's, the Agent's and the Organization's), and accepts an additive optional `mergePolicy` object on its existing update endpoint:
 
 - `PATCH /api/works/:id` — the Work scope
 - `PATCH /api/agents/:id` — the Agent scope (most specific)
@@ -77,6 +77,14 @@ When a merge is refused, the decision carries a stable machine-readable code alo
 | `gate-not-green`           | `requireGreenGate` is on and the gate is not green.                               |
 | `human-approval-required`  | `requireHumanApproval` is on (or the floor applies) and no approval is on record. |
 | `target-branch-mismatch`   | The pull request's live base is not the planned base: it was retargeted.          |
+| `approval-missing`         | No recorded approval names this pull request.                                     |
+| `approval-stale`           | The approval was given for an earlier head commit.                                |
+| `approval-expired`         | The matching approval is too old.                                                 |
+| `approval-not-human`       | The recorded decision was not made by a person.                                   |
+| `approver-not-entitled`    | The approver may not approve for this Task's scope.                               |
+| `pull-request-not-open`    | The pull request is a draft, closed or already merged.                            |
+| `pull-request-not-green`   | The provider's CI is not green at merge time.                                     |
+| `head-sha-unknown`         | The pull request's head commit could not be read.                                 |
 
 Every path that could land a pull request on an Agent's behalf routes through one decision point, so the answer is the same wherever it is asked.
 

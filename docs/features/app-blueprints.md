@@ -21,7 +21,7 @@ App Works are a **preview**, switched off on every installation until an operato
 | Switch                            | Read by                                                             | Default          | What it does                                                                                                        |
 | --------------------------------- | ------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `EVER_WORKS_APP_WORKS_ENABLED`    | API and Trigger.dev worker (and the web app when it has no PostHog) | `false`          | Only the exact value `true` turns App Works on.                                                                     |
-| `works-app` (PostHog flag)        | Web app                                                             | Off when missing | Gates the dashboard's **App** chip (not shipped yet). Fails closed: only a strict `true` shows it.                  |
+| `works-app` (PostHog flag)        | Web app                                                             | Off when missing | Gates the dashboard's **App** chip and its **New App Work** form. Fails closed: only a strict `true` shows it.      |
 | `EVER_WORKS_APP_LAUNCHER_ENABLED` | API                                                                 | `false`          | Turns on the [App Launcher](./app-launcher.md), where live App Works appear.                                        |
 | `APP_WORKS_CLOUD_PUSH_ENABLED`    | API                                                                 | `false`          | Lets cloud agent runs push App Work branches — see [Evolving the app](./app-works.md#evolving-the-app-with-agents). |
 
@@ -83,7 +83,7 @@ When a Blueprint matches, the inspect preview shows it with its version, and the
 - **Your file is never overwritten.** A `.works/works.yml` of another kind, or one that cannot be read, stops the apply and is left as it is. If the file already holds an App spec, the Blueprint is merged into it — your values win every conflict, and each conflict is marked with a comment — and the result is proposed as a pull request from `ever-works/app-setup`, even on a repository the platform created.
 - **One commit or one pull request.** A repository the platform created for this App Work, with no App spec of its own yet, gets one commit on its default branch. Every other repository gets the pull request.
 
-The **App Provisioner**, the agent meant to write an App spec for you when no Blueprint exists, is not built yet: without a Blueprint, the platform records only where the repository came from, and the rest of the App spec is yours to write.
+When no Blueprint matches and the repository has no valid App spec, the **App Provisioner** takes over: it inspects the repository, drafts a `.works/works.yml`, and files an `app-provision` Task whose Agent proposes the App spec in a pull request. The **Provisioning** card on the App Work's Overview shows where it stands, and you can start it again from there or with `POST /api/works/:id/provision`.
 
 ## Licenses in a Blueprint
 

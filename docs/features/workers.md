@@ -80,7 +80,7 @@ Everything else is enqueued by something you — or an Agent — did. The API re
 | `run-plugin-operation`          | A [plugin](./plugins.md) operation is declared or called `long-running`.            | 60 minutes           |
 | `terminal-session`              | You open an [Agent Terminal](./agent-terminals.md).                                 | 60 minutes           |
 | `template-customization`        | A [template](./website-templates.md) is customized for a Work.                      | 60 minutes           |
-| `workflow-run`                  | `POST /api/workflows/:id/run` creates the run row, then enqueues it.                | —                    |
+| `workflow-run`                  | `POST /api/workflows/:id/run` creates the run row, then enqueues it.                | 60 minutes           |
 | `webhook-delivery`              | An event matches an [outbound webhook](../advanced/webhook-system.md) subscription. | 30 minutes           |
 | `kb-reembed-work`               | A Work's Knowledge Base needs re-embedding wholesale.                               | 30 minutes           |
 | `kb-transcribe`                 | An uploaded audio source needs a transcript.                                        | 30 minutes           |
@@ -163,7 +163,7 @@ Part of that seam is shipped and part of it is not — the selector is honoured 
 1. **Watch the feed.** [Activity](./activity.md) is the workspace-wide log; every Agent, Task and Work also has its own Activity tab showing the runs that touched it. Failures land there with the reason attached.
 2. **Open the Agent.** The Agent detail page's **Dashboard** tab is the per-Agent cockpit: the status pill (`draft`, `active`, `paused`, `running`, `error`, `archived`) and tiles for **Heartbeat** (its cadence, or `Manual`), **Idle behavior**, **Last run** and **Next heartbeat**, over a health strip that turns red once the error count is non-zero. To fire a heartbeat immediately instead of waiting for the next dispatcher tick, call `POST /api/agents/:id/run-now` — it answers `202 Accepted` and is rate-limited to 30 calls a minute — or ask the platform chat to run the Agent now, which is the `run_agent_now` tool posting to that same endpoint. The response says what happened: a run id when a run was enqueued, or a skip reason (`already-claimed`, `inactive`, `concurrency-limit`, `agent-missing`) when one was not.
 3. **Read the run.** Agent runs are listed on the Agent's **Activity** tab and across the workspace under **Sidebar → Teams → Sessions**, where you can open a run, follow its steps, and [steer or interrupt](./sessions-and-steering.md) it while it is live.
-4. **Re-run a schedule by hand.** A Work's **Schedule** card has its own **Run now** button (the schedule has to be active), and a Mission's detail page has one for its tick. Both enqueue exactly the job the cron would have.
+4. **Re-run a schedule by hand.** The **Automation** card on a Work's **Scheduled updates** page has its own **Run now** button (the schedule has to be active), and a Mission's detail page has one for its tick. Both enqueue exactly the job the cron would have.
 5. **Check what it cost.** Every run attributes spend to the Agent, Task or Work that caused it — see [Budgets & Usage](./budgets-and-usage.md).
 
 :::tip A job that never seems to run

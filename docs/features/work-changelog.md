@@ -60,7 +60,7 @@ Generation runs still record status, duration, and metrics, but they now also in
 
 ## UI Behavior
 
-The History tab now supports:
+The **History** tab (**Worker → History**, `/works/:id/generator/history`) supports:
 
 - **Pagination** for larger works
 - **Activity-type filtering** (`generation`, `items`, `comparisons`, `taxonomy`, `community PR`)

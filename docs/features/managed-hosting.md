@@ -26,14 +26,14 @@ The choice is made in the [onboarding wizard](./onboarding.md) at **Step 5 — Y
 | **Vercel**     | `vercel`     | Your Vercel API token.                 | The deploy workflow and domain sync.                                                               |
 | **Kubernetes** | `k8s`        | A kubeconfig, or a platform cluster.\* | Manifests, registry auth, ingress; DNS only when the managed-subdomain mode is on for this deploy. |
 
-\* The Kubernetes provider can also target a **platform-managed** cluster instead of your own: its **Target cluster** setting offers `k8s-works-shared` (the Ever Works shared customer cluster, the default) alongside `custom-kubeconfig`. That is the second shape of managed hosting — the same platform cluster, reached through the `k8s` provider. The full decision matrix lives in [Managed Deployment & Cluster Sources](../advanced/managed-deployment.md).
+\* The Kubernetes provider can also target a **platform-managed** cluster instead of your own: its **Target cluster** setting offers `k8s-works-shared` (the Ever Works shared customer cluster, the recommended choice) alongside `custom-kubeconfig`. That is the second shape of managed hosting — the same platform cluster, reached through the `k8s` provider. The full decision matrix lives in [Managed Deployment & Cluster Sources](../advanced/managed-deployment.md).
 
 Two things are worth knowing before you count on the `ever-works` provider:
 
 - **It is env-gated.** The option is only persisted on a new Work when the platform has `DEPLOY_EVER_WORKS_ENABLED` turned on. If it is off, Work creation logs the fallback and stores `vercel` instead — so a Work is never left pointing at a provider that cannot resolve.
 - **It is capped per account.** Creating a Work on `ever-works` checks a per-user cap on active managed Works (default **3**, `EVER_WORKS_DEPLOY_MAX_WORKS_PER_USER`) and fails before any repository is created if you are over it. The onboarding card states the cap.
 
-Because `ever-works` is a platform provider rather than a registered deploy plugin, the **provider selector on the Deploy tab lists the installed deploy plugins** (Vercel, Kubernetes). Switching an existing Work to the managed provider from that dropdown is not supported — `PATCH /api/works/:id { deployProvider }` rejects any id that is not a registered plugin with `Unsupported deploy provider: …`.
+Because `ever-works` is a platform provider rather than a registered deploy plugin, the **provider selector on the Deploy tab lists the installed deploy plugins** (Vercel, Kubernetes, Cloudflare Workers). Switching an existing Work to the managed provider from that dropdown is not supported — `PATCH /api/works/:id { deployProvider }` rejects any id that is not a registered plugin with `Unsupported deploy provider: …`.
 
 ## What a managed Work gets
 
@@ -82,7 +82,7 @@ Deleting a Work also removes what its deploy created on a platform-managed clust
 
 ### The Site URL / Subdomain card
 
-On **Work → Deploy** (`/works/:id/deploy`) a card titled **Site URL / Subdomain** sits directly above **Custom Domains** — the managed subdomain is the primary address, and custom domains are additive on top of it. The card is rendered for Works on the `ever-works` and `k8s` providers.
+On **Work → Deploy** (`/works/:id/deploy`) a card titled **Site URL / Subdomain** sits directly above **Custom Domains** — the managed subdomain is the primary address, and custom domains are additive on top of it. The card is rendered for Works on the `ever-works`, `k8s` and `cloudflare` providers.
 
 | What you see                                                          | What it means                                                                                     |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -92,7 +92,7 @@ On **Work → Deploy** (`/works/:id/deploy`) a card titled **Site URL / Subdomai
 | **Change subdomain** input, `.ever.works` suffix and **Save**         | The claim is editable for this Work.                                                              |
 | _Managed subdomain is read-only for this Work._                       | The Work's provider (or this environment's flag) does not allow re-allocation.                    |
 
-Editing is allowed for the `ever-works` provider always, and for `k8s` only when `K8S_MANAGED_SUBDOMAIN` is on — the same gate the deploy path uses.
+Editing is allowed for the `ever-works` and `cloudflare` providers always, and for `k8s` only when `K8S_MANAGED_SUBDOMAIN` is on — the same gate the deploy path uses.
 
 ### Renaming a subdomain
 
@@ -101,12 +101,12 @@ A rename is not a deploy: it validates the new label, checks that the name is fr
 Rules enforced on the way in:
 
 - Lowercase letters, digits and hyphens, no leading or trailing hyphen, 1–63 characters. Anything else returns `400` with _"Invalid subdomain format…"_. The form's own hint asks for 3–63 characters.
-- **Reserved platform labels are refused** with `400`. The blocklist is `www`, `api`, `app`, `admin`, `mail`, `auth`, `docs`, `mcp`, `status`, `platform`, `dashboard`, `cdn`, `static`, `root`, `mx`, `ns`, `ns1`, `ns2`, `lb`, plus the per-environment forms of the service names (`api-dev`, `api-stage`, `apidev`, `apistage`, and the same for `www`, `app`, `admin`, `auth`, `docs`, `mcp`, `status`, `platform` and `dashboard`). Automatic allocation uses the same list.
+- **Reserved platform labels are refused** with `400`. The blocklist is `www`, `api`, `app`, `admin`, `mail`, `auth`, `docs`, `mcp`, `status`, `platform`, `dashboard`, `cdn`, `static`, `root`, `mx`, `ns`, `ns1`, `ns2`, `lb`, `update`, `updates`, `download`, `downloads`, `releases`, `desktop`, sign-in and account names (`login`, `signup`, `account`, `billing`, `checkout`, `sso`, `help`, `my` and others), `one` and any label that starts with `one-`, plus the per-environment forms of the service names (`api-dev`, `api-stage`, `apidev`, `apistage`, and the same for `www`, `app`, `admin`, `auth`, `docs`, `mcp`, `status`, `platform` and `dashboard`). Automatic allocation uses the same list.
 - A label already claimed by another Work returns `409`, including when two renames race for the same label.
 - **A name that already exists in the DNS zone returns `409`** (_"already in use"_), whatever it points at and whatever the record type (CNAME, A, AAAA, TXT, MX, …): the zone also holds hosts that are not Works. Nothing is written. If the zone cannot be checked, the rename returns `503` and nothing changes; try again.
 - For a Cloudflare Workers Work the same check runs against the platform zone, even though the rename writes no record: its next deploy would take the hostname over. A Work that publishes to a member's own Cloudflare zone is checked in the platform zone too, so a name taken there is refused even if it is free in the member's zone.
 - Re-saving the label you already have is a no-op — DNS is not touched.
-- A Work whose provider (or environment flag) doesn't allow re-allocation is refused with `400` and the reason spelled out: _"Managed subdomain is not editable for this work (requires ever-works or k8s provider with managed mode active)."_
+- A Work whose provider (or environment flag) doesn't allow re-allocation is refused with `400` and the reason spelled out: _"Managed subdomain is not editable for this work (requires the ever-works or cloudflare provider, or k8s with managed mode active)."_
 - If managed DNS isn't wired on this installation at all, the rename fails with a `500` that names the missing piece — _"Managed DNS is not configured on this environment (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ZONE_ID / EVER_WORKS_DEPLOY_LB_HOSTNAME missing)."_ or the same for `EVER_WORKS_DEPLOY_LB_HOSTNAME` alone — and nothing is persisted.
 
 Every successful rename is written to the [activity log](./activity.md) as `work.managed-subdomain.updated`, with the new label and FQDN in its details.

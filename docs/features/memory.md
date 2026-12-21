@@ -27,18 +27,19 @@ Memory is **additive**: it removes and renames nothing. The per-Work workbench a
 
 ## Finding it
 
-**Sidebar → Memory**, below Agents. The retired `/meetings` index redirects to `/memory#meetings`, filters and all.
+**Sidebar → Memory**, below Teams (and below Fleet when Fleet is on). The retired `/meetings` index redirects to `/memory#meetings`, filters and all.
 
 The page is a single column of blocks, in this order:
 
-1. **Header** — the title, and the **Consolidate** action.
-2. **Awaiting review** — proposed documents needing a human. Absent when the queue is empty.
-3. **Files** — every file you can see, in folders.
-4. **Originals** — upload files into org-wide Memory.
-5. **Agent Memory** — what the agents remember from their runs.
-6. **Meetings** (`#meetings`) — the meetings catalog.
-7. **Search, counts, facet chips and the document list.**
-8. **Scheduled consolidation** — the settings form, deliberately last: you came here to read documents, not to meet a form.
+1. **Header** — the title, the **Overview** / **Library** view switch, and the **Consolidate** action.
+2. **Facts**: short facts kept for the workspace, which you can search, edit and forget one at a time.
+3. **Awaiting review** — proposed documents needing a human. Absent when the queue is empty.
+4. **Files** — every file you can see, in folders.
+5. **Originals** — upload files into org-wide Memory.
+6. **Agent Memory** — what the agents remember from their runs.
+7. **Meetings** (`#meetings`) — the meetings catalog.
+8. **Search, counts, facet chips and the document list.**
+9. **Scheduled consolidation** — the settings form, deliberately last: you came here to read documents, not to meet a form.
 
 ## Searching and filtering
 

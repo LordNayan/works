@@ -82,12 +82,12 @@ flowchart TD
     X[Skipped — nothing to report]
     N[In-app notification row<br/>category: digest]
     F[Fanout event digest_ready]
-    CH[External channels<br/>Slack / Discord / Telegram /<br/>WhatsApp / Novu]
+    CH[E-mail and external channels<br/>Slack / Discord / Telegram /<br/>WhatsApp / Novu]
     C --> U --> K
     C --> O --> K
     K -- yes --> X
     K -- no --> N --> F
-    F -.->|not yet — no registry row| CH
+    F --> CH
 ```
 
 | Cadence    | Dispatched                              | Window covered                     |
@@ -108,9 +108,9 @@ Delivery reuses the [notifications](./notifications.md) stack rather than invent
 
 ### Where a digest actually lands today
 
-**A digest reaches the bell, and only the bell.** `digest_ready` has no row in the notification event-type registry yet, and the channel resolver answers an unregistered key with in-app _before_ it consults your per-channel subscriptions. So subscribing a Slack, Discord, Telegram, WhatsApp or Novu channel to `digest_ready` changes nothing while the key is unregistered — the fanout is wired, the registry row is what is missing. [Notifications](./notifications.md) states the same rule for every unregistered event key. External delivery follows once the key is registered; nothing about the composition or the in-app briefing changes when it is.
+**A digest reaches the bell, and by default your e-mail too.** `digest_ready` is a registered, non-urgent event with `in-app` and `email` as its default channels. E-mail goes out when mail is set up and your address is verified. It has its own **Digest** group at **Settings → Notifications**, where you can also switch on a Slack, Discord, Telegram, WhatsApp or Novu channel for it. See [Notifications](./notifications.md).
 
-Because the resolver short-circuits there, quiet hours and category mutes have nothing to act on for digests today: muting the `digest` category cannot silence an external copy that is not being sent, and the bell keeps recording the briefing either way. When `digest_ready` is registered, digests will inherit those semantics exactly as every other event does.
+Because `digest_ready` is a registered event, quiet hours and category mutes act on digests as on every other event: muting the `digest` category stops the external copies, and the bell keeps recording the briefing.
 
 ## How to turn on your personal digest
 
@@ -119,7 +119,7 @@ Because the resolver short-circuits there, quiet hours and category mutes have n
 3. Turn on **Send me a personal digest**.
 4. Pick a **Cadence** — _Daily_ (last 24 hours) or _Weekly_ (last 7 days).
 5. Click **Save**. A toast confirms _"Digest settings saved"_, and the form re-renders from the server's persisted value rather than an optimistic guess.
-6. Know where it will land: in the bell and on `/activity`. Adding a channel at **Settings → Channels** (`/settings/integrations/channels`) does **not** yet route digests to it, because `digest_ready` is not in the event-type registry — see [Notifications](./notifications.md).
+6. Know where it will land: in the bell, on `/activity`, and by e-mail by default. A channel added at **Settings → Channels** (`/settings/integrations/channels`) receives digests once you switch it on in the **Digest** group of **Settings → Notifications**. See [Notifications](./notifications.md).
 
 Your cadence is a single tri-state preference (`off` / `daily` / `weekly`), so changing the cadence changes which pass picks you up, and turning the digest off keeps no hidden cadence behind it.
 
@@ -132,7 +132,7 @@ Your cadence is a single tri-state preference (`off` / `daily` / `weekly`), so c
 5. Leave **Include an AI summary** on, or turn it off to receive counts only.
 6. Click **Save**. Once the first briefing has gone out, the page shows **Last sent** with its timestamp next to the button.
 
-Writes go through the organization-admin check (`ensureAdmin`) and reads through the membership check (`ensureMember`); today both resolve to plain membership, because there is no separate org-admin role in the schema yet. The distinction is reserved for that future role, so it lands in one place instead of being retrofitted across every write route. A foreign organization id is answered with a `404`, never a `403`, so an organization you are not a member of stays indistinguishable from one that does not exist.
+Writes go through the organization-admin check (`ensureAdmin`) and reads through the membership check (`ensureMember`); by default both resolve to plain membership, even though a roster member can now hold the `admin` role. The distinction is kept so a stricter admin check lands in one place instead of being retrofitted across every write route. A foreign organization id is answered with a `404`, never a `403`, so an organization you are not a member of stays indistinguishable from one that does not exist.
 
 ## Preview a digest without waiting for the cron
 
@@ -226,16 +226,16 @@ Every read is bounded, so an account of any size composes in predictable time.
 
 ## Troubleshooting
 
-| Symptom                                                         | Likely cause                                                                                                                                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| No digest arrived this morning                                  | The window was quiet — nothing happened, so nothing was sent. Confirm with `GET /api/digest?period=daily`.                                                         |
-| The digest arrives in-app but never in Slack or Discord         | Expected today — `digest_ready` has no event-type registry row, so digests resolve to in-app only whatever you subscribe. See [Notifications](./notifications.md). |
-| The digest has counts but no written summary                    | No AI provider is configured, the call failed, or the narrative is turned off. The digest itself states which.                                                     |
-| The **Organization** scope shows "No active organization"       | The session has no active organization. Create or switch to one first — see [Teams](./teams.md).                                                                   |
-| Saving the organization scope returns `404`                     | Either there is no active organization, or the one in scope is not yours. Both answer identically by design.                                                       |
-| The organization digest went to one person, not the whole team  | Expected today: an organization briefing is delivered to the tenant owner. Members keep receiving their own personal digests.                                      |
-| A weekly digest arrived on a day that is not Monday             | It was composed on demand — `GET /api/digest?period=weekly` or the `get_digest` chat tool. The scheduled weekly pass only runs on Mondays.                         |
-| Goals show in a personal digest but not in the organization one | Goals and escalations are per-user stores, so they are omitted from organization digests rather than attributed to one member.                                     |
+| Symptom                                                         | Likely cause                                                                                                                                                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No digest arrived this morning                                  | The window was quiet — nothing happened, so nothing was sent. Confirm with `GET /api/digest?period=daily`.                                                        |
+| The digest arrives in-app but never in Slack or Discord         | The channel is not switched on for the digest event. Turn it on in the **Digest** group of **Settings → Notifications**. See [Notifications](./notifications.md). |
+| The digest has counts but no written summary                    | No AI provider is configured, the call failed, or the narrative is turned off. The digest itself states which.                                                    |
+| The **Organization** scope shows "No active organization"       | The session has no active organization. Create or switch to one first — see [Teams](./teams.md).                                                                  |
+| Saving the organization scope returns `404`                     | Either there is no active organization, or the one in scope is not yours. Both answer identically by design.                                                      |
+| The organization digest went to one person, not the whole team  | Expected today: an organization briefing is delivered to the tenant owner. Members keep receiving their own personal digests.                                     |
+| A weekly digest arrived on a day that is not Monday             | It was composed on demand — `GET /api/digest?period=weekly` or the `get_digest` chat tool. The scheduled weekly pass only runs on Mondays.                        |
+| Goals show in a personal digest but not in the organization one | Goals and escalations are per-user stores, so they are omitted from organization digests rather than attributed to one member.                                    |
 
 ## Related
 

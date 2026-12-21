@@ -135,7 +135,7 @@ trimmed at 30.
 | Retrieval trail      | 30 d    | 365 d             |
 | Fleet jobs           | 30 d    | 365 d             |
 
-Ticking **Include full history** lifts every window to its second column. It never adds a section
+Starting a backup with `includeFullHistory: true` lifts every window to its second column. It never adds a section
 that would otherwise be excluded and never changes the size limits. Every applied trim is recorded
 in the manifest with the cutoff it used and the number of rows it left out.
 

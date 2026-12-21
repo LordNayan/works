@@ -2,7 +2,7 @@
 id: sessions-and-steering
 title: Sessions & Run Steering
 sidebar_label: Sessions & Steering
-description: Watch every agent run at /agents/sessions — attach a terminal, read why a run is queued, and answer the one that parked waiting for you.
+description: Watch every agent run at /agents/activity — attach a terminal, read why a run is queued, and answer the one that parked waiting for you.
 ---
 
 # Sessions & Run Steering
@@ -27,7 +27,7 @@ Filters (each one only ever narrows your own set — you cannot widen it to some
 | `agentId`   | uuid                                                                                                                            |
 | `taskId`    | uuid                                                                                                                            |
 | `attention` | `1` · `true` — the union of "the Agent asked a question" (`awaitingInput`) and "the platform raised a flag" (`attentionReason`) |
-| `limit`     | 1–200 (default 50)                                                                                                              |
+| `limit`     | 1–200 (default 25)                                                                                                              |
 | `offset`    | ≥ 0                                                                                                                             |
 
 Each row carries what the run cost and changed — duration, tokens, changed files, spend — plus its gate status and attempt count, whether it is `awaitingInput`, and why it is queued if it is.
@@ -36,12 +36,12 @@ A Work's header polls a cheaper summary of the same data:
 
 ```
 GET /api/works/:id/runs-summary
-→ { running, queued, awaiting, failedLast24h }
+→ { running, queued, awaiting, failedLast24h, needsAttention, costCentsTotal, costCentsLast24h, totalTokens, totalTokensLast24h }
 ```
 
 ### Where to find it
 
-**Sidebar → Teams → Sessions** (`/agents/sessions`) is the Sessions tab of the Teams hub, beside **Teams**, **Agents** and **Archived**. The page server-renders your most recent 100 runs and resolves the Agent and Work id → name maps once, so every row reads as names rather than uuids. All three fetches are defensive: a flaky API renders the empty state, never a 500.
+**Sidebar → Teams → Agents → Activity** (`/agents/activity`) is the Activity sub-tab of the Agents tab, beside **Agents** and **Skills**. It opens on the **Sessions** view; **Ledger** shows the same runs on a Day / Week / Month calendar. The old address `/agents/sessions` still works and redirects here. The page server-renders your most recent 100 runs and resolves the Agent and Work id → name maps once, so every row reads as names rather than uuids. All three fetches are defensive: a flaky API renders the empty state, never a 500.
 
 - **Filters** — a status select (`All statuses`, then the five statuses), a Work select (`All Works`), and a **Group by Work** toggle that is on by default (named Works alphabetically, the **No Work** bucket last). Changing either select re-runs the same `GET /api/agents/runs` query.
 - **Live follow** — the list re-polls every **10 seconds** while anything is `queued` or `running`, and not at all when nothing is. An idle fleet costs zero requests.
@@ -62,7 +62,7 @@ GET /api/works/:id/runs-summary
 | **Attach**                       | Opens this run's live terminal — see below.                                                                                                                                                        |
 | Queued reason                    | A second line under a `queued` row saying why it is waiting.                                                                                                                                       |
 
-Clicking the row body opens the **session detail** at `/agents/sessions/:runId`: the same header plus a **runner** chip naming the pipeline plugin hosting the run, message / tool-call / file counts, the touched-file list, and the captured **Timeline** — message bubbles and expandable tool-call rows with redacted argument and result previews, paged by **Load more**. While the run is live, or awaiting input, the page follows it every **5 seconds** and appends only entries it does not already have; the steering box described below sits at the foot of the page, and the footer prints the run id (plus the chat-message and memory-session ids when the run has them) for support.
+Clicking the row body opens the **session detail** at `/agents/activity/:runId`: the same header plus a **runner** chip naming the pipeline plugin hosting the run, message / tool-call / file counts, the touched-file list, and the captured **Timeline** — message bubbles and expandable tool-call rows with redacted argument and result previews, paged by **Load more entries**. While the run is live, or awaiting input, the page follows it every **5 seconds** and appends only entries it does not already have; the steering box described below sits at the foot of the page, and the footer prints the run id (plus the chat-message and memory-session ids when the run has them) for support.
 
 ### Attach a terminal to a live run
 
@@ -74,7 +74,7 @@ Steering and a terminal answer different questions. Steering hands the Agent a m
 
 ## Why a run sits queued — the dispatch gate
 
-`queued` does not mean "about to start". Every path that enqueues an Agent run — the Task fan-out, a board or batch run, `POST /api/agents/:id/assign-task`, resume, agent-mention chat replies, the heartbeat cron and **Run heartbeat now** — first asks the **dispatch gate** whether a run may be handed to the [job runtime](./workers.md) right now. When the answer is no, the run row is created anyway with `status='queued'` and a `queuedReason`, and only the enqueue is skipped. Nothing is lost: the work waits in the Sessions list and is promoted later.
+`queued` does not mean "about to start". Every path that enqueues an Agent run — the Task fan-out, a board or batch run, `POST /api/agents/:id/assign-task`, resume, agent-mention chat replies, the heartbeat cron and **Run now** (on the **Schedules** page, or `POST /api/agents/:id/run-now`) — first asks the **dispatch gate** whether a run may be handed to the [job runtime](./workers.md) right now. When the answer is no, the run row is created anyway with `status='queued'` and a `queuedReason`, and only the enqueue is skipped. Nothing is lost: the work waits in the Sessions list and is promoted later. Heartbeat runs are the exception: a refused heartbeat creates no row. The heartbeat cron offers it again on its next tick, and `POST /api/agents/:id/run-now` answers `skipped` with the reason `concurrency-limit`.
 
 `POST /api/agents/:id/assign-task` says so out loud:
 
@@ -84,10 +84,15 @@ Steering and a terminal answer different questions. Steering hands the Agent a m
 
 ### The queued reasons
 
-| `queuedReason`         | Written when                                                                                       | What clears it                                                                                                                                                                                                      |
-| ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `concurrency-limit`    | A concurrency valve is saturated for this Work, organization or user.                              | The gate promotes the oldest parked run for that Work as soon as a slot frees. The Sessions list renders this one as **Waiting for a concurrency slot**.                                                            |
-| `insufficient-credits` | The owner's plan is credit-limited and the balance is exhausted, with credits enforcement enabled. | A top-up. This reason is deliberately **not** promoted by the capacity drain — a credits-parked run waits for money, not for a slot, so it stays visibly queued. See [Credits & Billing](./credits-and-billing.md). |
+| `queuedReason`         | Written when                                                                                                     | What clears it                                                                                                                                                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `concurrency-limit`    | A concurrency valve is saturated for this Work, organization or user.                                            | The gate promotes the oldest parked run for that Work as soon as a slot frees. The Sessions list renders this one as **Waiting for a concurrency slot**.                                                            |
+| `insufficient-credits` | The owner's plan is credit-limited and the balance is exhausted, with credits enforcement enabled.               | A top-up. This reason is deliberately **not** promoted by the capacity drain — a credits-parked run waits for money, not for a slot, so it stays visibly queued. See [Credits & Billing](./credits-and-billing.md). |
+| `kill-switch`          | An operator set the global stop flag: no new run starts.                                                         | Clearing the flag. The held runs are then promoted.                                                                                                                                                                 |
+| `agent-paused`         | The run's Agent is paused or stopped.                                                                            | Resuming the Agent releases the runs it held.                                                                                                                                                                       |
+| `work-paused`          | The run's Work is paused.                                                                                        | Resuming the Work.                                                                                                                                                                                                  |
+| `work-budget`          | An App Work's own monthly budget is used up.                                                                     | A new budget period, a raised cap, or removing the budget.                                                                                                                                                          |
+| `app-changes-paused`   | An App Work Task was started while the operator has app changes switched off (`EVER_WORKS_APP_CHANGES_ENABLED`). | The operator switching app changes back on.                                                                                                                                                                         |
 
 Any reason the dashboard has no phrase for is printed verbatim, so a token added server-side is legible the day it ships.
 
@@ -102,12 +107,12 @@ Two concurrency valves, both **operator safety knobs rather than product limits*
 
 Setting either to `0` or a negative number disables that valve entirely, count query included.
 
-Two further policies sit in the same chain, and both ship **dark**:
+Before the valves, the chain checks the global stop flag, then the Agent's pause, then the Work's pause, and each one holds the run with its own reason from the table above. Two further capacity and billing policies sit in the same chain, and both ship **dark**:
 
 - **Plan concurrency** (`PLAN_CONCURRENCY_ENFORCEMENT=on`) folds a plan's `max-concurrent-runs` entitlement into the org valve as a **raise-only** adjustment, measured against the buying user's own in-flight count. It can exempt a run the env valve was about to park; it can never park a run that would otherwise have started.
 - **The credits precheck** (`CREDITS_ENFORCEMENT=on|off`) parks a credit-limited owner whose balance is exhausted. Left unset it resolves to **on when a billing provider is configured** (`STRIPE_SECRET_KEY` present) and **off otherwise** — which is what self-hosted, dev and CI installs get.
 
-Every check in the chain **fails open**: a counting query or a billing lookup that throws admits the run and logs a warning, because a broken safety valve must never stop legitimate work.
+The capacity, billing and Work-pause checks **fail open**: a counting query or a billing lookup that throws admits the run and logs a warning, because a broken safety valve must never stop legitimate work. The global stop flag and the Agent pause **fail closed**: if either cannot be read, the run is held.
 
 ### How a parked run gets promoted
 
@@ -136,7 +141,7 @@ A run still `queued` after **60 minutes** (`AGENT_RUN_QUEUED_TOO_LONG_MINUTES`; 
 
 **How to read a stalled queue**
 
-1. Open **Sidebar → Teams → Sessions** (`/agents/sessions`) and set the status filter to **Queued**.
+1. Open **Sidebar → Teams → Agents → Activity** (`/agents/activity`) and set the status filter to **Queued**.
 2. Read the second line under each row. **Waiting for a concurrency slot** means a valve is saturated — look at what is `Running` above it. `insufficient-credits` means the balance, not the queue, is the blocker.
 3. A rose `queued-too-long` badge means the platform already noticed. Check that a [job runtime](./workers.md) is configured and healthy: a parked run needs a terminal transition (or the sweeper) to promote it, and neither happens on an install with no worker.
 4. To free capacity by hand, open a running session and press **Cancel**. The cancel is itself a terminal transition, so it drains the next parked run for that Work.
@@ -190,7 +195,7 @@ What the flag changes:
 2. Select the question. An open one shows the banner _"The agent is waiting for your reply. Its run is paused until you answer."_
 3. Answer — pick one of the Agent's structured options, or type free text.
 4. The platform **steers** the run if it is still live, or **resumes** it as a new run seeded with your answer if it has parked. Either way `awaitingInput` clears in the same statement that queues your message, so the badge disappears and the run leaves the needs-attention set.
-5. Watch it land in **Sidebar → Teams → Sessions** — the resumed run appears as its own row, linked back to the one it came from.
+5. Watch it land in **Sidebar → Teams → Agents → Activity** — the resumed run appears as its own row, linked back to the one it came from.
 
 Answering from the session detail's message box works too, and is quicker when you are already watching the run — but it is a raw steer: if the run parked while you were typing you get `new-run` back and have to start one yourself. The Inbox makes that choice for you. Approvals and escalations park work the same way and are answered the same place; see [Approvals, Escalations & Guardrail Modes](./approvals-and-escalations.md).
 

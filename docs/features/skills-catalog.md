@@ -20,11 +20,11 @@ installs), see the [Skills API](/api/skills).
 
 :::note Where to find it
 Skills have no sidebar entry of their own — nobody browses Skills without an
-Agent in mind — so the catalog renders as the **Skills** block at the bottom
-of **Sidebar → Teams → Agents tab** (anchor `/agents#skills`). Its tabs
+Agent in mind — so the catalog is the **Skills** sub-tab of
+**Sidebar → Teams → Agents tab** (`/agents/skills`), beside **Agents** and **Activity**. Its tabs
 (**Installed / Available / Custom**), search, **Browse templates** and **New
-skill** are unchanged. The old `/skills` link still works: it redirects to
-that block and carries your filters across. Skill detail pages
+Skill** are unchanged. The old `/skills` link and the `/agents#skills` anchor still work: both redirect to
+that sub-tab, and `/skills` carries your filters across. Skill detail pages
 (`/skills/:id`), `/skills/new` and `/skills/templates` are unchanged, as is
 the per-Agent **Skills** tab on an Agent's detail page.
 :::
@@ -198,8 +198,8 @@ The pack covers seven of the pipeline's eight stages. There is deliberately
 [Campaigns](./campaigns.md) for how the gate and its approvals work.
 :::
 
-Where to find them: the same **Skills** block at the bottom of **Sidebar →
-Teams → Agents** (`/agents#skills`) as every other Skill — same tabs, same
+Where to find them: the same **Skills** sub-tab of **Sidebar →
+Teams → Agents** (`/agents/skills`) as every other Skill — same tabs, same
 search, same install and attach path — and on an Agent's own **Skills** tab.
 The prebuilt go-to-market Agent templates already name these slugs as their
 suggested Skills.
@@ -211,14 +211,16 @@ manifest. The schema (`ever-works/agents` →
 `schema/skills.schema.json`) has two required arrays, `required` and
 `recommended`, each a list of `{ slug, why }` entries:
 
-- **`required`** — Skills the Create-Agent wizard **auto-attaches and
-  locks**. The user can remove them, but the wizard warns.
-- **`recommended`** — Skills the wizard **pre-checks** but leaves the user
-  free to deselect.
+- **`required`**: Skills the Agent needs to work at all.
+- **`recommended`**: Skills that help but are optional.
+
+The Create-Agent wizard does not read `skills.yml` yet: picking a template
+fills in only the name and title. Attach the Skills on the Agent's
+**Skills** tab after you create it.
 
 Each entry needs a `slug` (kebab-case, resolved against the
-`ever-works/skills` catalog) and a `why` (8–200 chars, shown as a tooltip
-in the wizard). A real example (`templates/starter-coder/skills.yml`):
+`ever-works/skills` catalog) and a `why` (8–200 chars, a short reason
+for the Skill). A real example (`templates/starter-coder/skills.yml`):
 
 ```yaml
 required:

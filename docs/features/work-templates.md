@@ -83,7 +83,8 @@ website and mission templates.
 :::note Only standard templates can be forked
 Forking is restricted to `built_in` templates — a custom template is
 already your own repo, so it doesn't need forking again
-(`forkTemplateForUser` rejects non-built-in sources).
+(`forkTemplateForUser` rejects non-built-in sources unless the operator sets
+`EVER_WORKS_APP_WORKS_ENABLED=true`; then a custom template can also be forked into an account that does not own it).
 :::
 
 ## Custom templates

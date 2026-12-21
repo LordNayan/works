@@ -77,8 +77,13 @@ schedule: weekly
 | `model`          | string           | —                                                        | Model alias to request from the AI provider plugin.                                                                                             |
 | `website_repo`   | string           | `websiteRepo`, `website_repository`, `websiteRepository` | The website-output repo. Accepts a bare slug (`owner/repo`), HTTPS URL, or SSH URL. Trailing `/` and `.git` are stripped.                       |
 | `providers`      | object           | —                                                        | Map of capability → plugin id. Recognized keys: `ai`, `search`, `screenshot`, `contentExtractor` (or `content_extractor`), `pipeline`.          |
-| `agents`         | array            | —                                                        | Optional list of additional agents. Currently the platform only counts entries to show how many extra agents are configured.                    |
+| `agents`         | array            | —                                                        | Optional list of additional agents. Kept in the file as written; the platform does not read it today.                                           |
 | `schedule`       | string \| object | —                                                        | Either a cadence string, or an object with `enabled` and `cadence` (also accepts `frequency` / `interval`). Setting `enabled: false` clears it. |
+| `version`        | number           | —                                                        | Advisory schema version. Absent means v1.                                                                                                       |
+| `kind`           | string           | —                                                        | Which kind of Work the repository describes. Absent means `default`.                                                                            |
+| `spec`           | object           | —                                                        | Kind-specific settings.                                                                                                                         |
+| `deployProvider` | string           | `deploy_provider`                                        | Deployment provider id.                                                                                                                         |
+| `activity_sync`  | object           | `activitySync`, `activity_sync_mode`, `activitySyncMode` | `mode` is `pull`, `push` or `disabled`.                                                                                                         |
 
 ### Allowed `schedule.cadence` Values
 
@@ -98,7 +103,7 @@ The dash-separated forms (`every-3-hours`, `every-8-hours`, `every-12-hours`) ar
 
 When you import an existing work data repo, the platform:
 
-1. Tries to fetch a `.works/works.yml` from the candidate paths above.
+1. Tries to fetch `.works/works.yml` from the repository root.
 2. If found, parses it and **pre-fills the import flow** with the values it contains (name, prompt, model, providers, schedule).
 3. If parsing fails, surfaces the parse error to you (`Invalid works config at <path>: …`) so you can fix the file before retrying.
 4. Validates referenced plugins (e.g. that `providers.ai = openai` corresponds to an installed plugin) before letting the import complete.
@@ -110,7 +115,7 @@ When you confirm the import, the platform persists the parsed `.works/works.yml`
 Every successful generation writes a fresh `.works/works.yml` to the data repo. The writer:
 
 - **Preserves unknown fields** in the existing file (the platform only manages the fields it owns).
-- Writes back the work's current `name`, `initial_prompt`, `model`, `website_repo`, `providers`, and `schedule`.
+- Writes back the work's current `name`, `kind`, `initial_prompt`, `model`, `website_repo`, `providers`, `schedule`, `deployProvider` and `activity_sync`, and carries an imported `spec` into a file that has none.
 - Skips fields that have been explicitly cleared (e.g. clearing the model in the UI removes `model` from the file rather than writing an empty value).
 
 If sync fails (for example, the data repo can't be cloned), the failure is logged to the activity log and surfaced in the UI — generation itself still completes successfully.

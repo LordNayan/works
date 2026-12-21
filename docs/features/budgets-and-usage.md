@@ -6,7 +6,7 @@ sidebar_label: Budgets & Usage
 
 # Budgets & Usage
 
-Every AI call the platform makes — generating a Work, refreshing Ideas, running a Mission tick, building from an Idea — costs money. **Budgets** let you cap that spend at three scopes: per-Work, per-Mission, per-Idea, and account-wide.
+Every AI call the platform makes — generating a Work, refreshing Ideas, running a Mission tick, building from an Idea — costs money. **Budgets** let you cap that spend at these scopes: per-Work, per-Mission, per-Idea, per-Agent and account-wide.
 
 Hit a cap and the next AI call is **blocked** (or **alerted**, depending on configuration) before it runs, not after the bill arrives.
 
@@ -26,7 +26,7 @@ Owner types:
 | **work**    | Calls made during a Work's generation pipeline.                            |
 | **mission** | Calls made by a Mission tick (Idea research) or by a Mission's auto-build. |
 | **idea**    | Calls made while building a specific Idea into a Work.                     |
-| **account** | Account-wide aggregates (no specific owner).                               |
+| **agent**   | Calls made by an Agent's runs.                                             |
 
 The same call can roll up at multiple scopes — a Mission-auto-build call counts against the **Idea** budget AND the **Mission** budget AND your **account-wide** total.
 
@@ -34,13 +34,12 @@ The same call can roll up at multiple scopes — a Mission-auto-build call count
 
 The **Month Spend** tile on the dashboard shows your current calendar-month total + the global cap (if set). Click through to the full usage breakdown under Settings.
 
-| Cap setting                    | What it does                                                                        |
-| ------------------------------ | ----------------------------------------------------------------------------------- |
-| `accountMaxSpendCentsPerMonth` | Hard cap. Every new AI call checks this first and refuses if over.                  |
-| `accountAllowOverage`          | When true, the cap is advisory — you're alerted but not blocked.                    |
-| `accountAlertAtPercent`        | Trigger an in-app notification + email when spend crosses this fraction of the cap. |
+| Cap setting                  | What it does                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `accountWideMonthlyCapCents` | Monthly cap in cents. Empty means no account-wide cap.                                                                                                 |
+| `accountWideAllowOverage`    | When true (the default), the cap is advisory: you are alerted and work continues. When false, every new AI call is refused once spend reaches the cap. |
 
-Set under **Settings → Account → Usage & Budget**.
+Set under **Settings → Work Agent → Account-wide budgets** (**Set a monthly cap**, **Monthly spend cap (USD)**, **Allow overage past the cap (with warning)**). There is no separate alert-threshold setting for the account-wide cap.
 
 ## Per-Mission caps
 
@@ -51,7 +50,7 @@ Each Mission can carry its own budget guardrails (separate from the account-wide
 | `maxWorksPerRun`                  | How many Works a single Mission tick can spawn / queue.                          |
 | `maxItemsPerWork`                 | How many items each spawned Work's generation can produce.                       |
 | `maxBudgetCentsPerRun`            | Hard spend cap for one Mission tick.                                             |
-| `requireApprovalBeforeCreate`     | Hold builds in a `BUILDING-APPROVAL` state until you click **Approve**.          |
+| `requireApprovalBeforeCreate`     | Hold builds until you click **Approve**.                                         |
 | `requireApprovalBeforeDelete`     | Same, for destructive ops.                                                       |
 | `requireApprovalAboveBudgetCents` | Approval kicks in only when the spend forecast crosses this threshold.           |
 | `dryRunByDefault`                 | Run the Mission tick without making real AI calls — useful for testing the loop. |
@@ -75,8 +74,8 @@ If the cap is `null` (no cap set), no percentage is shown and the card just rend
 
 A scheduled Work's runs can be billed in one of two modes:
 
-- **USAGE** (default) — every run draws from your account credits.
-- **PRO-RATA** — fixed monthly allowance you set per Work, computed across the schedule.
+- **Subscription** (`subscription`, the default): your plan covers the runs.
+- **Pay-per-use** (`usage`): each run is billed on its own.
 
 Pick at the Work-Schedule level. Mission auto-builds always run in USAGE mode (per-Work pro-rata doesn't fit the spawn-on-demand pattern).
 
@@ -85,23 +84,23 @@ Pick at the Work-Schedule level. Mission auto-builds always run in USAGE mode (p
 Order of precedence on each call:
 
 1. **Mission `maxBudgetCentsPerRun`** — if set, refuses early in the tick.
-2. **Account-wide cap** — checked next. Refuses if `accountAllowOverage=false`; otherwise alerts.
+2. **Account-wide cap** — checked next. Refuses if `accountWideAllowOverage=false`; otherwise alerts.
 3. **Per-Work budget** — checked at generation-step granularity.
 
 A refusal:
 
-- Marks the parent operation as `blocked` (Mission tick → `status: blocked`; Idea build → `status: failed, failureKind: budget-blocked`).
-- Records the would-have-spent amount in `plugin_usage` with a `blocked=true` flag so the dashboard reflects "intended" spend, not just actual.
+- Marks the parent operation as `blocked` (Mission tick → `status: blocked`; Idea build → `status: failed`).
+- Writes no usage row: the refused call never reaches the plugin.
 - Triggers the budget-alert handler (in-app notification + email + analytics event).
 
 An alert without refusal (overage allowed):
 
-- Same `blocked` flag is **false**.
+- Each threshold alerts once per budget period.
 - The call proceeds and the actual spend lands on the usage row.
 
 ## Where the numbers come from
 
-Plugin price lists are baked into each plugin's `package.json` under `everworks.plugin.pricing`. When a plugin returns token counts, the platform multiplies them by the per-1K-token price to produce a cents value. Plugins that don't surface usage (e.g. cached responses) record zero-cost rows so the operation still has an audit trail.
+Each plugin reports the cost of a call in cents when it records its usage. The platform then sorts the row by who paid: a call paid with a credential your Workspace owns is recorded and never charged, and a call the platform pays for is priced in credits from the platform's price list. A call that reports no cost records a zero-cost row, so the operation still has an audit trail.
 
 Model work an Agent does on **your own computers** (Claude Code and Codex on a Fleet node, paid by the machine's own sign-in) is counted from the computer's opt-in usage scan and priced at **list price** — see [Usage and cost on your Fleet](./fleet-usage.md). It counts toward the Agent's Budget as a non-debiting row; no credit is ever debited for it.
 
@@ -113,7 +112,7 @@ Model work an Agent does on **your own computers** (Claude Code and Codex on a F
 | Per-Mission budget | `GET /api/me/missions/:id/budget`       |
 | Per-Idea budget    | `GET /api/me/work-proposals/:id/budget` |
 | Per-Work budgets   | `GET /api/works/:workId/budgets`        |
-| Per-Work usage     | `GET /api/works/:workId/usage`          |
+| Per-Work usage     | `GET /api/works/:workId/usage/summary`  |
 
 Same routes are exposed as MCP tools (`get_account_usage`, `get_mission_budget`, `get_idea_budget`) — see the [MCP Server](./mcp-server.md) docs.
 

@@ -8,7 +8,7 @@ description: The three Git repositories every Work gets, the full feature set of
 
 # What a Generated Site Includes
 
-Every Work you create in Ever Works ends as a **deployable website backed by three Git repositories in your own GitHub account or organization**. The site is not written from scratch on each run: the platform clones one of the published [website templates](./website-templates.md), pushes it into a repository you own, points it at the Work's data repository, deploys it, and then keeps the template layer up to date for you.
+Every site Work you create in Ever Works (a directory, awesome list, blog, website, landing page, knowledge base or store) ends as a **deployable website backed by three Git repositories in your own GitHub account or organization**. The site is not written from scratch on each run: the platform clones one of the published [website templates](./website-templates.md), pushes it into a repository you own, points it at the Work's data repository, deploys it, and then keeps the template layer up to date for you.
 
 This page lists what you actually get — repository by repository, and feature by feature — so you know what is there before you open the site for the first time, and where it is safe to make your own changes.
 
@@ -28,21 +28,21 @@ flowchart LR
     D --> M["my-work<br/>(README + details)"]
     T["Website template<br/>(classic / minimal / web / web-minimal)"] --> W["my-work-website<br/>(deployable site)"]
     D -. cloned into .content at runtime .-> W
-    W --> V["Deploy<br/>(Vercel, Kubernetes, managed subdomain)"]
+    W --> V["Deploy<br/>(Vercel, Kubernetes, Cloudflare Workers, managed subdomain)"]
 ```
 
 The website repository never contains your content. At start-up the deployed site clones the data repository into its `.content` folder (the `DATA_REPOSITORY` and `GH_TOKEN` values are minted by the platform at deploy time) and re-syncs it periodically or on demand. That separation is what lets the platform replace the website code on every template update without touching a single item you generated or wrote.
 
 ## Which template your site is built from
 
-| Template id   | Stack                                  | Kind of site                                                               | Default for Work kinds                          |
-| ------------- | -------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------- |
-| `classic`     | Next.js 16 (App Router), full-featured | Directory site — the feature set described on this page                    | `directory`, `awesome-repo`, and any other kind |
-| `minimal`     | Astro 6, static, plugin-driven         | Directory site with minimum JavaScript                                     | Opt-in per Work                                 |
-| `web`         | Next.js, general-purpose               | Marketing site, landing page, content site with a Markdown blog            | `website`, `landing-page`, `blog`               |
-| `web-minimal` | Astro 6, static, general-purpose       | Same marketing sections as `web`, built statically with zero JS by default | Opt-in per Work                                 |
+| Template id   | Stack                                  | Kind of site                                                               | Default for Work kinds                              |
+| ------------- | -------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------- |
+| `classic`     | Next.js 16 (App Router), full-featured | Directory site — the feature set described on this page                    | `directory`, `awesome-repo`, and any other kind     |
+| `minimal`     | Astro 6, static, plugin-driven         | Directory site with minimum JavaScript                                     | Opt-in per Work                                     |
+| `web`         | Next.js, general-purpose               | Marketing site, landing page, content site with a Markdown blog            | `website`, `landing-page`, `blog`, `knowledge-base` |
+| `web-minimal` | Astro 6, static, general-purpose       | Same marketing sections as `web`, built statically with zero JS by default | Opt-in per Work                                     |
 
-The template is resolved in this order: the template pinned on the Work → your saved default template (**Templates** page → **Website** tab → ⋮ menu → **Make default**) → the kind default above → the system default `classic`. The [Website Templates](./website-templates.md) page covers the catalogue, forking and bring-your-own-repo templates.
+The template is resolved in this order: the template pinned on the Work → your saved default template (**Templates** page → **Website Templates** → ⋮ **More actions** → **Make default**) → the kind default above → the system default `classic`. The [Website Templates](./website-templates.md) page covers the catalogue, forking and bring-your-own-repo templates.
 
 ## The classic directory site (Next.js)
 
@@ -172,7 +172,7 @@ For Works that are not directories, the catalogue registers two general-purpose 
 | `web`         | [`ever-works/web-template`](https://github.com/ever-works/web-template)                 | Next.js (App Router, React 19, Tailwind CSS v4) marketing/landing/content site: a full landing page (hero, features, how-it-works, testimonials, pricing, FAQ, CTA), About / Pricing / Contact pages and a Markdown blog. All copy lives in `apps/web/lib/site.config.ts`; agent-customizable through `apps/web/src/styles/theme.css`. |
 | `web-minimal` | [`ever-works/web-minimal-template`](https://github.com/ever-works/web-minimal-template) | Astro 6 static build of the same marketing section set with zero JavaScript by default, on the same nginx-on-`:3000` build contract as the minimal directory template. Copy lives in `apps/web/src/config/site.ts`; agent-customizable through `theme.css`.                                                                            |
 
-Both are the default for `website`, `landing-page` and `blog` Works (`web` by default; `web-minimal` is opt-in). Neither has item lists, faceted filters or the directory data model.
+Both are the default for `website`, `landing-page`, `blog` and `knowledge-base` Works (`web` by default; `web-minimal` is opt-in). Neither has item lists, faceted filters or the directory data model.
 
 **Where their content comes from.** Both read the Work's data repository while the site **builds** (`apps/web/scripts/clone.cjs` in both: `site.yml`, posts and pages), because every page is rendered then. On every deploy the platform gives a `web` or `web-minimal` site the same build inputs: the data repository's https URL as the `DATA_REPOSITORY_URL` Actions variable of the website repository (no credentials in it), and the read token as the `GH_TOKEN` secret, or the site git-token broker pair `EVER_WORKS_SITE_GIT_TOKEN_URL` / `EVER_WORKS_SITE_GIT_TOKEN_SECRET`. A build given no data repository shows the template's committed copy.
 
@@ -199,7 +199,7 @@ The platform treats the website repository as a managed layer and keeps it align
 
 1. Open the Work and go to **Deploy** (`/works/:id/deploy`). Scroll to the **Automatic Template Updates** card.
 2. **Work template** shows the current template and whether it is _inherited_ from your default or _pinned_ to this Work. Pick another template and click **Apply template to Work repository** to switch; confirm **Switch template** in the dialog (the website repository is reset from the new template).
-3. Toggle **Update automatically** to enrol the Work in the hourly check, and **Use beta version of template** to follow the beta branch. Both toggles write through to the Git provider connected under **Settings → Git Providers** (GitHub); with none connected the switch reverts itself and reports `Git provider connection required`, so connect it first.
+3. Toggle **Update automatically** to enrol the Work in the hourly check, and **Use beta version of template** to follow the beta branch. **Update automatically** needs the Git provider connected under **Settings → Git Providers** (GitHub); with none connected the switch reverts itself and reports _"OAuth connection required. Please connect your github account first."_, so connect it first.
 4. For a site the platform deploys itself, **Redeploy after template updates** appears once **Update automatically** is on. Each template update then redeploys the site, with GitHub calls from the hourly limit of the Work owner's account. It is off by default.
 5. To pull the latest template right now, use the **Update Work Repository** card and click **Update Repository**.
 
@@ -234,7 +234,7 @@ All three repositories are created in your GitHub account or organization and ar
 | Site name, enabled features, header/homepage/footer, menus | **Website Configuration** on `/works/:id/settings`, which writes `.works/works.yml` (see [`.works/works.yml`](./works-config.md)).                                                                                                                                                                                                                                                                                |
 | Payment keys and other runtime secrets                     | The Work's runtime environment settings; values are encrypted and delivered on every deploy, never committed.                                                                                                                                                                                                                                                                                                     |
 | The website code itself                                    | Fork the template into your own catalogue entry (**Templates** → **Fork**, or a custom repository URL — see [Work Templates](./work-templates.md)), point the Work at it, and keep your changes on that fork so template updates flow from a repository you control. Or switch **Update automatically** off and work on a branch of your own.                                                                     |
-| Domain and hosting                                         | [Custom Domains](./custom-domains.md), the Vercel and Kubernetes deploy plugins, or the managed `ever-works` subdomain — see [Kubernetes Deployment](./k8s-deployment.md).                                                                                                                                                                                                                                        |
+| Domain and hosting                                         | [Custom Domains](./custom-domains.md), the Vercel, Kubernetes and Cloudflare Workers deploy plugins, or the managed `ever-works` subdomain — see [Kubernetes Deployment](./k8s-deployment.md).                                                                                                                                                                                                                    |
 
 ## Tests and types: what ships and what is generated
 

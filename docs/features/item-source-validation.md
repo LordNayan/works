@@ -81,10 +81,10 @@ Repeated manual checks are cached for a short window so the same item does not r
 
 Source validation can also run automatically.
 
-- It still runs after scheduled generation completes successfully.
-- It now also has its own standalone periodic scheduler.
-- Each work schedule can define a separate `sourceValidationCadence`.
-- If no separate cadence is set, it defaults to the main schedule cadence.
+- It no longer runs as part of scheduled generation.
+- It has its own periodic scheduler.
+- Each Work sets its own `sourceValidationCadence`: **Check frequency** in the **Source Health Checks** card on the Items page, or `PUT /api/works/:id/source-validation`.
+- A Work with no cadence set is skipped. There is no fallback to the main schedule cadence.
 
 This keeps source quality fresh even between generation runs.
 

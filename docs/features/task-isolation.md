@@ -10,21 +10,21 @@ When an Agent works on a [Task](../api/tasks.md), it changes files in your Work'
 
 Turn it on and each agent-executed Task gets:
 
-- a dedicated **branch** (`task/<slug>`) cut from a base branch you choose,
+- a dedicated **branch** (`task/<slug>-<id>`: the Task's slug, then its full id) cut from a base branch you choose,
 - a **private working copy** of the repository — the Agent's edits are invisible to every other Task until the branch is pushed,
 - a **pull request** when the Task finishes, instead of a direct commit,
 - an explicit **conflict** state when the branch can no longer merge cleanly.
 
 ## Turning it on
 
-Isolation is a Work setting under **Work → Settings → Tasks & Branches**.
+Isolation is a Work setting under **Work → Settings → Task isolation**.
 
-| Setting                   | Values                                          | What it does                                                                                                           |
-| ------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `taskIsolation`           | `off` (default) · `worktree`                    | Whether agent-executed Tasks under this Work get their own branch + checkout.                                          |
-| `taskIsolationBaseBranch` | branch name                                     | What each Task branch is cut from. Defaults to the repository's default branch.                                        |
-| `taskIsolationTargetRepo` | `work-output` · `data` · `provider` · `website` | Which of the Work's repositories the branch is created in. An App Work always carries `website` (its Work Repository). |
-| `taskBranchCleanup`       | `on-merge` (default) · `manual`                 | Whether the nightly sweep deletes branches of finished Tasks, or you delete them.                                      |
+| Setting                   | Values                                          | What it does                                                                                                                                                                      |
+| ------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taskIsolation`           | `off` (default) · `worktree`                    | Whether agent-executed Tasks under this Work get their own branch + checkout.                                                                                                     |
+| `taskIsolationBaseBranch` | branch name                                     | What each Task branch is cut from. Defaults to the repository's default branch.                                                                                                   |
+| `taskIsolationTargetRepo` | `work-output` · `data` · `provider` · `website` | Recorded on the Work. The Work's kind decides where the branch is created: its **data** repository when it has one, otherwise its Work Repository (`website`), as on an App Work. |
+| `taskBranchCleanup`       | `on-merge` (default) · `manual`                 | Whether the nightly sweep deletes branches of finished Tasks, or you delete them.                                                                                                 |
 
 The same fields are writable over the API with `PATCH /api/works/:id`.
 
@@ -34,7 +34,7 @@ The Agent that runs those Tasks also has to be allowed to commit and to open pul
 
 ## Per-Task override
 
-A single Task can opt in or out regardless of the Work setting. On the Task detail page, the **Branch** panel shows an isolation selector while the Task has no branch yet:
+A single Task can opt in or out regardless of the Work setting, except on an App Work: every agent-executed Task there is isolated and cannot opt out. On the Task detail page, the **Branch** panel shows an isolation selector while the Task has no branch yet:
 
 | Selection            | Stored `isolationMode` | Effect                                              |
 | -------------------- | ---------------------- | --------------------------------------------------- |

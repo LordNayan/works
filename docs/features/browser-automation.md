@@ -79,11 +79,11 @@ Anything else — a scheme, a path, an `@`, an embedded wildcard — is rejected
 ## How to turn it on
 
 1. Open **Plugins** (`/plugins`) in the dashboard and find **Browser Automation**. It is not auto-enabled — it is distributed through the plugin registry rather than bundled, so on a self-hosted install it may need installing first (see [Plugins](/features/plugins)).
-2. Click **Settings** on its card and fill **Navigation allowlist** with the hosts you actually intend to read. Leaving it empty saves fine and then refuses every call — settings validation returns that exact warning.
+2. Click **Settings** on its card and press **Enable** there first: **Save Settings** stays disabled until the plugin is enabled. Then fill **Navigation allowlist** with the hosts you actually intend to read. Leaving it empty saves fine and then refuses every call — settings validation returns that exact warning.
 3. Leave **Headless** on, and leave **Allow private network** off unless you are deliberately pointing the browser at an internal staging host you control.
-4. **Enable** the plugin. Remember that enabling on `/plugins` is account-level; a Work does not inherit it unless you also enable it there or tick "Also enable for all works".
-5. Probe it with `POST /api/plugins/browser-automation/validate-connection`, or read `GET /api/plugins/browser-automation/connection-status`. A healthy answer reports Playwright available and how many allowlist entries are configured; an empty allowlist is reported as **not** healthy, on purpose.
-6. Give the agent that should browse the **`canCallExternalTools`** permission on its [Capabilities](/features/agent-capabilities) tab. Until then `browse_url` is not in its tool list at all.
+4. Leave the plugin enabled. Remember that enabling on `/plugins` is account-level; a Work does not inherit it unless you also enable it there or tick "Also enable for all works".
+5. There is no connection test for this plugin yet: `POST /api/plugins/browser-automation/validate-connection` answers _"Browser Automation settings saved."_ without starting a browser, and `GET /api/plugins/browser-automation/connection-status` returns no status for it. Check it with a real read once step 6 is done.
+6. Turn on **Call external tools** (`canCallExternalTools`) on the **Settings** tab of the agent that should browse. Its [Capabilities](/features/agent-capabilities) tab shows the switch read-only, with an **Edit in Settings** link. Until then `browse_url` is not in its tool list at all.
 
 Then ask the agent for it in plain language — _"open https://example.com/pricing and tell me what the top tier costs"_ — and the tool routes there.
 
@@ -94,7 +94,7 @@ Then ask the agent for it in plain language — _"open https://example.com/prici
 ## Related
 
 - [Agents](/features/agents) — the workers that call `browse_url`
-- [Agent Capabilities](/features/agent-capabilities) — where `canCallExternalTools` is granted
+- [Agent Capabilities](/features/agent-capabilities) — where `canCallExternalTools` is explained
 - [Plugins](/features/plugins) — enabling, configuring and scoping a plugin
 - [Environments](/features/environments) — the per-run networking posture an agent executes under
 - [Built-in Plugins](/plugin-system/built-in-plugins) — the full reference entry for `browser-automation`

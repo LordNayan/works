@@ -7,14 +7,14 @@ description: Run the whole Ever Works platform on your own machine as an Electro
 
 # Desktop App
 
-:::caution Status: early access — build it, or take a CI installer
+:::caution Status: early access, with installers on each platform release
 
-The Desktop App is **implemented and unit-tested in the monorepo**, not yet published as a public download.
+The Desktop App is **implemented and unit-tested in the monorepo**, and its installers are attached to each platform release.
 
 - **Two apps ship in the repo.** `apps/desktop` (`ever-works-desktop`) is the Electron shell with the first-launch install wizard, the runtime picker and the local service supervisor. `apps/desktop-node` (`ever-works-desktop-node`) is a separate, deliberately small app that enrolls this machine as a [Fleet](./fleet.md) execution node.
 - **Two modes, chosen in the wizard.** `local-stack` supervises its own API (`:3100`) and web UI (`:3000`) on your machine, listening on loopback only (a port another program holds moves to the next free one); `remote-client` runs nothing locally and becomes a native window onto an instance that already exists.
-- **CI builds real installers.** `.github/workflows/desktop-build.yml` packages installers on every push to `stage` and `main` (each is a platform release), with the self-contained runtime staged on every cell, and uploads them as **workflow artifacts** (`ever-works-desktop-windows` / `-macos` / `-linux`, retained 14 days).
-- **There is no public installer release at the time of writing** — no download page, no auto-update channel. Today you either pull an artifact from a workflow run or [build it from source](#build-it-from-source).
+- **CI builds real installers.** `.github/workflows/desktop-build.yml` packages installers on every push to `stage` and `main` (each is a platform release), with the self-contained runtime staged on every cell. Each cell attaches its installers to the GitHub release of that platform version on `ever-co/works-desktop`, and each run also keeps its own copy (the **workflow artifacts** `ever-works-desktop-windows` / `-macos` / `-linux`, retained 14 days, or a download link per file in the job summary when the run uses the CI artifact storage).
+- **Installers are published with each platform release.** Each version (`vX.Y.Z`) has a GitHub release on `ever-co/works-desktop`: a prerelease from `stage`, the latest release from `main`. [ever.works/downloads](https://ever.works/downloads) lists them. There is no auto-update channel yet. You can also take an installer from a workflow run or [build it from source](#build-it-from-source).
 
 Everything below marked "today" is in the repo now. The rest is where the local experience is headed. The step-by-step walkthrough lives in **[Desktop App: Local Stack or Client Mode](../guides/desktop-app.md)**.
 
@@ -32,10 +32,10 @@ flowchart TD
     N[Ever Works Desktop Node<br/>separate small app] --> F[Enrolls this machine<br/>as a Fleet execution node]
 ```
 
-| Mode                                                  | What runs on your machine                                                                              | What it needs                                                                       | Pick it when                                                                    |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| **Run Ever Works on this machine** (`local-stack`)    | The API on `:3100`, the web UI on `:3000`, plus the job runtime and database you choose in the wizard. | A bundled runtime payload inside the installer, **or** an Ever Works repo checkout. | You want the whole platform local — your data, your repositories, your machine. |
-| **Connect to an existing instance** (`remote-client`) | Nothing. The window is a native client onto an instance that already runs.                             | The instance URL, reachable from this machine.                                      | The platform already runs on your server, your team's box, or the cloud.        |
+| Mode                                                             | What runs on your machine                                                                              | What it needs                                                                       | Pick it when                                                                    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **Run Ever Works on this machine** (`local-stack`)               | The API on `:3100`, the web UI on `:3000`, plus the job runtime and database you choose in the wizard. | A bundled runtime payload inside the installer, **or** an Ever Works repo checkout. | You want the whole platform local — your data, your repositories, your machine. |
+| **Connect to an existing Ever Works instance** (`remote-client`) | Nothing. The window is a native client onto an instance that already runs.                             | The instance URL, reachable from this machine.                                      | The platform already runs on your server, your team's box, or the cloud.        |
 
 The mode is picked once, in the wizard's **mode** step, and stored in the app's config so it survives restarts. Local-stack mode is **disabled with the reason printed on the card** when the install has neither a bundled runtime nor a checkout — client mode still works, so the app never becomes useless.
 
@@ -56,21 +56,21 @@ The mode is picked once, in the wizard's **mode** step, and stored in the app's 
 
 ## How to get it today
 
-There is no download page yet, so pick one of these two paths.
+The quickest path is the release: [ever.works/downloads](https://ever.works/downloads) lists the installers of each platform version. You can also pick one of these two paths.
 
 ### Take an installer from CI
 
 1. Open the **Desktop App Build** workflow in the [`ever-co/works`](https://github.com/ever-co/works) repository on GitHub.
 2. Choose a run on `stage` or `main`: the workflow runs only on pushes to those two branches (each is a release) and on manual dispatch.
-3. Download the artifact for your OS: `ever-works-desktop-windows`, `ever-works-desktop-macos` or `ever-works-desktop-linux`. Artifacts are kept for **14 days**.
+3. Download the artifact for your OS: `ever-works-desktop-windows`, `ever-works-desktop-macos` or `ever-works-desktop-linux`. Artifacts are kept for **14 days**. When the run used the CI artifact storage, its job summary lists a download link per file instead, valid 7 days.
 4. Check what you got. On a push (`stage` or `main`), every cell stages the self-contained runtime payload. A `workflow_dispatch` run stages it on the **Linux** cell only, unless it sets `bundle_runtime: true`; its Windows and macOS artifacts then carry a `bundled: false` manifest and offer **client mode only**.
 5. Expect an **unsigned** build unless the run had the signing secrets. Packaging degrades to unsigned and prints a `::warning` naming the missing secrets rather than failing, which is what keeps forks and manual runs without the secrets building. Linux artifacts are unsigned by design.
 
 ### Build it from source
 
-From a checkout of the monorepo, with Node.js 22+ and pnpm installed:
+From a checkout of the monorepo, with Node.js 26+ and pnpm installed:
 
-1. **Install dependencies and fetch the Electron binary.** This repo does not allow-list install scripts, so Electron's own postinstall never runs:
+1. **Install dependencies and fetch the Electron binary.** Electron is not on this repo's install-script allow-list, so its own postinstall never runs:
 
     ```bash
     pnpm install
@@ -152,7 +152,6 @@ The Desktop App is the strongest expression of the platform's ownership promise:
 
 Named as follow-ups in `apps/desktop`, not shipped yet:
 
-- **A public installer release** — a download page and released builds, rather than workflow artifacts you fetch by hand.
 - **Auto-update channels** on top of the signed artifacts.
 - **Electron end-to-end tests** that smoke-launch the shell and drive the wizard; unit tests cover the pure logic today.
 

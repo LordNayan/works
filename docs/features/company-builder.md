@@ -10,19 +10,19 @@ sidebar_label: Company Builder
 
 ## What works today
 
-| Capability                                                                                                                                                                                                   | Status       | Where to find it                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | --------------------------------------------------------------- |
-| **Register a Company** — the **Company** chip opens the **Register Company** dialog; submitting it lands a backing [Work](./creating-a-work.md) of kind `company` and creates the Organization linked to it. | Shipped (v1) | `/new` → **Company**                                            |
-| **Manual registration** — the Organization is stored with `registrationProvider = "manual"` and `registrationStatus = "registered"`. The country code is recorded, not acted on.                             | Shipped (v1) | Register Company dialog                                         |
-| **Import a prebuilt company** — materializes an Organization that already has its Teams, paused Agents, Skills, draft Works and Tasks.                                                                       | Shipped      | Workspace switcher → **+ Create Organization** → **Start from** |
-| **Several Companies per account** — create as many as you want and switch between them; the active one scopes everything you see.                                                                            | Shipped      | Workspace switcher (sidebar top)                                |
-| **Company-wide AI staff** — Tenant-scoped [Agents](./agents.md), [Teams](./teams.md) with rosters and nesting, and the Org Chart.                                                                            | Shipped      | Sidebar → **Teams**                                             |
-| **Incorporation through a formation provider** — paperwork, jurisdiction picker, banking (e.g. Stripe Atlas).                                                                                                | Planned      | —                                                               |
-| **The company-as-a-business surface** described in the rest of this page.                                                                                                                                    | Planned      | —                                                               |
+| Capability                                                                                                                                                                                                   | Status       | Where to find it                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------ |
+| **Register a Company** — the **Company** chip opens the **Register Company** dialog; submitting it lands a backing [Work](./creating-a-work.md) of kind `company` and creates the Organization linked to it. | Shipped (v1) | `/new` → **Company**                                         |
+| **Manual registration** — the Organization is stored with `registrationProvider = "manual"` and `registrationStatus = "registered"`. The country code is recorded, not acted on.                             | Shipped (v1) | Register Company dialog                                      |
+| **Import a prebuilt company** — materializes an Organization that already has its Teams, paused Agents, Skills, draft Works and Tasks.                                                                       | Shipped      | Workspace switcher → **+ Add organization** → **Start from** |
+| **Several Companies per account** — create as many as you want and switch between them; the active one scopes everything you see.                                                                            | Shipped      | Workspace switcher (sidebar top)                             |
+| **Company-wide AI staff** — Tenant-scoped [Agents](./agents.md), [Teams](./teams.md) with rosters and nesting, and the Org Chart.                                                                            | Shipped      | Sidebar → **Teams**                                          |
+| **Incorporation through a formation provider** — paperwork, jurisdiction picker, banking (e.g. Stripe Atlas).                                                                                                | Planned      | —                                                            |
+| **The company-as-a-business surface** described in the rest of this page.                                                                                                                                    | Planned      | —                                                            |
 
 ### How to register a Company
 
-1. Open **`/new`** — the **+ New** button sits under the workspace switcher in the dashboard sidebar.
+1. Open **`/new`** — the round **+** (**Create**) button at the head of the dashboard sidebar lists what you can create, and **More…** opens `/new`.
 2. Pick the **Company** chip and submit. The **Register Company** dialog opens instead of the usual chat hand-off, so the prompt box above it is ignored for this chip. (Landing on **`/new?type=company`** opens the dialog straight away.)
 3. Fill in **Company name** (1–200 characters) and, optionally, **Country (ISO 3166-1)** — a two-letter code such as `US` or `DE`.
 4. Click **Register**.
@@ -45,7 +45,7 @@ Nothing is filed with a registrar. The dialog says so under the form — _"Manua
 
 ### How to start from a prebuilt company
 
-1. Click the **workspace switcher** at the top of the dashboard sidebar, then **+ Create Organization**.
+1. Click the **workspace switcher** at the top of the dashboard sidebar, then **+ Add organization** (with no Organization yet, the switcher itself reads **Create organization**).
 2. Under **Start from**, pick a company card — each shows its agent and team counts — or **Blank organization** for an empty one.
 3. Adjust the **Name** if you want; it drives both the display name and the derived slug.
 4. Click **Create from template**.
@@ -62,7 +62,7 @@ The **Company Builder** is Ever Works' most ambitious shape: not a website, but 
 
 In Ever Works, **Workspace = Company = Organization** — one top-level container for everything you build. The model:
 
-- **Many companies per account.** Create several companies inside your tenant and **switch between them from the workspace switcher** — the top row of the dashboard sidebar, whose menu is labelled **Switch Organization**. Picking one persists it as the workspace you land in next time and crosses into `/org/<slug>/dashboard`. The selected company sets the context for everything you see.
+- **Many companies per account.** Create several companies inside your tenant and **switch between them from the workspace switcher** — the top row of the dashboard sidebar, whose menu is labelled **Organizations**. Picking one persists it as the workspace you land in next time and crosses into `/org/<slug>/dashboard`. The selected company sets the context for everything you see.
 - **Everything lives inside the selected company.** Your [Missions](./missions.md), [Ideas](./ideas.md), [Works](./creating-a-work.md), [Agents](./agents.md), and [Knowledge Base](./knowledge-base.md) are all scoped to the company you have picked. Switch companies and the whole workspace context switches with you.
 - **Register it for real — as a Work.** Registration is itself a **kind of Work**: the Register Company flow lands a Work of kind `company` and links the Organization to it, so the registration record lives in the same model as everything else you build. Today that Work is completed **manually** (v1); routing it through formation **provider plugins**, so the legal entity is actually filed for you, is the planned next step.
 

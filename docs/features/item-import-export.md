@@ -14,16 +14,21 @@ Both halves are **off by default, per Work**. Nothing appears in the UI and the 
 
 Bulk item import/export is a **directory-shaped** capability. The per-kind capability registry (`work-capabilities.ts` in `@ever-works/contracts`) records it as:
 
-| Work kind      | Bulk item import / export | Notes                                                                                           |
-| -------------- | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `directory`    | Yes                       | The feature was designed for this kind.                                                         |
-| `awesome-repo` | Yes                       | Same items model, same column contract.                                                         |
-| `default`      | Yes                       | Every Work created before kinds existed. `default` shares the directory capability set exactly. |
-| `blog`         | No                        | Its items are **posts**; the fixed column contract below does not describe them.                |
-| `website`      | No                        | Its items are **pages**.                                                                        |
-| `landing-page` | No                        | No Items tab at all, so there is nowhere for the Export and Import buttons to live.             |
-| `company`      | No                        | An organizational shell — no items.                                                             |
-| `campaign`     | No                        | Campaign artifacts are not directory items.                                                     |
+| Work kind        | Bulk item import / export | Notes                                                                                           |
+| ---------------- | ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `directory`      | Yes                       | The feature was designed for this kind.                                                         |
+| `awesome-repo`   | Yes                       | Same items model, same column contract.                                                         |
+| `default`        | Yes                       | Every Work created before kinds existed. `default` shares the directory capability set exactly. |
+| `blog`           | No                        | Its items are **posts**; the fixed column contract below does not describe them.                |
+| `website`        | No                        | Its items are **pages**.                                                                        |
+| `knowledge-base` | No                        | Its items are **articles**.                                                                     |
+| `store`          | Yes                       | A product catalog on the same items model.                                                      |
+| `landing-page`   | No                        | No Items tab at all, so there is nowhere for the Export and Import buttons to live.             |
+| `company`        | No                        | An organizational shell — no items.                                                             |
+| `campaign`       | No                        | Campaign artifacts are not directory items.                                                     |
+| `repo`           | No                        | No Items tab at all.                                                                            |
+| `app`            | No                        | No Items tab at all.                                                                            |
+| `project`        | No                        | No Items tab at all.                                                                            |
 
 The runtime gate today is the pair of per-Work settings below plus the presence of the Items tab; the registry above is the statement of intent. Leave the toggles off on Blog and Website Works — the columns are `name` / `description` / `source_url` / `category`, which describes a directory row, not a post or a page.
 

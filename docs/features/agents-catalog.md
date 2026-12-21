@@ -10,7 +10,7 @@ When you create an [Agent](./agents.md), you can start from a **template**
 — a pre-built specialist (a PM, a Coder, a Researcher, …) with an
 identity, a role prompt, default Skills, and a starter knowledge base.
 These templates live in the separate [`ever-works/agents`](https://github.com/ever-works/agents)
-GitHub repo and are surfaced in the Create-Agent wizard as chips and a
+GitHub repo and are surfaced as chips under the prompt box on the Agents tab, as the optional **Start from a template** step of the Create-Agent wizard, and as a
 **View All** catalog.
 
 This page covers the **catalog repo structure**, the **starter agents**,
@@ -20,10 +20,20 @@ see [Agents (Your AI Employees)](./agents.md) and the
 
 :::note Where to find it
 The Create-Agent wizard that surfaces these templates opens from
-**Sidebar → Teams → Agents tab → + New Agent**. Agents are tab 2 of the
-**Teams** hub (**Teams | Agents | Sessions | Archived**); the same tab hosts
-the **Agents Chart** button (`/agents/chart`) and the **Skills** block
-(`/agents#skills`).
+**Sidebar → Teams → Agents tab → Create Agent Manually**. Agents are tab 2 of the
+**Teams** hub (**Teams | Agents | Archived**); the same tab hosts
+the **Agents Chart** button (`/agents/chart`) and the **Skills** sub-tab
+(`/agents/skills`).
+:::
+
+:::note What a template fills in today
+Picking a catalog template in the wizard fills in only the new Agent's name
+(from the template's title) and title (from its summary, up to 80 characters).
+Its `SOUL.md`, prompts, Skills and starter knowledge base are not copied, and
+the template id is not sent when the Agent is created. Clicking a chip under
+the prompt box puts the template into the prompt instead. The **Templates**
+page (`/agents/templates`) and `/agents/new?from=<slug>` read the built-in
+template list, not this catalog.
 :::
 
 **Key sources:**
@@ -91,7 +101,7 @@ store. Details verified in `agent-template-catalog.service.ts`:
 
 - **Only `agent` is repo-backed.** Requests for `skill` / `task` entity
   types return `[]`; the web layer keeps its own fallback for those.
-- **Resilient by design.** Every failure path — no token, repo
+- **Resilient by design.** Every failure path — repo
   unreachable, malformed manifest — returns an empty array, so the web
   app falls back to its built-in list and the chips never break.
 - **Security hardening.** Because the manifest is external input, the
@@ -101,7 +111,7 @@ store. Details verified in `agent-template-catalog.service.ts`:
 
 ### Authentication
 
-The `ever-works/agents` repo is private. The reader resolves a GitHub
+The `ever-works/agents` repo is public, so a token is optional. When one is available, the reader resolves a GitHub
 token in priority order:
 
 1. **The platform GitHub App's installation on the `ever-works` org** —
@@ -110,7 +120,7 @@ token in priority order:
 2. **`EVER_WORKS_AGENTS_TOKEN` / `GITHUB_TOKEN`** env override — for
    self-hosted installs that don't run the GitHub App, or local dev.
 
-When neither resolves, the service logs once and returns `[]`.
+When neither resolves, the service logs once and reads the public repo without a token.
 
 :::caution Pin the ref in production
 The catalog ref is `EVER_WORKS_AGENTS_REF` (default `main`). The service

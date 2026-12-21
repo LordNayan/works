@@ -14,23 +14,25 @@ Without gates, "the Agent said it was finished" is the only signal you get. With
 
 A check is a small object:
 
-| Field            | Required | Notes                                                                           |
-| ---------------- | -------- | ------------------------------------------------------------------------------- |
-| `id`             | yes      | Slug (`^[a-z0-9][a-z0-9-_]{0,40}$`). Also the merge key against a Work default. |
-| `name`           | yes      | Human label shown in run reports (≤ 120 chars).                                 |
-| `kind`           | yes      | `build` · `test` · `lint` · `typecheck` · `custom` — display grouping only.     |
-| `command`        | yes      | What to run (≤ 2000 chars). Exit `0` = green.                                   |
-| `required`       | yes      | Required checks decide the gate. Non-required ones only report.                 |
-| `cwd`            | no       | Working directory relative to the checkout root.                                |
-| `timeoutSec`     | no       | 1–3600. Exceeding it reports `timeout`, which is distinct from `red`.           |
-| `disabled`       | no       | On a Task entry, suppresses the same-id inherited Work default.                 |
-| `envPassthrough` | no       | Environment variable **names** (never values) this check is allowed to see.     |
+| Field            | Required | Notes                                                                                                                                            |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`             | yes      | Slug (`^[a-z0-9][a-z0-9-_]{0,40}$`). Also the merge key against a Work default.                                                                  |
+| `name`           | yes      | Human label shown in run reports (≤ 120 chars).                                                                                                  |
+| `kind`           | yes      | `build` · `test` · `lint` · `typecheck` · `custom` — display grouping only.                                                                      |
+| `command`        | yes      | What to run (≤ 2000 chars). Exit `0` = green.                                                                                                    |
+| `required`       | yes      | Required checks decide the gate. Non-required ones only report.                                                                                  |
+| `cwd`            | no       | Working directory relative to the checkout root.                                                                                                 |
+| `mountDir`       | no       | On a Task with extra repositories: the folder name of the one to run in. Omitted, the check runs in the primary checkout.                        |
+| `phase`          | no       | `check` (the default) is an acceptance check. `setup` is a dependency install that runs before the Agent starts, reported apart from the checks. |
+| `timeoutSec`     | no       | 1–3600. Exceeding it reports `timeout`, which is distinct from `red`.                                                                            |
+| `disabled`       | no       | On a Task entry, suppresses the same-id inherited Work default.                                                                                  |
+| `envPassthrough` | no       | Environment variable **names** (never values) this check is allowed to see.                                                                      |
 
 Checks run with a **scrubbed environment**. Listing a name in `envPassthrough` is a deliberate grant of that one value; platform-owned configuration (database, auth, job-runtime and plugin credentials) is never granted even if you list it. Neither is the machine's own access: cluster configs (`KUBECONFIG`), forge, registry and cloud tokens (`GITHUB_TOKEN`, `GITLAB_TOKEN`, `NPM_TOKEN`, `AZURE_*`, …), an ssh-agent socket (`SSH_AUTH_SOCK`) or a Docker config directory (`DOCKER_CONFIG`). On a fleet node, the node's operator can still grant one of those exact names to a repository. A name that is not granted is listed at the end of the check's log. This is about environment variables only: a check runs as the machine's user, so credential **files** in their default places (`~/.ssh`, `~/.npmrc`, `~/.docker/config.json`, `~/.kube/config`, …) are still readable by a check command. Only let trusted authors write check commands.
 
 ## Work defaults and Task overrides
 
-Set `checkDefaults` on the Work (**Work → Settings → Checks**) and every agent-executed Task under it inherits them. A Task's own `acceptanceChecks` are merged over the defaults **by `id`**:
+Set `checkDefaults` on the Work (**Work → Settings → Quality gates**) and every agent-executed Task under it inherits them. A Task's own `acceptanceChecks` are merged over the defaults **by `id`**:
 
 - same `id` → the Task's entry replaces the Work default,
 - same `id` with `disabled: true` → the Work default is suppressed for this Task,

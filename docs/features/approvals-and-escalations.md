@@ -42,13 +42,14 @@ Guardrails are a **per-Agent policy** evaluated before a proposed action ever re
 
 The action types are a fixed set:
 
-| Action type       | What the Agent is proposing        |
-| ----------------- | ---------------------------------- |
-| `spawn_agent`     | Start a sub-agent                  |
-| `schedule_task`   | Put a task on a schedule           |
-| `send_message`    | Send a message through a connector |
-| `budget_override` | Raise or bypass a spend ceiling    |
-| `other`           | Anything not covered above         |
+| Action type          | What the Agent is proposing                                                          |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `spawn_agent`        | Start a sub-agent                                                                    |
+| `schedule_task`      | Put a task on a schedule                                                             |
+| `send_message`       | Send a message through a connector                                                   |
+| `budget_override`    | Raise or bypass a spend ceiling                                                      |
+| `merge_pull_request` | Merge one of its pull requests. Never auto-approved: it queues unless it is blocked. |
+| `other`              | Anything not covered above                                                           |
 
 ### The decision table
 
@@ -56,8 +57,9 @@ The policy evaluator (`evaluateGuardrails`) runs first-match-wins:
 
 1. **No guardrails set** → queue (identical to the pre-guardrails behaviour).
 2. **The type is in `blockedActionTypes`** → block.
-3. **`mode: autonomous`, zero risk flags, and the type is auto-approvable** → auto-approve.
-4. **Everything else** → queue.
+3. **The type is `merge_pull_request`** → queue, whatever the mode.
+4. **`mode: autonomous`, zero risk flags, and the type is auto-approvable** → auto-approve.
+5. **Everything else** → queue.
 
 Two consequences worth internalising:
 
@@ -93,12 +95,12 @@ Notes on the contract:
 
 Every proposal is scored by a pure, deterministic risk scorer before the guardrails are consulted. Same input, same flags, every time — and the flags are emitted in a stable order so the badges never shuffle.
 
-| Flag              | Raised when                                                                           | Shown as        |
-| ----------------- | ------------------------------------------------------------------------------------- | --------------- |
-| `budget_override` | The action type is `budget_override`.                                                 | Budget override |
-| `destructive`     | The payload is marked `destructive` (delete / hard-reset / purge).                    | Destructive     |
-| `cross_scope`     | The payload is marked `crossScope`, or its source and target scopes differ.           | Cross-scope     |
-| `high_fanout`     | A `spawn_agent` payload has `spawnDepth` of **3 or more** — an agent spawning agents. | High fan-out    |
+| Flag              | Raised when                                                                                                 | Shown as        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- | --------------- |
+| `budget_override` | The action type is `budget_override`.                                                                       | Budget override |
+| `destructive`     | The payload is marked `destructive` (delete / hard-reset / purge), or the action is a `merge_pull_request`. | Destructive     |
+| `cross_scope`     | The payload is marked `crossScope`, or its source and target scopes differ.                                 | Cross-scope     |
+| `high_fanout`     | The payload has a `spawnDepth` of **3 or more**: an agent spawning agents.                                  | High fan-out    |
 
 Any flag at all forces the human queue, whatever the guardrail mode says.
 
@@ -123,29 +125,30 @@ The list returns `{ data, meta: { total, limit, offset } }`. `status` is a stric
 Decision semantics:
 
 - A decision is **final**. Re-deciding an already-decided proposal returns `409` rather than silently flipping the record.
-- `approve-all` is **best-effort**: rows somebody already decided are counted as `skipped`, not failed, and unknown ids are ignored. The response is `{ approved, skipped }`.
+- `approve-all` is **best-effort**: rows somebody already decided are counted as `skipped`, not failed, and unknown ids are ignored. The response is `{ approved, skipped, excluded }`. A proposal that takes effect the moment it is approved (a pull request merge, an email draft, an edit to the Agent's own files, an escalation resolution, a held action on a computer) is never bulk-approved: it stays pending and counts as `excluded`.
 - Writes are rate-limited to 30 per minute per user.
 
 :::note What approval records today
-The proposal row is the durable **queue and decision record**. Approving marks the proposal `approved` and stamps who decided it and when; automatically resuming or executing the approved action is a follow-up increment. There is also no public endpoint that _creates_ a proposal — proposals are minted internally by the platform on an Agent's behalf, so a brand-new account's queue is legitimately empty.
+The proposal row is the durable **queue and decision record**. Approving marks the proposal `approved` and stamps who decided it and when. Some approved actions then take effect on their own, for example a held email, a pull request merge, an edit to the Agent's own files, or a held action on one of your computers. For the other action types the approval stays a record. There is also no public endpoint that _creates_ a proposal — proposals are minted internally by the platform on an Agent's behalf, so a brand-new account's queue is legitimately empty.
 :::
 
 ## Escalations: when a run gives up
 
 An escalation is the record written whenever an Agent stops **without finishing** and a human has to decide. It carries a one-line `summary`, a `decisionNeeded` phrased as an instruction, and the `attempted` trail — what the Agent already tried before giving up.
 
-| Reason code         | The run stopped because…                                                           |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| `merge-refused`     | The resolved [merge policy](./merge-policy.md) refused the merge; the PR is open.  |
-| `guardrail-refusal` | A permission, allowlist or policy refused an action the Agent needed.              |
-| `judge-escalated`   | Every check passed, but the acceptance judge says the Task is not satisfied.       |
-| `gate-exhausted`    | The bounded red→iterate loop used every attempt and required checks are still red. |
-| `loop-detected`     | The doom-loop detector stopped a run cycling on the same failure.                  |
-| `budget-stop`       | An Agent or Work budget / credit ceiling stopped the work.                         |
-| `awaiting-input`    | The Agent parked on a question it cannot answer itself.                            |
-| `gate-precheck-red` | The cheap pre-check failed and policy refuses to spend a model call on it.         |
-| `queued-too-long`   | The run never got capacity inside the bound.                                       |
-| `run-parked`        | The sweeper hibernated a stale run; it is resumable but nobody is driving it.      |
+| Reason code         | The run stopped because…                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| `merge-refused`     | The resolved [merge policy](./merge-policy.md) refused the merge; the PR is open.           |
+| `guardrail-refusal` | A permission, allowlist or policy refused an action the Agent needed.                       |
+| `judge-escalated`   | Every check passed, but the acceptance judge says the Task is not satisfied.                |
+| `gate-exhausted`    | The bounded red→iterate loop used every attempt and required checks are still red.          |
+| `loop-detected`     | The doom-loop detector stopped a run cycling on the same failure.                           |
+| `budget-stop`       | An Agent or Work budget / credit ceiling stopped the work.                                  |
+| `awaiting-input`    | The Agent parked on a question it cannot answer itself.                                     |
+| `gate-precheck-red` | The cheap pre-check failed and policy refuses to spend a model call on it.                  |
+| `queued-too-long`   | The run never got capacity inside the bound.                                                |
+| `run-parked`        | The sweeper hibernated a stale run; it is resumable but nobody is driving it.               |
+| `delivery-failed`   | A merged App Work change failed to build or deploy, and the automatic follow-up is used up. |
 
 ### Confidence — so the queue ranks instead of merely listing
 
@@ -153,7 +156,7 @@ Every escalation is scored `0..1` for **how sure the platform is that a person g
 
 Two scorers produce it:
 
-- **The deterministic table** (default, free, never fails): a per-reason prior — `merge-refused` 0.9, `guardrail-refusal` / `judge-escalated` 0.85, `gate-exhausted` / `loop-detected` 0.8, `budget-stop` 0.75, `awaiting-input` 0.7, `gate-precheck-red` 0.6, `queued-too-long` 0.45, `run-parked` 0.35 — nudged by ±0.1 depending on how much attempt evidence is attached.
+- **The deterministic table** (default, free, never fails): a per-reason prior — `merge-refused` 0.9, `guardrail-refusal` / `judge-escalated` / `delivery-failed` 0.85, `gate-exhausted` / `loop-detected` 0.8, `budget-stop` 0.75, `awaiting-input` 0.7, `gate-precheck-red` 0.6, `queued-too-long` 0.45, `run-parked` 0.35 — nudged by ±0.1 depending on how much attempt evidence is attached.
 - **The AI judge** (opt-in, `AGENT_ESCALATION_CONFIDENCE_JUDGE=on`): one small structured call through the AI facade that reads the summary, the decision needed and the attempt trail and returns a calibrated number. It is off by default because escalations are written exactly when a deployment is already unhealthy, and the deterministic table is the floor, not a degraded mode. Build output entering that prompt is sanitised and hard-capped first.
 
 A **null** confidence means "never scored" (rows written before the column existed, or with scoring switched off) — it sorts last and must never be read as "low confidence".
@@ -253,11 +256,11 @@ Three, not two, is the default on purpose: two identical failures is what a legi
 
 The recommended path for a new Agent is to watch it decide a few times before letting it decide alone.
 
-1. **Create the Agent.** Sidebar → **Teams** → **Agents** tab → **+ New Agent**. It starts with `guardrails: null`, which already means "queue everything".
+1. **Create the Agent.** Sidebar → **Teams** → **Agents** tab → **Create Agent Manually**. It starts with `guardrails: null`, which already means "queue everything".
 2. **Confirm the strict posture.** Open `/agents/:id`, scroll to the **Guardrails** card, select **Require approval** as the dispatch mode, and tick any action types you want **blocked outright** — `budget_override` is the usual first choice. **Save guardrails**.
 3. **Set the failure fuse.** On the **Settings** tab, set **Pause after failures** to a value you are comfortable with (3 is the default), and leave the permission switches off for anything the Agent does not need yet.
 4. **Give it a budget.** On the **Budgets** tab, cap the Agent's spend per interval. See [Budgets & Usage](./budgets-and-usage.md).
-5. **Run it.** Use **Run heartbeat now** on the Agent's Dashboard tab, or assign it a Task.
+5. **Run it.** Assign it a Task, or use **Run now** on its heartbeat row on the **Schedules** page once the Agent is active.
 6. **Decide from the dashboard.** Proposals appear in the **Action approvals** block on the dashboard home (`/`). Read the action-type and risk badges, then **Approve** or **Reject** per row — or **Approve all** once you have read them. The same items are waiting in the **Inbox** if you prefer to work one queue.
 7. **Review what it asked for.** After a few cycles, look at what the Agent actually proposed and at any escalations it raised (`GET /api/escalations`, or the Inbox). That trail is your evidence for the next step.
 8. **Relax the mode.** Back in the **Guardrails** card, switch to **Autonomous**. Leave the auto-approve list at "all types" only if you are comfortable with every unflagged action; otherwise tick just the types you trust — `schedule_task` and `send_message` are typical — and keep `budget_override` on the blocked list. **Save guardrails**.

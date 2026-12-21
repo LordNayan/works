@@ -2,7 +2,7 @@
 id: agents
 title: Agents (Your AI Employees)
 sidebar_label: Agents
-description: Named, persistent AI workers with a scope, heartbeat, budget, guardrails and a ten-tab workbench — how to create, run, rehearse and drive them from the dashboard, the platform chat and the REST API.
+description: Named, persistent AI workers with a scope, heartbeat, budget, guardrails and a tabbed workbench — how to create, run, rehearse and drive them from the dashboard, the platform chat and the REST API.
 ---
 
 # Agents (Your AI Employees)
@@ -30,7 +30,7 @@ Every Agent carries:
 - **A scope** — exactly one of **Tenant**, **Mission**, **Idea**, or **Work**. Scope decides where the Agent shows up and what it's allowed to act on.
 - **A provider + model** — defaults to your account default; override per Agent.
 - **A heartbeat** — an optional cron cadence so the Agent wakes up and decides what to do next, even with nothing assigned.
-- **A budget** — a per-Agent spend cap (hourly / daily / weekly / monthly / unlimited) enforced before every AI call.
+- **A budget** — a per-Agent spend cap (hourly / daily / weekly / monthly / unlimited). No screen or API route sets one yet: the **Budgets** tab only shows it.
 - **A permission set** — granular flags (`canAssignTasks`, `canEditAgentFiles`, `canCommitToRepo`, `canCreateAgents`, `canCallExternalTools`, …) that gate what tools the Agent may call. Every flag defaults to `false`.
 - **An avatar** — initials, a curated icon, or an uploaded image.
 
@@ -55,7 +55,7 @@ Ready-made Agent definitions (CEO, CTO, and more) ship as templates from the [`e
 
 ## Agent definition files
 
-An Agent's brain is five files, stored in the **scope's Git repo** (the Mission repo for Mission-scoped Agents, the Work's data repo for Work-scoped Agents) so you own and version everything:
+An Agent's brain is five files. Today every Agent keeps them in the database, whatever its scope:
 
 | File           | Purpose                                            |
 | -------------- | -------------------------------------------------- |
@@ -65,7 +65,7 @@ An Agent's brain is five files, stored in the **scope's Git repo** (the Mission 
 | `TOOLS.md`     | Which tools the Agent leans on.                    |
 | `agent.yml`    | Metadata (provider, idle behavior, avatar, …).     |
 
-Tenant-scoped Agents with no control repo keep these inline in the database and serve them through the same API. You edit them in the Agent's **Instructions** tab (a five-tab markdown editor with autosave). The platform never auto-rewrites them — an Agent can only edit its own files, and only when `canEditAgentFiles` is on.
+Every Agent keeps these in the database and serves them through `GET` / `PUT /api/agents/:id/files/:name`. You edit them in the Agent's **Instructions** tab (a five-tab markdown editor with autosave). The platform never auto-rewrites them — an Agent can only propose edits to its own files, only when `canEditAgentFiles` is on, and nothing changes until you approve the edit in your Inbox.
 
 ## Heartbeats — what an Agent does on an idle tick
 
@@ -73,10 +73,10 @@ Set a `heartbeatCadence` (a cron expression, or `manual`) and the Agent wakes on
 
 - **Create a task** (self-assigned or assigned to another Agent in scope),
 - **Comment on an open task** it's part of,
-- **Edit one of its own definition files** to capture a learning, or
+- **Propose an edit to one of its own definition files** to capture a learning (you approve it in your Inbox), or
 - **Observe** the current state and do nothing this tick.
 
-This is the loop that makes Ever Works _keep going_. Tune it per Agent with `agent.yml`'s `idleBehavior: propose | observe | noop`.
+This is the loop that makes Ever Works _keep going_. Each Agent also stores an `idleBehavior` (`propose | observe | noop`), set in `agent.yml` or through the API. Today every heartbeat tick asks the question above, whatever its value.
 
 ### Agents without a heartbeat, and the last run
 
@@ -114,7 +114,7 @@ Agents cannot read each other's definition files. Shared knowledge flows through
 
 ## Budgets & guardrails
 
-Every Agent can have one budget row. Before any AI call, the platform checks the Agent's remaining headroom for the current interval and short-circuits the run if the cap is hit (logging `AGENT_BUDGET_EXCEEDED`). Repeated failures auto-pause an Agent so a misbehaving worker can't run away with your spend. See [Budgets & Usage](./budgets-and-usage.md).
+Every Agent can have one budget row, though no screen or API route creates it yet. Before any AI call, the platform checks the Agent's remaining headroom for the current interval and short-circuits the run if the cap is hit (logging `AGENT_BUDGET_EXCEEDED`). Repeated failures auto-pause an Agent so a misbehaving worker can't run away with your spend. See [Budgets & Usage](./budgets-and-usage.md).
 
 Two more fuses sit beside the budget:
 
@@ -126,48 +126,50 @@ Which side-effectful actions an Agent may take alone — and which queue for you
 ## The Agents workbench
 
 :::note Where to find it
-Agents live under **Sidebar → Teams**, which is the hub for your people _and_ your AI workforce: tabs **Teams | Agents | Sessions | Archived**. The **Agents** tab is the catalog below, and it also carries the **Agents Chart** button (your Agent hierarchy without human members) and the **Skills** block. `/agents` and `/skills` still work as links — `/skills` redirects to the Skills block on the Agents tab.
+Agents live under **Sidebar → Teams**, which is the hub for your people _and_ your AI workforce: tabs **Teams | Agents | Archived**. The **Agents** tab has its own sub-tabs, **Agents | Skills | Activity**: the catalog below, the Skills catalog (`/agents/skills`) and the runs of all your Agents (`/agents/activity`). The catalog carries the **Agents Chart** button (your Agent hierarchy without human members). `/agents` and `/skills` still work as links: `/skills` redirects to the Skills sub-tab, and `/agents/sessions` redirects to Activity.
 :::
 
-- **Sidebar → Teams → Agents tab** lists every Agent you own, with Cards/Table views and filters for status (`All / Active / Paused / Error`) and scope (`Tenant / Mission / Idea / Work`).
-- Each **Agent detail page** has **ten** tabs — **Dashboard**, **Activity**, **Terminal**, **Instructions**, **Skills**, **Capabilities**, **MCP Servers**, **Collaborators**, **Budgets**, **Settings** — listed in full below.
-- Header actions: **Run heartbeat now**, **Assign Task**, **Pause / Resume**, **Archive**, **Delete**.
-- Work, Mission, and Idea detail pages each gain an **Agents** tab listing the Agents that can act on them.
+- **Sidebar → Teams → Agents tab** lists your Agents as cards, under a **Show** strip: **Mine**, **Shared with me**, **Organization**. Above the cards, type in **Describe the Agent you want**, or pick a template chip.
+- Each **Agent detail page** has these tabs: **Dashboard**, **Activity**, **Terminal**, **Computer** (while the fleet is on, which is the default), **Instructions**, **Skills**, **Capabilities**, **MCP Servers**, **Collaborators**, **Budgets**, **Inbox**, **Settings**. They are listed in full below.
+- Lifecycle actions sit on the **Settings** tab: **Pause** / **Resume** (**Activate** for a draft), **Archive** and **Delete**. To start a heartbeat run, use **Run now** on the Agent's row on the **Schedules** page.
+- A Mission's detail page has an **Agents** tab, a Work's header has an **Agents** menu, and an Idea's detail page lists its Agents, so each one shows the Agents that can act on it.
 
-### The ten tabs
+### The tabs {#the-ten-tabs}
 
-| Tab               | Route                       | What it holds                                                                                                                                                                                                                                 |
-| ----------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Dashboard**     | `/agents/:id`               | Live status, run history, tasks, cost snapshot — and the **Guardrails** card.                                                                                                                                                                 |
-| **Activity**      | `/agents/:id/activity`      | The lifecycle and run-event feed for this one Agent (created, paused, resumed, run triggered, cancelled, budget exceeded, …).                                                                                                                 |
-| **Terminal**      | `/agents/:id/terminal`      | A real shell attached to a live run — watch it, or take the keyboard. See [Agent Terminals](./agent-terminals.md).                                                                                                                            |
-| **Instructions**  | `/agents/:id/instructions`  | The five definition files, in a five-tab markdown editor with autosave.                                                                                                                                                                       |
-| **Skills**        | `/agents/:id/skills`        | Skills bound directly to this Agent, plus the ones it inherits from its scope.                                                                                                                                                                |
-| **Capabilities**  | `/agents/:id/capabilities`  | Tool grants, permissions, MCP connections, repositories, Environment and init script. See [Agent Capabilities](./agent-capabilities.md).                                                                                                      |
-| **MCP Servers**   | `/agents/:id/mcp-servers`   | Which registered MCP servers this Agent may call — the standalone view of the same state.                                                                                                                                                     |
-| **Collaborators** | `/agents/:id/collaborators` | The allow-list that bounds which other Agents this one may delegate to.                                                                                                                                                                       |
-| **Budgets**       | `/agents/:id/budgets`       | The per-interval spend cap and what has been spent against it.                                                                                                                                                                                |
-| **Settings**      | `/agents/:id/settings`      | Name, title, capabilities text, AI provider, Environment, heartbeat cadence, skill context tokens, **Pause after failures**, the permission switches, reports-to, repositories, **Merge policy**, and the [Scorecard](./agent-scorecards.md). |
+| Tab               | Route                       | What it holds                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dashboard**     | `/agents/:id`               | Status, a button to message the Agent and (with the fleet on) **Watch computer**, heartbeat, idle behavior, last-run and next-heartbeat tiles, a health strip, the capabilities text, the Agent's sessions on your computers, the **Guardrails** card and the Agent's attachments.                                                                               |
+| **Activity**      | `/agents/:id/activity`      | The lifecycle and run-event feed for this one Agent (created, paused, resumed, run triggered, cancelled, budget exceeded, …).                                                                                                                                                                                                                                    |
+| **Terminal**      | `/agents/:id/terminal`      | A real shell attached to a live run — watch it, or take the keyboard. See [Agent Terminals](./agent-terminals.md).                                                                                                                                                                                                                                               |
+| **Computer**      | `/agents/:id/computer`      | Watch the computer this Agent works on, live, and take control when you need to. Shown while the fleet is on, which is the default.                                                                                                                                                                                                                              |
+| **Instructions**  | `/agents/:id/instructions`  | The five definition files, in a five-tab markdown editor with autosave.                                                                                                                                                                                                                                                                                          |
+| **Skills**        | `/agents/:id/skills`        | Skills bound directly to this Agent, plus the ones it inherits from its scope.                                                                                                                                                                                                                                                                                   |
+| **Capabilities**  | `/agents/:id/capabilities`  | Tool grants, permissions, MCP connections, repositories, Environment and init script. See [Agent Capabilities](./agent-capabilities.md).                                                                                                                                                                                                                         |
+| **MCP Servers**   | `/agents/:id/mcp-servers`   | Which registered MCP servers this Agent may call — the standalone view of the same state.                                                                                                                                                                                                                                                                        |
+| **Collaborators** | `/agents/:id/collaborators` | The allow-list that bounds which other Agents this one may delegate to.                                                                                                                                                                                                                                                                                          |
+| **Budgets**       | `/agents/:id/budgets`       | The per-interval spend cap and what has been spent against it.                                                                                                                                                                                                                                                                                                   |
+| **Inbox**         | `/agents/:id/inbox`         | The Agent's own email: received mail, drafts and the sending policy. See [Agent Email & Inboxes](./agent-email.md).                                                                                                                                                                                                                                              |
+| **Settings**      | `/agents/:id/settings`      | Visibility, **Pause** / **Resume** (**Activate** for a draft), **Archive** and **Delete**, name, title, capabilities text, AI provider, Environment, heartbeat cadence, idle behavior, skill context tokens, **Pause after failures**, the permission switches, team and reports-to, repositories, **Merge policy**, and the [Scorecard](./agent-scorecards.md). |
 
-One more Agent surface is deliberately **not** in the tab strip: the Agent's own **email Inbox** at `/agents/:id/inbox`, with `/agents/:id/inbox/compose` to write a message and `/agents/:id/inbox/:messageId` to read one. It is documented in [Agent Email & Inboxes](./agent-email.md).
+The **Inbox** tab is the Agent's own email, at `/agents/:id/inbox`, with `/agents/:id/inbox/compose` to write a message and `/agents/:id/inbox/:messageId` to read one. It is documented in [Agent Email & Inboxes](./agent-email.md).
 
-A **dry-run** mode (`POST /agents/:id/dry-run`) builds the prompt and estimates cost without calling the provider — handy while iterating on an Agent's instructions.
+A **dry-run** mode, which would build the prompt and estimate cost without calling the provider, is not in the API yet.
 
 :::caution Dry-run is not available in the current API
-There is **no `dry-run` route** on the shipped API. `/api/agents` exposes CRUD, `templates` and `from-template/:slug`, `targets`, `guardrails`, `pause`, `resume`, `unarchive`, `files/:name`, `export` / `import`, `run-now`, `runs` (including `runs/:runId` and `runs/:runId/detail`, plus `cancel`, `steer`, `interrupt`, `resume` on a run), `events`, `skills`, `budget`, `assign-task` and `attachments` — dry-run is planned, not shipped.
+There is **no `dry-run` route** on the shipped API. `/api/agents` exposes CRUD, `status`, `heartbeat/pause` and `heartbeat/resume`, `identity`, `held`, `templates` and `from-template/:slug`, `targets`, `guardrails`, `pause`, `resume`, `unarchive`, `files/:name`, `export` / `import`, `run-now`, `runs` (including `runs/:runId` and `runs/:runId/detail`, plus `cancel`, `steer`, `interrupt`, `resume` on a run), `events`, `skills`, `budget`, `assign-task` and `attachments` — dry-run is planned, not shipped.
 
-To rehearse an Agent safely today: leave its [guardrails](./approvals-and-escalations.md) on `require_approval` so every side-effectful action queues for you, cap it with a small [budget](./budgets-and-usage.md), then hit **Run heartbeat now** and read what happened in the **Activity** tab.
+To rehearse an Agent safely today: leave its [guardrails](./approvals-and-escalations.md) on `require_approval` so every side-effectful action queues for you, then use **Run now** on its heartbeat row on the **Schedules** page and read what happened in the **Activity** tab.
 :::
 
 You can also **export and import** an Agent as a JSON envelope to back it up, share it, or move it between scopes.
 
 ## Creating an Agent
 
-1. Sidebar → **Teams** → **Agents** tab → **+ New Agent**.
-2. Give it a `name` and `title`, and describe its `capabilities`.
-3. Pick a provider/model (or keep your account default).
-4. Choose a scope — Tenant for a company-wide role, or a specific Mission/Idea/Work.
-5. Create it (starts in `draft`), then open the **Dashboard** tab and click **Start**, optionally setting a heartbeat cadence and budget.
+1. Sidebar → **Teams** → **Agents** tab → **Create Agent Manually** (or describe the Agent you want in the box above it).
+2. Pick a template, or **Start from scratch**.
+3. Pick a scope: your whole Workspace (Tenant) for a company-wide role, or one Mission, Idea or Work.
+4. Give it a name and an optional title, then **Create Agent**. It starts in `draft`.
+5. On the **Settings** tab, describe its capabilities, pick a provider and model (or keep your account default), optionally set a heartbeat cadence, then click **Activate**.
 
 You can also drive everything from the **platform chat** — _"Create a CEO agent for my company mission and run it daily."_ The chat's generated tool registry covers the Agent surface directly, with these tools and no others:
 
@@ -183,8 +185,8 @@ You can also drive everything from the **platform chat** — _"Create a CEO agen
 A few Agent routes have **no chat tool** and are reachable only from the dashboard tabs above or the REST API: `targets` (assign an Agent to a Mission/Idea/Work), `guardrails`, `unarchive`, `events`, the single-run detail reads, and the mid-run `steer` / `interrupt` / `resume` controls. Call [`/api/agents`](../api/agents.md) directly for those.
 :::
 
-:::note Agents are not exposed over the MCP server
-The [Ever Works MCP server](./mcp-server.md) whitelists Works, generation, items, deploy, plugins, scheduling, comparisons, Missions, Ideas and account-wide usage — and **no Agent endpoints at all**. An external MCP client cannot create, run, or pause an Agent today. Use the [platform chat](./platform-chat.md), the dashboard, or the REST API for that.
+:::note What the MCP server can do with Agents
+The [Ever Works MCP server](./mcp-server.md) has nine Agent tools: `list_agents`, `get_agent`, `list_agent_runs`, `get_agent_run`, `run_agent_now`, `cancel_agent_run`, `pause_agent`, `resume_agent` and `get_agent_budget`. An external MCP client can read Agents and their runs, start or cancel a run, and pause or resume an Agent. It cannot create, edit or delete one. Use the [platform chat](./platform-chat.md), the dashboard, or the REST API for that.
 :::
 
 ## See also

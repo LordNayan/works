@@ -8,7 +8,7 @@ sidebar_label: Activity
 
 **Activity** is the record of what the platform has done for your account — every generation, deployment, import, plugin change, schedule run, and sign-in, newest first. Reach for it when you want to know what happened and when, whether something is still running, or why a Work no longer looks the way you left it.
 
-The page lives at `/activity` and holds three views: **Log** (what already happened, as an audit table), **Live Feed** (the same history read as plain sentences about who did what) and **Schedules** (what is set to happen).
+The page lives at `/activity` and holds five views: **Log** (what already happened, as an audit table), **Runs** (every agent run on a day, week or month calendar), **Live Feed** (the same history read as plain sentences about who did what), **Schedules** (what is set to happen) and **Sessions** (the sessions on your computers, shown only when that feature is on).
 
 ## Which view you want
 
@@ -80,7 +80,7 @@ The "Showing 1 to 25 of …" line below the list _does_ give you the filtered to
 
 The three combine with AND: a search of `deploy` with Type **Deployment** and Status **Failed** returns only failed deployments whose summary or Work name contains "deploy". Search is applied after a short pause in typing, so results settle a moment after you stop. A **Clear filters** button appears next to the filters whenever any of them is set.
 
-The Type dropdown offers: Generation, Comparison, Deployment, Work Created, Work Updated, Work Deleted, Plugin Enabled, Plugin Disabled, Plugin Configured, Member Invited, Schedule Executed, Import, Login, and Signup.
+The Type dropdown offers: Generation, Comparison, Deployment, Work Created, Work Updated, Work Deleted, Plugin Enabled, Plugin Disabled, Plugin Configured, Member Invited, Schedule Executed, Import, Login, Signup, Logout, Identity Connected, Identity Disconnected, Delegated Access, and Identity Provider Configured.
 
 :::caution The Type dropdown lists fewer types than the log records
 The platform records many more event kinds than the dropdown offers — item changes, settings updates, data-sync outcomes, template and knowledge-base events, member role changes, and schedule create/update/delete among them. Those entries appear normally in the list and in the export, but you cannot select them in the Type filter. Use **Search** to find them by their summary text.
@@ -120,7 +120,7 @@ A single download returns at most 10,000 matching entries, and it gives you no w
 
 ## The Schedules view
 
-The **Schedules** toggle in the page header swaps the log for everything scheduled to run across your account, gathered from every source in one list: **Recurring task**, **Agent heartbeat**, **Work schedule**, **Mission tick**, **Source validation**, **Data sync**, and **Inbound trigger**.
+The **Schedules** toggle in the page header swaps the log for everything scheduled to run across your account, gathered from every source in one list: **Recurring task**, **Agent heartbeat**, **Work schedule**, **Mission tick**, **Source validation**, **Data sync**, **Inbound trigger**, **Computer** and **Upstream sync**.
 
 Each row shows **Owner** (a link to the thing that owns the schedule), **Cadence**, **Next run**, and **Status** — Active, Paused, Disabled, Error, or Ended. A recurring Task whose latest scheduled fire was skipped by its **At most open at a time** limit shows **Skipped** and when in its last-run column (see [Recurring Tasks](./tasks.md#at-most-n-open-at-a-time)). Filter chips across the top narrow the list by source and carry a count each; a source with nothing scheduled gets no chip at all. An **Active only** checkbox hides everything currently switched off. The list is fetched once when you open the view — there is no polling here; reopen the view to refresh it.
 
@@ -207,7 +207,7 @@ The endpoint applies your owner scope first and unconditionally, so a Work id yo
 
 Activity is a page you visit. A **digest** is the same history delivered without you asking: one message covering the last 24 hours (daily) or the last 7 days (weekly), counting the agent runs that finished, the tasks that reached done or review, the pull requests that opened, the events that arrived from your connected sources — the same ingested events the External activity panel shows per Work — the escalations still waiting on you, and where your goals stand.
 
-Digests are **off by default**. Turn one on at **Settings → Digest** (`/settings/digest`); it then arrives in-app and on your notification channels. A digest is scheduled on its own, so it is not one of the seven sources aggregated into the Schedules view above. See [Digests](./digests.md).
+Digests are **off by default**. Turn one on at **Settings → Digest** (`/settings/digest`); it then arrives in-app and on your notification channels. A digest is scheduled on its own, so it is not one of the nine sources aggregated into the Schedules view above. See [Digests](./digests.md).
 
 ## Known layout trap
 

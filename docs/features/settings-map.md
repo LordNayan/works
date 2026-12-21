@@ -10,34 +10,39 @@ Everything you chose in the [setup wizard](./onboarding.md) — and a good deal 
 under **Settings**. This page is an orientation: what each entry in the settings navigation is for,
 and which feature page covers it in depth.
 
-Settings is laid out as a sidebar next to the page content. The sidebar has three parts, in this
-order: a fixed list of account and platform pages, a **PLUGINS** section, and **Danger Zone**
+Settings is laid out as a sidebar next to the page content. The sidebar has the account and platform pages in four labelled groups,
+**Account**, **Organization**, **Ever Works** and **Integrations**, then a **Plugins** group, and **Danger Zone**
 pinned at the bottom.
 
 ## Account and platform
 
-| Entry               | What lives there                                                                                                                                                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Profile**         | Your name, username and avatar, the budget-alert email toggle, and the banner that resends the verification email while your address is unconfirmed. Your email address is shown but cannot be changed here. This is the landing page for `/settings`. |
-| **Organization**    | The organizations you belong to, and the Vision you set on one. See [Teams & Organizations](../advanced/teams-and-organizations.md).                                                                                                                   |
-| **Security**        | Changing your password.                                                                                                                                                                                                                                |
-| **API Keys**        | Programmatic keys for the REST API and the CLI. See [API Keys](./api-keys.md).                                                                                                                                                                         |
-| **Data**            | Export your account data as JSON, import it back, and sync your configuration to a private GitHub repository. See [Data Management](./data-management.md).                                                                                             |
-| **GitHub App**      | The Ever Works GitHub App installations linked to this workspace — inspect them, re-sync the repository snapshot, and onboard a repository.                                                                                                            |
-| **Repositories**    | The account-level registry of repositories an Agent can be granted — manual entries, one-click GitHub App imports, and read-only rows derived from your Works. See [Repositories Registry](./repositories.md).                                         |
-| **Work Agent**      | The agent that turns a high-level build request into an approval-ready plan, and the guardrails it must stay inside. See [Agents](./agents.md).                                                                                                        |
-| **Fleet**           | Machines that are yours — enroll a node, watch it heartbeat, drain it. See [Fleet](./fleet.md).                                                                                                                                                        |
-| **Job Runtime**     | Whether background jobs use the platform-default runtime, your own credentials, or a provider you pick. See [Workers](./workers.md).                                                                                                                   |
-| **Environments**    | Named, publishable runtime recipes — pip and npm packages plus a networking posture — that you assign to an Agent. See [Environments](./environments.md).                                                                                              |
-| **Connections**     | External MCP servers your Agents may call as tools. Auth header values are stored encrypted and never shown again. See [MCP Connections](./mcp-connections.md).                                                                                        |
-| **Digest**          | Scheduled activity briefings and their cadence. The personal digest and the organization digest are separate settings — turning one on never changes the other.                                                                                        |
-| **Notifications**   | The event × channel preference grid, plus the optional Novu inbox embed. The grid renders read-only in this version — the write path is the REST API. See [Notifications](./notifications.md).                                                         |
-| **App Launcher**    | Your arrangement of the top-bar [App Launcher](./app-launcher.md) — which tiles are shown, pinned and in what order. Listed only while an operator has the launcher switched on (`EVER_WORKS_APP_LAUNCHER_ENABLED`, off by default).                   |
-| **Channels**        | Where a notification goes once it leaves the bell — Discord, Slack, Telegram, WhatsApp and Novu — with **Test** and **Remove** on every row. Lives at `/settings/integrations/channels`.                                                               |
-| **Email Addresses** | Tenant-managed inbound and outbound addresses for Agents, at `/settings/integrations/emails`. A v0 shell in this version — see [below](#email-addresses-is-a-v0-shell). The feature itself: [Agent Email & Inboxes](./agent-email.md).                 |
-| **Billing**         | Your plan, balance, invoices and the credits ledger. See [Credits & Billing](./credits-and-billing.md).                                                                                                                                                |
-| **Usage & Credits** | Where the credits went — per day, model, agent and Work. See [below](#usage--credits).                                                                                                                                                                 |
-| **Danger Zone**     | Exporting your account data and deleting your account, behind a typed-email confirmation. Always last in the sidebar.                                                                                                                                  |
+| Entry               | What lives there                                                                                                                                                                                                                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profile**         | Your name, the Git committer name and email used in your commits, the budget-alert email toggle, your time zone, and the banner that resends the verification email while your address is unconfirmed. Your email address is shown but cannot be changed here. This is the landing page for `/settings`. |
+| **Preferences**     | Theme (light, dark or system), the App Launcher position where the launcher is on, and the language Ever Works uses in this browser.                                                                                                                                                                     |
+| **Organization**    | The organizations you belong to and, for the one you pick, its Vision, its merge policy and its members and invitations. See [Teams & Organizations](../advanced/teams-and-organizations.md).                                                                                                            |
+| **Security**        | Changing your password, and connecting or disconnecting Ever ID under **Connected identities** when your installation offers it. See [Ever ID](./ever-id.md).                                                                                                                                            |
+| **API Keys**        | Programmatic keys for the REST API and the CLI. See [API Keys](./api-keys.md).                                                                                                                                                                                                                           |
+| **Data**            | Export your account data as JSON, import it back, and sync your configuration to a private GitHub repository. See [Data Management](./data-management.md).                                                                                                                                               |
+| **GitHub App**      | The Ever Works GitHub App installations linked to this workspace — inspect them, re-sync the repository snapshot, and onboard a repository.                                                                                                                                                              |
+| **Repositories**    | The account-level registry of repositories an Agent can be granted — manual entries, one-click GitHub App imports, and read-only rows derived from your Works. See [Repositories Registry](./repositories.md).                                                                                           |
+| **Work Agent**      | The agent that turns a high-level build request into an approval-ready plan, and the guardrails it must stay inside. See [Agents](./agents.md).                                                                                                                                                          |
+| **Fleet**           | Machines that are yours — enroll a node, watch it heartbeat, drain it. See [Fleet](./fleet.md).                                                                                                                                                                                                          |
+| **Job Runtime**     | Whether background jobs use the platform-default runtime, your own credentials, or a provider you pick. See [Workers](./workers.md).                                                                                                                                                                     |
+| **Environments**    | Named, publishable runtime recipes — pip and npm packages plus a networking posture — that you assign to an Agent. See [Environments](./environments.md).                                                                                                                                                |
+| **Connections**     | External MCP servers your Agents may call as tools. Auth header values are stored encrypted and never shown again. See [MCP Connections](./mcp-connections.md).                                                                                                                                          |
+| **Agent Plugins**   | Packages in the open Agent Plugins format that add skills and MCP servers to this workspace. See [Agent Plugins](./agent-plugins.md).                                                                                                                                                                    |
+| **Digest**          | Scheduled activity briefings and their cadence. The personal digest and the organization digest are separate settings — turning one on never changes the other.                                                                                                                                          |
+| **Ever Platform**   | This installation's connection to Ever Platform and its anonymous usage statistics. Listed while the API has that module; only a platform administrator can change anything there. See [Anonymous usage statistics](../ever-platform/anonymous-statistics.md).                                           |
+| **Notifications**   | The event × channel preference grid, plus the optional Novu inbox embed. Each switch saves as soon as you change it, with quiet hours and **Reset to recommended** on the same page. See [Notifications](./notifications.md).                                                                            |
+| **App Launcher**    | Your arrangement of the top-bar [App Launcher](./app-launcher.md) — which tiles are shown, pinned and in what order. Listed only while an operator has the launcher switched on (`EVER_WORKS_APP_LAUNCHER_ENABLED`, off by default).                                                                     |
+| **Channels**        | Where a notification goes once it leaves the bell — Discord, Slack, Telegram, WhatsApp and Novu — with **Test** and **Remove** on every row. Lives at `/settings/integrations/channels`.                                                                                                                 |
+| **Email Addresses** | Tenant-managed inbound and outbound addresses for Agents, at `/settings/integrations/emails`. Add one with the **Add address** wizard, see [below](#adding-an-email-address). The feature itself: [Agent Email & Inboxes](./agent-email.md).                                                             |
+| **Webhooks**        | Signed HTTPS callbacks to an endpoint you own, at `/settings/integrations/webhooks`. The signing secret is shown once. See [Outbound Webhooks](./webhooks.md).                                                                                                                                           |
+| **Ever Gauzy**      | Connect this workspace to Ever Gauzy so tasks, teams, goals and more stay in sync in both directions, at `/settings/integrations/ever-gauzy`.                                                                                                                                                            |
+| **Billing**         | Your plan, balance, invoices and the credits ledger. See [Credits & Billing](./credits-and-billing.md).                                                                                                                                                                                                  |
+| **Usage & Credits** | Where the credits went — per day, model, agent and Work. See [below](#usage--credits).                                                                                                                                                                                                                   |
+| **Danger Zone**     | Exporting your account data and deleting your account, behind a typed-email confirmation. Always last in the sidebar.                                                                                                                                                                                    |
 
 **Fleet** sits directly above **Job Runtime** on purpose: Fleet is _where_ work can run, Job Runtime
 is _how_ it gets dispatched.
@@ -51,19 +56,19 @@ entry, and the page answers not found. The per-Work switch that puts a Work on t
 Launcher**, is not here but in that Work's **Settings → General**. An [App Work](./app-works.md) (a preview) also
 has an **App spec** tab in its own settings.
 
-**Channels** and **Email Addresses** point at `/settings/integrations/...` rather than a top-level
-path, and there is deliberately **no Integrations entry** between them: `/settings/integrations` has
-no index page and soft-404s, so always link the two children directly. Those two entries, together
+**Channels**, **Email Addresses**, **Webhooks** and **Ever Gauzy** point at `/settings/integrations/...` rather than a top-level
+path. The **Integrations** group label above them is deliberately not a link: `/settings/integrations` has
+no index page and soft-404s, so always link the pages directly. **Channels** and **Email Addresses**, together
 with **Notifications**, are also the only in-product entry points to those pages — before they were
 added the pages existed but could be reached only by typing the URL.
 
-### Email Addresses is a v0 shell
+### Adding an email address
 
 **Settings → Email Addresses** (`/settings/integrations/emails`) renders the list of registered tenant
-addresses — **Address**, **Direction**, **Provider**, **Verified**, and a per-row **Edit** — and an
-empty registry says so. The header's **Add address** button is not wired up yet: it opens a
-placeholder telling you the add wizard lands in a follow-up. Until it does, register addresses over
-the API instead of through this screen:
+addresses — **Address**, **Direction**, **Provider**, **Verified**, and per-row **Send confirmation**, **Disable** and **Remove** — and an
+empty registry says so. The header's **Add address** button opens a four-step wizard: what the address is for, which
+provider plugin handles it, the address itself, then a confirmation email for an address that sends. You can also register addresses over
+the API:
 
 1. `POST /api/email/addresses` with the `address`, a `direction` (`outbound`, `inbound` or `both`)
    and the `pluginId` plus `providerSettings` of the email provider plugin that carries it.
@@ -72,13 +77,13 @@ the API instead of through this screen:
 3. `GET /api/email/addresses` (optionally `?direction=`) to confirm the registry now matches what the
    settings table shows.
 
-Everything the finished screen will manage — outbound and inbound addresses, provider plugins,
+The rest of the feature — outbound and inbound addresses, provider plugins,
 routing rules, per-Agent assignment — is described in
 [Agent Email & Inboxes](./agent-email.md).
 
-## The PLUGINS section
+## The Plugins section
 
-Below the fixed entries, the sidebar lists your plugins grouped by category. Each entry opens the
+Below the fixed groups, a **Plugins** group lists your plugins by category. Each entry opens the
 plugins of that category so you can enable and configure them; a small dot marks a category
 containing a plugin whose required settings are not filled in yet.
 
@@ -121,7 +126,7 @@ period drives the whole page — the summary tiles and all four charts.
   the current month.
 
 **What the page shows.** A row of summary tiles for the period (credits balance, credits used,
-credits added, spend, tasks completed, Works active, agent runs), followed by four breakdowns:
+credits added, credits expired when any did, spend, tasks completed, Works active, agent runs), followed by four breakdowns:
 
 | Chart              | What it breaks down                                  |
 | ------------------ | ---------------------------------------------------- |
@@ -210,7 +215,7 @@ Two rules the page enforces for you:
 - [Onboarding & Setup Wizard](./onboarding.md) — where most of these settings are first chosen.
 - [Credits & Billing](./credits-and-billing.md) — the ledger, plans and the Billing page.
 - [Budgets & Usage](./budgets-and-usage.md) — caps that gate spend before a call runs.
-- [Plugin System](../plugin-system/index.md) — what the PLUGINS section is listing.
+- [Plugin System](../plugin-system/index.md) — what the Plugins group is listing.
 - [Repositories Registry](./repositories.md) — the registry behind the Repositories entry.
 - [Environments](./environments.md) and [MCP Connections](./mcp-connections.md) — what an Agent's run
   has installed, and what it may call.

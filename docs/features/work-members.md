@@ -37,12 +37,12 @@ The work creator is always the Owner and does not appear in the members list. Ow
 ## How Invitation Works
 
 1. A Manager or Owner calls the invite endpoint with the collaborator's email and desired role.
-2. The platform looks up the email — the user must already have an Ever Works account.
+2. The platform looks up the email — the user must already have an Ever Works account, and that account's email address must be verified.
 3. A membership record is created immediately (no pending/accept flow).
 4. The invitee receives an email notification with the work name, their role, and a link to the work.
 
 :::info
-Invitations are direct — the invited user becomes a member as soon as the API call succeeds. There is no invitation token or acceptance step.
+Invitations through this endpoint are direct — the invited user becomes a member as soon as the API call succeeds, with no invitation token or acceptance step. The **Invite Team Member** dialog also has a link mode, backed by `POST /api/works/:workId/invitations`, which creates a single-use link the recipient opens to join.
 :::
 
 ## API
@@ -113,12 +113,13 @@ curl -X POST http://localhost:3100/api/works/<work-id>/members \
 
 **Errors:**
 
-| Status | Reason                                  |
-| ------ | --------------------------------------- |
-| `400`  | Role is `owner` or invalid              |
-| `400`  | Email belongs to the work creator       |
-| `400`  | User is already a member                |
-| `404`  | No registered user found for that email |
+| Status | Reason                                          |
+| ------ | ----------------------------------------------- |
+| `400`  | Role is `owner` or invalid                      |
+| `400`  | Email belongs to the work creator               |
+| `400`  | User is already a member                        |
+| `400`  | The invitee's email address is not verified yet |
+| `404`  | No registered user found for that email         |
 
 ### Get Member
 

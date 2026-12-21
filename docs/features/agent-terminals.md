@@ -30,9 +30,9 @@ A session is also hard-capped at **one hour** of wall-clock time by the job that
 
 Deep links carry the run: `/agents/:id/terminal?run=<runId>`. Three places link straight into it, each gated on the server's own joinability verdict:
 
-- the **Sessions** list (`/agents/sessions`) — an **Attach** link on every attachable row,
-- the **session detail** page (`/agents/sessions/:runId`) — **Open terminal** in the header,
-- the **Task detail** run controls — the terminal icon beside **Steer**, **Interrupt** and **Resume**.
+- the **Sessions** list (`/agents/activity`, the **Activity** sub-tab of **Agents**) — an **Attach** link on every attachable row,
+- the **session detail** page (`/agents/activity/:runId`) — **Open terminal** in the header,
+- the **Task detail** run controls — the **Attach** link (terminal icon) beside **Steer**, **Interrupt** and **Resume**.
 
 With no runs at all the tab says so: _"No runs yet — terminals attach to agent runs."_
 :::
@@ -147,7 +147,7 @@ The provider is resolved through the `terminal-stream` capability rather than ha
 
 - **`pty-local` is the only `terminal-stream` provider that ships.** The capability exists so an SSH host, a `kubectl exec` host, or your own provider can be dropped in without touching the relay, but no such plugin is bundled today.
 - **Fleet nodes advertise a `terminal` capability tag** ([Fleet](./fleet.md)), meaning the machine is capable of hosting a local session. Terminal sessions are dispatched onto the configured job runtime, not scheduled onto an enrolled node.
-- **The relay registry is per-process.** Single-API-replica deployments (the default) need nothing extra. Cross-replica fan-out is a declared seam with an in-process no-op default, so scaling the API horizontally needs a real bus implementation injected before a driver on one replica can reach a session hosted against another.
+- **The relay registry is per-process.** Single-API-replica deployments (the default) need nothing extra. With several API replicas, set `REDIS_URL` to a store every replica shares. The relay then fans out across replicas, so a driver on one replica reaches a session hosted against another. Without it, each replica serves only its own sessions.
 - **Attach tokens fail closed.** Minting requires `TERMINAL_ATTACH_SECRET`, or the Better Auth secret every install already has (`BETTER_AUTH_SECRET` / `AUTH_SECRET`), at least 16 characters long. With neither set, minting answers `503` and verification refuses everything — an unsecured relay refuses attaches rather than accepting all of them.
 - **Internal publish is secret-gated.** The worker's frame-publish, worker-token and heartbeat endpoints authenticate with the platform's internal trigger secret, compared in constant time, and refuse every request when that secret is unconfigured.
 

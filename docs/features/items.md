@@ -15,16 +15,21 @@ Everything on this page writes to the Work's **data repository** in your own Git
 
 The tab label and its very existence come from the per-kind capability registry (`work-capabilities.ts` in `@ever-works/contracts`), so a Work only shows the surfaces its kind actually uses:
 
-| Work kind      | Items surface | Tab label | Taxonomy sub-views | Bulk import / export | Source validation |
-| -------------- | ------------- | --------- | ------------------ | -------------------- | ----------------- |
-| `directory`    | Yes           | **Items** | Yes                | Yes                  | Yes               |
-| `default`      | Yes           | **Items** | Yes                | Yes                  | Yes               |
-| `awesome-repo` | Yes           | **Items** | Yes                | Yes                  | Yes               |
-| `blog`         | Yes           | **Posts** | Yes                | No                   | No                |
-| `website`      | Yes           | **Pages** | No                 | No                   | No                |
-| `landing-page` | No            | —         | No                 | No                   | No                |
-| `company`      | No            | —         | No                 | No                   | No                |
-| `campaign`     | No            | —         | No                 | No                   | No                |
+| Work kind        | Items surface | Tab label    | Taxonomy sub-views | Bulk import / export | Source validation |
+| ---------------- | ------------- | ------------ | ------------------ | -------------------- | ----------------- |
+| `directory`      | Yes           | **Items**    | Yes                | Yes                  | Yes               |
+| `default`        | Yes           | **Items**    | Yes                | Yes                  | Yes               |
+| `awesome-repo`   | Yes           | **Items**    | Yes                | Yes                  | Yes               |
+| `blog`           | Yes           | **Posts**    | Yes                | No                   | No                |
+| `website`        | Yes           | **Pages**    | No                 | No                   | No                |
+| `knowledge-base` | Yes           | **Articles** | Yes                | No                   | No                |
+| `store`          | Yes           | **Products** | Yes                | Yes                  | Yes               |
+| `landing-page`   | No            | —            | No                 | No                   | No                |
+| `company`        | No            | —            | No                 | No                   | No                |
+| `campaign`       | No            | —            | No                 | No                   | No                |
+| `repo`           | No            | —            | No                 | No                   | No                |
+| `app`            | No            | —            | No                 | No                   | No                |
+| `project`        | No            | —            | No                 | No                   | No                |
 
 `default` is the kind every Work created before kinds existed carries, and it deliberately shares the directory capability set exactly — the registry is a hide-list for the newer kinds, never an allow-list for the old ones.
 
@@ -102,8 +107,8 @@ Every item has a long-form markdown body that becomes its detail page on the gen
 
 The editor is the same control in both places it appears:
 
-- A plain textarea (**Content (Markdown, optional)** in the Add Item modal, 10 rows; **Edit content** dialog, 14 rows).
-- A **Preview** button that renders the body below the textarea with GitHub-Flavoured Markdown, using typography that approximates the generated site. Click **Hide preview** to collapse it. The button is disabled while the body is empty, and the preview closes itself if you clear the text.
+- A Markdown field (**Content (Markdown, optional)** in the Add Item modal, 10 rows; **Edit content** dialog, 14 rows).
+- A **Rich text** / **Markdown** switch. **Rich text** (the default) edits the body with a formatting toolbar and shows it formatted. **Markdown** shows the source in a textarea. The body is saved as Markdown either way, and text the rich editor cannot keep (an image, footnote, task list or HTML) opens in **Markdown**.
 - The preview renderer strips any link protocol that is not `http`/`https`, and wraps wide tables in their own horizontal scroller.
 
 Two honest limits: the preview cannot render the custom MDX components (`<Tag>`, `<TagList>`) that only exist on the site's own render path — they show as their plain-text fallback — and the body is capped at 100,000 characters, rejected by the API before any Git work starts.
@@ -112,7 +117,7 @@ Two honest limits: the preview cannot render the custom MDX components (`<Tag>`,
 
 1. Go to `/works/:id/items` → **Browse Items**.
 2. Open the item's **⋮** row menu and choose **Edit content**.
-3. Edit the body — the dialog opens pre-filled with whatever the item has now, stub or authored — and use **Preview** to check it.
+3. Edit the body — the dialog opens pre-filled with whatever the item has now, stub or authored — and check it in **Rich text** mode, which shows it formatted.
 4. Leave **Create Pull Request** off to commit directly, or switch it on to open a PR.
 5. Click **Update item**.
 
@@ -161,7 +166,7 @@ Per-item checks stay available from the row menu (**Re-check source**, **Apply s
 
 ## Screenshots
 
-Image capture runs through a screenshot plugin; the platform ships the **ScreenshotOne** and **Urlbox** screenshot plugins, and the Items page asks the API which providers are configured before offering the buttons.
+Image capture runs through a screenshot plugin; the platform ships the **Gotenberg**, **ScreenshotOne** and **Urlbox** screenshot plugins, and **Scrapfly** can also capture screenshots, and the Items page asks the API which providers are configured before offering the buttons.
 
 When you click **Capture Screenshot** (in the Add Item form) or **Capture screenshot** (in a row menu), the **Choose screenshot provider** dialog opens: _"Select which screenshot provider to use for this item."_ Pick a configured provider and click **Capture screenshot**. The captured image is appended to the item's images. Both entry points are hidden entirely when no provider is configured — see [Plugins](./plugins.md) to add one.
 
@@ -264,7 +269,7 @@ Both refuse to continue unless your role on the selected Work is editor or highe
 | ------ | ------------------------------------ | ---------------------------------------------------------------------------------- |
 | `GET`  | `/api/works/:id/items`               | Full item list. There is no server-side pagination — the dashboard virtualizes it. |
 | `GET`  | `/api/works/:id/count`               | Item, category and tag counts.                                                     |
-| `GET`  | `/api/works/:id/categories-tags`     | Categories and tags for the Work.                                                  |
+| `GET`  | `/api/works/:id/categories-tags`     | Categories, tags and collections for the Work.                                     |
 | `POST` | `/api/works/:id/submit-item`         | Add one item.                                                                      |
 | `POST` | `/api/works/:id/update-item`         | Update `featured`, `order`, `source_url`, `markdown`.                              |
 | `POST` | `/api/works/:id/remove-item`         | Remove one item.                                                                   |

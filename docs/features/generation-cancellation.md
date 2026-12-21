@@ -18,15 +18,15 @@ Cancel a run when the prompt or providers were wrong and you don't want to wait 
 When you cancel a generation, the platform:
 
 1. **Verifies ownership** — only work owners and members with edit rights can cancel.
-2. **Checks status** — only works currently in the `generating` state can be cancelled. Otherwise the API responds with `409 Conflict`.
+2. **Checks status** — if the work is not in the `generating` state, the API answers `202` with `mode: already_finished` and changes nothing.
 3. **Routes the cancel** — the actual cancellation strategy depends on where the run is executing:
 
-    | Mode               | What it means                                                                                        |
-    | ------------------ | ---------------------------------------------------------------------------------------------------- |
-    | `trigger`          | An active Trigger.dev run was found and a cancellation was requested through the Trigger.dev SDK.    |
-    | `in_process`       | The run is executing in the API process; an in-memory cancellation token is signalled.               |
-    | `stale`            | No active run was found, but the work was still flagged as `generating`. Status was forced to ERROR. |
-    | `already_finished` | Between the check and the cancel call, the run completed (success or failure). Nothing more to do.   |
+    | Mode               | What it means                                                                                                                                      |
+    | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | `trigger`          | An active Trigger.dev run was found and a cancellation was requested through the Trigger.dev SDK.                                                  |
+    | `in_process`       | The run is executing in the API process; an in-memory cancellation token is signalled.                                                             |
+    | `stale`            | No active run could be cancelled, but the work was still flagged as `generating`. The run is marked as cancelled.                                  |
+    | `already_finished` | The work was not generating when the request arrived, or the run completed (success or failure) before the cancel took effect. Nothing more to do. |
 
 4. **Updates state** — the work's `generateStatus` transitions to `cancelled`, the in-progress generation history record is closed, and an activity-log entry is written ("Generation cancelled for `<work>`").
 5. **Returns immediately** — the endpoint returns `202 Accepted` while the worker tears down. Final state may take a few seconds to settle.
@@ -47,7 +47,7 @@ curl -X POST http://localhost:3100/api/works/<work-id>/cancel-generation \
 ```json
 {
 	"status": "success",
-	"message": "Cancellation requested. The generation will stop shortly.",
+	"message": "Cancellation requested. The generation was marked as cancelled.",
 	"mode": "trigger"
 }
 ```
@@ -56,22 +56,22 @@ The `mode` field tells you which path the cancel took (see the table above) — 
 
 **Errors:**
 
-| Status | Reason                                                                          |
-| ------ | ------------------------------------------------------------------------------- |
-| `403`  | Caller does not have edit rights on the work                                    |
-| `404`  | Work not found                                                                  |
-| `409`  | Work is not currently generating (`generateStatus.status !== 'generating'`)     |
-| `400`  | Cancellation requested but the deployment does not have a generation dispatcher |
+| Status | Reason                                       |
+| ------ | -------------------------------------------- |
+| `403`  | Caller does not have edit rights on the work |
+| `404`  | Work not found                               |
+
+A work that is not generating is not an error: it answers `202` with `mode: already_finished`. A deployment without a generation dispatcher answers `202` with `mode: stale` and marks the run as cancelled.
 
 ## Statuses After Cancel
 
-The work's `generateStatus.status` becomes `cancelled` (one of `generating`, `generated`, `error`, `cancelled`). In the activity log the run is marked **completed** with a "cancelled" summary message rather than failed — cancellation is a normal, user-driven outcome, not a fault.
+The work's `generateStatus.status` becomes `cancelled` (one of `generating`, `generated`, `error`, `cancelled`). In the activity log the run is marked **cancelled**, with the summary "Generation cancelled for `<work>`", rather than failed — cancellation is a normal, user-driven outcome, not a fault.
 
 A cancelled work is in a clean state: you can immediately start a new generation, edit settings, or rerun on the schedule.
 
 ## Web Dashboard
 
-In the work page, while a generation is in progress, a **Cancel** control appears next to the live generation status. Clicking it confirms the action and then calls the API endpoint above. The same control is available from the activity views for works with active runs.
+In the work page, while a generation is in progress, a **Stop** button appears on the status card, and **Stop generation** appears in the generation progress panel. Clicking it calls the API endpoint above at once, with no confirmation step, and a toast confirms the request. The same **Stop** control is available from the activity views for works with active runs.
 
 ## Related
 

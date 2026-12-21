@@ -13,9 +13,9 @@ You do not need an Organization to start: a brand-new account works fine on its 
 
 ## The workspace switcher
 
-The switcher is the top row of the dashboard sidebar — the chip showing your logo or the current Organization's name, `aria-label` **"Switch Organization"**. When the sidebar is collapsed it is just the icon at the top; clicking it opens the same menu either way.
+The switcher is the top row of the dashboard sidebar — the chip showing your logo or the current Organization's name, announced to screen readers as **"Switch organization"**. When the sidebar is collapsed it is just the icon at the top; clicking it opens the same menu either way.
 
-The chip always shows the workspace the page is in: the Organization of an `/org/<slug>/…` page, or your own name on a personal page. The menu lists your personal workspace first (under your name), then every Organization on your account, ticks the one you are in, and ends with **+ Create Organization**.
+The chip always shows the workspace the page is in: the Organization of an `/org/<slug>/…` page, or your own name on a personal page. Under the **Organizations** label, the menu lists your personal workspace first (under your name), then every Organization on your account, and ticks the one you are in. When there is nowhere else to go it shows **No other organization**. It ends with **+ Add organization**. With no Organization yet, the chip itself reads **Create organization** and opens the create dialog directly.
 
 Picking a workspace does two things: it saves your choice on your account (`POST /api/users/me/scope`), then crosses into it with a fresh page load at **`/org/<slug>/dashboard`** (or `/dashboard` for your personal workspace). From the click until the new page arrives the chip shows the workspace you picked with a spinner, and the menu stays closed. That `/org/<slug>` prefix is the canonical shape for every page inside an Organization — `/org/acme/missions`, `/org/acme/works`, `/org/acme/settings/organization`. Paths without the prefix are your **personal** scope: the same dashboard, scoped to you rather than to an Organization.
 
@@ -34,7 +34,7 @@ A Mission created while `acme` is active is stamped with that Organization. Swit
 
 ## How to create an Organization
 
-1. Click the workspace switcher at the top of the dashboard sidebar, then **+ Create Organization**. (With zero Organizations you can also use the **Create your first Organization** banner at the top of **Settings → Profile**, `/settings`.)
+1. Click the workspace switcher at the top of the dashboard sidebar, then **+ Add organization**. With zero Organizations the switcher itself reads **Create organization** and opens the dialog directly; you can also use the **Create your first Organization** banner at the top of **Settings → Profile** (`/settings`).
 2. Optionally pick a starting point under **Start from** — **Blank organization**, or one of the prebuilt companies from the catalog. The list only renders when the catalog is reachable; see [Prebuilt companies](#prebuilt-companies-import-a-whole-company) below.
 3. Type a **Name** (1–200 characters). A slug preview appears underneath and is checked live against `GET /api/organizations/check-slug` — **Available**, **Taken, try: …**, or a soft "Couldn't check availability — you can still submit".
 4. Optionally expand **Add company vision (optional)** and write the Vision (up to 5000 characters). You can add or change it later.
@@ -149,9 +149,9 @@ flowchart LR
 Nothing moves rows to `expired` on a timer, so a **Pending invitations** row can still read _pending_ after its expiry date. The accept path always re-evaluates the real expiry, so an over-age link fails cleanly — but do not read the list as proof a link still works.
 :::
 
-### Roles: exactly one, today
+### Roles: admin and member {#roles-exactly-one-today}
 
-Both the roster and the invitation carry a `role` column, and the only value it can hold is **`member`**. That column is **display-only — it is not an authorization input.** Authorization for an Organization is a single check: your account's workspace container must be the Organization's. The write-side seam (`ensureAdmin`) exists and is already wired into org-level writes, but it currently resolves to the same check as reading, deliberately: shipping an "admin" option that grants nothing would be worse than having no option at all.
+A roster row carries a `role` of **`admin`** or **`member`**; an invitation always creates a `member`. Only the workspace owner changes a role, with `PATCH /api/organizations/:orgId/members/:userId` and `{"role":"admin"}` or `{"role":"member"}`. The dashboard has no control for it. Today the `admin` role is what linking the Organization to Ever Platform, or removing that link, requires; for everything else it is **not an authorization input** by default. Authorization for an Organization is a single check: your account's workspace container must be the Organization's. The write-side seam (`ensureAdmin`) exists and is already wired into org-level writes, and by default it resolves to the same check as reading.
 
 So, concretely, today:
 
@@ -163,7 +163,7 @@ So, concretely, today:
 The role enum that _does_ grant and restrict things is `WorkMemberRole` — Owner / Manager / Editor / Viewer, scoped to a single Work. See [Work Members](./work-members.md).
 
 :::info Wrong Organization IDs answer "not found", not "forbidden"
-Every `/api/organizations/:orgId/…` route answers `404` on any failure — unknown ID, or an ID that exists in someone else's workspace. That is deliberate: a probe cannot tell the two apart, so other people's Organization IDs stay opaque.
+Every `/api/organizations/:orgId/…` route answers `404` for an unknown ID and for an ID that exists in someone else's workspace. That is deliberate: a probe cannot tell the two apart, so other people's Organization IDs stay opaque.
 :::
 
 ## Tenant vs. Organization
@@ -195,7 +195,7 @@ Instead of an empty Organization, you can materialize one that already has its t
 
 ### How to import one
 
-1. Open the workspace switcher and click **+ Create Organization**.
+1. Open the workspace switcher and click **+ Add organization** (or **Create organization** when you have none yet).
 2. Under **Start from**, pick a company from the list. Each card shows its agent and team counts.
 3. Optionally change the **Name** — the override drives both the display name and the derived slug.
 4. Click **Create from template**.
@@ -272,26 +272,27 @@ Self-hosted installs have a platform-admin flag for cross-user operations such a
 
 Everything needs a session token or an API key unless marked public.
 
-| Method   | Path                                          | What it does                                                              |
-| -------- | --------------------------------------------- | ------------------------------------------------------------------------- |
-| `POST`   | `/api/organizations`                          | Create an Organization (`name`, optional `slug`, optional `vision`)       |
-| `GET`    | `/api/organizations`                          | List your Organizations, newest first                                     |
-| `GET`    | `/api/organizations/check-slug?value=`        | **Public**, 30/min — slug availability                                    |
-| `GET`    | `/api/organizations/:slug`                    | Fetch one by slug                                                         |
-| `PATCH`  | `/api/organizations/:id`                      | Update `displayName`, `legalName`, `countryCode`, `vision`, `mergePolicy` |
-| `POST`   | `/api/organizations/:id/upgrade-from-account` | Move your existing rows in — first-Organization only, else `409`          |
-| `POST`   | `/api/organizations/register-company`         | Register a Company (`name`, optional `legalName`, `countryCode`, `slug`)  |
-| `POST`   | `/api/organizations/import-company`           | Import a prebuilt company, 5/min (`templateSlug`, optional `name`)        |
-| `GET`    | `/api/org-templates`                          | The prebuilt-company catalog; `[]` when unreachable                       |
-| `GET`    | `/api/organizations/:orgId/members`           | The roster                                                                |
-| `DELETE` | `/api/organizations/:orgId/members/:userId`   | Remove a member (never the owner, never yourself)                         |
-| `GET`    | `/api/organizations/:orgId/invitations`       | Invitations issued for this Organization                                  |
-| `POST`   | `/api/organizations/:orgId/invitations`       | Invite by email, 10/min — the token is never returned                     |
-| `DELETE` | `/api/organizations/:orgId/invitations/:id`   | Revoke a pending invitation                                               |
-| `POST`   | `/api/org-invite/preview`                     | **Public**, 10/min — read an invitation without consuming it              |
-| `POST`   | `/api/org-invite/accept`                      | Redeem it as the signed-in user                                           |
-| `GET`    | `/api/users/me/scope`                         | The workspace you land in on login                                        |
-| `POST`   | `/api/users/me/scope`                         | Set it (`organizationSlug`)                                               |
+| Method   | Path                                          | What it does                                                                                  |
+| -------- | --------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `POST`   | `/api/organizations`                          | Create an Organization (`name`, optional `slug`, optional `vision`)                           |
+| `GET`    | `/api/organizations`                          | List your Organizations, newest first                                                         |
+| `GET`    | `/api/organizations/check-slug?value=`        | **Public**, 30/min — slug availability                                                        |
+| `GET`    | `/api/organizations/:slug`                    | Fetch one by slug                                                                             |
+| `PATCH`  | `/api/organizations/:id`                      | Update `displayName`, `legalName`, `countryCode`, `vision`, `mergePolicy`, `connectionPolicy` |
+| `POST`   | `/api/organizations/:id/upgrade-from-account` | Move your existing rows in — first-Organization only, else `409`                              |
+| `POST`   | `/api/organizations/register-company`         | Register a Company (`name`, optional `legalName`, `countryCode`, `slug`)                      |
+| `POST`   | `/api/organizations/import-company`           | Import a prebuilt company, 5/min (`templateSlug`, optional `name`)                            |
+| `GET`    | `/api/org-templates`                          | The prebuilt-company catalog; `[]` when unreachable                                           |
+| `GET`    | `/api/organizations/:orgId/members`           | The roster                                                                                    |
+| `DELETE` | `/api/organizations/:orgId/members/:userId`   | Remove a member (never the owner; the dashboard offers no Remove on your own row)             |
+| `PATCH`  | `/api/organizations/:orgId/members/:userId`   | Change a member's role (`admin` or `member`), workspace owner only                            |
+| `GET`    | `/api/organizations/:orgId/invitations`       | Invitations issued for this Organization                                                      |
+| `POST`   | `/api/organizations/:orgId/invitations`       | Invite by email, 10/min — the token is never returned                                         |
+| `DELETE` | `/api/organizations/:orgId/invitations/:id`   | Revoke a pending invitation                                                                   |
+| `POST`   | `/api/org-invite/preview`                     | **Public**, 10/min — read an invitation without consuming it                                  |
+| `POST`   | `/api/org-invite/accept`                      | Redeem it as the signed-in user                                                               |
+| `GET`    | `/api/users/me/scope`                         | The workspace you land in on login                                                            |
+| `POST`   | `/api/users/me/scope`                         | Set it (`organizationSlug`)                                                                   |
 
 Two of these are `POST` for what is really a read — the invitation preview and accept — so the token stays out of URLs, request logs and error-tracking payloads.
 
