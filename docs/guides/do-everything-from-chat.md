@@ -34,7 +34,7 @@ flowchart LR
 5. Type into the composer (placeholder _Ask me anything…_). **Enter** sends, **Shift+Enter** adds a line, **Stop generating** aborts a streaming reply.
 
 :::tip Say the domain out loud
-The rail has roughly 400 tools, and no provider will accept 400 function schemas per turn. Each turn activates an always-on core plus every domain whose keywords appear in your last three messages or in the current page URL, capped at 128 tools. So say the noun: **agent**, **task**, **mission**, **idea**, **plugin**, **webhook**, **budget**, **comparison**, **knowledge**. If the assistant claims it cannot do something, name the domain in your next message and its tools are pulled into that turn. Nothing is lost permanently.
+The rail has roughly 440 tools, and no provider will accept 440 function schemas per turn. Each turn activates an always-on core plus every domain whose keywords appear in your last three messages or in the current page URL, capped at 128 tools. So say the noun: **agent**, **task**, **mission**, **idea**, **plugin**, **webhook**, **budget**, **comparison**, **knowledge**. If the assistant claims it cannot do something, name the domain in your next message and its tools are pulled into that turn. Nothing is lost permanently.
 :::
 
 Two more things the rail does on its own, and it helps to expect them:
@@ -163,7 +163,7 @@ When a reply references a document with a `kb:{class}/{slug}` token — `kb:bran
 
 ## Confirmation cards, and how to cancel
 
-Anything that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends on your behalf is marked as needing confirmation. **54 of the 332 generated tools carry the flag** — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `delete_comparison`, `leave_work` and their siblings.
+Anything that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends on your behalf is marked as needing confirmation. **115 of the 373 generated tools carry the flag** — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `delete_comparison`, `leave_work` and their siblings.
 
 The gate lives in the tool factory, not in the model's judgement. Called without `confirmed: true`, a gated tool returns a marker **instead of touching the API** — no request is made — and the chat renders a card:
 
@@ -279,7 +279,7 @@ The [MCP server](../features/mcp-server.md) exposes a curated whitelist of API o
 
 | Capability                                         | Dashboard chat rail                      | MCP server                                        |
 | -------------------------------------------------- | ---------------------------------------- | ------------------------------------------------- |
-| Tool surface                                       | ~400 tools                               | A curated whitelist of operations                 |
+| Tool surface                                       | ~440 tools                               | A curated whitelist of operations                 |
 | Runs as                                            | Your logged-in session                   | An API key                                        |
 | Confirmation card before destructive actions       | Yes                                      | No — the client's own approval UI is all there is |
 | No-bulk guard enforced in the tool layer           | Yes                                      | Not applicable — bulk routes are not whitelisted  |

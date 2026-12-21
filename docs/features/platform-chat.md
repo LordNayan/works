@@ -33,7 +33,7 @@ Below 768px the rail stops being a side panel and opens as a full-screen overlay
 
 ## What it can do
 
-The tool set is assembled by `buildChatTools()` from three sources. At the time of writing that is roughly **400 tools**: about 330 generated single-entity tools, 58 hand-written tools, and 8 canvas / report tools.
+The tool set is assembled by `buildChatTools()` from three sources. At the time of writing that is about **440 tools**: 373 generated single-entity tools, 59 hand-written tools, and 8 canvas / report tools. Two Work SI tools join them when `WORK_SI_ENABLED=true`.
 
 | Family                        | What is in it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -64,11 +64,11 @@ The rules the assistant works under:
 
 ### Per-turn tool gating
 
-Sending 400 tool schemas on every turn would blow past provider function-count limits, so each turn surfaces a bounded set: an always-on core (works, navigation, canvas, reports, web search) plus every domain whose keywords appear in your last three messages or in the current page URL, capped at 128 tools. Coverage is never lost — if the assistant seems not to know a tool, name the domain ("…the **agent** called Researcher", "…this **webhook**") and its tools are pulled into the next turn.
+Sending some 440 tool schemas on every turn would blow past provider function-count limits, so each turn surfaces a bounded set: an always-on core (works, navigation, canvas, reports, web search) plus every domain whose keywords appear in your last three messages or in the current page URL, capped at 128 tools. Coverage is never lost — if the assistant seems not to know a tool, name the domain ("…the **agent** called Researcher", "…this **webhook**") and its tools are pulled into the next turn.
 
 ## The confirmation gate
 
-Any operation that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends money or credit on your behalf is marked `requiresConfirmation` — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `update_subscription_plan`, `leave_work`, `archive_template` and their siblings. At the time of writing 54 generated tools carry the flag; the spec targets 56.
+Any operation that deletes, removes, revokes, disconnects, cancels, rotates a secret, or spends money or credit on your behalf is marked `requiresConfirmation` — `delete_task`, `revoke_api_key`, `remove_work_member`, `rotate_webhook_secret`, `disconnect_oauth`, `cancel_generation`, `run_agent_now`, `send_email_message`, `update_subscription_plan`, `leave_work`, `archive_template` and their siblings. At the time of writing 115 of the 373 generated tools carry the flag, and 11 more ask only for some calls, such as starting a Task, changing its labels, attaching an Agent, mentioning someone or pointing a webhook somewhere new.
 
 ```mermaid
 sequenceDiagram
@@ -225,7 +225,7 @@ The [MCP server](./mcp-server.md) is a different, deliberately smaller surface: 
 
 ## Limits
 
-- **Coverage vs. the spec.** The chat-everything spec inventories 419 single-entity operations; roughly 400 tools are registered at build time today and the remaining bespoke canvas components and named reports from the spec are covered by the generalized `showComponent` and `buildReport` mechanisms rather than hand-built. Some generated mutations take a generic `body` object with a hint rather than a field-level schema, so the assistant may ask you for the exact fields.
+- **Coverage vs. the spec.** The chat-everything spec inventories 419 single-entity operations; roughly 440 tools are registered at build time today and the remaining bespoke canvas components and named reports from the spec are covered by the generalized `showComponent` and `buildReport` mechanisms rather than hand-built. Some generated mutations take a generic `body` object with a hint rather than a field-level schema, so the assistant may ask you for the exact fields.
 - **No bulk operations, by design.** One entity per call; bulk item delete / update / publish and batch deploy endpoints are excluded from the registry and guarded at runtime.
 - **A configured AI provider is required.** Without one the composer shows _This provider is not configured. Set it up in Plugins._ and the API answers `422 provider_unavailable`. See [Plugins](./plugins.md).
 - **Work scope is contextual, not stored.** A conversation row has no Work column; scoping comes from the page you are on (dashboard) or the `x-work-id` header (API).

@@ -319,7 +319,7 @@ So there are no MCP tools for:
 | Teams, organizations, members, notifications, connections                  | The dashboard and the REST API.                                                                                     |
 | Memory decisions and review queues                                         | The dashboard (`/memory`), or the `kb.*` tools for per-Work documents.                                              |
 
-The chat rail is the intentional counterpart: it carries roughly 400 tools — the whole platform surface — acts as the logged-in user, confirms before anything irreversible, and refuses bulk operations. MCP is the narrower, remote-callable slice of the same platform.
+The chat rail is the intentional counterpart: it carries roughly 440 tools — the whole platform surface — acts as the logged-in user, confirms before anything irreversible, and refuses bulk operations. MCP is the narrower, remote-callable slice of the same platform.
 
 If a whitelisted endpoint you need is missing, adding one is a small, reviewable change: Swagger-decorate the API endpoint, add an entry to `apps/mcp/src/openapi-tools/whitelist.ts`, rebuild. The recipe is in [MCP Server → Adding New Tools](../features/mcp-server.md#adding-new-tools).
 
