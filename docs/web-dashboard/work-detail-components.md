@@ -15,22 +15,27 @@ The work detail components form the most complex view in the Ever Works dashboar
 
 ```
 WorkDetailContext (React Context Provider)
-├── work: WorkDto
-├── oauthConnection: OAuthConnectionDto | null
-├── config: WorkConfigDto
-├── repoLinks: { main, dataRepo, websiteRepo }
-├── permissions: PermissionsMap
+├── work: Work
+├── updateWork / updateGenerateStatus
+├── oauthConnection: GitProviderConnectionInfo | null
+├── config: WorkConfig | null
+├── repoLinks: { main, dataRepo, websiteRepo } | null
+├── permissions: WorkPermissions
 │
 ├── WorkHeader
 │   ├── Work name + shared role badge
-│   ├── Generation status badge (with step progress)
+│   ├── Generation status badge
 │   ├── Slug, owner, git provider link
-│   ├── Creation date, website link
-│   └── Action buttons
+│   ├── Creation date
+│   └── Action buttons and website link
 │
 ├── WorkTabs
 │   ├── overview/     → Work overview stats and info
+│   ├── activity/     → Activity feed
 │   ├── items/        → Item listing, CRUD, filtering
+│   ├── pull-requests/ → Open pull requests across the work's repositories
+│   ├── kb/           → Memory (knowledge base)
+│   ├── upstream/     → Upstream relation of an App work
 │   ├── generator/    → AI generation configuration and execution
 │   ├── schedule/     → Automated generation scheduling
 │   ├── history/      → Generation history and logs
@@ -40,10 +45,10 @@ WorkDetailContext (React Context Provider)
 │   ├── members/      → Team member management (permission-gated)
 │   └── settings/     → Work settings, prompts, website config
 │
-└── shared/           → Shared sub-components (status badges, selectors)
+└── shared/           → Shared sub-components (website settings form, field cards, log viewer)
 ```
 
-The work detail page can contain around 70 files across all sub-folders. This document covers the three foundational components: the context provider, header, and tab navigation.
+The work detail page can contain around 210 files (not counting tests) across all sub-folders. This document covers the three foundational components: the context provider, header, and tab navigation.
 
 ## Components
 
@@ -56,39 +61,41 @@ This component is a React Context provider that wraps the entire work detail pag
 | Hook                   | Returns            | Purpose                                         |
 | ---------------------- | ------------------ | ----------------------------------------------- |
 | `useWorkDetail()`      | Full context value | Access work, config, OAuth, repo links          |
-| `useWorkPermissions()` | `PermissionsMap`   | Check specific permissions for the current user |
+| `useWorkPermissions()` | `WorkPermissions`  | Check specific permissions for the current user |
 
 **Context value shape:**
 
 ```typescript
-interface WorkDetailContextValue {
-	work: WorkDto;
-	oauthConnection: OAuthConnectionDto | null;
-	config: WorkConfigDto;
+type WorkDetailContextType = {
+	work: Work;
+	updateWork: (updates: Partial<Work>) => void;
+	updateGenerateStatus: (generateStatus: Work['generateStatus']) => void;
+	oauthConnection: GitProviderConnectionInfo | null;
+	config: WorkConfig | null;
 	repoLinks: {
 		main: string | null;
-		dataRepo: string | null;
-		websiteRepo: string | null;
-	};
-	permissions: PermissionsMap;
-}
+		dataRepo: string | null | undefined;
+		websiteRepo: string | null | undefined;
+	} | null;
+	permissions: WorkPermissions;
+};
 ```
 
-**Repo links** are computed from the work's git provider and repository data. Each link is a fully qualified URL to the repository on GitHub, GitLab, or Bitbucket. The three repo types are:
+**Repo links** are computed from the work's git provider and repository data. Each link is a fully qualified URL to the repository on the connected git provider. The three repo types are:
 
 - `main` - The primary code/data repository.
 - `dataRepo` - The repository containing generated work data.
 - `websiteRepo` - The repository for the deployed website.
 
-**Permissions** are resolved via a `getPermissions` utility that maps the current user's role (owner, admin, editor, viewer) to specific boolean flags.
+**Permissions** are resolved via a `getPermissions` utility that maps the current user's role (owner, manager, editor, viewer) to specific boolean flags.
 
 ```tsx
-import { WorkDetailProvider, useWorkDetail } from './WorkDetailContext';
+import { WorkDetailProvider, useWorkDetail, useWorkPermissions } from './WorkDetailContext';
 
 // Provider wraps the entire detail page
 <WorkDetailProvider work={workData} oauthConnection={oauthConn} config={dirConfig}>
-	<WorkHeader />
-	<WorkTabs />
+	<WorkHeader work={workData} />
+	<WorkTabs work={workData} />
 </WorkDetailProvider>;
 
 // Consumer hook in any child component
@@ -105,81 +112,88 @@ function SomeChildComponent() {
 
 **File:** `apps/web/src/components/works/detail/WorkHeader.tsx`
 
-| Prop     | Type     | Description          |
-| -------- | -------- | -------------------- |
-| `workId` | `string` | The work's unique ID |
+| Prop               | Type                               | Description                                    |
+| ------------------ | ---------------------------------- | ---------------------------------------------- |
+| `work`             | `Work`                             | The work to show                               |
+| `agents`           | `Agent[]`                          | Agents on this work (pinned or assigned)       |
+| `agentsTotal`      | `number`                           | Total agents on this work, may exceed the list |
+| `assignedAgentIds` | `string[]`                         | Which of `agents` are assigned, not pinned     |
+| `appSource`        | `AppSourceRelationSummary \| null` | An App work's relation to its repository       |
 
 This component consumes `useWorkDetail()` and renders the work's header section with:
 
 1. **Title row:**
     - Work name as an `h1`.
-    - Shared role badge (if the work is shared with the current user, shows their role: admin, editor, viewer).
-    - Generation status badge showing the current generation state. If generation is in progress, it shows a step indicator (e.g., "Step 2/5: Generating items") with a progress animation.
+    - Shared role badge (if the work is shared with the current user, shows their role: manager, editor, viewer).
+    - Generation status badge showing the current generation state. While generation is in progress, the badge pulses and its label shimmers. A work with an active schedule shows a blue badge with an animated clock instead, and a paused work also shows a "Paused" badge.
 
 2. **Metadata row:**
+    - Work kind badge (and, for an App work, its repository relation).
     - Slug displayed as a code-formatted span.
-    - Owner name.
+    - Owner name (for organization works).
     - Git provider link (opens the repository in a new tab) with the provider icon.
     - Creation date formatted with `toLocaleDateString`.
-    - Website link (if deployed) opening in a new tab.
 
-3. **Action buttons:** Context-dependent actions like sync, edit, or generate, shown based on the user's permissions from `useWorkPermissions()`.
+3. **Action buttons:** `WorkPauseControl` (editors and above), the `WorkAgentsDropdown`, and an icon link to the website (if deployed) opening in a new tab.
 
 ```tsx
-<WorkHeader workId="dir_abc123" />
+<WorkHeader work={work} agents={agents} agentsTotal={agentsTotal} />
 ```
 
 ### WorkTabs
 
 **File:** `apps/web/src/components/works/detail/WorkTabs.tsx`
 
-| Prop        | Type     | Description                     |
-| ----------- | -------- | ------------------------------- |
-| `workId`    | `string` | The work's unique ID            |
-| `activeTab` | `string` | Currently active tab identifier |
+| Prop          | Type                        | Description                                                        |
+| ------------- | --------------------------- | ------------------------------------------------------------------ |
+| `work`        | `Work`                      | The work whose tabs are shown                                      |
+| `appRelation` | `AppRepositoryMode \| null` | An App work's repository relation (`fork`, `private-copy`, `link`) |
 
 Renders a horizontal tab navigation bar. Each tab is a link that navigates to a different section of the work detail page. The available tabs are:
 
-| Tab ID        | Label       | Visibility                            |
-| ------------- | ----------- | ------------------------------------- |
-| `overview`    | Overview    | Always                                |
-| `items`       | Items       | Always                                |
-| `generator`   | Worker      | Always                                |
-| `schedule`    | Schedule    | Always                                |
-| `history`     | History     | Always                                |
-| `comparisons` | Comparisons | Always                                |
-| `plugins`     | Plugins     | Always                                |
-| `deploy`      | Deploy      | Always                                |
-| `members`     | Members     | Permission-gated (hidden for viewers) |
-| `settings`    | Settings    | Always                                |
+| Tab ID          | Label         | Visibility                                                                         |
+| --------------- | ------------- | ---------------------------------------------------------------------------------- |
+| `overview`      | Overview      | Always                                                                             |
+| `activity`      | Activity      | Always                                                                             |
+| `items`         | Items         | When the work kind has items (labelled Posts, Pages, Articles or Products by kind) |
+| `tasks`         | Tasks         | Always                                                                             |
+| `pull-requests` | Pull requests | Always                                                                             |
+| `kb`            | Memory        | Always                                                                             |
+| `generator`     | Worker        | `canGenerate`, and not for Repository or App works                                 |
+| `upstream`      | Upstream      | App works whose repository is a `fork` or `private-copy`                           |
+| `builds`        | Builds        | Work kinds with builds (App works)                                                 |
+| `plugins`       | Plugins       | `canAccessSettings`                                                                |
+| `deploy`        | Deploy        | `canDeploy`, when the work has a config or is an App work                          |
+| `settings`      | Settings      | `canAccessSettings`                                                                |
+
+Schedule, History and Comparisons are pages under `generator/` (`generator/schedule`, `generator/history`, `generator/comparisons`). Members is `settings/members`.
 
 The active tab is visually indicated with a primary-colored bottom border and text. Inactive tabs use muted text with a hover effect. The tab bar scrolls horizontally on small screens.
 
-Permission gating is handled by checking `useWorkPermissions()` - the members tab is only rendered if the user has the `canManageMembers` permission.
+Permission gating is handled by checking `useWorkPermissions()` - for example, the Plugins and Settings tabs are only rendered if the user has the `canAccessSettings` permission.
 
 ```tsx
-<WorkTabs workId="dir_abc123" activeTab="items" />
+<WorkTabs work={work} appRelation={appRelation} />
 ```
 
 ## Implementation Details
 
 ### Context Provider Pattern
 
-The work detail context uses the standard React Context pattern with a provider component and consumer hooks. The context is created once at the page level (typically in a server component that fetches the data, then renders the client provider):
+The work detail context uses the standard React Context pattern with a provider component and consumer hooks. The context is created once in the work layout: the server component `app/[locale]/(dashboard)/works/[id]/layout.tsx` fetches the data and renders `WorkLayoutClient`, which renders the client provider, the header and the tabs around each tab's page:
 
 ```tsx
-// Server component (page.tsx)
-export default async function WorkPage({ params }) {
-	const work = await getWork(params.id);
-	const config = await getWorkConfig(params.id);
-	const oauth = await getOAuthConnection(params.id);
+// Server component (works/[id]/layout.tsx), trimmed
+export default async function WorkLayout({ params, children }: LayoutParams) {
+	const { id } = await params;
+	const { work } = await workAPI.get(id);
+	const config = work.configCache ?? null;
+	const oauthConnection = await gitProvidersAPI.checkConnection(work.gitProvider).catch(() => null);
 
 	return (
-		<WorkDetailProvider work={work} oauthConnection={oauth} config={config}>
-			<WorkHeader workId={params.id} />
-			<WorkTabs workId={params.id} activeTab="overview" />
-			{/* Tab content */}
-		</WorkDetailProvider>
+		<WorkLayoutClient work={work} oauthConnection={oauthConnection} config={config}>
+			{children}
+		</WorkLayoutClient>
 	);
 }
 ```
@@ -188,51 +202,48 @@ export default async function WorkPage({ params }) {
 
 The generation status badge in `WorkHeader` is a dynamic indicator that reflects the work's current generation state:
 
-- **Idle** - No badge or a muted "Ready" indicator.
-- **Queued** - Yellow badge with a clock icon.
-- **In Progress** - Animated blue badge showing the current step (e.g., "Analyzing repository", "Generating items", "Building markdown"). The step count is shown as "Step N/M".
-- **Completed** - Green badge with a check icon.
-- **Failed** - Red badge with an error icon.
+- **Not Started** - Slate badge.
+- **Generating** - Gray badge that pulses, with a shimmering label.
+- **Generated** - Emerald badge. When the run left warnings, the badge is amber and shows a warning icon.
+- **Error** - Red badge.
+- **Cancelled** - Orange badge.
 
-The badge polls or receives real-time updates to reflect generation progress.
+While a generation runs, `WorkLayoutClient` polls the work status every 5 seconds and the badge updates.
 
 ### Repository Link Resolution
 
-Repository links are computed based on the git provider type:
+Repository links start from the `homepage` of the connected git provider (from its plugin manifest):
 
-| Provider  | URL Pattern                            |
-| --------- | -------------------------------------- |
-| GitHub    | `https://github.com/{owner}/{repo}`    |
-| GitLab    | `https://gitlab.com/{owner}/{repo}`    |
-| Bitbucket | `https://bitbucket.org/{owner}/{repo}` |
+| Provider | URL Pattern                         |
+| -------- | ----------------------------------- |
+| GitHub   | `https://github.com/{owner}/{repo}` |
 
-Each of the three repo types (main, data, website) can be null if the repository has not been created or linked yet.
+`repoLinks` is `null` when there is no git provider connection, no provider homepage or no owner. When the work records its repositories, `dataRepo` and `websiteRepo` are `undefined` for a repository that was never created.
 
 ### Tab Routing
 
 Tabs use Next.js App Router for navigation. Each tab corresponds to a nested route segment:
 
 ```
-/dashboard/works/[id]/overview
-/dashboard/works/[id]/items
-/dashboard/works/[id]/generator
+/works/[id]
+/works/[id]/items
+/works/[id]/generator
 ...
 ```
 
-The `activeTab` prop is derived from the current URL segment and used to highlight the active tab.
+Each tab's active state is derived from the current pathname (`usePathname()`) and used to highlight the active tab.
 
 ## Styling & Theming
 
 The work detail components follow the standard design token patterns:
 
-| Element           | Classes                                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------- |
-| Header background | `bg-surface dark:bg-surface-dark`                                                                        |
-| Tab bar           | `border-b border-border dark:border-border-dark`                                                         |
-| Active tab        | `text-primary border-b-2 border-primary`                                                                 |
-| Inactive tab      | `text-text-muted dark:text-text-muted-dark hover:text-text`                                              |
-| Status badges     | Variant-specific: `bg-primary/10 text-primary`, `bg-success/10 text-success`, `bg-danger/10 text-danger` |
-| Role badges       | `bg-surface-secondary dark:bg-surface-secondary-dark text-text-muted`                                    |
+| Element       | Classes                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Tab bar       | `border-b border-border dark:border-border-dark`                                                                       |
+| Active tab    | `border-b-2 border-primary text-primary dark:border-gray-100 dark:text-text-dark`                                      |
+| Inactive tab  | `border-b-2 border-transparent text-text-secondary dark:text-text-secondary-dark/70 hover:text-text`                   |
+| Status badges | Variant-specific from `getGenerationStatusConfig()`: `bg-emerald-100 text-emerald-800`, `bg-red-100 text-red-800`, ... |
+| Role badges   | `bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300`                                             |
 
 The generation status badge uses Tailwind's `animate-pulse` for the in-progress state.
 
@@ -245,18 +256,21 @@ import { WorkDetailProvider } from '@/components/works/detail/WorkDetailContext'
 import { WorkHeader } from '@/components/works/detail/WorkHeader';
 import { WorkTabs } from '@/components/works/detail/WorkTabs';
 
-export default async function WorkDetailPage({ params, searchParams }) {
-	const { id } = params;
-	const activeTab = searchParams.tab || 'overview';
-
-	const [work, config, oauth] = await Promise.all([getWork(id), getWorkConfig(id), getOAuthConnection(id)]);
+// WorkLayoutClient.tsx, trimmed: the tab's page arrives as `children`
+export function WorkLayoutClient({ work, oauthConnection, config, appRelation = null, children }) {
+	const [syncedWork, setSyncedWork] = useState(work);
 
 	return (
-		<WorkDetailProvider work={work} oauthConnection={oauth} config={config}>
-			<div className="space-y-6">
-				<WorkHeader workId={id} />
-				<WorkTabs workId={id} activeTab={activeTab} />
-				{/* Render active tab content */}
+		<WorkDetailProvider
+			work={syncedWork}
+			oauthConnection={oauthConnection}
+			config={config}
+			onWorkChange={setSyncedWork}
+		>
+			<div className="w-full">
+				<WorkHeader work={syncedWork} />
+				<WorkTabs work={syncedWork} appRelation={appRelation} />
+				<div className="mt-6">{children}</div>
 			</div>
 		</WorkDetailProvider>
 	);
@@ -277,7 +291,7 @@ export function OverviewTab() {
 	return (
 		<div>
 			<h2>{work.name}</h2>
-			{repoLinks.main && (
+			{repoLinks?.main && (
 				<a href={repoLinks.main} target="_blank" rel="noopener">
 					View Repository
 				</a>

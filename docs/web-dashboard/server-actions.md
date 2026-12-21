@@ -7,7 +7,7 @@ sidebar_position: 4
 
 # Server Actions Reference
 
-The web dashboard uses Next.js Server Actions for all server-side mutations. Every action file is marked with `'use server'` and runs exclusively on the server. Actions are organized into two layers: top-level actions for authentication and global concerns, and dashboard-scoped actions under `actions/dashboard/` for work, generation, and plugin operations.
+The web dashboard uses Next.js Server Actions for most server-side mutations. Every action file is marked with `'use server'` and runs exclusively on the server. Actions are organized into top-level actions for authentication and global concerns, dashboard-scoped actions under `actions/dashboard/` for work, generation, and plugin operations, and feature folders (`admin/`, `demo/`, `fleet/`, `onboarding/`, `settings/`, `telemetry/`, `works/`).
 
 ## File Organization
 
@@ -20,7 +20,7 @@ src/app/actions/
   settings.ts              # Profile, password, notification preferences, danger zone
   validation.ts            # Shared validation constants
   dashboard/
-    index.ts               # Re-exports oauth, works, navigation, generator
+    index.ts               # Re-exports oauth, works, navigation, generator, home
     comparisons.ts         # Comparison CRUD and AI config
     deploy.ts              # Deployment and website repository actions
     works.ts         # Work CRUD, import, schedule, advanced prompts
@@ -37,7 +37,7 @@ src/app/actions/
 
 ## Common Patterns
 
-All server actions follow a consistent return shape:
+Most server actions follow a consistent return shape:
 
 ```typescript
 // Standard success/error result
@@ -58,18 +58,18 @@ interface ActionResult<T = unknown> {
 
 **File**: `src/app/actions/auth.ts`
 
-| Action            | Parameters                                                          | Return                          | Description                                                                         |
-| ----------------- | ------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------- |
-| `login`           | `identifier: string, password: string, redirectUrl: string \| null` | `{ success, error? }`           | Validates credentials with Zod, calls `authAPI.login`, sets auth cookies, redirects |
-| `register`        | `username: string, email: string, password: string`                 | `{ success, error? }`           | Validates with min-length and regex rules, calls `authAPI.register`, sets cookies   |
-| `logout`          | none                                                                | `{ success }`                   | Revokes refresh token, removes cookies, redirects to login                          |
-| `connectProvider` | `providerId: OAuthProvider`                                         | `{ success, url?, error? }`     | Generates OAuth state, returns provider-specific auth URL for GitHub/Google         |
-| `forgotPassword`  | `email: string`                                                     | `{ success, message?, error? }` | Sends password reset email via `authAPI.forgotPassword`                             |
-| `resetPassword`   | `token: string, newPassword: string`                                | `{ success, error? }`           | Validates token and new password strength, calls `authAPI.resetPassword`            |
+| Action            | Parameters                                                                         | Return                                      | Description                                                                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `login`           | `identifier: string, password: string, redirectUrl: string \| null`                | `{ success, error? }`                       | Validates credentials with Zod, calls `authAPI.login`, sets auth cookies, redirects                                                      |
+| `register`        | `username: string, email: string, password: string, terms: TermsAcceptanceClaim[]` | `{ success, error? }`                       | Validates with min-length and regex rules, calls `authAPI.register`, sets cookies                                                        |
+| `logout`          | none                                                                               | `{ success }`                               | Signs out the API session (`authAPI.logout`), removes the session cookie, redirects to login                                             |
+| `connectProvider` | `providerId: OAuthProvider`                                                        | `{ success, url?, error? }`                 | Gets the auth URL and the API-minted state from `authAPI.getOAuthAuthUrl`, stores the state in the `oauth_state` cookie, returns the URL |
+| `forgotPassword`  | `email: string`                                                                    | `{ success, message?, error? }`             | Sends password reset email via `authAPI.forgotPassword`                                                                                  |
+| `resetPassword`   | `token: string, newPassword: string`                                               | `{ success, error?, reason?, linkIsDead? }` | Validates token and new password strength, calls `authAPI.resetPassword`                                                                 |
 
 **Password Validation Rules** (applied in both `register` and `resetPassword`):
 
-- Minimum 6 characters
+- Minimum 8 characters
 - Must contain at least one lowercase letter
 - Must contain a number or special character
 - Cannot start with a period or newline
@@ -78,13 +78,13 @@ interface ActionResult<T = unknown> {
 
 **File**: `src/app/actions/settings.ts`
 
-| Action                          | Parameters                         | Return                          | Description                                             |
-| ------------------------------- | ---------------------------------- | ------------------------------- | ------------------------------------------------------- |
-| `resendVerificationEmail`       | none                               | `{ success, message?, error? }` | Sends email verification via `authAPI.sendVerification` |
-| `updateProfile`                 | `{ username: string }`             | `{ success, data?, error? }`    | Updates username with min-length validation             |
-| `updatePassword`                | `{ currentPassword, newPassword }` | `{ success, message?, error? }` | Changes password with strength validation               |
-| `updateNotificationPreferences` | `{ email: {...}, app: {...} }`     | `{ success, message?, error? }` | Updates email and in-app notification toggles           |
-| `deleteAccount`                 | none                               | `{ success, error? }`           | Currently disabled -- returns error by design           |
+| Action                          | Parameters                                                          | Return                          | Description                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `resendVerificationEmail`       | none                                                                | `{ success, message?, error? }` | Sends email verification via `authAPI.sendVerification`                                                               |
+| `updateProfile`                 | `{ username, committerName?, committerEmail?, emailBudgetAlerts? }` | `{ success, data?, error? }`    | Updates username with min-length validation                                                                           |
+| `updatePassword`                | `{ currentPassword, newPassword }`                                  | `{ success, message?, error? }` | Changes password with strength validation                                                                             |
+| `updateNotificationPreferences` | `{ email: {...}, app: {...} }`                                      | `{ success, message?, error? }` | Deprecated and unused: returns success without saving. Preferences are saved by `actions/notification-preferences.ts` |
+| `deleteAccount`                 | none                                                                | `{ success, error? }`           | Deprecated, returns an error. The Danger Zone calls `deleteMyAccount` in `actions/account-deletion.ts`                |
 
 ## Notification Actions
 
@@ -162,8 +162,8 @@ The `sanitizePluginConfig` helper processes plugin config values, sanitizing str
 | `removeItem`                  | `workId, itemSlug, { reason?, create_pull_request? }` | Removes item with optional PR creation              |
 | `updateItem`                  | `workId, UpdateItemDto`                               | Updates item metadata                               |
 | `extractItemDetails`          | `sourceUrl, existingCategories?`                      | AI-extracts item details from a URL                 |
-| `captureScreenshot`           | `sourceUrl`                                           | Captures a website screenshot via screenshot plugin |
-| `checkScreenshotAvailability` | none                                                  | Checks if screenshot plugin is configured           |
+| `captureScreenshot`           | `sourceUrl, { workId?, providerOverride? }?`          | Captures a website screenshot via screenshot plugin |
+| `checkScreenshotAvailability` | `workId?`                                             | Checks if screenshot plugin is configured           |
 
 ## Taxonomy Actions
 
@@ -214,10 +214,10 @@ Simple redirect helpers using `next-intl` locale-aware routing:
 ```typescript
 redirectToWorks(); // -> /works
 redirectToNewWork(); // -> /works/new
-redirectToDashboard(); // -> /dashboard
+redirectToDashboard(); // -> /
 redirectToSettings(); // -> /settings
 redirectToAnalytics(); // -> /analytics
-redirectToNotifications(); // -> /notifications
+redirectToNotifications(); // -> /settings/notifications
 ```
 
 ## Validation Constants
@@ -229,13 +229,20 @@ export const VALIDATION_RULES = {
 	PASSWORD_MIN_LENGTH: 6,
 	USERNAME_MIN_LENGTH: 3
 } as const;
+
+export const PASSWORD_RULES = {
+	MIN_LENGTH: 8,
+	LOWERCASE: /[a-z]/,
+	NUMBER_OR_SPECIAL: /[\d\W_]/,
+	NOT_STARTING_WITH_DOT_OR_NEWLINE: /^[^.\n]/
+} as const;
 ```
 
-These constants are shared across `auth.ts` and `settings.ts` for consistent validation rules.
+`VALIDATION_RULES` is shared across `auth.ts` and `settings.ts` for consistent validation rules. `PASSWORD_RULES` is used by `auth.ts`, `save-account.ts`, the register form and the save-account form.
 
 ## Error Handling Pattern
 
-All server actions wrap API calls in try/catch blocks and return structured error responses:
+Most server actions wrap API calls in try/catch blocks and return structured error responses:
 
 ```typescript
 try {
@@ -251,4 +258,4 @@ try {
 }
 ```
 
-Actions never throw errors to the client -- they always return a result object that the calling component can check via `result.success`.
+Most actions do not throw errors to the client: they return a result object that the calling component can check via `result.success`. A few, such as those in `dashboard/work-si.ts` and `dashboard/company-si.ts`, call `serverFetch` without a try/catch and let errors throw.

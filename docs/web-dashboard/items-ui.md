@@ -7,7 +7,7 @@ sidebar_position: 19
 
 # Items Management
 
-The Items UI is the primary content management interface for work entries. It provides a tabbed layout with four views -- Browse Items, Categories, Tags, and Collections -- along with search, filtering, virtualized rendering for large lists, and full CRUD operations.
+The Items UI is the primary content management interface for work entries. It provides a tabbed layout with five views -- Browse Items, Categories, Tags, Collections, and Source Health -- along with search, filtering, virtualized rendering for large lists, and full CRUD operations.
 
 ## Component Hierarchy
 
@@ -16,17 +16,19 @@ ItemsPageClient
   |
   +-- ItemsProvider (context)
   |
-  +-- Page header (title + "Add Item" button)
+  +-- Page header (title + export, import and "Add Item" buttons)
   |
-  +-- Tab navigation (items | categories | tags | collections)
+  +-- Tab navigation (items | categories | tags | collections | sourceHealth)
   |
   +-- Tab: Items
+  |     +-- ItemsListSkeleton (while items load)
+  |     +-- ItemsEmptyState (if the work has no items)
   |     +-- ItemsList
   |           +-- Search input + Category filter + View toggle (grid/list)
   |           +-- Items count display
   |           +-- VirtualizedItemsList
   |           |     +-- ItemCard (memoized, per item)
-  |           +-- ItemsEmptyState (if no matches)
+  |           +-- "No match" message (if no matches)
   |
   +-- Tab: Categories
   |     +-- CategoriesTab
@@ -46,13 +48,17 @@ ItemsPageClient
   |           +-- Collections table (name, description, items count, priority, actions)
   |           +-- CollectionModal (create/edit form)
   |
+  +-- Tab: Source Health
+  |     +-- SourceValidationSettingsCard
+  |
   +-- AddItemModal
         +-- AddItemForm
-              +-- Source URL + Extract button
+              +-- Source URL + Retrieve button
               +-- Name, Description fields
               +-- CategoriesField
               +-- TagsField
               +-- Slug, Brand, Brand Logo URL fields
+              +-- MarkdownBodyField
               +-- ImagesField + Screenshot capture
               +-- Featured checkbox, Update with PR checkbox
 ```
@@ -69,10 +75,12 @@ interface ItemsContextType {
 	canEdit: boolean;
 	workWebsite?: string;
 	screenshotAvailable: boolean;
+	screenshotProviders: ProviderOption[];
+	activeScreenshotProvider?: ProviderOption | null;
 }
 ```
 
-`screenshotAvailable` is determined by calling `checkScreenshotAvailability()` on mount -- this checks whether a screenshot plugin (e.g., ScreenshotOne) is configured.
+`screenshotAvailable` is determined by calling `checkScreenshotAvailability(workId)` on mount when the user can edit -- this checks whether a screenshot plugin (e.g., ScreenshotOne) is configured.
 
 ## Key Components
 
@@ -84,15 +92,14 @@ The top-level client component managing tab state and coordinating all sub-views
 
 ```typescript
 interface ItemsPageClientProps {
-	items: ItemData[];
 	workId: string;
-	categories?: Category[];
-	tags?: Tag[];
-	collections?: Collection[];
+	sourceValidationSettings?: SourceValidationSettingsDto | null;
 }
 ```
 
-**Tab Types**: `'items' | 'categories' | 'tags' | 'collections'`
+Items, categories, tags and collections load on mount through the `loadItemsForList(workId)` server action.
+
+**Tab Types**: `'items' | 'categories' | 'tags' | 'collections' | 'sourceHealth'`
 
 Each tab is rendered with an icon from `lucide-react`:
 
@@ -100,6 +107,7 @@ Each tab is rendered with an icon from `lucide-react`:
 - Categories: `FolderTree`
 - Tags: `Tags`
 - Collections: `Bookmark`
+- Source Health: `ShieldCheck`
 
 ### ItemsList (Virtualized)
 
@@ -124,13 +132,13 @@ interface ItemsListProps {
 
 **Virtualization Config**:
 
-| Parameter  | Grid Mode                  | List Mode        |
-| ---------- | -------------------------- | ---------------- |
-| Row height | ~200px + 16px gap          | ~80px + 16px gap |
-| Overscan   | 5 rows                     | 5 rows           |
-| Columns    | 1 (mobile), 2 (sm), 3 (lg) | 1                |
+| Parameter  | Grid Mode                               | List Mode        |
+| ---------- | --------------------------------------- | ---------------- |
+| Row height | ~200px + 16px gap                       | ~80px + 16px gap |
+| Overscan   | 5 rows                                  | 5 rows           |
+| Columns    | 1 (under 480px), 2 (480px+), 3 (768px+) | 1                |
 
-**Responsive column detection** uses a `useColumnCount` hook that listens to window resize events.
+**Responsive column detection** uses a `useColumnCount` hook that watches the width of the `main-content` container with a `ResizeObserver`.
 
 ### AddItemForm
 
@@ -151,12 +159,13 @@ interface ItemFormData {
 	brand: string;
 	brand_logo_url: string;
 	images: string[];
+	markdown: string;
 }
 ```
 
-**AI Extraction**: Entering a URL and clicking "Extract" calls `extractItemDetails(url, categories)` which uses AI to populate name, description, tags, categories, brand, and images from the web page.
+**AI Extraction**: Entering a URL and clicking "Retrieve" calls `extractItemDetails(url, categories)` which uses AI to populate name, description, tags, categories, brand, and images from the web page.
 
-**Screenshot Capture**: If a screenshot plugin is configured, the "Capture Screenshot" button calls `captureScreenshot(url)` to generate an image of the source URL and add it to the images list.
+**Screenshot Capture**: If a screenshot plugin is configured, the "Capture Screenshot" button opens `ScreenshotProviderDialog` to pick a provider, then calls `captureScreenshot(url, { workId, providerOverride })` to generate an image of the source URL and add it to the images list.
 
 ### CategoriesTab
 
@@ -234,23 +243,23 @@ ItemsPageClient
   +-- TagsTab / CollectionsTab              // same pattern as CategoriesTab
 ```
 
-All taxonomy operations (create, update, delete) are performed via server actions and the local state is updated optimistically.
+All taxonomy operations (create, update, delete) are performed via server actions and the local state is updated after each successful call.
 
 ## Related API Endpoints
 
 | Action                        | Server Action Function                         | HTTP Method |
 | ----------------------------- | ---------------------------------------------- | ----------- |
 | Extract item details          | `extractItemDetails(url, categories)`          | POST        |
-| Capture screenshot            | `captureScreenshot(url)`                       | POST        |
-| Check screenshot availability | `checkScreenshotAvailability()`                | GET         |
+| Capture screenshot            | `captureScreenshot(url, options)`              | POST        |
+| Check screenshot availability | `checkScreenshotAvailability(workId)`          | GET         |
 | Create category               | `createCategory(workId, data)`                 | POST        |
-| Update category               | `updateCategory(workId, categoryId, data)`     | PATCH       |
+| Update category               | `updateCategory(workId, categoryId, data)`     | PUT         |
 | Delete category               | `deleteCategory(workId, categoryId)`           | DELETE      |
 | Create tag                    | `createTag(workId, data)`                      | POST        |
-| Update tag                    | `updateTag(workId, tagId, data)`               | PATCH       |
+| Update tag                    | `updateTag(workId, tagId, data)`               | PUT         |
 | Delete tag                    | `deleteTag(workId, tagId)`                     | DELETE      |
 | Create collection             | `createCollection(workId, data)`               | POST        |
-| Update collection             | `updateCollection(workId, collectionId, data)` | PATCH       |
+| Update collection             | `updateCollection(workId, collectionId, data)` | PUT         |
 | Delete collection             | `deleteCollection(workId, collectionId)`       | DELETE      |
 
 ## Internationalization

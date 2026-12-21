@@ -27,7 +27,10 @@ MembersPage
   |           +-- Remove button (trash icon)
   |           +-- Confirm Remove Dialog
   |
+  +-- PendingInvitationsSection (if canManageMembers, with a Revoke button per invitation)
+  |
   +-- InviteMemberDialog
+        +-- Mode switch ("Direct invite" / "Claim link")
         +-- Email input
         +-- Role selector (Select)
         +-- Role description panel
@@ -47,8 +50,12 @@ interface MembersPageProps {
 	work: Work;
 	members: WorkMember[];
 	owner: WorkOwner;
+	invitations?: WorkInvitation[];
+	currentUserIsOwner?: boolean;
 }
 ```
+
+The route is `/works/[id]/settings/members`; `/works/[id]/members` redirects there. The route returns a 404 when the user's role is below Manager.
 
 **State Management**:
 
@@ -123,8 +130,11 @@ interface InviteMemberDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onMemberAdded: (member: WorkMember) => void;
+	isOwner?: boolean; // gates the "Owner (claim)" role in Claim link mode
 }
 ```
+
+In "Claim link" mode the dialog calls `createInvitation` and shows a single-use claim URL with a "Copy URL" button. The form fields below describe the "Direct invite" mode.
 
 **Form Fields**:
 
@@ -135,11 +145,11 @@ interface InviteMemberDialogProps {
 
 **Available Roles**:
 
-| Role      | Label   | Description                                         |
-| --------- | ------- | --------------------------------------------------- |
-| `VIEWER`  | Viewer  | Can view work content and settings (read-only)      |
-| `EDITOR`  | Editor  | Can edit items, categories, and content             |
-| `MANAGER` | Manager | Can manage members, settings, and all work features |
+| Role      | Label   | Description                                          |
+| --------- | ------- | ---------------------------------------------------- |
+| `VIEWER`  | Viewer  | Read-only access to view the Work.                   |
+| `EDITOR`  | Editor  | Can edit Work content and run generations.           |
+| `MANAGER` | Manager | Can edit Work and manage members, but cannot delete. |
 
 The dialog displays a contextual description panel below the role selector that updates dynamically based on the selected role.
 
@@ -159,8 +169,8 @@ The `canManageMembers` utility from `@/lib/permissions` determines whether the c
 | --------- | ---------- | ---------------- | ------------------ | ------------------ |
 | Owner     | Yes        | Yes              | Yes                | Yes (Select)       |
 | Manager   | Yes        | Yes              | Yes                | Yes (Select)       |
-| Editor    | No         | No               | No                 | No (badge only)    |
-| Viewer    | No         | No               | No                 | No (badge only)    |
+| Editor    | No         | No               | No                 | No (page is a 404) |
+| Viewer    | No         | No               | No                 | No (page is a 404) |
 
 When `canManage` is `false`, the role is displayed as a static badge rather than an interactive selector, and the remove button is hidden.
 
@@ -179,14 +189,14 @@ MembersPage (state owner)
   +-- InviteMemberDialog (local form state: email, role, isSubmitting, error)
 ```
 
-All server mutations go through Next.js server actions. Optimistic updates are applied locally to avoid full-page refreshes, maintaining a responsive feel.
+All server mutations go through Next.js server actions. Each successful result is applied to local state to avoid full-page refreshes, maintaining a responsive feel.
 
 ## Related API Endpoints
 
 | Action        | Server Action Function                     | HTTP Method |
 | ------------- | ------------------------------------------ | ----------- |
 | Invite member | `inviteMember(workId, email, role)`        | POST        |
-| Update role   | `updateMemberRole(workId, memberId, role)` | PATCH       |
+| Update role   | `updateMemberRole(workId, memberId, role)` | PUT         |
 | Remove member | `removeMember(workId, memberId)`           | DELETE      |
 
 ## Internationalization

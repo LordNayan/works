@@ -17,20 +17,34 @@ Works are the core domain object in Ever Works. The web dashboard provides a com
   works-client.tsx            # Client component for the list
   new/
     page.tsx                        # New work creation page
+    campaign/page.tsx               # Start a campaign
   [id]/
     layout.tsx                      # Work detail layout (shared across sub-pages)
     page.tsx                        # Work overview/detail page
-    comparisons/
-      page.tsx                      # Comparisons list
-      [slug]/page.tsx               # Single comparison detail
+    activity/page.tsx               # Work activity feed
+    agents/new/page.tsx             # New agent for this work
+    builds/page.tsx                 # Builds (App Works)
     deploy/page.tsx                 # Deployment management
-    generator/page.tsx              # Item generation interface
-    history/page.tsx                # Generation history log
+    generator/
+      layout.tsx                    # Worker sub-tabs
+      page.tsx                      # Item generation interface
+      comparisons/
+        page.tsx                    # Comparisons list
+        [slug]/page.tsx             # Single comparison detail
+      history/page.tsx              # Generation history log
+      schedule/page.tsx             # Auto-generation schedule
     items/page.tsx                  # Item list management
-    members/page.tsx                # Team member management
+    kb/                             # Knowledge Base workbench, documents, embed and review queue
+    members/page.tsx                # Redirects to settings/members
     plugins/page.tsx                # Work plugin configuration
-    schedule/page.tsx               # Auto-generation schedule
-    settings/page.tsx               # Work settings
+    pull-requests/page.tsx          # Open pull requests
+    settings/
+      page.tsx                      # Work settings
+      members/page.tsx              # Team member management
+      budgets-usage/page.tsx        # Budgets and usage
+      app-spec/page.tsx             # App spec (App Works)
+    tasks/page.tsx                  # Tasks for this work
+    upstream/page.tsx               # Upstream sync (App Works)
 ```
 
 ## Work List Page
@@ -47,24 +61,24 @@ The list page displays all works owned by or shared with the current user.
 **Client Component** (`works-client.tsx`):
 
 - Search input with debounced filtering
-- Grid/list view toggle
+- Card/kanban view toggle (pagination in card view only)
 - Work cards showing name, description, item count, status
-- "Create New" button linking to `/works/new`
-- Keyboard shortcut: `Ctrl/Cmd+K` focuses the search input (via `useKeyboardShortcuts`)
+- A create composer at the top of the page; the empty state's button opens `/new`
+- `/works?focus=search` focuses the search input (`Ctrl/Cmd+K` opens the command palette, which falls back to this URL)
 
 ## New Work Page
 
 **Route**: `/works/new`
 
-The creation page supports three flows:
+The page opens one of its flows from `?mode=ai|manual|import`, a `?prompt=` or a `?proposal=`. Without any of them it redirects to `/new`.
 
 | Flow               | Description                                                                           |
 | ------------------ | ------------------------------------------------------------------------------------- |
 | **Create with AI** | User provides a name and prompt; AI generates work details and starts item generation |
-| **Manual Create**  | User fills in slug, name, description, and provider selections manually               |
+| **Manual Create**  | Same form as Create with AI (`WorkAICreator`); only the entry point differs           |
 | **Import**         | User provides a repository URL or selects from existing repos to import               |
 
-All flows require a connected git provider. If none is connected, the page shows a prompt to connect one via the OAuth flow.
+Repository and App Works replace the AI form with their own forms (`RepositoryWorkForm`, `AppWorkForm`). Without managed git storage, creating a work needs a connected git provider: the error toast leaves the form filled and the Connect control sits on the same page.
 
 **AI Creation Flow**:
 
@@ -72,7 +86,7 @@ All flows require a connected git provider. If none is connected, the page shows
 2. Selects AI provider and optional providers (search, screenshot, content extractor, pipeline)
 3. Calls `createWorkWithAI` server action
 4. Returns immediately with `isGenerating: true` -- generation continues in background
-5. Redirects to the new work's generator page to track progress
+5. Redirects to the new work's overview page (`/works/[id]`)
 
 **Import Flow**:
 
@@ -94,18 +108,22 @@ The detail layout wraps all sub-pages with shared navigation:
 
 **Sub-Navigation Tabs**:
 
-| Tab         | Route                     | Description                  |
-| ----------- | ------------------------- | ---------------------------- |
-| Overview    | `/works/[id]`             | Work stats and quick actions |
-| Items       | `/works/[id]/items`       | Manage work items            |
-| Worker      | `/works/[id]/generator`   | Run item generation          |
-| Comparisons | `/works/[id]/comparisons` | Item comparison pages        |
-| History     | `/works/[id]/history`     | Generation run history       |
-| Members     | `/works/[id]/members`     | Team access management       |
-| Plugins     | `/works/[id]/plugins`     | Work-level plugin config     |
-| Schedule    | `/works/[id]/schedule`    | Auto-generation scheduling   |
-| Deploy      | `/works/[id]/deploy`      | Website deployment           |
-| Settings    | `/works/[id]/settings`    | Work configuration           |
+| Tab           | Route                       | Description                                                                        |
+| ------------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| Overview      | `/works/[id]`               | Work stats and generation status                                                   |
+| Activity      | `/works/[id]/activity`      | Work activity feed                                                                 |
+| Items         | `/works/[id]/items`         | Manage work items (label follows the work kind; hidden when the kind has no items) |
+| Tasks         | `/works/[id]/tasks`         | Tasks for this work                                                                |
+| Pull requests | `/works/[id]/pull-requests` | Open pull requests across the work's repositories                                  |
+| Memory        | `/works/[id]/kb`            | Knowledge Base                                                                     |
+| Worker        | `/works/[id]/generator`     | Run item generation; sub-tabs Work, Schedule, History, Comparisons                 |
+| Upstream      | `/works/[id]/upstream`      | Upstream sync (App Works with a fork or private copy)                              |
+| Builds        | `/works/[id]/builds`        | Builds (kinds with the `builds` capability)                                        |
+| Plugins       | `/works/[id]/plugins`       | Work-level plugin config                                                           |
+| Deploy        | `/works/[id]/deploy`        | Website deployment                                                                 |
+| Settings      | `/works/[id]/settings`      | Work configuration; sub-tabs General, Members, Budgets, App spec                   |
+
+Tabs show only when the work kind and the user's role allow them. Members lives under Settings (`/works/[id]/settings/members`); Schedule, History and Comparisons live under Worker (`/works/[id]/generator/schedule`, `/generator/history`, `/generator/comparisons`).
 
 ## Work Overview Page
 
@@ -114,9 +132,9 @@ The detail layout wraps all sub-pages with shared navigation:
 Displays a summary dashboard for the work:
 
 - Work name, description, and creation date
-- Item count and category breakdown
-- Recent generation activity
-- Quick action buttons (generate, deploy, add item)
+- Item and category counts
+- Generation status card
+- Generation actions in the status card (start, stop, retry, regenerate, view items)
 - Git provider connection status
 
 ## Items Page
@@ -125,11 +143,12 @@ Displays a summary dashboard for the work:
 
 Manages the work's item collection:
 
-- Paginated item table with search and category filtering
+- Virtualized item grid or list with search and category filtering
 - Add Item modal with AI-powered extraction from URL (`extractItemDetails`)
-- Edit item metadata inline
+- Edit item metadata in a dialog
 - Delete items with optional PR creation
 - Screenshot capture for items via `captureScreenshot`
+- Categories, Tags and Collections tabs (taxonomy CRUD actions)
 
 **Server Actions Used**: `addItem`, `removeItem`, `updateItem`, `extractItemDetails`, `captureScreenshot`, `checkScreenshotAvailability`
 
@@ -141,7 +160,7 @@ The generation interface for creating or updating work items. See the [Generatio
 
 ## Comparisons Page
 
-**Route**: `/works/[id]/comparisons`
+**Route**: `/works/[id]/generator/comparisons`
 
 Manages AI-generated comparison articles between work items:
 
@@ -149,33 +168,32 @@ Manages AI-generated comparison articles between work items:
 - Generate next comparison automatically (`generateNextComparison`)
 - Generate manual comparison by selecting two items (`generateManualComparison`)
 - AI configuration panel for comparison provider and model selection
-- Custom prompt editor for comparison generation
+- The comparison custom prompt is edited in Settings, under Advanced prompts (`saveComparisonCustomPrompt`)
 - Delete comparisons
 
-**Server Actions Used**: `listComparisons`, `getRemainingComparisonCount`, `generateNextComparison`, `generateManualComparison`, `deleteComparison`, `getComparisonAiConfig`, `saveComparisonAiConfig`, `saveComparisonCustomPrompt`
+**Server Actions Used**: `listComparisons`, `getRemainingComparisonCount`, `generateNextComparison`, `generateManualComparison`, `deleteComparison`, `getComparisonAiConfig`, `saveComparisonAiConfig`
 
 ## History Page
 
-**Route**: `/works/[id]/history`
+**Route**: `/works/[id]/generator/history`
 
 Displays generation run history with:
 
-- Timeline of generation runs with status indicators
-- Run details: method, item count, duration, errors
+- Table of generation runs with status indicators
+- Run details: trigger, item counts, duration, tokens, cost
 - Pagination via `fetchWorkGenerationHistory`
 
 ## Members Page
 
-**Route**: `/works/[id]/members`
+**Route**: `/works/[id]/settings/members` (`/works/[id]/members` redirects here)
 
 Team management interface:
 
-| Action                 | Server Action      | Role Required          |
-| ---------------------- | ------------------ | ---------------------- |
-| Invite member by email | `inviteMember`     | OWNER, MANAGER         |
-| Change member role     | `updateMemberRole` | OWNER, MANAGER         |
-| Remove member          | `removeMember`     | OWNER, MANAGER         |
-| Leave work             | `leaveWork`        | Any member (not OWNER) |
+| Action                 | Server Action      | Role Required  |
+| ---------------------- | ------------------ | -------------- |
+| Invite member by email | `inviteMember`     | OWNER, MANAGER |
+| Change member role     | `updateMemberRole` | OWNER, MANAGER |
+| Remove member          | `removeMember`     | OWNER, MANAGER |
 
 **Assignable Roles**: MANAGER, EDITOR, VIEWER (OWNER is implicit and cannot be assigned).
 
@@ -194,17 +212,17 @@ Work-level plugin configuration:
 
 ## Schedule Page
 
-**Route**: `/works/[id]/schedule`
+**Route**: `/works/[id]/generator/schedule`
 
 Auto-generation scheduling interface:
 
 - Enable/disable scheduled generation
-- Configure cadence (daily, weekly, monthly)
+- Configure cadence (hourly, every 3, 8 or 12 hours, daily, weekly, monthly)
 - Set billing mode and failure thresholds
-- Provider overrides for scheduled runs
-- Manual trigger and cancel buttons
+- Pipeline override for scheduled runs
+- Run now button
 
-**Server Actions Used**: `updateWorkSchedule`, `runWorkSchedule`, `cancelWorkSchedule`
+**Server Actions Used**: `updateWorkSchedule`, `runWorkSchedule`
 
 ## Deploy Page
 
@@ -234,7 +252,6 @@ Work configuration:
 - Advanced prompts for 7 generation stages
 - Repository visibility toggles (public/private)
 - Community PR settings
-- Taxonomy management (categories, tags, collections)
 - Delete work (with confirmation)
 
-**Server Actions Used**: `updateWork`, `deleteWork`, `getAdvancedPrompts`, `updateAdvancedPrompts`, `getWebsiteSettings`, `updateWebsiteSettings`, `updateCommunityPrSettings`, `getRepositoryVisibility`, `toggleRepositoryVisibility`, taxonomy CRUD actions
+**Server Actions Used**: `updateWork`, `deleteWork`, `getAdvancedPrompts`, `updateAdvancedPrompts`, `getWebsiteSettings`, `updateWebsiteSettings`, `updateCommunityPrSettings`, `getRepositoryVisibility`, `toggleRepositoryVisibility`

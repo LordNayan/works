@@ -7,45 +7,51 @@ sidebar_position: 6
 
 # AI Chat Components
 
-The AI chat system provides a conversational interface for creating works using natural language. It consists of two components in `src/components/ai/` -- a context provider and the chat UI -- backed by the `useAIStream` and `useChatHistory` hooks.
+The AI chat system provides a conversational interface for creating works using natural language. It is built on two main components in `src/components/ai/` -- a context provider and the chat UI -- backed by the `useChat` hook from `@ai-sdk/react`.
 
 ## Architecture Overview
 
 ```
 ChatProvider (context)
   |-- fetches AI provider list from generator-form schema
-  |-- wraps useChatHistory for message state
+  |-- wraps useChat (@ai-sdk/react) for message state and streaming
   |-- manages selected AI provider
   |
   ChatInterface (UI)
       |-- reads context via useChatContext()
-      |-- uses useAIStream for streaming responses
       |-- renders message bubbles, provider selector, input form
 ```
 
-The chat system streams responses from `/api/ai/conversations/chat/stream` using newline-delimited JSON. Each chunk contains optional `content`, `done`, `error`, and `metadata` fields.
+The chat system streams responses from the web route `/api/chat` (`src/app/api/chat/route.ts`) through the AI SDK's `DefaultChatTransport`. The route answers with a UI message stream (`toUIMessageStreamResponse`), so each message is a list of typed parts: text and tool calls.
 
 ## ChatProvider
 
 **File**: `src/components/ai/ChatProvider.tsx`
 
-The provider wraps the chat history hook and adds AI provider management via React Context.
+The provider wraps the `useChat` hook and adds AI provider management via React Context.
 
 ```typescript
-interface ChatContextValue extends UseChatHistoryValue {
+interface ChatContextValue {
+	messages: UIMessage[];
+	status: 'submitted' | 'streaming' | 'ready' | 'error';
+	error: Error | undefined;
+	stop: () => void;
+	sendMessage: (text: string, attachments?: ReadonlyArray<ChatAttachmentRef>) => void;
+	resetChat: () => void;
 	providers: ProviderOption[];
-	selectedProvider: string | null;
-	setSelectedProvider: (id: string | null) => void;
+	selectedProvider: string;
+	setSelectedProvider: (id: string) => void;
+	// ...model pin, saved conversations and panel navigation
 }
 ```
 
 **Initialization Flow**:
 
-1. Creates a `useChatHistory` instance for message state
+1. Creates a `useChat` instance (id `ever-works-chat`) for message state
 2. On mount, calls `getGlobalFormSchema()` server action to fetch available AI providers
 3. Extracts the `providers.ai` array from the form schema response
-4. Uses `resolveEffectiveDefault()` from `@ever-works/plugin` to auto-select the default provider
-5. Stores providers and selected provider in local state
+4. Uses `resolveEffectiveDefault()` from `@ever-works/plugin` to auto-select the default provider when the saved choice is missing or not configured
+5. Stores providers in local state and the selected provider in local storage (`chat-ai-provider`)
 
 **Provider Option Shape**:
 
@@ -79,89 +85,75 @@ const context = useChatContext();
 
 **File**: `src/components/ai/ChatInterface.tsx`
 
-The main chat UI component. It reads all state from `useChatContext()` and manages the streaming interaction.
+The main chat UI component. It reads all state from `useChatContext()`. Its optional props are `kind` (renders an Agent's `AgentConversation` instead of the assistant), `onSwitch` and `onClose`.
 
 ### Component Structure
 
 The interface is divided into four vertical sections:
 
-1. **Header** -- Title, subtitle, "New Chat" button, and AI provider selector
-2. **Message List** -- Scrollable area with message bubbles
+1. **Header** (`ChatToolbar`) -- Title ("Ever SI"), AI provider selector, History menu, "New chat" button, and the switch and close buttons when the panel passes `onSwitch` and `onClose`
+2. **Message List** (`ChatMessages`) -- Scrollable area with message bubbles, or `ChatWelcome` with suggestions when there are no messages yet
 3. **Error Banner** -- Displayed when an error occurs
-4. **Input Form** -- Auto-resizing textarea with send button
+4. **Input Form** (`ChatInput`) -- Auto-resizing textarea with send button
 
 ### Provider Selector
 
-When multiple AI providers are available, the header renders a horizontal scrollable row of provider buttons:
+When multiple AI providers are available, the header renders `ChatProviderSelector`, a button that names the active provider and opens a menu of providers:
 
 ```tsx
-{
-	providers.length > 1 && (
-		<div className="flex gap-1.5 overflow-x-auto">
-			{providers.map((provider) => (
-				<button onClick={() => setSelectedProvider(provider.id)} disabled={!provider.configured || isStreaming}>
-					<PluginIcon icon={provider.icon} name={provider.name} size={16} />
-					<span>{provider.name}</span>
-				</button>
-			))}
-		</div>
-	);
-}
+if (providers.length < 2) return null;
+
+<button type="button" onClick={() => !isStreaming && setOpen((p) => !p)}>
+	{active?.icon && <PluginIcon icon={active.icon} name={active.name} size={14} plain />}
+	<span>{active?.name ?? t('selectProvider')}</span>
+	<ChevronDown />
+</button>;
 ```
 
-Unconfigured providers are shown with reduced opacity and wrapped in a `Tooltip` explaining the issue. The active provider shows a checkmark icon.
+Unconfigured providers are shown with reduced opacity, disabled, and labeled "Not configured". The active provider shows a checkmark icon.
 
 ### Message Handling
 
-Messages use the `ChatMessage` type from `useChatHistory`:
+Messages use the AI SDK `UIMessage` type, and `ChatMessages` renders each one with `ChatMessage`:
 
-| Role        | Visual Style                        | Description         |
-| ----------- | ----------------------------------- | ------------------- |
-| `user`      | Purple background, right-aligned    | User input messages |
-| `assistant` | Light gray background, left-aligned | AI responses        |
+| Role        | Visual Style                                        | Description         |
+| ----------- | --------------------------------------------------- | ------------------- |
+| `user`      | Light primary tint (`bg-primary/10`), right-aligned | User input messages |
+| `assistant` | `bg-surface-secondary` background, left-aligned     | AI responses        |
 
-**Streaming Indicator**: When `isStreaming` is true and content is empty, three animated bouncing dots are shown. As content arrives, it renders incrementally as a pre-wrapped paragraph.
+**Streaming Indicator**: While the reply has not started, three animated bouncing dots are shown with the "Thinking..." label. As content arrives, assistant text renders incrementally as Markdown (`ChatMarkdown`), and each tool call renders as a `ChatToolResult` card.
 
-**Error Display**: Messages with an `error` field get a red border and show the error text below the content.
-
-**Timestamps**: Each message shows a localized time (HH:MM format) below the content.
+**Error Display**: Errors are shown in the banner above the input. A failed tool call shows its error text in its `ChatToolResult` card.
 
 ### Streaming Flow
 
-The submit handler orchestrates the full message lifecycle:
+`ChatInput` calls the context's `sendMessage`, which `ChatProvider` defines:
 
 ```typescript
-async function handleSubmit(event: FormEvent) {
-	// 1. Create user message and empty assistant placeholder
-	const userMessage = { id: generateMessageId(), role: 'user', content: input };
-	const assistantMessage = { id: generateMessageId(), role: 'assistant', content: '', isStreaming: true };
+async (text: string, attachments?: ReadonlyArray<ChatAttachmentRef>) => {
+	// 1. On the first message, save a conversation titled from the text (60 characters at most)
+	if (!conversationIdRef.current) {
+		const conv = await createConversation(selectedProviderRef.current, title, modelPin ?? undefined);
+		updateConversationId(conv.id);
+	}
 
-	// 2. Track the assistant message ID for updates
-	pendingMessageRef.current = assistantMessage.id;
-
-	// 3. Add both messages to the history
-	setMessages([...messages, userMessage, assistantMessage]);
-
-	// 4. Build chat history (excluding empty placeholder)
-	const chatHistory = updatedMessages
-		.filter((m) => m.content.trim().length > 0)
-		.map((m) => ({ role: m.role, content: m.content }));
-
-	// 5. Stream response from API
-	await streamMessage('/api/ai/conversations/chat/stream', {
-		messages: chatHistory,
-		providerOverride: selectedProvider ?? undefined
-	});
-}
+	// 2. Stream the reply from /api/chat
+	chatRef.current.sendMessage(
+		{ text: body },
+		{
+			body: {
+				providerOverride: selectedProviderRef.current,
+				...(selectedModelRef.current ? { model: selectedModelRef.current } : {}),
+				conversationId: conversationIdRef.current,
+				currentPageUrl: pathnameRef.current,
+				attachmentIds: attachmentUploadIds(refs)
+			}
+		}
+	);
+};
 ```
 
-**Chunk Processing**: The `useAIStream` hook is configured with three callbacks:
-
-- `onChunk`: Appends chunk content to the pending assistant message and updates metadata
-- `onComplete`: Marks the message as no longer streaming
-- `onError`: Sets error message on the pending message and clears streaming state
-
-The `updatePendingMessage` helper uses the tracked `pendingMessageRef` to find and update only the current assistant message in the array.
+**Chunk Processing**: `useChat` appends the streamed parts to the assistant message itself. Its `status` moves from `submitted` to `streaming`, then to `ready` or `error`; the interface treats `submitted` and `streaming` as streaming.
 
 ### Input Behavior
 
@@ -178,43 +170,46 @@ const autoResize = () => {
 
 **Enter Key**: Submits the form (without Shift). `Shift+Enter` creates a new line.
 
-**Send Button**: Disabled when input is empty or streaming is in progress. Uses a `SendHorizonal` icon from Lucide.
+**Send Button**: Disabled when there is no text and no attachment, or while a file uploads. Uses a `SendHorizonal` icon from Lucide. While a reply streams, a stop button replaces it and calls `stop`.
 
 ### Reset Conversation
 
-The "New Chat" button calls `handleResetConversation`:
+The "New chat" button (disabled while streaming) calls the context's `resetChat`:
 
 ```typescript
-const handleResetConversation = () => {
-	if (isStreaming) return;
-	reset(); // useAIStream: clear content/error/streaming
-	resetHistory(); // useChatHistory: reset to initial greeting
-	setErrorMessage(null);
-	clearPending(); // Clear pendingMessageRef
-};
+const resetChat = useCallback(() => {
+	chatRef.current.setMessages([]);
+	setSeedModel(selectedModelRef.current ?? '');
+	setThreadModel(null);
+	updateConversationId(null);
+	refreshConversations();
+}, [refreshConversations, setSeedModel, updateConversationId]);
 ```
 
 ### Auto-Scroll
 
-Messages auto-scroll to the bottom when the message list changes:
+`ChatMessages` uses `useStickToBottom` from `use-stick-to-bottom`, and scrolls to the bottom when the message count grows:
 
 ```typescript
 useEffect(() => {
-	if (messages.length) {
-		scrollToBottom('auto');
+	if (messages.length > prevCountRef.current) {
+		scrollToBottom();
 	}
-}, [messages, scrollToBottom]);
+	prevCountRef.current = messages.length;
+}, [messages.length, scrollToBottom]);
 ```
 
-The `scrollToBottom` function uses `requestAnimationFrame` and `scrollIntoView` on a sentinel `div` at the end of the message list.
+When the list is not at the bottom, a round arrow button scrolls back down.
 
 ## Integration with Generation System
 
-The AI chat's primary purpose is to help users create works through natural conversation. When the AI determines the user wants to create a work, the streaming response metadata may contain work creation details. The chat endpoint on the backend coordinates with the generation system to:
+The AI chat's primary purpose is to help users create works through natural conversation. The `/api/chat` route gives the model a set of tools (`src/lib/ai/tools/`) that call the platform, for example:
 
-1. Parse user intent from the conversation
-2. Generate work configuration (name, description, categories)
-3. Optionally trigger item generation
+1. `createWorkWithAI` and `createWorkManual` to create a work
+2. `getWorkConfig` and `updateWork` to read and change its configuration
+3. `generateItems` to trigger item generation
+
+Each tool call shows in the reply as a `ChatToolResult` card.
 
 The `providerOverride` field sent with each message allows the user to choose which AI provider processes their request, independent of the work's default provider configuration.
 
@@ -223,6 +218,6 @@ The `providerOverride` field sent with each message allows the user to choose wh
 The chat interface uses Tailwind CSS with the project's design token system:
 
 - **Dark mode**: All elements use `dark:` variants for full dark mode support
-- **Brand colors**: User messages use `bg-brand-purple`, assistant messages use `bg-surface-tertiary`
-- **Animations**: Message bubbles use `motion-safe:animate-fade-in`, streaming dots use `animate-bounce` with staggered delays
-- **Typography**: Message text uses `text-xs` with `leading-relaxed` and `whitespace-pre-wrap`
+- **Brand colors**: User messages use `bg-primary/10`, assistant messages use `bg-surface-secondary`
+- **Animations**: Streaming dots use `animate-bounce` with staggered delays
+- **Typography**: User message text uses `text-xs` with `leading-relaxed` and `whitespace-pre-wrap`; assistant text renders as Markdown

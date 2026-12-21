@@ -7,18 +7,18 @@ sidebar_position: 8
 
 # API Client Layer
 
-The web dashboard communicates with the NestJS backend API through a server-side API client layer in `src/lib/api/`. This layer runs exclusively on the server (using `import 'server-only'`) and provides typed functions for every API endpoint. Server actions call these client functions, never making API calls directly.
+The web dashboard communicates with the NestJS backend API through a server-side API client layer in `src/lib/api/`. This layer runs exclusively on the server (using `import 'server-only'`) and provides typed functions for every API endpoint. Server actions call these client functions instead of making API calls directly. The one exception is the fire-and-forget funnel telemetry action in `app/actions/telemetry/funnel.ts`.
 
 ## File Organization
 
 ```
 src/lib/api/
-  index.ts                  # Re-exports all API modules
+  index.ts                  # Re-exports the core API modules
   server-api.ts             # Core fetch utilities (serverFetch, serverMutation)
   auth.ts                   # Authentication endpoints
   work.ts              # Work CRUD, import, schedule, settings
   items-generator.ts        # Item generation, submission, extraction
-  ai-conversation.ts        # AI chat streaming endpoint
+  conversations.ts          # AI conversation and message endpoints
   website.ts                # Website repository management
   health.ts                 # Health check endpoint
   members.ts                # Work member management
@@ -107,10 +107,12 @@ Provides the client for all generation-related endpoints.
 | --------------------- | --------------------------------- | ---- | ----------------------------------- |
 | `generate`            | `/works/{id}/generate`            | POST | Starts item generation              |
 | `update`              | `/works/{id}/update`              | POST | Starts item update generation       |
+| `cancel`              | `/works/{id}/cancel-generation`   | POST | Cancels the running generation      |
 | `checkPromptTopic`    | `/works/{id}/check-prompt-topic`  | POST | Asks whether a prompt fits the Work |
 | `submitItem`          | `/works/{id}/submit-item`         | POST | Submits a new item                  |
 | `removeItem`          | `/works/{id}/remove-item`         | POST | Removes an item                     |
 | `updateItem`          | `/works/{id}/update-item`         | POST | Updates item metadata               |
+| `checkItemHealth`     | `/works/{id}/check-item-health`   | POST | Re-checks one item's source URL     |
 | `extractItemDetails`  | `/extract-item-details`           | POST | AI-extracts details from URL        |
 | `regenerateMarkdown`  | `/works/{id}/regenerate-markdown` | POST | Regenerates all markdown            |
 | `getFormSchema`       | `/works/{id}/generator-form`      | GET  | Gets work form schema               |
@@ -146,7 +148,7 @@ export type {
 interface ItemsGeneratorResponse {
 	id: string;
 	slug: string;
-	status: string;
+	status: 'success' | 'error' | 'pending' | 'skipped';
 	message?: string;
 }
 
@@ -182,7 +184,9 @@ export {
 // Web-specific
 export enum OAuthProvider {
 	GITHUB = 'github',
-	GOOGLE = 'google'
+	GOOGLE = 'google',
+	FACEBOOK = 'facebook',
+	LINKEDIN = 'linkedin'
 }
 
 export enum WorkMemberRole {
@@ -197,7 +201,7 @@ export const ASSIGNABLE_MEMBER_ROLES = [WorkMemberRole.MANAGER, WorkMemberRole.E
 
 ## Plugin Capabilities APIs
 
-The `plugins-capabilities/` work contains API clients for plugin-specific features:
+The `plugins-capabilities/` directory contains API clients for plugin-specific features:
 
 ### Screenshot API (`screenshot.ts`)
 
@@ -224,10 +228,10 @@ The `plugins-capabilities/` work contains API clients for plugin-specific featur
 
 ### OAuth API (`oauth.ts`)
 
-| Method                                                         | Description                   |
-| -------------------------------------------------------------- | ----------------------------- |
-| `getConnectUrl(providerId, callbackUrl, state, forceConsent?)` | Gets OAuth authorization URL  |
-| `disconnect(providerId)`                                       | Disconnects an OAuth provider |
+| Method                                                   | Description                   |
+| -------------------------------------------------------- | ----------------------------- |
+| `getConnectUrl(providerId, callbackUrl?, forceConsent?)` | Gets OAuth authorization URL  |
+| `disconnect(providerId)`                                 | Disconnects an OAuth provider |
 
 ## Request/Response Patterns
 
@@ -236,11 +240,9 @@ The `plugins-capabilities/` work contains API clients for plugin-specific featur
 Most API responses follow this structure:
 
 ```typescript
-interface APIResponse<T = unknown> {
-	status: 'success' | 'error';
-	message?: string;
-	data?: T;
-}
+type APIResponse<T> = {
+	status: 'success' | 'error' | 'pending';
+} & T;
 ```
 
 ### Authentication Flow
@@ -274,23 +276,30 @@ This pattern ensures errors never bubble up as unhandled exceptions in the clien
 
 **File**: `src/lib/api/index.ts`
 
-The index file provides a single import point for all API modules:
+The index file provides a single import point for the core API modules:
 
 ```typescript
+export * from './api-keys';
 export * from './auth';
 export * from './work';
 export * from './items-generator';
 export * from './website';
 export * from './server-api';
-export * from './ai-conversation';
 export * from './settings';
 export * from './health';
+export * from './version';
 export * from './members';
+export * from './invitations';
+export * from './claim';
 export * from './plugins';
 export * from './plugins-capabilities/screenshot';
 export * from './plugins-capabilities/deploy';
 export * from './plugins-capabilities/git-providers';
+export * from './plugins-capabilities/device-auth';
 export * from './plugins-capabilities/oauth';
+export * from './account-transfer.types';
+export * from './github-app';
+export * from './templates';
 export * from './types';
 ```
 

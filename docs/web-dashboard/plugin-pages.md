@@ -7,7 +7,7 @@ sidebar_position: 10
 
 # Plugin Management Pages
 
-The web dashboard provides a dedicated plugin management area under the `/plugins` route group. Users can browse available plugins, enable or disable them, configure settings, and manage OAuth connections. All plugin UI lives in `src/components/plugins/` with server pages in `src/app/[locale]/(dashboard)/plugins/`.
+The web dashboard provides a dedicated plugin management area under the `/plugins` route group. Users can browse available plugins, enable or disable them, configure settings, and manage OAuth connections. Most plugin UI lives in `src/components/plugins/` with server pages in `src/app/[locale]/(dashboard)/plugins/`.
 
 ## Route Structure
 
@@ -23,7 +23,7 @@ The web dashboard provides a dedicated plugin management area under the `/plugin
 **Route**: `/plugins`
 **File**: `src/app/[locale]/(dashboard)/plugins/page.tsx`
 
-The server component fetches all plugins and passes them to the client-side `PluginsList` component.
+The server component fetches all plugins and passes them to the client-side `PluginsList` component. A failed fetch renders empty lists. A `?q=` search parameter of up to 64 characters pre-fills the search.
 
 ```typescript
 const pluginsData = await pluginsAPI.list();
@@ -32,10 +32,11 @@ const pluginsData = await pluginsAPI.list();
     plugins={pluginsData.plugins}
     categories={pluginsData.categories}
     capabilities={pluginsData.capabilities}
+    initialQuery={initialQuery}
 />
 ```
 
-**Data Shape**: `pluginsAPI.list()` returns an object containing three arrays: `plugins` (type `UserPlugin[]`), `categories` (type `PluginCategory[]`), and `capabilities` (type `string[]`).
+**Data Shape**: `pluginsAPI.list()` returns an object with `plugins` (type `UserPlugin[]`), `total`, and the optional arrays `categories` (type `PluginCategory[]`) and `capabilities` (type `string[]`).
 
 ## PluginsList
 
@@ -45,21 +46,22 @@ The top-level client component that orchestrates search, filtering, and display 
 
 **Props**:
 
-| Prop           | Type               | Description                      |
-| -------------- | ------------------ | -------------------------------- |
-| `plugins`      | `UserPlugin[]`     | Full list of available plugins   |
-| `categories`   | `PluginCategory[]` | Available category metadata      |
-| `capabilities` | `string[]`         | Available capability identifiers |
+| Prop           | Type               | Description                         |
+| -------------- | ------------------ | ----------------------------------- |
+| `plugins`      | `UserPlugin[]`     | Full list of available plugins      |
+| `categories`   | `PluginCategory[]` | Available category metadata         |
+| `capabilities` | `string[]`         | Available capability identifiers    |
+| `initialQuery` | `string`           | Pre-filled search, defaults to `''` |
 
 **State Management**:
 
-| State              | Default | Description                         |
-| ------------------ | ------- | ----------------------------------- |
-| `selectedCategory` | `null`  | Active category filter              |
-| `showEnabledOnly`  | `false` | Toggle to show only enabled plugins |
-| `searchQuery`      | `''`    | Free-text search filter             |
+| State              | Default        | Description                         |
+| ------------------ | -------------- | ----------------------------------- |
+| `selectedCategory` | `null`         | Active category filter              |
+| `showEnabledOnly`  | `false`        | Toggle to show only enabled plugins |
+| `searchQuery`      | `initialQuery` | Free-text search filter             |
 
-**Sorting**: Plugins are sorted once on initial render using a stable sort: enabled plugins first, then installed plugins, then alphabetical by name. The sort order is captured in a `useRef` to prevent card positions from jumping when a plugin is toggled.
+**Sorting**: Plugins are sorted once on initial render using a stable sort: enabled plugins first, then installed plugins, then alphabetical by name. The sort order is captured in a `useState` initializer to prevent card positions from jumping when a plugin is toggled.
 
 **Search**: The `matchesSearch` function builds a haystack from the plugin's name, description, category label, and capability labels, then checks if the lowercase query appears anywhere in the combined string.
 
@@ -82,7 +84,7 @@ Renders the plugin cards in either grouped or flat layout.
 
 **Empty State**: When no plugins match, shows a contextual message: either a search-specific empty state with a clear button, or a generic empty message.
 
-**Grid Layout**: Uses a responsive CSS grid: `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`.
+**Grid Layout**: Uses a responsive CSS grid with container queries: `grid-cols-1 @lg/main:grid-cols-2 @3xl/main:grid-cols-3 gap-4`.
 
 ## PluginCard
 
@@ -92,14 +94,14 @@ Each card displays a single plugin with its metadata, toggle controls, and navig
 
 **Card Sections**:
 
-| Section           | Content                                                                          |
-| ----------------- | -------------------------------------------------------------------------------- |
-| Header Row        | Plugin icon (40px), name, version, system/built-in badges, enable/disable button |
-| Description       | Two-line truncated description (`line-clamp-2`)                                  |
-| Capability Badges | Category badge + up to 2 extra capability badges, with overflow count            |
-| Footer            | Settings link (to detail page) and documentation link (external)                 |
+| Section           | Content                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Header Row        | Plugin icon (36px), name, version, system/built-in labels                                                                                        |
+| Description       | Two-line truncated description (`line-clamp-2`)                                                                                                  |
+| Capability Badges | Category badge + up to 2 extra capability badges, with overflow count                                                                            |
+| Footer            | Settings link (to detail page), documentation link (external, only for an `http(s)` homepage), enable/disable button (hidden for system plugins) |
 
-**Visual Indicators**: Enabled and system plugins get a `ring-2 ring-primary/20` border highlight. The enable/disable button uses `usePluginToggle` for optimistic UI updates.
+**Visual Indicators**: Enabled and system plugins get a `ring-1 ring-primary/20` border highlight. The enable/disable button uses `usePluginToggle` for optimistic UI updates.
 
 **Hidden Capabilities**: The `HIDDEN_CAPABILITIES` set filters out internal capabilities that should not appear as badges on the card.
 
@@ -108,7 +110,7 @@ Each card displays a single plugin with its metadata, toggle controls, and navig
 **Route**: `/plugins/[pluginId]`
 **File**: `src/app/[locale]/(dashboard)/plugins/[pluginId]/page.tsx`
 
-The server component fetches the plugin data and conditionally checks for an OAuth connection.
+The server component fetches the plugin data and conditionally checks for an OAuth connection (and, for a `device-auth` plugin, its device sign-in status).
 
 ```typescript
 const plugin = await pluginsAPI.get(pluginId);
@@ -125,16 +127,19 @@ If the plugin fetch throws an error, the page calls `notFound()` to render a 404
 
 **File**: `src/components/plugins/PluginSettings.tsx`
 
-The main detail page component, divided into four sections.
+The main detail page component, divided into these sections.
 
 **Sections**:
 
-| Section          | Condition                        | Description                                                               |
-| ---------------- | -------------------------------- | ------------------------------------------------------------------------- |
-| Plugin Header    | Always                           | Icon, name, version, badges, enable/disable button, author, homepage link |
-| OAuth Connection | Plugin has `oauth` capability    | Renders `PluginOAuthConnection` widget                                    |
-| Settings Form    | Plugin has configurable settings | Form fields with save button                                              |
-| Readme           | Plugin has `readme` content      | Rendered markdown documentation                                           |
+| Section          | Condition                                                  | Description                                                                            |
+| ---------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Plugin Header    | Always                                                     | Icon, name, version, badges, enable/disable button, author, homepage link              |
+| OAuth Connection | Plugin has `oauth` capability                              | Renders `PluginOAuthConnection` widget                                                 |
+| Device Sign-in   | Plugin has `device-auth` capability (no onboarding wizard) | Renders `PluginDeviceAuthConnection`                                                   |
+| Organizations    | Plugin sets the `organizationSettings` UI hint             | Renders `GitHubOrganizationsSettings`                                                  |
+| Composio Panels  | `composio` plugin, enabled, with an API key                | Connections and triggers panels                                                        |
+| Settings Form    | Plugin has configurable settings                           | Form fields with save button, or `PluginOnboardingWizard` when the plugin asks for one |
+| Readme           | Plugin has `readme` content                                | Rendered markdown documentation                                                        |
 
 **Hook Integration**:
 
@@ -145,7 +150,7 @@ The component uses two hooks to manage its interactive state:
 
 **Enable/Disable Toggle**: System plugins cannot be toggled (the button is hidden). Non-system plugins show either a "Disable" button (danger-styled) or an "Enable" button (primary-styled).
 
-**Settings Form**: Uses `PluginSettingsFormFields` to render fields based on `visibleProperties` from the hook. The save button is disabled when no changes exist or when saving is in progress. A success checkmark appears for 3 seconds after saving.
+**Settings Form**: Uses `PluginSettingsFormFields` to render fields based on `visibleProperties` from the hook. The save button is disabled when no changes exist, when saving is in progress, or while the plugin is not enabled. A success checkmark appears for 3 seconds after saving.
 
 ## PluginEnablePanel
 
@@ -186,14 +191,14 @@ A confirmation dialog shown before disabling a plugin. Displays a warning messag
 
 ## Additional Components
 
-| Component                   | File                                 | Description                                              |
-| --------------------------- | ------------------------------------ | -------------------------------------------------------- |
-| `PluginSearchBar`           | `PluginSearchBar.tsx`                | Search input for filtering the plugin list               |
-| `PluginCategoryFilter`      | `PluginCategoryFilter.tsx`           | Category pills and enabled-only toggle                   |
-| `PluginIcon`                | `PluginIcon.tsx`                     | Renders plugin icons (SVG, URL, or emoji fallback)       |
-| `PluginReadme`              | `PluginReadme.tsx`                   | Renders markdown readme content                          |
-| `PluginSettingsFormFields`  | `PluginSettingsFormFields.tsx`       | Iterates over visible properties and renders form fields |
-| `PluginSettingsField`       | `form/PluginSettingsField.tsx`       | Individual field renderer (text, password, select, etc.) |
-| `PluginSettingsArrayField`  | `form/PluginSettingsArrayField.tsx`  | Array-type settings field                                |
-| `PluginSettingsObjectField` | `form/PluginSettingsObjectField.tsx` | Object-type settings field                               |
-| `PluginModelSelect`         | `form/PluginModelSelect.tsx`         | AI model selection dropdown with lazy loading            |
+| Component                   | File                                 | Description                                                                         |
+| --------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
+| `PluginSearchBar`           | `PluginSearchBar.tsx`                | Search input for filtering the plugin list                                          |
+| `PluginCategoryFilter`      | `PluginCategoryFilter.tsx`           | Category pills and enabled-only toggle                                              |
+| `PluginIcon`                | `PluginIcon.tsx`                     | Renders plugin icons (SVG, URL, base64, Lucide or emoji), with a plug icon fallback |
+| `PluginReadme`              | `PluginReadme.tsx`                   | Renders markdown readme content                                                     |
+| `PluginSettingsFormFields`  | `PluginSettingsFormFields.tsx`       | Iterates over visible properties and renders form fields                            |
+| `PluginSettingsField`       | `form/PluginSettingsField.tsx`       | Individual field renderer (text, password, select, etc.)                            |
+| `PluginSettingsArrayField`  | `form/PluginSettingsArrayField.tsx`  | Array-type settings field                                                           |
+| `PluginSettingsObjectField` | `form/PluginSettingsObjectField.tsx` | Object-type settings field                                                          |
+| `PluginModelSelect`         | `form/PluginModelSelect.tsx`         | AI model selection dropdown with lazy loading                                       |

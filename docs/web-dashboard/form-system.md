@@ -36,7 +36,7 @@ graph TD
 
 **Source:** `apps/web/src/components/works/detail/generator/DynamicPluginFields.tsx`
 
-This component renders form fields defined by pipeline plugins that implement `IFormSchemaProvider` (such as the Apify plugin). Plugins declare their fields using `FormFieldDefinition` objects, and this component turns them into interactive form controls.
+This component renders form fields defined by plugins that implement `IFormSchemaProvider` (pipeline plugins, and the Apify data-source plugin). Plugins declare their fields using `FormFieldDefinition` objects, and this component turns them into interactive form controls.
 
 ### Props
 
@@ -51,16 +51,17 @@ interface DynamicPluginFieldsProps {
 
 ### Supported Field Types
 
-| Type       | Renders                        | Value Type |
-| ---------- | ------------------------------ | ---------- |
-| `text`     | Text input                     | `string`   |
-| `url`      | URL input                      | `string`   |
-| `password` | Password input (masked)        | `string`   |
-| `number`   | Number input with min/max      | `number`   |
-| `textarea` | Multi-line text area (4 rows)  | `string`   |
-| `boolean`  | Toggle switch                  | `boolean`  |
-| `select`   | Dropdown select                | `string`   |
-| `tags`     | Tag input (Enter/comma to add) | `string[]` |
+| Type       | Renders                                          | Value Type                |
+| ---------- | ------------------------------------------------ | ------------------------- |
+| `text`     | Text input                                       | `string`                  |
+| `url`      | URL input                                        | `string`                  |
+| `password` | Password input (masked)                          | `string`                  |
+| `number`   | Number input with min/max                        | `number`                  |
+| `textarea` | Multi-line text area (4 rows)                    | `string`                  |
+| `boolean`  | Toggle switch                                    | `boolean`                 |
+| `select`   | Dropdown select                                  | `string`                  |
+| `json`     | JSON text area (4 rows), must parse to an object | `Record<string, unknown>` |
+| `tags`     | Tag input (Enter/comma to add)                   | `string[]`                |
 
 ### Field Grouping
 
@@ -95,14 +96,14 @@ flowchart TB
 Fields can be conditionally shown based on other field values using the `showIf` property:
 
 ```typescript
-interface ShowIfCondition {
+interface FormFieldCondition {
 	field: string; // Name of the field to check
-	operator: string; // Comparison operator
+	operator: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'not_contains';
 	value: unknown; // Expected value
 }
 ```
 
-Supported operators:
+Supported operators (`DynamicPluginFields` also accepts `ne` and `in`, which the type does not list):
 
 | Operator       | Description             | Example                                                     |
 | -------------- | ----------------------- | ----------------------------------------------------------- |
@@ -174,16 +175,21 @@ This is the individual field renderer for plugin settings. It reads the JSON Sch
 
 ### Supported Schema Types
 
-| Schema Type / Extension                | Renders                     | Notes                                  |
-| -------------------------------------- | --------------------------- | -------------------------------------- |
-| `object`                               | `PluginSettingsObjectField` | Nested object with sub-fields          |
-| `array`                                | `PluginSettingsArrayField`  | Array of items                         |
-| `boolean`                              | Toggle switch               | Uses checkbox with custom styling      |
-| `enum` (any type)                      | Dropdown select             | Options from `schema.enum`             |
-| `number` / `integer`                   | Number input                | Respects `minimum`, `maximum`, `step`  |
-| `string` with `x-widget: model-select` | `PluginModelSelect`         | Model dropdown populated from provider |
-| `string` (default)                     | Text input                  | With secret masking support            |
-| `null`                                 | Disabled display            | Shows "null" placeholder               |
+| Schema Type / Extension                  | Renders                                  | Notes                                                                          |
+| ---------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `object`                                 | `PluginSettingsObjectField`              | Nested object with sub-fields                                                  |
+| `array`                                  | `PluginSettingsArrayField`               | Array of items                                                                 |
+| `boolean`                                | Toggle switch                            | Uses checkbox with custom styling                                              |
+| `enum` (any type)                        | Dropdown select                          | Options from `schema.enum`                                                     |
+| `number` / `integer`                     | Number input                             | Respects `minimum`, `maximum`; `step` is `1` for `integer`, `any` for `number` |
+| `string` with `x-widget: model-select`   | `PluginModelSelect`                      | Model dropdown populated from provider                                         |
+| `string` with `x-widget: textarea`       | Text area                                | 8 rows, monospace                                                              |
+| `x-widget: github-owner` / `github-repo` | `GithubOwnerWidget` / `GithubRepoWidget` | GitHub owner and repository pickers; can set sibling fields                    |
+| `x-widget: k8s-cluster-source`           | `K8sClusterSourceSelect`                 | Options filtered by the server for the user's role                             |
+| `x-widget: cluster-ingress-class`        | Dropdown select                          | IngressClasses from the last validation; text input before that                |
+| `x-widget: github-packages-oauth`        | `GithubPackagesOAuthButton`              | Button shown above the field's input                                           |
+| `string` (default)                       | Text input                               | With secret masking support                                                    |
+| `null`                                   | Disabled display                         | Shows "No value set"                                                           |
 
 ### Secret Field Handling
 
@@ -201,15 +207,18 @@ The toggle uses the `Eye` and `EyeOff` icons from Lucide React.
 
 ## Schema Extensions Reference
 
-Both form systems use custom JSON Schema extensions (prefixed with `x-`) to control rendering:
+Plugin settings forms use custom JSON Schema extensions (prefixed with `x-`) to control rendering:
 
-| Extension  | Applies To      | Description                                          |
-| ---------- | --------------- | ---------------------------------------------------- |
-| `x-secret` | Settings fields | Renders as masked password input with toggle         |
-| `x-widget` | Settings fields | Custom widget type (`model-select`)                  |
-| `x-scope`  | Settings fields | Setting scope: `user` or `global`                    |
-| `x-hidden` | Settings fields | Hides the field from the UI                          |
-| `x-envVar` | Settings fields | Maps the setting to an environment variable fallback |
+| Extension          | Applies To      | Description                                                                                                                                            |
+| ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `x-secret`         | Settings fields | Renders as masked password input with toggle                                                                                                           |
+| `x-widget`         | Settings fields | Custom widget type (`model-select`, `textarea`, `github-owner`, `github-repo`, `k8s-cluster-source`, `cluster-ingress-class`, `github-packages-oauth`) |
+| `x-scope`          | Settings fields | Setting scope: `global` (default), `tenant`, `user` or `work`                                                                                          |
+| `x-hidden`         | Settings fields | Hides the field from the UI                                                                                                                            |
+| `x-envVar`         | Settings fields | Maps the setting to an environment variable fallback                                                                                                   |
+| `x-adminOnly`      | Settings fields | Admin-only field, not visible to regular users                                                                                                         |
+| `x-showIf`         | Settings fields | Shows the field only when another field has the given value                                                                                            |
+| `x-requiredGroups` | Settings schema | Groups of fields where at least one must be set                                                                                                        |
 
 ## Form Data Flow
 
@@ -228,7 +237,7 @@ sequenceDiagram
     ParentPage->>API: POST / PUT with form data
 ```
 
-Both form systems follow the controlled component pattern -- the parent page owns the form state and passes it down as `values` (or through `getFieldValue`). Field changes bubble up through the `onChange` callback.
+Both form systems follow the controlled component pattern -- the parent page owns the form state and passes it down as `values` (or through `getFieldValue`). Field changes bubble up through the `onChange` callback (`handleFieldChange` in the settings form).
 
 ## Example: Plugin Providing Form Fields
 

@@ -7,7 +7,7 @@ sidebar_position: 16
 
 # Deployment Interface
 
-The deployment interface allows users to deploy their generated work websites to hosting providers (e.g., Vercel, Netlify) directly from the Ever Works dashboard. It handles provider selection, authentication token management, website configuration, team selection, and deployment progress tracking.
+The deployment interface allows users to deploy their generated work websites to hosting providers (e.g., Vercel, Cloudflare Workers) directly from the Ever Works dashboard. It handles provider selection, authentication token management, website configuration, team selection, and deployment progress tracking.
 
 ## Component Hierarchy
 
@@ -36,10 +36,17 @@ DeployPage (server component)
         +-- Deploy Section (trigger button + status)
         +-- UpdateWebsiteRepository
         +-- WebsiteTemplateSettings
+              +-- WebsiteTemplateSelector + Apply template button
               +-- Auto-update toggle (Switch)
+              +-- Redeploy after template updates toggle (Switch)
               +-- Use beta toggle (Switch)
               +-- Last updated / Last checked timestamps
               +-- Error display
+  |
+  +-- DeployProgressPanel
+  +-- SubdomainManagement (ever-works, k8s and cloudflare providers)
+  +-- DomainManagement (once the work has a website URL)
+  +-- RuntimeEnvManagement (once the work has a website URL)
 ```
 
 ## Key Components
@@ -83,8 +90,8 @@ interface DeployTokenAlertProps {
 Renders:
 
 - Warning icon with title and description
-- "Configure Plugin" button linking to `ROUTES.DASHBOARD_PLUGIN_DETAIL(providerId)`
-- "Get Token" button linking to the provider's homepage URL
+- "Configure in Plugin Settings" button linking to `ROUTES.DASHBOARD_PLUGIN_DETAIL(providerId)`
+- "Get API Token" button linking to the provider's homepage URL (only when it is an `https://` URL)
 - Step-by-step instructions (4 steps) for obtaining and configuring a token
 
 ### DeployForm
@@ -98,6 +105,8 @@ interface DeployFormProps {
 	work: Work;
 	isDeploying?: boolean;
 	providerName?: string;
+	websiteTemplates?: WebsiteTemplateOption[];
+	canRedeployAfterTemplateUpdates?: boolean;
 }
 ```
 
@@ -106,12 +115,12 @@ interface DeployFormProps {
 1. User clicks the deploy button
 2. `DeployConfigDialog` opens for website settings configuration
 3. User chooses "Save & Deploy" (saves settings first) or "Skip & Deploy"
-4. If the user has multiple teams, `TeamSelectionDialog` opens for team/scope selection
+4. If the provider returns one or more teams, `TeamSelectionDialog` opens for team/scope selection
 5. `deploy(workId, teamScope?)` server action is called
 6. Page auto-refreshes on interval while `isDeploying` is true via `pageIntervalRefresh`
 7. Success/failure toast notifications are displayed
 
-**Deployment States**: `INITIALIZING`, `READY`, `pending`, `success`
+**Deployment States**: `INITIALIZING`, `QUEUED`, `BUILDING`, `READY`, `pending`, `success`
 
 ### DeployConfigDialog
 
@@ -135,7 +144,7 @@ Uses `useWebsiteSettingsForm` hook to load/manage settings with subsections for 
 
 **File**: `apps/web/src/components/works/detail/deploy/TeamSelectionDialog.tsx`
 
-Shown when the deployment provider account has multiple teams (e.g., Vercel teams).
+Shown when the deployment provider account has one or more teams (e.g., Vercel teams).
 
 ```typescript
 interface DeployTeam {
@@ -174,12 +183,12 @@ All server mutations use React `useTransition` for non-blocking updates with `is
 | Action                      | Server Action Function                            | HTTP Method |
 | --------------------------- | ------------------------------------------------- | ----------- |
 | Deploy work                 | `deploy(workId, teamScope?)`                      | POST        |
-| Get deployment teams        | `getDeploymentTeams(workId)`                      | GET         |
-| Look up existing deployment | `lookupExistingDeployment(workId)`                | GET         |
+| Get deployment teams        | `getDeploymentTeams(workId)`                      | POST        |
+| Look up existing deployment | `lookupExistingDeployment(workId)`                | POST        |
 | Update website repository   | `updateWebsiteRepository(workId)`                 | POST        |
-| Update template settings    | `updateWebsiteTemplateSettings(workId, settings)` | PATCH       |
-| Update deploy provider      | `updateDeployProvider(workId, providerId)`        | PATCH       |
-| Update website settings     | `updateWebsiteSettings(workId, settings)`         | PATCH       |
+| Update template settings    | `updateWebsiteTemplateSettings(workId, settings)` | PUT         |
+| Update deploy provider      | `updateDeployProvider(workId, providerId)`        | PUT         |
+| Update website settings     | `updateWebsiteSettings(workId, settings)`         | PUT         |
 
 ## Internationalization
 

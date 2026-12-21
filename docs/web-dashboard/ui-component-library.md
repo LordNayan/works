@@ -18,16 +18,22 @@ apps/web/src/components/ui/
 ├── button.tsx           # Button with variants, sizes, link support
 ├── dialog.tsx           # Dialog system (HeadlessUI)
 ├── input.tsx            # Text input with label, error, helper
-├── tooltip.tsx          # CSS-only tooltip
+├── tooltip.tsx          # Hover tooltip
 ├── collapsible-card.tsx # Expandable card
 ├── checkbox.tsx         # Checkbox input
 ├── select.tsx           # Select dropdown
+├── searchable-select.tsx # Select with a search field
 ├── switch.tsx           # Toggle switch
 ├── textarea.tsx         # Multi-line text input
 ├── auto-resize-textarea.tsx  # Auto-growing textarea
 ├── dropdown-menu.tsx    # Dropdown menu
+├── accordion.tsx        # Accordion (Radix)
+├── InfoPopover.tsx      # Click-to-open explainer on an info icon
+├── go-back-button.tsx   # Button that goes back in browser history
 ├── show-datetime.tsx    # Date/time display
 ├── top-loader.tsx       # Page transition loader
+├── AnimatedClock.tsx    # Animated clock icon
+├── ShinyText.tsx        # Letter-by-letter shiny text animation
 └── DotLottiePlayer.tsx  # Lottie animation player
 ```
 
@@ -55,21 +61,21 @@ Plus all standard `ButtonHTMLAttributes`.
 | Variant     | Appearance                                         |
 | ----------- | -------------------------------------------------- |
 | `primary`   | Solid primary brand color background, white text   |
-| `secondary` | Bordered with surface background, muted text       |
+| `secondary` | Same background and text as primary, with a border |
 | `ghost`     | Transparent background, subtle hover effect        |
 | `danger`    | Red background, white text for destructive actions |
 | `unstyled`  | No default styles, fully custom                    |
 
 **Sizes:**
 
-| Size   | Padding       | Text                        |
-| ------ | ------------- | --------------------------- |
-| `sm`   | `px-3 py-1.5` | `text-xs`                   |
-| `md`   | `px-4 py-2`   | `text-sm`                   |
-| `lg`   | `px-6 py-3`   | `text-base`                 |
-| `icon` | `p-2`         | Square button for icon-only |
+| Size   | Height + padding | Text                        |
+| ------ | ---------------- | --------------------------- |
+| `sm`   | `h-8 px-3`       | `text-xs`                   |
+| `md`   | `h-9 px-4`       | `text-sm`                   |
+| `lg`   | `h-11 px-6`      | `text-base`                 |
+| `icon` | `p-2`            | Square button for icon-only |
 
-When `href` is provided, the button renders as a Next.js `Link` component with the same visual styling. When `loading` is true, a spinning SVG replaces the button content and the button is disabled.
+When `href` is provided (and the button is not disabled), the button renders as a Next.js `Link` component with the same visual styling. When `loading` is true, a spinner is shown before the button content and the button is disabled.
 
 ```tsx
 import { Button } from '@/components/ui/button';
@@ -90,7 +96,7 @@ Built on HeadlessUI's `Dialog` component, this module exports several sub-compon
 | ------------------- | ------------------------------------------------------------------------- |
 | `Dialog`            | Root dialog wrapper (controls open/close state)                           |
 | `DialogContent`     | Centered modal panel with backdrop, scale transition, and rounded corners |
-| `DialogHeader`      | Flex container for the title area                                         |
+| `DialogHeader`      | Container for the title area (`mb-4`)                                     |
 | `DialogTitle`       | Re-exported HeadlessUI `DialogTitle`                                      |
 | `DialogDescription` | Muted text below the title                                                |
 | `DialogFooter`      | Right-aligned flex container for action buttons                           |
@@ -98,10 +104,10 @@ Built on HeadlessUI's `Dialog` component, this module exports several sub-compon
 
 **DialogContent** applies a scale + fade transition on open/close using HeadlessUI's `Transition`:
 
-- Enter: `opacity-0 scale-95` to `opacity-100 scale-100` over 200ms.
-- Leave: reverse over 150ms.
+- Enter: `opacity-0 scale-95` to `opacity-100 scale-100` over 300ms.
+- Leave: reverse over 200ms.
 
-The backdrop is a semi-transparent black overlay (`bg-black/50`).
+The backdrop is a semi-transparent black overlay (`bg-black/50`, `bg-black/70` in dark mode).
 
 | Prop (DialogContent) | Type                | Description                      |
 | -------------------- | ------------------- | -------------------------------- |
@@ -149,8 +155,8 @@ Plus all standard `InputHTMLAttributes`.
 
 | Variant   | Characteristics                                                                         |
 | --------- | --------------------------------------------------------------------------------------- |
-| `default` | Larger padding (`py-3`), focus ring (`ring-2 ring-primary/20`), hover border transition |
-| `form`    | Compact padding (`py-2`), no focus ring, minimal styling for dense forms                |
+| `default` | Padding `px-4 py-2`, focus ring (`ring-2 ring-primary-800/20`), hover border transition |
+| `form`    | Same padding (`px-4 py-2`), no focus ring, minimal styling for dense forms              |
 
 The component auto-generates an `id` via React's `useId` hook if none is provided, ensuring the `<label>` is properly associated with the `<input>`. Error state changes the border to `border-danger/50` and the focus ring to `ring-danger/20`.
 
@@ -177,11 +183,11 @@ import { Input } from '@/components/ui/input';
 | `position` | `'top' \| 'bottom' \| 'left' \| 'right'` | `'top'` | Tooltip position relative to trigger |
 | `children` | `ReactNode`                              | -       | Trigger element                      |
 
-A pure CSS tooltip that requires no JavaScript for show/hide. It uses Tailwind's `group` and `group-hover` utilities:
+A hover tooltip driven by a `visible` state:
 
-- The wrapper is a `relative group` container.
-- The tooltip is absolutely positioned and hidden by default (`opacity-0 invisible`).
-- On hover, it transitions to `opacity-100 visible`.
+- The wrapper is a `relative inline-flex` span with `onMouseEnter` and `onMouseLeave` handlers.
+- The tooltip is absolutely positioned and hidden by default (`opacity-0`).
+- On hover, it transitions to `opacity-100`.
 
 Position classes:
 
@@ -196,7 +202,7 @@ Position classes:
 import { Tooltip } from '@/components/ui/tooltip';
 
 <Tooltip content="Create new work" position="bottom">
-	<Button variant="icon">
+	<Button variant="ghost" size="icon">
 		<Plus className="w-4 h-4" />
 	</Button>
 </Tooltip>;
@@ -206,24 +212,25 @@ import { Tooltip } from '@/components/ui/tooltip';
 
 **File:** `apps/web/src/components/ui/collapsible-card.tsx`
 
-| Prop            | Type                   | Default | Description                                              |
-| --------------- | ---------------------- | ------- | -------------------------------------------------------- |
-| `title`         | `string`               | -       | Card header text                                         |
-| `defaultOpen`   | `boolean` (optional)   | `false` | Whether the card starts expanded                         |
-| `headerContent` | `ReactNode` (optional) | -       | Additional content in the header row                     |
-| `actions`       | `ReactNode` (optional) | -       | Action buttons in the header (click propagation stopped) |
-| `children`      | `ReactNode`            | -       | Collapsible body content                                 |
+| Prop              | Type                   | Default | Description                                              |
+| ----------------- | ---------------------- | ------- | -------------------------------------------------------- |
+| `header`          | `ReactNode`            | -       | Content of the always-visible header area                |
+| `defaultExpanded` | `boolean` (optional)   | `false` | Whether the card starts expanded                         |
+| `actions`         | `ReactNode` (optional) | -       | Action buttons in the header (click propagation stopped) |
+| `className`       | `string` (optional)    | -       | Additional class for the outer container                 |
+| `headerClassName` | `string` (optional)    | -       | Additional class for the header                          |
+| `bodyClassName`   | `string` (optional)    | -       | Additional class for the expanded body                   |
+| `children`        | `ReactNode`            | -       | Collapsible body content                                 |
 
-A card with a clickable header that toggles the visibility of its body content. The chevron icon rotates 180 degrees when expanded. The `actions` slot uses `stopPropagation` so clicking action buttons does not toggle the card.
+A card with a clickable header that toggles the visibility of its body content. The chevron points down when expanded and is rotated `-90` degrees when collapsed. The `actions` slot uses `stopPropagation` so clicking action buttons does not toggle the card.
 
 ```tsx
 import { CollapsibleCard } from '@/components/ui/collapsible-card';
 
 <CollapsibleCard
-	title="OpenAI Settings"
-	headerContent={<span className="text-xs text-text-muted">v1.2.0</span>}
+	header={<span className="font-medium">OpenAI Settings</span>}
 	actions={<Switch checked={enabled} onChange={toggle} />}
-	defaultOpen
+	defaultExpanded
 >
 	<div className="space-y-4">
 		<Input label="API Key" type="password" />
@@ -236,7 +243,7 @@ import { CollapsibleCard } from '@/components/ui/collapsible-card';
 
 ### The `cn()` Utility
 
-All UI components use `cn()` from `@/lib/utils` for class composition:
+Most UI components use `cn()` from `@/lib/utils` for class composition:
 
 ```typescript
 import { clsx, type ClassValue } from 'clsx';
@@ -251,7 +258,7 @@ This combines `clsx` (for conditional classes) with `tailwind-merge` (for dedupl
 
 ### ForwardRef Pattern
 
-`Button` and `Input` use `React.forwardRef` so parent components can attach refs for focus management or form libraries:
+`Button` uses `React.forwardRef` so parent components can attach refs for focus management or form libraries:
 
 ```tsx
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ variant, size, ...props }, ref) => {
@@ -292,12 +299,12 @@ The `Transition` component handles enter/leave animations with configurable dura
 
 All form inputs follow this border pattern:
 
-- Default: `border-primary/30 dark:border-primary/10`
+- Default: `border-card-border dark:border-white/9`
 - Focus: `focus:border-primary`
 - Error: `border-danger/50 focus:border-danger`
 - Disabled: `disabled:bg-surface-tertiary disabled:cursor-not-allowed`
 
-All transitions use `transition-colors` or `transition-all` with `duration-200` for smooth interactions.
+Most transitions use `transition-colors`, and `duration-200` is the most common duration.
 
 ## Usage Examples
 

@@ -28,7 +28,6 @@ These variables support multi-tenant deployments where each instance can have it
 
 | Variable                       | Default                | Description                  |
 | ------------------------------ | ---------------------- | ---------------------------- |
-| `NEXT_PUBLIC_SITE_NAME`        | Uses `APP_NAME`        | Site name                    |
 | `NEXT_PUBLIC_SITE_TITLE`       | Uses `APP_NAME`        | SEO title                    |
 | `NEXT_PUBLIC_SITE_DESCRIPTION` | `Build Works with AI`  | Meta description             |
 | `NEXT_PUBLIC_SITE_KEYWORDS`    | `Ever Works,Works,...` | Comma-separated SEO keywords |
@@ -54,10 +53,9 @@ These variables support multi-tenant deployments where each instance can have it
 
 ### Internationalization
 
-| Variable                     | Default             | Description                         |
-| ---------------------------- | ------------------- | ----------------------------------- |
-| `NEXT_PUBLIC_LOCALES`        | `en,ar,de,es,fr,zh` | Supported locales (comma-separated) |
-| `NEXT_PUBLIC_DEFAULT_LOCALE` | `en`                | Default locale                      |
+| Variable                     | Default | Description    |
+| ---------------------------- | ------- | -------------- |
+| `NEXT_PUBLIC_DEFAULT_LOCALE` | `en`    | Default locale |
 
 The dashboard has built-in support for 21 locales: en, ar, bg, de, es, fr, he, hi, id, it, ja, ko, nl, pl, pt, ru, th, tr, uk, vi, zh.
 
@@ -65,7 +63,7 @@ The dashboard has built-in support for 21 locales: en, ar, bg, de, es, fr, he, h
 
 | Variable                      | Default               | Description                              |
 | ----------------------------- | --------------------- | ---------------------------------------- |
-| `NEXT_PUBLIC_WORK_LIST_LIMIT` | `6`                   | Works per page (pagination)              |
+| `NEXT_PUBLIC_WORK_LIST_LIMIT` | `6`                   | Works shown in the home page's work list |
 | `REDIRECT_SEARCH_PARAM`       | `redirect_uri`        | URL param for post-login redirect        |
 | `ALLOWED_REDIRECT_URLS`       | `localhost,127.0.0.1` | Allowed redirect hosts (comma-separated) |
 
@@ -109,10 +107,11 @@ The following external image domains are whitelisted:
 - `github.com` -- GitHub repository avatars
 - `lh3.googleusercontent.com` -- Google profile images
 - `avatars.githubusercontent.com` -- GitHub user avatars
+- `opengraph.githubassets.com` -- GitHub repository preview images (templates catalog)
 
 ### Build Output
 
-The `output` property is dynamically set from `NEXT_BUILD_OUTPUT`. When set to `standalone`, Next.js produces a self-contained deployment work suitable for Docker containers.
+The `output` property is dynamically set from `NEXT_BUILD_OUTPUT`. When set to `standalone`, Next.js produces a self-contained deployment directory suitable for Docker containers.
 
 ## Site Configuration Object
 
@@ -148,7 +147,8 @@ This ensures route strings are never duplicated across the codebase.
 
 Routes that do not require authentication are defined in `PUBLIC_ROUTES`:
 
-- All auth pages (login, register, forgot-password, reset-password)
+- Auth pages (login, register, forgot-password, reset-password, auth/error, email-confirmation, login/magic-link, resend-verification, auth/ever-id/create-account, auth/ever-id/account-exists)
+- Token and hand-off landing pages (org-invite/:token, email-address/verify/:token, delete-account, delete-account/confirm, onboarding, ever-connect/provision)
 - Static pages (/about, /contact, /privacy, /terms, /help)
 
 All other routes require a valid auth cookie.

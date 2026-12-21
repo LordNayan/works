@@ -7,7 +7,7 @@ sidebar_position: 7
 
 # Settings Pages
 
-The settings area of the dashboard is composed of six client components in `src/components/settings/`. These components handle profile management, security, git provider connections, plugin configuration, and account deletion. Each component connects to the corresponding server actions for data mutations.
+The settings area of the dashboard uses the client components in `src/components/settings/`. This page covers six of them, which handle profile management, security, git provider connections, plugin configuration, and account deletion. Each component connects to the corresponding server actions for data mutations.
 
 ## Component Overview
 
@@ -37,7 +37,11 @@ interface ProfileSettingsProps {
 		username: string;
 		email: string;
 		emailVerified?: boolean;
+		committerName?: string | null;
+		committerEmail?: string | null;
+		emailBudgetAlerts?: boolean;
 	};
+	timezone?: string | null;
 }
 ```
 
@@ -49,6 +53,9 @@ interface ProfileSettingsProps {
 | Email display             | Read-only input showing user's email with helper text          |
 | Email verification banner | Warning banner shown when `emailVerified` is false             |
 | Verification resend       | Button in banner calls `resendVerificationEmail` server action |
+| Git committer identity    | Name and email used for commits, saved with the profile        |
+| Budget alert emails       | Checkbox, saved with the profile as `emailBudgetAlerts`        |
+| Time zone                 | `TimeZoneSetting` control, saved on its own                    |
 
 **Server Actions Used**: `updateProfile`, `resendVerificationEmail` from `src/app/actions/settings.ts`
 
@@ -71,6 +78,7 @@ interface SecuritySettingsProps {
 		username: string;
 		email: string;
 	};
+	everId?: ConnectedIdentitiesCardProps; // renders ConnectedIdentitiesCard when present
 }
 ```
 
@@ -97,7 +105,7 @@ interface SecuritySettingsProps {
 
 **File**: `src/components/settings/GitProviderConnections.tsx`
 
-Displays a list of available git providers with their connection status, user info, and organizations.
+Displays a list of available git providers with their connection status, user info, and organizations. No dashboard page renders it at present.
 
 **Props**:
 
@@ -153,17 +161,18 @@ A reusable widget for connecting OAuth-capable plugins (not limited to git provi
 interface PluginOAuthConnectionProps {
 	pluginId: string;
 	pluginName: string;
-	connection: OAuthConnectionInfo | null;
+	connection: OAuthConnectionInfo | GitProviderConnectionInfo | null;
 	returnPath?: string;
+	allowDisconnect?: boolean; // defaults to true
 }
 ```
 
 **States**:
 
-| Connection State | Display                                                                                  |
-| ---------------- | ---------------------------------------------------------------------------------------- |
-| Connected        | Green status icon (avatar if available), username, email, Reconnect + Disconnect buttons |
-| Not Connected    | Gray link icon, description text, Connect button                                         |
+| Connection State | Display                                                                                                                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connected        | Green status icon (avatar if available), username, email, Reconnect + Disconnect buttons (Disconnect hidden when `allowDisconnect` is false or the connection came from social sign-in) |
+| Not Connected    | Gray link icon, description text, Connect button                                                                                                                                        |
 
 **Actions**: Same OAuth server actions as `GitProviderConnections` -- `connectOAuthProvider` and `disconnectOAuthProvider` -- with `useTransition` for pending state management.
 
@@ -171,7 +180,7 @@ interface PluginOAuthConnectionProps {
 
 **File**: `src/components/settings/PluginSettingsInline.tsx`
 
-An inline, collapsible settings editor for a single plugin. Used on the global settings page to configure user-level plugin settings.
+An inline, collapsible settings editor for a single plugin. Used on the `/settings/plugins/[category]` page to configure user-level plugin settings.
 
 **Props**:
 
@@ -179,6 +188,7 @@ An inline, collapsible settings editor for a single plugin. Used on the global s
 interface PluginSettingsInlineProps {
 	plugin: UserPlugin;
 	oauthConnection?: OAuthConnectionInfo | null;
+	deviceAuthStatus?: PluginDeviceAuthStatus | null;
 	defaultExpanded?: boolean;
 }
 ```
@@ -196,7 +206,7 @@ interface PluginSettingsInlineProps {
 1. **OAuth Section** (conditional): Renders `PluginOAuthConnection` if the plugin has the `oauth` capability
 2. **Settings Form**: Iterates over `visibleProperties` from `usePluginSettings`, rendering a `PluginSettingsField` for each
 3. **Validation Error**: Red alert box with error icon
-4. **Save Button**: Disabled when no changes exist; shows success checkmark for 3 seconds after save
+4. **Save Button**: Disabled when no changes exist or while the plugin is not enabled; shows success checkmark for 3 seconds after save
 
 **Hook Integration**: Uses `usePluginSettings` with:
 
@@ -208,7 +218,7 @@ interface PluginSettingsInlineProps {
 
 ```tsx
 {
-	Object.entries(visibleProperties).map(([key, propSchema]) => (
+	Object.entries(filteredVisibleProperties).map(([key, propSchema]) => (
 		<PluginSettingsField
 			key={key}
 			name={key}
@@ -217,6 +227,7 @@ interface PluginSettingsInlineProps {
 			required={plugin.settingsSchema?.required?.includes(key)}
 			onChange={(value) => handleFieldChange(key, value, propSchema.secret || false)}
 			pluginId={plugin.pluginId}
+			validationDetails={validationDetails}
 		/>
 	));
 }
@@ -245,18 +256,18 @@ interface DangerZoneProps {
 
 **Deletion Flow**:
 
-1. User clicks "Delete Account" button
+1. User clicks "Delete My Account" button
 2. Warning panel appears listing consequences (works removed, repositories affected, etc.)
 3. User must type their email address to confirm
-4. "Confirm Delete" button only becomes active when typed email matches `user.email`
-5. Calls `deleteAccount` server action (currently returns error by design)
-6. On success, redirects to registration page
+4. "Yes, Delete My Account" button only becomes active when typed email matches `user.email` (case-insensitive)
+5. Calls `deleteMyAccount(email)` from `src/app/actions/account-deletion.ts`
+6. On success, a full page load opens the login page with `?accountDeleted=1`
 
-**Visual Design**: Both sections use danger-themed styling (`border-danger/20`, `bg-danger/5`) to clearly communicate the destructive nature of these actions.
+**Visual Design**: The Delete Account section uses danger-themed styling (`border-danger/25`, a `text-danger` title) to clearly communicate the destructive nature of the action. The Export Data section uses the neutral card border.
 
 ## Toast Notifications
 
-All settings components use `sonner` toast notifications for user feedback:
+The settings components that call server actions use `sonner` toast notifications for user feedback (`PluginSettingsInline` shows its messages inline instead):
 
 ```typescript
 import { toast } from 'sonner';

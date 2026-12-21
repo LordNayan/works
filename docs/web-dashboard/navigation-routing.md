@@ -13,7 +13,7 @@ The web dashboard uses the Next.js 16 App Router with `next-intl` for locale-awa
 
 ```
 src/app/[locale]/
-  layout.tsx                      # Root layout (fonts, theme script, toaster, i18n provider)
+  layout.tsx                      # Root layout (theme script, toaster, i18n provider)
   (auth)/                         # Public route group (no auth required)
     login/page.tsx
     register/page.tsx
@@ -23,11 +23,10 @@ src/app/[locale]/
   (dashboard)/                    # Protected route group (auth required)
     layout.tsx                    # Dashboard layout (auth check + sidebar/header shell)
     layout-client.tsx             # Client layout (sidebar, header, footer, help drawer)
-    page.tsx                      # Dashboard home
+    (home)/page.tsx               # Dashboard home
     works/...               # Work management pages
     plugins/...                   # Plugin management pages
     settings/...                  # User settings pages
-    notifications/page.tsx        # Notifications page
 ```
 
 ## Root Layout
@@ -41,7 +40,7 @@ The root layout wraps every page in the application. It performs locale validati
 | Concern | Implementation |
 | ----------------- | ------------------------------------------------------------------------------ | ----------- |
 | Locale validation | `hasLocale(routing.locales, locale)` -- calls `notFound()` for invalid locales |
-| Fonts | Geist Sans and Geist Mono from `next/font/google` as CSS variables |
+| Fonts | None loaded: `globals.css` sets system font stacks in `--font-sans` and `--font-mono` |
 | Theme | Injects `themeInitScript` in `<head>` to prevent flash of wrong theme |
 | i18n | Wraps children in `NextIntlClientProvider` |
 | Toasts | Global `Toaster` from `sonner` positioned top-right with theme-aware styling |
@@ -59,7 +58,8 @@ The root layout wraps every page in the application. It performs locale validati
 ```typescript
 export const routing = defineRouting({
 	locales: LOCALES, // 21 supported locales
-	defaultLocale: DEFAULT_LOCALE // 'en' (configurable via env)
+	defaultLocale: DEFAULT_LOCALE, // 'en' (configurable via env)
+	localePrefix: 'never' // the locale lives in the NEXT_LOCALE cookie, not the URL
 });
 ```
 
@@ -67,13 +67,14 @@ export const routing = defineRouting({
 
 **File**: `src/i18n/navigation.ts`
 
-Creates locale-aware navigation utilities from `next-intl/navigation`:
+Exports locale-aware navigation utilities built with `createNavigation(routing)` from `next-intl/navigation` (`src/i18n/navigation-base.ts`). `Link`, `usePathname` and `useRouter` come through the client wrapper `src/i18n/navigation-client.tsx`:
 
 ```typescript
-export const { Link, redirect, usePathname, useRouter, getPathname } = createNavigation(routing);
+export { Link, usePathname, useRouter } from '@/i18n/navigation-client';
+export const { redirect, getPathname } = navigationBase;
 ```
 
-All internal navigation uses these exports instead of the raw `next/link` or `next/navigation` equivalents. This ensures links and redirects automatically include the current locale prefix (e.g., `/en/works` or `/fr/works`).
+All internal navigation uses these exports instead of the raw `next/link` or `next/navigation` equivalents. With `localePrefix: 'never'`, URLs carry no locale segment (`/works`): the middleware rewrites them to `/<locale>/works` internally, and a legacy `/en/works` link is redirected to `/works`.
 
 ### Message Loading
 
@@ -126,7 +127,10 @@ The dashboard layout performs a server-side auth check:
 ```typescript
 const user = await getAuthFromCookie();
 if (!user) {
-	return null; // Middleware should have already redirected
+	// Defense in depth: the middleware should have already redirected
+	const locale = await getLocale();
+	redirect({ href: ROUTES.AUTH_LOGIN, locale });
+	return null;
 }
 ```
 
@@ -169,14 +173,14 @@ All routes are centralized in the `ROUTES` constant object.
 
 **API Routes**:
 
-| Constant                           | Path                                |
-| ---------------------------------- | ----------------------------------- |
-| `API_AUTH_VERIFY_EMAIL`            | `/api/auth/verify-email`            |
-| `API_AUTH_RESET_PASSWORD`          | `/api/auth/reset-password`          |
-| `API_AI_CONVERSATIONS_CHAT_STREAM` | `/api/ai-conversations/chat/stream` |
-| `API_OAUTH_CALLBACK`               | `/api/oauth/:providerId/callback`   |
+| Constant                  | Path                              |
+| ------------------------- | --------------------------------- |
+| `API_AUTH_VERIFY_EMAIL`   | `/api/auth/verify-email`          |
+| `API_AUTH_RESET_PASSWORD` | `/api/auth/reset-password`        |
+| `API_CHAT`                | `/api/chat`                       |
+| `API_OAUTH_CALLBACK`      | `/api/oauth/:providerId/callback` |
 
-**Public Routes**: The `PUBLIC_ROUTES` array defines paths that do not require authentication: all auth routes plus `/about`, `/contact`, `/privacy`, `/terms`, and `/help`.
+**Public Routes**: The `PUBLIC_ROUTES` array defines paths that do not require authentication: the sign-in, registration, error, email confirmation, password, magic-link and resend-verification pages, the Ever ID confirmation pages, organization invitations, email address verification, account deletion, onboarding and the Ever Connect provision page, plus `/about`, `/contact`, `/privacy`, `/terms`, and `/help`.
 
 ## Dashboard Client Layout
 
@@ -188,43 +192,52 @@ The client-side dashboard shell that wraps all protected pages.
 
 | Component          | Description                                                      |
 | ------------------ | ---------------------------------------------------------------- |
-| `DashboardSidebar` | Resizable sidebar with navigation, AI chat, user profile         |
+| `DashboardSidebar` | Collapsible sidebar with navigation and user menu                |
+| `ChatPanel`        | Ever SI AI chat panel, docked beside the page and resizable      |
 | `DashboardHeader`  | Top header with notification dropdown, theme toggle, help button |
 | `Footer`           | Page footer                                                      |
 | `HelpDrawer`       | Slide-out help panel                                             |
+| `WhatsNewPanel`    | Product changelog panel                                          |
+| `CommandPalette`   | Search and command palette                                       |
 | `DashboardToasts`  | Toast notification handler (wrapped in `Suspense`)               |
 
-**Sidebar Persistence**: Uses `useSidebarPersistence` hook to remember sidebar width (320-440px range) and collapsed state across sessions via `localStorage`.
+**Sidebar Persistence**: Keeps the sidebar's collapsed state across sessions in the `sidebar-collapsed` cookie. The chat panel's width (320 to 640 px, never more than half the window) is kept in `localStorage` by `useChatPanelWidth`.
 
 **Keyboard Shortcuts**: Registered via `useKeyboardShortcuts` hook:
 
-| Shortcut       | Action                                |
-| -------------- | ------------------------------------- |
-| `Ctrl/Cmd + K` | Navigate to works with search focused |
-| `C`            | Navigate to new work page             |
-| `?`            | Open help drawer                      |
+| Shortcut       | Action                                         |
+| -------------- | ---------------------------------------------- |
+| `Ctrl/Cmd + K` | Open the command palette                       |
+| `/`            | Open the command palette (outside text fields) |
+| `C`            | Navigate to new work page                      |
+| `?`            | Open help drawer                               |
 
 ## Dashboard Sidebar
 
 **File**: `src/components/dashboard/DashboardSidebar.tsx`
 
-The sidebar provides the primary navigation and houses the AI chat interface.
+The sidebar provides the primary navigation. The AI chat (Ever SI) is the separate `ChatPanel`: below the `lg` breakpoint an "Ever SI" row after Dashboard toggles it, and from `lg` up a button on the sidebar's edge opens it.
 
 **Navigation Items**:
 
-| Icon       | Label     | Route       |
-| ---------- | --------- | ----------- |
-| `Home`     | Dashboard | `/`         |
-| `Folder`   | Works     | `/works`    |
-| `Plug`     | Plugins   | `/plugins`  |
-| `Settings` | Settings  | `/settings` |
+| Icon             | Label                                           | Route        |
+| ---------------- | ----------------------------------------------- | ------------ |
+| `Home`           | Dashboard                                       | `/`          |
+| `Inbox`          | Inbox                                           | `/inbox`     |
+| `Target`         | Missions                                        | `/missions`  |
+| `Gauge`          | Goals                                           | `/goals`     |
+| `Lightbulb`      | Ideas                                           | `/ideas`     |
+| `FolderClosed`   | Works                                           | `/works`     |
+| `ListChecks`     | Tasks                                           | `/tasks`     |
+| `HumanAgentIcon` | Teams (also lit on `/agents` and `/skills`)     | `/teams`     |
+| `Server`         | Fleet (only when the Fleet hub is enabled)      | `/fleet`     |
+| `Brain`          | Memory (also lit on `/meetings`)                | `/memory`    |
+| `LayoutTemplate` | Templates                                       | `/templates` |
+| `Plug`           | Plugins                                         | `/plugins`   |
+| `Activity`       | Activity (also lit on `/runs` and `/schedules`) | `/activity`  |
+| `Settings`       | Settings                                        | `/settings`  |
 
-**Modes**: The sidebar supports two modes toggled by buttons at the bottom:
-
-- **Menu mode**: Shows navigation links and work list
-- **Chat mode**: Shows the AI chat interface (`ChatProvider` + `ChatInterface`)
-
-**Resizable**: The sidebar is draggable between `SIDEBAR_WIDTH_MIN` (320px) and `SIDEBAR_WIDTH_MAX` (440px). A drag handle on the right edge enables mouse-based resizing.
+**Fixed width**: The sidebar is 240px wide (`w-60`) and has no resize handle. The resizable surface is the chat panel (320 to 640 px, never more than half the window).
 
 **Collapsible**: Can be collapsed to a 64px icon-only rail. When collapsed, navigation items show tooltips on hover via `ConditionalTooltip`.
 
@@ -236,12 +249,16 @@ The top navigation bar provides quick-access controls.
 
 **Elements**:
 
-| Element               | Description                                    |
-| --------------------- | ---------------------------------------------- |
-| Menu button           | Shown when sidebar is closed (mobile only)     |
-| Notification dropdown | `NotificationDropdown` with unread count badge |
-| Theme toggle          | `ThemeToggle` component (inline variant)       |
-| Help button           | Opens the help drawer                          |
+| Element               | Description                                                                   |
+| --------------------- | ----------------------------------------------------------------------------- |
+| Menu button           | Shown while the sidebar is closed                                             |
+| Work switcher         | `WorkSwitcher`                                                                |
+| Search icon           | Opens the command palette; shown only while the sidebar is a drawer or hidden |
+| What's new            | `WhatsNewButton` with unread count                                            |
+| Notification dropdown | `NotificationDropdown` with unread count badge                                |
+| Theme toggle          | `ThemeToggle` component (inline variant)                                      |
+| Help button           | Opens the help drawer                                                         |
+| App Launcher          | `AppLauncherButton`, only when enabled and placed in the top bar              |
 
 ## Server-Side Navigation Helpers
 
@@ -249,14 +266,14 @@ The top navigation bar provides quick-access controls.
 
 Six server action redirect helpers that use locale-aware navigation:
 
-| Function                  | Redirects To     |
-| ------------------------- | ---------------- |
-| `redirectToWorks`         | `/works`         |
-| `redirectToNewWork`       | `/works/new`     |
-| `redirectToDashboard`     | `/`              |
-| `redirectToSettings`      | `/settings`      |
-| `redirectToAnalytics`     | `/analytics`     |
-| `redirectToNotifications` | `/notifications` |
+| Function                  | Redirects To              |
+| ------------------------- | ------------------------- |
+| `redirectToWorks`         | `/works`                  |
+| `redirectToNewWork`       | `/works/new`              |
+| `redirectToDashboard`     | `/`                       |
+| `redirectToSettings`      | `/settings`               |
+| `redirectToAnalytics`     | `/analytics`              |
+| `redirectToNotifications` | `/settings/notifications` |
 
 Each function calls `getLocale()` to determine the current locale and uses `redirect({ locale, href })` from `@/i18n/navigation`.
 
@@ -266,8 +283,8 @@ Each function calls `getLocale()` to determine the current locale and uses `redi
 
 After authentication, the system checks for a stored redirect URL:
 
-1. Reads the `redirect_uri` cookie via `getRedirectCookie()`
-2. Validates the URL against `ALLOWED_REDIRECT_URLS` using `isValidRedirectUrl()`
+1. Reads the `redirect_url` cookie (`__Host-redirect_url` on HTTPS) via `getRedirectCookie()`
+2. Validates the URL with `isValidRedirectUrl()`, then accepts only a relative path or a host in `ALLOWED_REDIRECT_URLS`
 3. If valid, appends the session token to the URL for cross-domain auth
 4. Clears the redirect cookie after use
 

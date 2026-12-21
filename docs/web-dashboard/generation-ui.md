@@ -32,22 +32,26 @@ Generator Page (server)
 **Route**: `/works/[id]/generator`
 **File**: `src/app/[locale]/(dashboard)/works/[id]/generator/page.tsx`
 
-The server component fetches work data and configuration in parallel, then determines which view to render.
+The server component fetches the work, then determines which view to render. The configuration comes from the work's cached `configCache`. For the form, it fetches the website templates, the work's plugins and the demo config in parallel.
 
 ```typescript
-const [workRes, configRes] = await Promise.all([
-	workAPI.get(id),
-	workAPI.getConfig(id).catch(() => ({ config: undefined }))
+const workRes = await workAPI.get(id);
+
+const [websiteTemplatesRes, pluginsRes, demo] = await Promise.all([
+	workAPI.getWebsiteTemplates().catch(() => ({ templates: [] })),
+	pluginsAPI.listForWork(id).catch(() => ({ plugins: [] })),
+	getDemoConfig()
 ]);
 ```
 
 **View Selection**:
 
-| Condition                              | View                 |
-| -------------------------------------- | -------------------- |
-| `canGenerate(work.userRole)` is false  | `notFound()` (404)   |
-| `generateStatus.status === GENERATING` | `GenerationProgress` |
-| Otherwise                              | `GeneratorForm`      |
+| Condition                                       | View                 |
+| ----------------------------------------------- | -------------------- |
+| `canGenerate(work.userRole)` is false           | `notFound()` (404)   |
+| `work.kind` is a Repository Work or an App Work | `notFound()` (404)   |
+| `generateStatus.status === GENERATING`          | `GenerationProgress` |
+| Otherwise                                       | `GeneratorForm`      |
 
 The `canGenerate` function performs a server-side role check, ensuring only editors and above can access the generator.
 
@@ -59,21 +63,25 @@ The main form component that handles both new work generation and updates to exi
 
 **Props**:
 
-| Prop     | Type          | Description                                         |
-| -------- | ------------- | --------------------------------------------------- |
-| `workId` | `string`      | Work identifier                                     |
-| `work`   | `Work`        | Full work object                                    |
-| `config` | `WorkConfig?` | Work configuration (may be undefined for new works) |
+| Prop                  | Type                      | Description                                           |
+| --------------------- | ------------------------- | ----------------------------------------------------- |
+| `workId`              | `string`                  | Work identifier                                       |
+| `work`                | `Work`                    | Full work object                                      |
+| `config`              | `WorkConfig?`             | Work configuration (may be undefined for new works)   |
+| `websiteTemplates`    | `WebsiteTemplateOption[]` | Templates for the website template selector           |
+| `workPlugins`         | `WorkPlugin[]?`           | The work's plugins, passed to the provider section    |
+| `startInProgressView` | `boolean?`                | Opens on the progress view (the page's `?starting=1`) |
+| `demoMode`            | `boolean?`                | Demo instance, used to pick the initial prompt        |
 
 ### Form State
 
 The form manages three layers of state:
 
-| State          | Type                       | Description                                                         |
-| -------------- | -------------------------- | ------------------------------------------------------------------- |
-| `coreData`     | Object                     | Name, prompt, generation method, PR toggle, website creation method |
-| `pluginConfig` | `Record<string, unknown>`  | Dynamic key-value pairs from pipeline plugin fields                 |
-| `providers`    | Via `useProviderSelection` | Selected providers for each category (AI, search, screenshot, etc.) |
+| State          | Type                       | Description                                                                |
+| -------------- | -------------------------- | -------------------------------------------------------------------------- |
+| `coreData`     | Object                     | Name, prompt, model, generation method, PR toggle, website creation method |
+| `pluginConfig` | `Record<string, unknown>`  | Dynamic key-value pairs from pipeline plugin fields                        |
+| `providers`    | Via `useProviderSelection` | Selected providers for each category (AI, search, screenshot, etc.)        |
 
 **Core Data Fields**:
 
@@ -81,6 +89,7 @@ The form manages three layers of state:
 {
     name: string;                                  // Work name (from work.name)
     prompt: string;                                // Generation prompt
+    model?: string;                                // Model override (input is hidden)
     generation_method?: GenerationMethod;           // CREATE_UPDATE or RECREATE
     update_with_pull_request?: boolean;             // Whether to create PRs for changes
     website_repository_creation_method?: WebsiteRepositoryCreationMethod;
@@ -116,8 +125,8 @@ useEffect(() => {
 | Context                            | Fields Shown                                                    |
 | ---------------------------------- | --------------------------------------------------------------- |
 | New work (never generated)         | RequiredFields + ProviderSelectionSection + DynamicPluginFields |
-| Existing work (simple update)      | UpdateItemsFields only                                          |
-| Existing work (advanced toggle on) | UpdateItemsFields + RequiredFields + providers + plugin fields  |
+| Existing work (simple update)      | RequiredFields + UpdateItemsFields + ProviderSelectionSection   |
+| Existing work (advanced toggle on) | RequiredFields + UpdateItemsFields + providers + plugin fields  |
 
 The advanced options toggle lets users of existing works access the full generation form without being overwhelmed by options for a simple update.
 
@@ -125,26 +134,29 @@ The advanced options toggle lets users of existing works access the full generat
 
 The form handles two distinct submission paths:
 
-**Simple Update** (existing work, no advanced options):
+**Simple Update** (existing work, no advanced options, unchanged prompt, method not `RECREATE`):
 
 ```typescript
 const updateData: UpdateItemsGeneratorDto = {
 	generation_method: coreData.generation_method,
-	update_with_pull_request: coreData.update_with_pull_request
+	update_with_pull_request: coreData.update_with_pull_request,
+	model: coreData.model?.trim() || undefined,
+	providers: selectedProviders
 };
 result = await updateItems(workId, updateData);
 ```
 
-**Full Generation** (new work or advanced mode):
+**Full Generation** (new work, advanced mode, changed prompt, or `RECREATE`):
 
 ```typescript
 const generateData: CreateItemsGeneratorDto = {
 	name: coreData.name,
 	prompt: coreData.prompt,
+	model: coreData.model?.trim() || undefined,
 	generation_method: coreData.generation_method,
 	update_with_pull_request: coreData.update_with_pull_request,
 	website_repository_creation_method: coreData.website_repository_creation_method,
-	providers: buildSelectedProviders(formSchema),
+	providers: selectedProviders, // buildSelectedProviders(formSchema)
 	pluginConfig: Object.keys(pluginConfig).length > 0 ? pluginConfig : undefined
 };
 result = await generateItems(workId, generateData);
@@ -152,7 +164,7 @@ result = await generateItems(workId, generateData);
 
 **Recreate Confirmation**: When the generation method is `RECREATE` and the work has existing data, a confirmation dialog warns that all items will be deleted and regenerated. The dialog uses the `Dialog` component with a danger-styled confirm button.
 
-**Unconfigured Provider Check**: Before full generation, `getUnconfiguredProviders(formSchema)` checks that all required providers are configured and shows a toast error if any are missing.
+**Unconfigured Provider Check**: Before either submission path, `getUnconfiguredProviders(formSchema)` checks that all required providers are configured and shows a toast error if any are missing.
 
 ## RequiredFields
 
@@ -160,10 +172,12 @@ result = await generateItems(workId, generateData);
 
 Renders the core generation inputs.
 
-| Field             | Component          | Description                                           |
-| ----------------- | ------------------ | ----------------------------------------------------- |
-| Work Name         | `Input` (disabled) | Read-only, pre-filled from work data                  |
-| Generation Prompt | `Textarea`         | Multi-line prompt for AI generation, with helper text |
+| Field         | Component          | Description                                           |
+| ------------- | ------------------ | ----------------------------------------------------- |
+| Work Name     | `Input` (disabled) | Read-only, pre-filled from work data                  |
+| Worker Prompt | `Textarea`         | Multi-line prompt for AI generation, with helper text |
+
+`GeneratorForm` passes a `WebsiteTemplateSelector` as its children, shown below the prompt.
 
 ## OffTopicPromptDialog
 
@@ -198,12 +212,14 @@ Renders a horizontal row of provider buttons for a single category (AI, search, 
 
 **Props**:
 
-| Prop | Type | Description |
-| ----------- | ------------------ | ------------------------------------------------- | ----------------------------------------------------- |
-| `label` | `string` | Category label (displayed in a 128px-wide column) |
-| `providers` | `ProviderOption[]` | Available providers for this category |
-| `value` | `string            | null` | Currently selected provider ID (`null` = use default) |
-| `onChange` | `(id: string       | null) => void` | Selection handler |
+| Prop          | Type                           | Description                                                              |
+| ------------- | ------------------------------ | ------------------------------------------------------------------------ |
+| `label`       | `string`                       | Category label (displayed in a 144px-wide column)                        |
+| `providers`   | `ProviderOption[]`             | Available providers for this category                                    |
+| `value`       | `string \| null`               | Currently selected provider ID (`null` = use default)                    |
+| `onChange`    | `(id: string \| null) => void` | Selection handler                                                        |
+| `onConfigure` | `(providerId: string) => void` | Optional, called by the "Change" link under the active provider's models |
+| `disabled`    | `boolean`                      | Optional, disables every button (default `false`)                        |
 
 **Default Resolution**: Uses `resolveEffectiveDefault()` from `@ever-works/plugin` to determine which provider is the effective default when no explicit selection has been made. The default provider cannot be deselected.
 
@@ -240,10 +256,11 @@ Renders form fields that are dynamically defined by the active pipeline plugin.
 | `boolean`  | Switch toggle                                       |
 | `select`   | Dropdown with options                               |
 | `tags`     | Tag input (Enter/comma-delimited, removable badges) |
+| `json`     | Monospace textarea that must hold a JSON object     |
 
 **Conditional Visibility**: Fields support a `showIf` property that conditionally hides them based on other field values. Supported operators include `eq`, `neq`/`ne`, `gt`, `gte`, `lt`, `lte`, `contains`, `not_contains`, and `in`. Multiple conditions are ANDed together.
 
-**Field Grouping**: When `groups` are provided, fields are rendered inside collapsible card sections ordered by the group's `order` property. Groups with `collapsible: true` start collapsed by default (unless `collapsed: false`). Ungrouped fields render first above any groups.
+**Field Grouping**: When `groups` are provided, fields are rendered inside collapsible card sections ordered by the group's `order` property. Groups with `collapsible: true` start expanded unless `collapsed: true`. Ungrouped fields render first above any groups.
 
 **Field Deduplication**: Both fields and groups are deduplicated by name (first occurrence wins) to handle cases where pipeline plugins might register duplicate fields.
 
@@ -255,14 +272,16 @@ Displays the real-time progress of an active generation run.
 
 **Visual Elements**:
 
-| Element         | Description                                                    |
-| --------------- | -------------------------------------------------------------- |
-| Spinner         | Animated spinning SVG icon in a primary-colored circle         |
-| Title           | "Generating" with animated trailing dots (cycling every 500ms) |
-| Step Text       | Current generation step description from `getStepText()`       |
-| Items Processed | Count of processed items from `getItemsProcessedText()`        |
-| Progress Bar    | Horizontal bar with percentage from `getStepProgress()`        |
-| Info Note       | Message explaining the user can close the page safely          |
+| Element         | Description                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------ |
+| Orb             | Animated orb (`GeneratingOrb`) with pulsing rings and orbiting dots                                    |
+| Title           | "Generation in Progress" with animated trailing dots (cycling every 500ms)                             |
+| Step Text       | Current generation step description from `getStepText()`                                               |
+| Items Processed | Count of processed items from `getItemsProcessedText()`                                                |
+| Progress Bar    | Horizontal bar with percentage from `getStepProgress()`                                                |
+| Step Logs       | "Show step logs" / "Hide step logs" toggle over a `TerminalLogViewer` of `recentLogs`, open by default |
+| Stop Button     | "Stop generation" (`CancelGenerationButton`), refreshes the page once the run is cancelled             |
+| Info Note       | Message explaining the user can close the page safely                                                  |
 
 **Utility Functions**: The progress display uses three helper functions from `src/lib/utils/generator-steps.ts`:
 
@@ -270,13 +289,17 @@ Displays the real-time progress of an active generation run.
 | ------------------------------- | ----------------------------------------------------------------- |
 | `getStepProgress(status)`       | Returns a percentage (0-100) based on the current generation step |
 | `getStepText(status, fallback)` | Returns a human-readable description of the current step          |
-| `getItemsProcessedText(status)` | Returns text like "5 of 20 items processed"                       |
+| `getItemsProcessedText(status)` | Returns text like "27 items generated", or `undefined` when none  |
 
 ## Server Actions Used
 
-| Action                | Source                        | Description                                       |
-| --------------------- | ----------------------------- | ------------------------------------------------- |
-| `generateItems`       | `dashboard/generator.ts`      | Starts full item generation                       |
-| `updateItems`         | `dashboard/generator.ts`      | Starts an update-only generation run              |
-| `getFormSchema`       | `dashboard/generator-form.ts` | Fetches dynamic form schema for a work + pipeline |
-| `getGlobalFormSchema` | `dashboard/generator-form.ts` | Fetches global form schema (used by AI chat)      |
+| Action                  | Source                        | Description                                       |
+| ----------------------- | ----------------------------- | ------------------------------------------------- |
+| `generateItems`         | `dashboard/generator.ts`      | Starts full item generation                       |
+| `updateItems`           | `dashboard/generator.ts`      | Starts an update-only generation run              |
+| `checkPromptTopic`      | `dashboard/generator.ts`      | Asks whether a changed prompt fits the work       |
+| `cancelGeneration`      | `dashboard/generator.ts`      | Stops the active run (`CancelGenerationButton`)   |
+| `updateWorkTemplate`    | `dashboard/works.ts`          | Saves the website template before a first run     |
+| `switchWebsiteTemplate` | `dashboard/deploy.ts`         | Switches the template of an initialized website   |
+| `getFormSchema`         | `dashboard/generator-form.ts` | Fetches dynamic form schema for a work + pipeline |
+| `getGlobalFormSchema`   | `dashboard/generator-form.ts` | Fetches global form schema (used by AI chat)      |

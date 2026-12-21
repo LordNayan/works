@@ -9,7 +9,7 @@ sidebar_position: 29
 
 ## Overview
 
-Server actions are the primary data mutation layer in the Ever Works web application. They run server-side via Next.js's `'use server'` directive and are called directly from client components using `useTransition` or form actions. All server actions live in `apps/web/src/app/actions/` and proxy requests to the NestJS backend API. They handle authentication token management, input validation (via Zod), error normalization, and cookie/redirect operations.
+Server actions are the primary data mutation layer in the Ever Works web application. They run server-side via Next.js's `'use server'` directive and are called directly from client components using `useTransition` or form actions. Most server actions live in `apps/web/src/app/actions/` (a few sit next to their feature, such as `components/goals/actions.ts`) and proxy requests to the NestJS backend API. They handle authentication token management, input validation (via Zod), error normalization, and cookie/redirect operations.
 
 ## Architecture
 
@@ -17,11 +17,11 @@ Server actions are the primary data mutation layer in the Ever Works web applica
 apps/web/src/app/actions/
 ├── auth.ts                    # Authentication actions
 ├── api-keys.ts                # API key management
-├── email-verification.ts      # Email verification
+├── email-verification.ts      # Email verification (currently empty)
 ├── notifications.ts           # Notification management
 ├── plugins.ts                 # Plugin management
 ├── settings.ts                # User settings
-├── validation.ts              # Shared validation schemas
+├── validation.ts              # Shared validation rules
 │
 └── dashboard/
     ├── index.ts               # Barrel re-exports
@@ -32,14 +32,14 @@ apps/web/src/app/actions/
     ├── comparisons.ts         # Comparison management
     ├── deploy.ts              # Deployment actions
     ├── work-schedule.ts  # Schedule management
-    ├── members.ts             # Team member management
-    ├── navigation.ts          # Navigation data
+    ├── members.ts             # Work member management
+    ├── navigation.ts          # Redirect helpers
     ├── oauth.ts               # OAuth connection management
-    ├── organizations.ts       # Organization management
-    └── taxonomy.ts            # Category/tag management
+    ├── organizations.ts       # Git provider organizations
+    └── taxonomy.ts            # Category/tag/collection management
 ```
 
-All actions follow a consistent pattern: validate input, call the backend API, handle errors, and return a typed result object.
+Most actions follow a consistent pattern: validate input, call the backend API, handle errors, and return a typed result object.
 
 ## Components
 
@@ -47,28 +47,28 @@ All actions follow a consistent pattern: validate input, call the backend API, h
 
 **File:** `apps/web/src/app/actions/auth.ts`
 
-| Action            | Parameters                                  | Returns                     | Description                                     |
-| ----------------- | ------------------------------------------- | --------------------------- | ----------------------------------------------- |
-| `login`           | `FormData \| { email, password }`           | Redirect or `{ error }`     | Email/password login with Zod validation        |
-| `register`        | `FormData \| { username, email, password }` | Redirect or `{ error }`     | New user registration                           |
-| `logout`          | None                                        | Redirect                    | Clears cookies and redirects to home            |
-| `connectProvider` | `provider: OAuthProvider`                   | `{ success, url?, error? }` | Initiates OAuth flow, returns authorization URL |
-| `forgotPassword`  | `{ email }`                                 | `{ success, error? }`       | Sends password reset email                      |
-| `resetPassword`   | `{ token, password }`                       | `{ success, error? }`       | Sets new password using reset token             |
+| Action            | Parameters                          | Returns                                                     | Description                                         |
+| ----------------- | ----------------------------------- | ----------------------------------------------------------- | --------------------------------------------------- |
+| `login`           | `identifier, password, redirectUrl` | Redirect or `{ success: false, error }`                     | Email/password login with Zod validation            |
+| `register`        | `username, email, password, terms`  | Redirect or `{ success: false, error }`                     | New user registration                               |
+| `logout`          | None                                | Redirect                                                    | Clears the session cookie and redirects to `/login` |
+| `connectProvider` | `providerId: OAuthProvider`         | `{ success, url?, error? }`                                 | Initiates OAuth flow, returns authorization URL     |
+| `forgotPassword`  | `email`                             | `{ success, message?, error? }`                             | Sends password reset email                          |
+| `resetPassword`   | `token, newPassword`                | Redirect or `{ success: false, error, reason, linkIsDead }` | Sets new password using reset token                 |
 
 **Login flow:**
 
-1. Parse input with Zod schema (`LoginSchema`).
-2. On validation failure, return field-level errors.
+1. Parse input with a Zod schema (`loginSchema`).
+2. On validation failure, return the first validation error message.
 3. Call `authAPI.login({ email, password })`.
-4. On success, set `access_token` and `refresh_token` cookies.
-5. Redirect to `/dashboard`.
+4. On success, set the session cookie (`setAuthCookies`).
+5. Redirect to `redirectUrl` when it is a safe target, otherwise to the user's default workspace (`/` or `/org/<slug>/dashboard`).
 
 **Register flow:**
 
-1. Parse input with `RegisterSchema` (username 3-50 chars, email, password 8+ chars).
+1. Parse input with `registerSchema` (username at least 3 chars after trimming, email, password 8+ chars, at least one accepted terms document).
 2. Call `authAPI.register(...)`.
-3. On success, set auth cookies and redirect to `/dashboard`.
+3. On success, set the session cookie and redirect to `/?newUser=true` (or the stored redirect target).
 
 **OAuth flow (connectProvider):**
 
@@ -85,8 +85,8 @@ function LoginForm() {
 	const [error, setError] = useState(null);
 
 	async function handleSubmit(formData: FormData) {
-		const result = await login(formData);
-		if (result?.error) setError(result.error);
+		const result = await login(String(formData.get('email')), String(formData.get('password')), null);
+		if (result && !result.success) setError(result.error);
 		// On success, login redirects automatically
 	}
 
@@ -117,8 +117,8 @@ This is the largest action file, covering all work operations:
 | `toggleRepositoryVisibility` | Toggle repository public/private state                            |
 | `getAdvancedPrompts`         | Fetch custom AI prompts for a work                                |
 | `updateAdvancedPrompts`      | Update custom AI prompts                                          |
-| `getWebsiteSettings`         | Fetch website deployment configuration                            |
-| `updateWebsiteSettings`      | Update website deployment configuration                           |
+| `getWebsiteSettings`         | Fetch website settings (header, homepage, footer, menus)          |
+| `updateWebsiteSettings`      | Update website settings (header, homepage, footer, menus)         |
 | `updateCommunityPrSettings`  | Update community PR settings for a work                           |
 | `fetchWorkGenerationHistory` | Get the generation history log                                    |
 
@@ -127,23 +127,22 @@ This is the largest action file, covering all work operations:
 ```typescript
 'use server';
 
-export async function createWorkWithAI(params: {
-	name: string;
-	description: string;
-	aiProvider: string;
-	aiModel: string;
-}) {
-	const session = await getSession();
-	if (!session) return { success: false, error: 'Unauthorized' };
-
-	const result = await workAPI.createWithAI(params, session.token);
-
-	if (!result.success) {
-		return { success: false, error: result.error };
+export async function createWorkWithAI(request: AIWorkOptions) {
+	const user = await getAuthFromCookie();
+	if (!user) {
+		redirect(ROUTES.AUTH_LOGIN);
 	}
 
-	revalidatePath('/dashboard');
-	return { success: true, data: result.data };
+	// Validate prompt, name, slug, gitProvider and workKind with Zod, then build workData
+	const { work } = await workAPI.create(workValidation.data);
+
+	await itemsGeneratorAPI.generate(work.id, {
+		name: validation.data.name,
+		prompt: generationPrompt,
+		providers: request.providers || undefined
+	});
+
+	return { success: true, work, message: t('aiGenerationStarted'), isGenerating: true };
 }
 ```
 
@@ -154,18 +153,18 @@ export async function createWorkWithAI(params: {
 | Action               | Description                                                 |
 | -------------------- | ----------------------------------------------------------- |
 | `generateItems`      | Start AI generation for a work with sanitized plugin config |
-| `updateItems`        | Batch update generated items                                |
+| `updateItems`        | Start an update generation run for existing items           |
 | `regenerateMarkdown` | Regenerate markdown output from existing items              |
 
-**generateItems** is notable for its `sanitizePluginConfig` step, which strips sensitive data (like API keys marked with `x-secret`) from the plugin configuration before logging or transmitting it over non-secure channels. The actual secret values are resolved server-side from the stored plugin settings.
+**generateItems** is notable for its `sanitizePluginConfig` step: it trims URL arrays, sanitizes other string arrays, and strips control characters from string values and nested objects in the plugin configuration before sending it to the API.
 
 ```tsx
 // Client component usage
 startTransition(async () => {
-	const result = await generateItems({
-		workId: work.id,
-		providers: selectedProviders,
-		options: generatorOptions
+	const result = await generateItems(work.id, {
+		name: work.name,
+		prompt,
+		providers: selectedProviders
 	});
 
 	if (result.success) {
@@ -197,7 +196,6 @@ These actions are consumed by `NotificationDropdown` in the dashboard header.
 | Action                 | Description                        |
 | ---------------------- | ---------------------------------- |
 | `updatePluginSettings` | Save plugin configuration settings |
-| `getPluginSettings`    | Fetch current plugin settings      |
 | `enablePlugin`         | Enable a plugin                    |
 | `disablePlugin`        | Disable a plugin                   |
 
@@ -216,11 +214,11 @@ Used by both `GitProviderConnections` and `PluginOAuthConnection` settings compo
 
 **File:** `apps/web/src/app/actions/settings.ts`
 
-| Action           | Description               |
-| ---------------- | ------------------------- |
-| `updateProfile`  | Update username           |
-| `updatePassword` | Change password           |
-| `deleteAccount`  | Delete the user's account |
+| Action           | Description                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| `updateProfile`  | Update username                                                                                |
+| `updatePassword` | Change password                                                                                |
+| `deleteAccount`  | Deprecated, returns an error. The Danger Zone calls `deleteMyAccount` in `account-deletion.ts` |
 
 ### API Key Actions
 
@@ -235,30 +233,31 @@ Used by both `GitProviderConnections` and `PluginOAuthConnection` settings compo
 
 ### Common Pattern
 
-All server actions follow this structure:
+Most server actions follow this structure:
 
 ```typescript
 'use server';
 
-import { getSession } from '@/lib/auth/session';
+import { getAuthFromCookie } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 
 export async function someAction(params: SomeInput) {
 	// 1. Authenticate
-	const session = await getSession();
-	if (!session) {
-		return { success: false, error: 'Unauthorized' };
+	const user = await getAuthFromCookie();
+	if (!user) {
+		redirect(ROUTES.AUTH_LOGIN);
 	}
 
 	// 2. Validate (optional, for form inputs)
 	const parsed = SomeSchema.safeParse(params);
 	if (!parsed.success) {
-		return { success: false, errors: parsed.error.flatten().fieldErrors };
+		return { success: false, error: parsed.error.issues[0].message };
 	}
 
-	// 3. Call backend API
+	// 3. Call backend API (serverFetch adds the session token)
 	try {
-		const result = await backendAPI.someMethod(parsed.data, session.token);
+		const result = await backendAPI.someMethod(parsed.data);
 
 		// 4. Revalidate cached data
 		revalidatePath('/dashboard');
@@ -279,19 +278,20 @@ Every action that requires authentication calls `getAuthFromCookie()` to get the
 Form-based actions use Zod schemas for validation:
 
 ```typescript
-const LoginSchema = z.object({
-	email: z.string().email('Invalid email'),
-	password: z.string().min(1, 'Password required')
+const loginSchema = z.object({
+	email: z.string().min(1, t('email.required')),
+	password: z.string().min(1, t('password.required'))
 });
 
-const RegisterSchema = z.object({
-	username: z.string().min(3).max(50),
-	email: z.string().email(),
-	password: z.string().min(8, 'Minimum 8 characters')
+const registerSchema = z.object({
+	username: z.string().trim().min(VALIDATION_RULES.USERNAME_MIN_LENGTH),
+	email: z.string().email(t('email.invalid')),
+	password: z.string().min(PASSWORD_RULES.MIN_LENGTH, t('password.minLength', { length: 8 })),
+	terms: z.array(termsClaimSchema).min(1, t('terms.required'))
 });
 ```
 
-Validation errors are returned as field-level error maps that client components display inline under each form field.
+On a validation failure the action returns the first issue's message as `error`, which the client component displays.
 
 ### Error Normalization
 
@@ -303,19 +303,18 @@ After successful mutations, actions call `revalidatePath()` to invalidate Next.j
 
 ### Cookie Management
 
-Auth actions (`login`, `register`, `logout`) manage HTTP-only cookies:
+Auth actions (`login`, `register`, `logout`) manage the HTTP-only session cookie through `lib/auth/cookies.ts`:
 
-- `cookies().set('access_token', token, { httpOnly: true, secure: true, sameSite: 'lax' })`
-- `cookies().set('refresh_token', token, { ... })`
-- `cookies().delete('access_token')` on logout
+- `setAuthCookies(access_token)` stores the encrypted token in `everworks_auth_token` (`__Host-everworks_auth_token` on HTTPS)
+- `removeAuthAccessCookies()` on logout
 
 ### Redirect Handling
 
-Actions that change authentication state use `redirect()` from `next/navigation`:
+Actions that change authentication state use `redirect()` from `@/i18n/navigation`:
 
-- `login` and `register` redirect to `/dashboard` on success.
-- `logout` redirects to `/`.
-- `deleteAccount` clears cookies and redirects to `/`.
+- `login` redirects to the safe `redirectUrl` or the default workspace, and `register` to `/?newUser=true`, on success.
+- `logout` redirects to `/login`.
+- `deleteAccount` is deprecated and returns an error. Its successor `deleteMyAccount` removes the session cookie and returns a result without redirecting.
 
 ## Styling & Theming
 
@@ -323,25 +322,32 @@ Server actions have no visual component. They are consumed by client components 
 
 ## Usage Examples
 
-### Form Action with Validation Errors
+### Form Submit with Validation Errors
 
 ```tsx
 'use client';
 
-import { useActionState } from 'react';
+import { useState, useTransition } from 'react';
 import { register } from '@/app/actions/auth';
 
-export function RegisterForm() {
-	const [state, formAction, isPending] = useActionState(register, null);
+export function RegisterForm({ terms }) {
+	const [error, setError] = useState<string | null>(null);
+	const [isPending, startTransition] = useTransition();
+
+	const handleSubmit = (name: string, email: string, password: string) => {
+		startTransition(async () => {
+			const response = await register(name, email, password, terms);
+			if (response && !response.success) setError(response.error);
+			// On success, register redirects automatically
+		});
+	};
 
 	return (
-		<form action={formAction}>
-			<Input name="username" label="Username" error={state?.errors?.username?.[0]} />
-			<Input name="email" type="email" label="Email" error={state?.errors?.email?.[0]} />
-			<Input name="password" type="password" label="Password" error={state?.errors?.password?.[0]} />
-			{state?.error && <p className="text-danger">{state.error}</p>}
+		<form>
+			{/* Full name, Email address and Password fields call handleSubmit */}
+			{error && <p className="text-danger">{error}</p>}
 			<Button type="submit" loading={isPending}>
-				Register
+				Create account
 			</Button>
 		</form>
 	);

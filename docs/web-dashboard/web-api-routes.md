@@ -9,16 +9,14 @@ sidebar_position: 30
 
 ## Overview
 
-The Ever Works web application uses Next.js App Router API routes for operations that cannot be handled by server actions: streaming responses, OAuth callbacks, health checks, and authorization redirects. All API routes live in `apps/web/src/app/api/` and export HTTP method handlers (`GET`, `POST`). Unlike server actions, these routes handle raw HTTP requests/responses and are accessed via URL rather than direct function calls.
+The Ever Works web application uses Next.js App Router API routes for operations that cannot be handled by server actions: streaming responses, OAuth callbacks, health checks, and authorization redirects. All API routes live in `apps/web/src/app/api/` and export HTTP method handlers (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`). Unlike server actions, these routes handle raw HTTP requests/responses and are accessed via URL rather than direct function calls.
 
 ## Architecture
 
 ```
 apps/web/src/app/api/
-├── ai-conversations/
-│   └── chat/
-│       └── stream/
-│           └── route.ts          # POST - Streaming AI chat responses
+├── chat/
+│   └── route.ts                  # POST - Streaming AI chat responses
 │
 ├── auth/
 │   ├── authorize/
@@ -43,57 +41,69 @@ apps/web/src/app/api/
 
 ### AI Chat Stream
 
-**File:** `apps/web/src/app/api/ai-conversations/chat/stream/route.ts`
+**File:** `apps/web/src/app/api/chat/route.ts`
 
 **Method:** `POST`
 
-This is the streaming endpoint consumed by the `useAIStream` hook and `ChatInterface` component. It proxies chat requests to the NestJS backend and streams the response back to the client as NDJSON.
+This is the streaming endpoint consumed by `ChatProvider` (the `useChat` hook from `@ai-sdk/react`) and, through its context, the `ChatInterface` component. It runs the assistant agent and streams the reply back to the client.
 
 **Request body:**
 
 ```typescript
 {
-    messages: Array<{ role: string; content: string }>;
-    providerId?: string;
+    messages: UIMessage[]; // 1 to 512 messages
+    providerOverride: string;
     model?: string;
+    workId?: string;
     conversationId?: string;
+    currentPageUrl?: string;
+    attachmentIds?: string[]; // at most 20
 }
 ```
 
-**Response:** A streaming `Response` with `Content-Type: text/event-stream` or NDJSON. Each line is a JSON object containing a content chunk.
+**Response:** A streaming UI message stream `Response` from the `ai` SDK (`result.toUIMessageStreamResponse(...)`).
 
 **Implementation:** The route handler:
 
-1. Reads the request body.
-2. Extracts the session token from cookies.
-3. Calls `aiConversationAPI.streamChat(...)` which returns a readable stream from the backend.
-4. Uses the `nextApiResponseStreaming` utility to pipe the backend stream directly to the client response.
+1. Reads the session token from cookies (`getAuthAccessCookie()`) and answers 401 without one.
+2. Validates the request body with a zod schema and answers 400 when it does not match.
+3. Calls `runAgent(...)` from `@/lib/ai/agent`.
+4. Returns `result.toUIMessageStreamResponse(...)` and, when `conversationId` is set, saves the conversation messages once the stream finishes.
 
 This avoids buffering the entire response, enabling real-time token-by-token delivery to the browser.
 
 ```typescript
 // Simplified implementation
 export async function POST(request: Request) {
-	const session = await getSession();
-	if (!session) {
-		return Response.json({ error: 'Unauthorized' }, { status: 401 });
+	const token = await getAuthAccessCookie();
+	if (!token) {
+		return new Response('Unauthorized', { status: 401 });
 	}
 
-	const body = await request.json();
-	const stream = await aiConversationAPI.streamChat(body, session.token);
+	const parsed = chatBodySchema.safeParse(await request.json());
+	const { messages, providerOverride, model, workId, conversationId, currentPageUrl } = parsed.data;
+	const result = await runAgent({
+		messages,
+		authToken: token,
+		providerOverride,
+		model,
+		workId,
+		conversationId,
+		currentPageUrl
+	});
 
-	return nextApiResponseStreaming(stream);
+	return result.toUIMessageStreamResponse({ originalMessages: messages });
 }
 ```
 
 **Client usage:**
 
 ```tsx
-const { streamMessage } = useAIStream({ onComplete: handleComplete });
-await streamMessage('/api/ai-conversations/chat/stream', {
-	messages: conversationMessages,
-	providerId: 'openai'
+const transport = new DefaultChatTransport({
+	api: '/api/chat',
+	prepareSendMessagesRequest: prepareChatRequest
 });
+const chat = useChat({ id: 'ever-works-chat', transport });
 ```
 
 ### Health Check
@@ -117,10 +127,13 @@ No authentication required. Returns HTTP 200 unconditionally.
 
 ```typescript
 export async function GET() {
-	return Response.json({
-		status: 'OK',
-		message: 'Application is healthy'
-	});
+	return NextResponse.json(
+		{
+			status: 'OK',
+			message: 'Application is healthy'
+		},
+		{ status: 200 }
+	);
 }
 ```
 
@@ -132,19 +145,19 @@ export async function GET() {
 
 **Query parameters:**
 
-| Parameter      | Type                | Description                           |
-| -------------- | ------------------- | ------------------------------------- |
-| `redirect_uri` | `string`            | Where to redirect after authorization |
-| `state`        | `string` (optional) | State parameter to pass through       |
+| Parameter      | Type     | Description                           |
+| -------------- | -------- | ------------------------------------- |
+| `redirect_uri` | `string` | Where to redirect after authorization |
+
+The parameter name comes from `REDIRECT_SEARCH_PARAM` (default `redirect_uri`).
 
 This endpoint handles authorization flows where an external service needs to verify the user's identity. It:
 
-1. Validates the `redirect_uri` against an allowlist of permitted redirect targets.
+1. Validates the `redirect_uri`: it must be a relative path or a host in `ALLOWED_REDIRECT_URLS`. Otherwise it redirects to `/auth/error?error=authorize_invalid_redirect_url`.
 2. Checks that the user has a valid session.
-3. Generates an authorization token or code.
-4. Redirects the browser to the `redirect_uri` with the token appended as a query parameter.
+3. Redirects the browser to the `redirect_uri`. For an absolute URL on an allowed host, the session token is appended as a `sessionToken` query parameter.
 
-If the user is not authenticated, they are redirected to the login page with the original authorization request preserved in the return URL.
+If the user is not authenticated, the `redirect_uri` is saved in a redirect cookie and they are redirected to the login page.
 
 ### OAuth Login Callback
 
@@ -165,51 +178,39 @@ This is the return URL for OAuth login flows (Google, GitHub). When a user compl
 
 1. Extracts the `providerId` from the URL path (dynamic segment `[providerId]`).
 2. Reads the `code` and `state` query parameters.
-3. Validates the `state` against the `oauth_state` cookie set during the `connectProvider` server action (CSRF protection).
-4. Calls the backend API with the authorization code to exchange it for access/refresh tokens.
-5. Sets `access_token` and `refresh_token` cookies.
-6. Cleans up the `oauth_state` cookie.
-7. Redirects the user to `/dashboard`.
+3. Validates the `state` against the `oauth_state` cookie (`__Host-oauth_state` on HTTPS) set during the `connectProvider` server action (CSRF protection), then removes that cookie.
+4. Calls the backend API (`authAPI.connectOAuthCallback`) with the authorization code to exchange it for an access token.
+5. Sets the encrypted session cookie `everworks_auth_token` (`__Host-everworks_auth_token` on HTTPS).
+6. Redirects the user to the dashboard (`/`), or to the target saved in the redirect cookie.
 
-**Error handling:** If any step fails (invalid state, code exchange failure), the user is redirected to the login page with an error query parameter.
+**Error handling:** If any step fails (missing code, invalid state, code exchange failure), the user is redirected to `/auth/error` with an `error` query parameter (for example `oauth_invalid_state`).
+
+The route delegates to `handleOAuthCallback` in `apps/web/src/app/api/oauth/oauth-callback-handler.ts`:
 
 ```typescript
 // Simplified implementation
-export async function GET(request: Request, { params }: { params: { providerId: string } }) {
-	const { providerId } = params;
-	const { searchParams } = new URL(request.url);
-	const code = searchParams.get('code');
-	const state = searchParams.get('state');
+export async function handleOAuthCallback(request: NextRequest, providerId: string) {
+	const code = request.nextUrl.searchParams.get('code');
+	const state = request.nextUrl.searchParams.get('state');
+	const locale = await getLocale();
+
+	if (!code) {
+		return redirect({ locale, href: ROUTES.AUTH_ERROR + '?error=oauth_missing_code' });
+	}
 
 	// Validate CSRF state
-	const storedState = cookies().get('oauth_state')?.value;
-	if (state !== storedState) {
-		return redirect('/login?error=invalid_state');
+	const storedState = await getOAuthStateCookie();
+	if (!state || state !== storedState) {
+		await removeOAuthStateCookie();
+		return redirect({ locale, href: ROUTES.AUTH_ERROR + '?error=oauth_invalid_state' });
 	}
+	await removeOAuthStateCookie();
 
-	// Exchange code for tokens
-	const result = await authAPI.oauthCallback(providerId, code);
+	// Exchange code for a token and set the session cookie
+	const authResponse = await authAPI.connectOAuthCallback(providerId, code, state);
+	await setAuthCookies(authResponse.access_token);
 
-	if (!result.success) {
-		return redirect('/login?error=auth_failed');
-	}
-
-	// Set auth cookies
-	cookies().set('access_token', result.accessToken, {
-		httpOnly: true,
-		secure: true,
-		sameSite: 'lax'
-	});
-	cookies().set('refresh_token', result.refreshToken, {
-		httpOnly: true,
-		secure: true,
-		sameSite: 'lax'
-	});
-
-	// Cleanup
-	cookies().delete('oauth_state');
-
-	return redirect('/dashboard');
+	return redirect({ locale, href: await getRedirectUrl(authResponse, ROUTES.DASHBOARD) });
 }
 ```
 
@@ -226,36 +227,21 @@ A variant of the OAuth callback specifically for plugin OAuth connections (as op
 The flow is similar to the login callback but:
 
 - The resulting tokens are stored as a plugin OAuth connection, not as session cookies.
-- The redirect target is the settings page for the relevant plugin rather than the dashboard.
+- The redirect target is the `returnPath` query parameter when it is a safe relative path, otherwise `/settings/plugins/git-provider`, with `oauth_connected` or `oauth_error` and `oauth_provider` query parameters added.
 
 ## Implementation Details
 
 ### Streaming Utility
 
-The `nextApiResponseStreaming` utility converts a backend readable stream into a Next.js `Response` with proper streaming headers:
-
-```typescript
-function nextApiResponseStreaming(backendStream: ReadableStream): Response {
-	return new Response(backendStream, {
-		headers: {
-			'Content-Type': 'application/x-ndjson',
-			'Transfer-Encoding': 'chunked',
-			'Cache-Control': 'no-cache',
-			Connection: 'keep-alive'
-		}
-	});
-}
-```
-
-This ensures the stream is not buffered by Next.js and is delivered to the client in real-time.
+The chat route streams with the `ai` SDK: `result.toUIMessageStreamResponse(...)` turns the agent run into a streaming `Response`. The stream is not buffered by Next.js and is delivered to the client in real-time.
 
 ### Dynamic Route Segments
 
 The OAuth callback uses Next.js dynamic segments (`[providerId]`) to handle multiple providers with a single route file. The provider ID is extracted from the `params` object:
 
 ```typescript
-export async function GET(request: Request, { params }: { params: { providerId: string } }) {
-	// params.providerId is 'google', 'github', etc.
+export async function GET(request: NextRequest, { params }: { params: Promise<{ providerId: string }> }) {
+	const { providerId } = await params; // 'google', 'github', etc.
 }
 ```
 
@@ -263,13 +249,13 @@ export async function GET(request: Request, { params }: { params: { providerId: 
 
 All authentication cookies are set with security flags:
 
-| Flag       | Value               | Purpose                                        |
-| ---------- | ------------------- | ---------------------------------------------- |
-| `httpOnly` | `true`              | Prevents JavaScript access (XSS protection)    |
-| `secure`   | `true` (production) | Only sent over HTTPS                           |
-| `sameSite` | `'lax'`             | CSRF protection while allowing OAuth redirects |
-| `path`     | `'/'`               | Available to all routes                        |
-| `maxAge`   | Varies              | Token-specific lifetime                        |
+| Flag       | Value                               | Purpose                                        |
+| ---------- | ----------------------------------- | ---------------------------------------------- |
+| `httpOnly` | `true`                              | Prevents JavaScript access (XSS protection)    |
+| `secure`   | `true` when the public URL is HTTPS | Only sent over HTTPS                           |
+| `sameSite` | `'lax'`                             | CSRF protection while allowing OAuth redirects |
+| `path`     | `'/'`                               | Available to all routes                        |
+| `maxAge`   | Varies                              | Token-specific lifetime                        |
 
 ### API Route vs Server Action
 
@@ -285,12 +271,11 @@ The decision of when to use an API route vs a server action:
 
 ## Styling & Theming
 
-API routes have no visual component. They return JSON or streaming data. Error responses follow a consistent JSON shape:
+API routes have no visual component. They return JSON or streaming data. Most error responses use this JSON shape, with the code in the HTTP status (some routes, such as the chat route, answer plain text):
 
 ```json
 {
-	"error": "Error message",
-	"status": 401
+	"error": "Error message"
 }
 ```
 
@@ -301,29 +286,15 @@ API routes have no visual component. They return JSON or streaming data. Error r
 ```tsx
 'use client';
 
-import { useAIStream } from '@/lib/hooks/use-ai-stream';
+import { useChatContext } from '@/components/ai/ChatProvider';
+import { ChatInput } from '@/components/ai/ChatInput';
 
 export function ChatPanel() {
-	const { streamMessage, isStreaming, content } = useAIStream({
-		onComplete: (fullContent) => {
-			// Save the completed message
-			saveAssistantMessage(fullContent);
-		}
-	});
+	// ChatProvider posts each message to /api/chat
+	const { status, sendMessage, stop } = useChatContext();
+	const isStreaming = status === 'streaming' || status === 'submitted';
 
-	const sendMessage = async (text: string) => {
-		await streamMessage('/api/ai-conversations/chat/stream', {
-			messages: [{ role: 'user', content: text }],
-			providerId: 'openai'
-		});
-	};
-
-	return (
-		<div>
-			{isStreaming && <p>{content}</p>}
-			<textarea onKeyDown={handleEnterKey} />
-		</div>
-	);
+	return <ChatInput isStreaming={isStreaming} onSubmit={sendMessage} onStop={stop} />;
 }
 ```
 
@@ -338,21 +309,20 @@ curl https://your-app.vercel.app/api/health
 ### OAuth Flow End-to-End
 
 ```
-1. User clicks "Sign in with GitHub"
+1. User clicks "GitHub" under "Or continue with"
 2. Client calls connectProvider('github') server action
 3. Server action returns OAuth URL
 4. Browser redirects to github.com/login/oauth/authorize?...
 5. User authorizes on GitHub
 6. GitHub redirects to /api/oauth/github/callback?code=...&state=...
-7. Callback route validates state, exchanges code for tokens
-8. Auth cookies are set
-9. User is redirected to /dashboard
+7. Callback route validates state, exchanges code for an access token
+8. The session cookie is set
+9. User is redirected to the dashboard (/)
 ```
 
 ## Related Components
 
 - [AI Components Deep Dive](./ai-components-deep-dive.md) - ChatInterface consumes the streaming endpoint
-- [Web Hooks Reference](./web-hooks-reference.md) - useAIStream hook connects to the streaming route
 - [Auth Components](./auth-components.md) - SocialLoginButtons initiate the OAuth flow that ends at callback routes
 - [Server Actions Deep Dive](./server-actions-deep-dive.md) - Server actions handle the non-streaming data mutations
 - [Settings Components](./settings-components.md) - Plugin OAuth uses the plugin callback route

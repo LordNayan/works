@@ -9,22 +9,21 @@ sidebar_position: 22
 
 ## Overview
 
-The AI components provide an embedded conversational interface within the Ever Works dashboard. Users can chat with AI models directly from the sidebar without leaving their current workflow. The system supports multiple AI providers, streaming responses via NDJSON over HTTP, and persists conversation history. All AI components live in `apps/web/src/components/ai/` and rely on custom hooks from `apps/web/src/lib/hooks/`.
+The AI components provide an embedded conversational interface within the Ever Works dashboard. Users can chat with AI models directly from a panel docked beside the page without leaving their current workflow. The system supports multiple AI providers, streaming responses via the AI SDK's UI message stream over HTTP, and persists conversation history. All AI components live in `apps/web/src/components/ai/` and rely on the `useChat` hook from `@ai-sdk/react`.
 
 ## Architecture
 
 ```
 ChatProvider (React Context)
-├── useChatHistory (message state management)
-├── useProviderSelection (AI provider state)
+├── useChat from @ai-sdk/react (message state and streaming)
+├── useLocalStorage (selected AI provider)
 ├── getGlobalFormSchema → resolveEffectiveDefault (default provider resolution)
 │
 └── ChatInterface (UI)
-    ├── Provider selection bar
-    ├── Message list with auto-scroll
+    ├── Provider selection menu (ChatToolbar)
+    ├── Message list with auto-scroll (ChatMessages)
     ├── Streaming indicator (bouncing dots)
-    ├── useAIStream (fetch + ReadableStream NDJSON parsing)
-    └── Auto-resize textarea input
+    └── Auto-resize textarea input (ChatInput)
 ```
 
 The `ChatProvider` wraps the entire AI chat experience in a React Context, making chat state (messages, providers, streaming status) available to any descendant component. `ChatInterface` is the primary consumer that renders the full chat UI.
@@ -41,23 +40,29 @@ The `ChatProvider` wraps the entire AI chat experience in a React Context, makin
 
 `ChatProvider` is a React Context provider that composes two hooks:
 
-1. **`useChatHistory`** - Manages the message array, loading state, and history persistence.
-2. **`useProviderSelection`** - Manages which AI provider and model are selected.
+1. **`useChat`** (from `@ai-sdk/react`) - Manages the message array, streaming status, and errors. Saved conversations are loaded and stored through the conversation server actions (`listConversations`, `getConversation`, `createConversation`, `deleteConversation`).
+2. **`useLocalStorage`** - Keeps the selected AI provider (`chat-ai-provider`) and the model chosen for the next chat (`chat-ai-model`).
 
-On mount, it fetches the global form schema via `getGlobalFormSchema` server action, then uses `resolveEffectiveDefault` from `@ever-works/plugin` to determine the default AI provider. This means the chat automatically selects whatever AI provider the user has configured as their default.
+On mount, it fetches the global form schema via `getGlobalFormSchema` server action, then uses `resolveEffectiveDefault` from `@ever-works/plugin` to determine the default AI provider. This means the chat automatically selects whatever AI provider the user has configured as their default, unless the browser already holds a configured provider choice.
 
 The context value exposes:
 
 ```typescript
 interface ChatContextValue {
-	messages: ChatMessage[];
-	setMessages: (msgs: ChatMessage[]) => void;
-	loadHistory: () => Promise<void>;
-	resetHistory: () => void;
-	isLoading: boolean;
-	error: string | null;
-	providers: ProviderSelectionState;
-	handleProviderChange: (field: string, value: string) => void;
+	messages: UIMessage[];
+	setMessages: (messages: UIMessage[] | ((messages: UIMessage[]) => UIMessage[])) => void;
+	status: 'submitted' | 'streaming' | 'ready' | 'error';
+	error: Error | undefined;
+	sendMessage: (text: string, attachments?: ReadonlyArray<ChatAttachmentRef>) => void;
+	resetChat: () => void;
+	providers: ProviderOption[];
+	selectedProvider: string;
+	setSelectedProvider: (id: string) => void;
+	selectedModel: string | null;
+	setSelectedModel: (modelId: string | null) => void;
+	conversations: ConversationSummary[];
+	loadConversation: (id: string) => Promise<void>;
+	// ...more conversation and panel navigation fields
 }
 ```
 
@@ -73,11 +78,11 @@ import { ChatProvider } from '@/components/ai/ChatProvider';
 
 **File:** `apps/web/src/components/ai/ChatInterface.tsx`
 
-This component takes no props and consumes the chat context via `useChatContext()`. It renders:
+This component consumes the chat context via `useChatContext()`. Its props are optional: `kind` (renders an Agent's `AgentConversation` instead), `onSwitch` and `onClose`. It renders:
 
-1. **Provider selection bar** - A compact row at the top where users can switch AI providers and models. Only shown when multiple providers are available.
+1. **Provider selection menu** - A compact menu in the header where users can switch AI providers. Only shown when multiple providers are available. The model is picked beside the input (`ChatModelSelector`).
 
-2. **Message list** - Scrollable area displaying all messages. User messages are right-aligned with a primary-colored background. Assistant messages are left-aligned with a muted background. Each message shows its content with Markdown rendering support.
+2. **Message list** - Scrollable area displaying all messages. User messages are right-aligned with a primary-colored background. Assistant messages are left-aligned with a muted background. Assistant text renders as Markdown, and tool calls render as cards.
 
 3. **Streaming indicator** - When the AI is generating a response, three bouncing dots appear as a visual indicator. The partial content is rendered in real-time as chunks arrive.
 
@@ -87,9 +92,9 @@ This component takes no props and consumes the chat context via `useChatContext(
 
 1. User types a message and presses Enter.
 2. The message is appended to the local message list with role `user`.
-3. `streamMessage` from `useAIStream` is called, which POSTs to the streaming API endpoint.
-4. As NDJSON chunks arrive, the assistant's response is progressively rendered.
-5. On completion, the full response is committed to the message list with role `assistant`.
+3. The context's `sendMessage` saves a new conversation on the first message, then calls `useChat`'s `sendMessage`, which POSTs to `/api/chat`.
+4. As stream parts arrive, the assistant's response is progressively rendered.
+5. On completion, `status` returns to `ready` and the `assistant` message stays in the list.
 
 ```tsx
 import { ChatInterface } from '@/components/ai/ChatInterface';
@@ -104,46 +109,44 @@ import { ChatInterface } from '@/components/ai/ChatInterface';
 
 ### Streaming Protocol
 
-The chat uses NDJSON (newline-delimited JSON) streaming over HTTP. The `useAIStream` hook (see [Web Hooks Reference](./web-hooks-reference.md)) handles the protocol:
+The chat uses the AI SDK's UI message stream over HTTP. `ChatProvider` creates one `DefaultChatTransport` for `useChat`:
 
-1. A `fetch` POST request is sent to the chat stream endpoint with the conversation payload.
-2. The response body is a `ReadableStream`.
-3. A `TextDecoder` processes the stream, splitting on newlines.
-4. Each line is parsed as JSON, and the `onChunk` callback receives the parsed data.
-5. Content chunks are concatenated to build the full response progressively.
-6. On stream completion, `onComplete` fires with the final assembled content.
+1. A POST request is sent to `/api/chat` with the messages, plus `providerOverride`, `conversationId`, `currentPageUrl`, `attachmentIds` and, when one is pinned, `model`.
+2. `prepareChatRequest` adds the tab's workspace scope header to every request.
+3. The route (`apps/web/src/app/api/chat/route.ts`) runs the model with its tools and answers with `toUIMessageStreamResponse`.
+4. `useChat` reads the stream and updates the assistant message's parts as they arrive.
 
-The streaming endpoint is defined as `ROUTES.API_AI_CONVERSATIONS_CHAT_STREAM` which maps to `/api/ai-conversations/chat/stream`.
+The streaming endpoint is `/api/chat`, the `api` option of the transport.
 
 ### Provider Resolution
 
 The default AI provider is resolved at context initialization time:
 
-1. `getGlobalFormSchema` fetches the schema for all configured AI plugins.
-2. `resolveEffectiveDefault` from `@ever-works/plugin` examines the schema to find which provider is marked as the default.
-3. The resolved provider ID and model are set as the initial selection in `useProviderSelection`.
+1. `getGlobalFormSchema` fetches the global form schema, whose `providers.ai` lists the AI plugins.
+2. `resolveEffectiveDefault` from `@ever-works/plugin` picks the provider marked as the default, preferring one that is configured.
+3. The resolved provider ID becomes the selection, unless local storage already holds a configured provider (`chat-ai-provider`).
 
-Users can override the selection at any time via the provider bar in `ChatInterface`.
+Users can override the selection at any time via the provider menu in the `ChatInterface` header, except while a reply streams.
 
 ### Auto-scroll Behavior
 
 The message list auto-scrolls to the bottom when:
 
 - A new message is added (user or assistant).
-- New streaming content arrives.
+- New streaming content arrives while the list is already at the bottom.
 
-This is implemented with a `useEffect` that watches the messages array and streaming content, calling `scrollIntoView` on a sentinel element at the bottom of the list.
+This is implemented with `useStickToBottom` from `use-stick-to-bottom`, plus a `useEffect` that scrolls down when the message count grows.
 
 ### Message Types
 
-```typescript
-type ChatMessageRole = 'user' | 'assistant' | 'system';
+Messages are the AI SDK's `UIMessage` type from `@ai-sdk/react`:
 
-interface ChatMessage {
+```typescript
+interface UIMessage {
 	id: string;
-	role: ChatMessageRole;
-	content: string;
-	createdAt?: string;
+	role: 'system' | 'user' | 'assistant';
+	metadata?: unknown;
+	parts: Array<UIMessagePart>; // text, reasoning, tool, file, and other parts
 }
 ```
 
@@ -151,12 +154,12 @@ interface ChatMessage {
 
 The chat interface follows the project's design token system:
 
-| Element                  | Light Mode                            | Dark Mode                            |
-| ------------------------ | ------------------------------------- | ------------------------------------ |
-| User message bubble      | `bg-primary text-white`               | Same                                 |
-| Assistant message bubble | `bg-surface-secondary`                | `bg-surface-secondary-dark`          |
-| Input area               | `bg-white border-border`              | `bg-surface-dark border-border-dark` |
-| Streaming dots           | `bg-text-muted` with bounce animation | `bg-text-muted-dark`                 |
+| Element                  | Light Mode                            | Dark Mode                         |
+| ------------------------ | ------------------------------------- | --------------------------------- |
+| User message bubble      | `bg-primary/10 text-text`             | `bg-white/9 text-text-dark`       |
+| Assistant message bubble | `bg-surface-secondary`                | `bg-white/2`                      |
+| Input area               | `bg-white border-border`              | `bg-surface-dark border-white/20` |
+| Streaming dots           | `bg-text-muted` with bounce animation | `bg-text-muted-dark`              |
 
 The streaming indicator uses a CSS animation with staggered delays on three dots to create a bouncing effect. The auto-resize textarea grows vertically as the user types, up to a maximum height, then switches to scrollable overflow.
 
@@ -196,7 +199,6 @@ export function ChatMessageCount() {
 
 ## Related Components
 
-- [Dashboard Layout](./dashboard-layout.md) - ChatInterface is embedded in the DashboardSidebar
-- [Web Hooks Reference](./web-hooks-reference.md) - useAIStream, useChatHistory, useProviderSelection hooks
+- [Dashboard Layout](./dashboard-layout.md) - ChatProvider wraps the dashboard layout, and `ChatPanel` docks the chat beside the page
 - [Web API Routes](./web-api-routes.md) - The streaming chat API endpoint
 - [Server Actions Deep Dive](./server-actions-deep-dive.md) - getGlobalFormSchema used for provider resolution

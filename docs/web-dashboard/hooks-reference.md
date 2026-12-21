@@ -7,93 +7,46 @@ sidebar_position: 5
 
 # Dashboard Hooks Reference
 
-The web dashboard provides 10 custom React hooks in `src/lib/hooks/`. All hooks are client-side (`'use client'`) and handle concerns ranging from AI streaming to theme persistence. This page documents each hook's interface, internal behavior, and usage patterns.
+The web dashboard provides 33 custom React hook files in `src/lib/hooks/`. All hooks are client-side (every file except `use-mounted.ts` starts with `'use client'`) and handle concerns ranging from live Conversation updates to theme persistence. This page documents the interface, internal behavior, and usage patterns of eight of them. The AI chat keeps its streaming and message state in `ChatProvider` (`src/components/ai/ChatProvider.tsx`), which calls `useChat` from `@ai-sdk/react`.
 
 ## File Overview
 
 ```
 src/lib/hooks/
-  use-ai-stream.ts            # Server-sent event streaming for AI chat
-  use-chat-history.ts          # Chat message state management
+  use-active-scope.ts          # Active Organization from the URL path
+  use-agent-inbox.ts           # Per-Agent inbox list with a shared cache and mutate()
+  use-background-activity.tsx  # Sidebar indicator for a running generation (provider + hook)
+  use-chat-panel.tsx           # Chat panel open/close controls and resizable width
+  use-conversation-outbox.ts   # Optimistic send, failure and retry for the open Conversation
+  use-conversation-stream.ts   # Live Conversation updates over EventSource, 30 s poll fallback
+  use-dashboard-current-work.tsx # The Work the dashboard is showing, as a shared store
+  use-feed-paging.ts           # Live Feed paging backwards through history
+  use-feed-updates.ts          # Live Feed refresh subscription (10 s poll transport)
+  use-handed-over-prompt.ts    # Prompt another page opened the new-Work form with
+  use-inbox-stream.ts          # Agent inbox SSE stream, 30 s poll fallback
   use-keyboard-shortcuts.ts    # Global keyboard shortcut bindings
+  use-kill-switch-polling.ts   # Polls the platform-wide stop flag (30 s)
+  use-latest-ref.ts            # Ref that holds the latest committed value
   use-local-storage.ts         # SSR-safe localStorage synchronization
+  use-media-query.ts           # CSS media query match, plus useIsDesktop
+  use-mention-candidates.ts    # Mention picker candidates for the text after @
+  use-merge-policy.ts          # Effective merge policy for a Work or an Agent
   use-mounted.ts               # Client-side mount detection
+  use-organizations.ts         # The user's Organizations from GET /api/organizations
+  use-plugin-device-auth.ts    # Plugin device sign-in status and start
   use-plugin-settings.ts       # Plugin settings form management
   use-plugin-toggle.ts         # Plugin enable/disable with optimistic UI
   use-provider-selection.ts    # AI/search/screenshot provider picker state
+  use-runner-status-polling.ts # Runner status polling for the sidebar pill
+  use-session-detail-polling.ts # Session detail live-follow poll (5 s)
+  use-session-polling.ts       # Sessions tab poll (10 s) while a session is active
+  use-shortcut.ts              # Binds one shortcut through the shared registry
   use-sidebar-persistence.ts   # Sidebar width and collapsed state persistence
+  use-start-from-prompt.tsx    # Opens the chat panel and sends a prompt as its first message
+  use-task-run-polling.ts      # Task board run-chip poll (10 s) while a run is active
   use-theme.ts                 # Dark/light theme management
+  use-workspace-scope.ts       # Workspace of the visible tab, for URLs a browser navigates to
 ```
-
-## useAIStream
-
-Manages streaming responses from the AI chat endpoint using the Fetch API's `ReadableStream`.
-
-```typescript
-interface StreamChunk {
-	content?: string;
-	done?: boolean;
-	error?: string;
-	metadata?: Record<string, any>;
-}
-
-interface UseAIStreamOptions {
-	onChunk?: (chunk: StreamChunk) => void;
-	onComplete?: (fullContent: string) => void;
-	onError?: (error: Error) => void;
-}
-
-function useAIStream(options?: UseAIStreamOptions): {
-	streamMessage: (endpoint: string, data: any) => Promise<string>;
-	isStreaming: boolean;
-	content: string;
-	error: Error | null;
-	reset: () => void;
-};
-```
-
-**Internal Behavior**:
-
-- Sends a POST request to the streaming endpoint and reads the response body via `ReadableStream.getReader()`
-- Parses newline-delimited JSON chunks with a resilient parser that handles partial JSON and non-JSON prefix text
-- Accumulates content from each chunk into a single string, updating React state after each chunk
-- Calls `onChunk` for every parsed chunk, `onComplete` when `done: true` or the stream ends, and `onError` on failure
-- The `reset` function clears content, error, and streaming state
-
-## useChatHistory
-
-Manages the chat message list for the AI chat interface.
-
-```typescript
-type ChatMessageRole = 'user' | 'assistant' | 'system' | 'tool' | 'function';
-
-type ChatMessage = {
-	id: string;
-	role: ChatMessageRole;
-	content: string;
-	timestamp: string | null;
-	isStreaming?: boolean;
-	metadata?: Record<string, any>;
-	error?: string;
-};
-
-function useChatHistory(): {
-	messages: ChatMessage[];
-	error: string | null;
-	isLoading: boolean;
-	setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
-	loadHistory: () => void;
-	resetHistory: () => void;
-};
-```
-
-**Internal Behavior**:
-
-- Initializes with an empty message array and sets `isLoading: true`
-- `loadHistory()` populates the array with a single initial assistant greeting message; uses a ref to ensure it only runs once
-- `resetHistory()` resets to the initial greeting and clears the loaded ref
-- `generateMessageId()` is exported as a utility: creates IDs like `msg_1709123456789_a3b2c1`
-- Returns a memoized value object to avoid unnecessary re-renders
 
 ## useKeyboardShortcuts
 
@@ -102,6 +55,7 @@ Registers global keyboard shortcuts for the dashboard.
 ```typescript
 interface KeyboardShortcutsOptions {
 	onOpenHelp?: () => void;
+	onOpenPalette?: (source: 'shortcut' | 'slash') => void;
 }
 
 function useKeyboardShortcuts(options?: KeyboardShortcutsOptions): void;
@@ -109,15 +63,16 @@ function useKeyboardShortcuts(options?: KeyboardShortcutsOptions): void;
 
 **Registered Shortcuts**:
 
-| Shortcut       | Condition                                 | Action                                     |
-| -------------- | ----------------------------------------- | ------------------------------------------ |
-| `Ctrl/Cmd + K` | Always                                    | Navigate to works page with search focused |
-| `C`            | Not in input field                        | Navigate to new work page                  |
-| `?`            | Not in input field, `onOpenHelp` provided | Open help drawer                           |
+| Shortcut       | Condition                                    | Action                                                                                              |
+| -------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `Ctrl/Cmd + K` | Always                                       | Open the command palette (`onOpenPalette`); without one, navigate to works page with search focused |
+| `/`            | Not in input field, `onOpenPalette` provided | Open the command palette                                                                            |
+| `C`            | Not in input field                           | Navigate to new work page                                                                           |
+| `?`            | Not in input field, `onOpenHelp` provided    | Open help drawer                                                                                    |
 
 **Internal Behavior**:
 
-- Uses `useEffect` to add a `keydown` event listener on `document`
+- Registers each binding with `useShortcut` in the shared shortcut registry (`src/lib/keyboard/shortcut-registry.ts`), which keeps one `keydown` listener on `window`
 - Detects input fields (`input`, `textarea`, `select`, `contentEditable`) and skips non-modifier shortcuts when focus is inside one
 - Uses `next-intl` aware `useRouter` for navigation
 
@@ -143,7 +98,7 @@ function useLocalStorage<T>(
 2. Uses `useIsomorphicLayoutEffect` (runs `useLayoutEffect` on client, `useEffect` on server) to read from `localStorage` **before the browser paints**, eliminating any visible flash
 3. Listens for `StorageEvent` to sync across tabs/windows
 
-**Ref Pattern**: `serialize`, `deserialize`, and `validate` callbacks are stored in refs and updated every render. This avoids stale closures when callers pass inline function literals, and avoids requiring them as effect dependencies.
+**Ref Pattern**: `serialize`, `deserialize`, and `validate` callbacks are stored in refs, updated in a layout effect whenever they change. This avoids stale closures when callers pass inline function literals, and avoids requiring them as effect dependencies.
 
 ## useMounted
 
@@ -153,7 +108,7 @@ Simple hook to detect when the component has mounted on the client.
 function useMounted(): boolean;
 ```
 
-Returns `false` during SSR and the first render, then `true` after `useEffect` fires. Useful for gating client-only rendering.
+Built on `useSyncExternalStore`: returns `false` during SSR and hydration, and `true` on the client after that. Useful for gating client-only rendering.
 
 ## usePluginSettings
 
@@ -164,7 +119,11 @@ interface UsePluginSettingsOptions {
 	schema: PluginSettingsSchema | undefined;
 	initialSettings: Record<string, unknown>;
 	scopes: SettingScopeApi[];
-	onSave: (data: { settings?: Record<string, unknown>; secretSettings?: Record<string, unknown> }) => Promise<void>;
+	onSave: (data: { settings?: Record<string, unknown>; secretSettings?: Record<string, unknown> }) => Promise<void | {
+		validationError?: string;
+		validationSuccess?: string;
+		validationDetails?: Record<string, unknown>;
+	}>;
 	fallbackSettings?: Record<string, unknown>;
 	scope: 'user' | 'work';
 }
@@ -178,6 +137,8 @@ function usePluginSettings(options: UsePluginSettingsOptions): {
 	validationError: string | null;
 	visibleProperties: Record<string, PluginSettingsSchemaProperty>;
 	hasSettings: boolean;
+	saveMessage: string | null;
+	validationDetails: Record<string, unknown> | null;
 	handleFieldChange: (key: string, value: unknown, isSecret: boolean) => void;
 	handleSave: () => Promise<void>;
 	getFieldValue: (key: string, propSchema: PluginSettingsSchemaProperty) => unknown;
@@ -252,7 +213,7 @@ The `syncResolvedPipeline` method auto-selects the backend-resolved pipeline ID 
 
 ## useSidebarPersistence
 
-Persists sidebar width and collapsed state using `useLocalStorage`.
+Persists sidebar width and collapsed state using `useLocalStorage`. No component calls it at present: the dashboard keeps the collapsed state in the `sidebar-collapsed` cookie.
 
 ```typescript
 function useSidebarPersistence(): {
@@ -287,8 +248,8 @@ function useTheme(): {
 
 **Initialization Order**:
 
-1. Starts with `'light'` as default state (safe for SSR)
-2. On mount, checks `localStorage` for stored theme preference
+1. Starts with `'light'` on the server (safe for SSR)
+2. In the browser, the initial state reads the stored theme preference from `localStorage`
 3. Falls back to `window.matchMedia('(prefers-color-scheme: dark)')` system preference
 4. Applies theme by adding/removing the `dark` class on `document.documentElement`
 

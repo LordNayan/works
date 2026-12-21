@@ -55,20 +55,20 @@ The `addItemRef` allows parent components to imperatively add new items to the l
 | **Category filter**      | Dropdown to filter by category                                 |
 | **View toggle**          | Switch between grid and list views                             |
 | **Virtualization**       | Only renders visible rows plus 5 overscan rows                 |
-| **Responsive columns**   | 1 column on mobile, 2 on tablet, 3 on desktop                  |
+| **Responsive columns**   | 1, 2 or 3 columns by the main content width                    |
 | **Memoized cards**       | `React.memo` wrapper prevents unnecessary re-renders           |
 | **Sort order**           | Featured items first, then by `order` field, then alphabetical |
 | **Duplicate prevention** | New items are checked by slug to prevent duplicates            |
 
 ### Responsive Column Layout
 
-The `useColumnCount` hook adjusts the grid column count based on viewport width:
+The `useColumnCount` hook adjusts the grid column count based on the width of the `main-content` container, read with a `ResizeObserver`:
 
-| Viewport Width  | View Mode | Columns |
+| Container Width | View Mode | Columns |
 | --------------- | --------- | ------- |
-| < 640px         | Grid      | 1       |
-| 640px -- 1023px | Grid      | 2       |
-| >= 1024px       | Grid      | 3       |
+| < 480px         | Grid      | 1       |
+| 480px -- 767px  | Grid      | 2       |
+| >= 768px        | Grid      | 3       |
 | Any             | List      | 1       |
 
 ### Virtualization Details
@@ -124,24 +124,25 @@ The `HistoryTable` displays work generation run history as an HTML table with st
 
 ### Columns
 
-| Column        | Field                       | Description                            |
-| ------------- | --------------------------- | -------------------------------------- |
-| Run           | `status`                    | Status badge with color coding         |
-| Started At    | `startedAt` / `createdAt`   | Timestamp rendered by `ShowDateTime`   |
-| Duration      | `durationInSeconds`         | Formatted as `Xh Ym`, `Xm Ys`, or `Xs` |
-| New Items     | `newItemsCount`             | Items created in this run              |
-| Updated Items | `updatedItemsCount`         | Items updated in this run              |
-| Total Items   | `totalItemsCount`           | Total items after this run             |
-| Tokens        | `metrics.total_tokens_used` | Formatted as `X.XK` or `X.XM`          |
+| Column    | Field                       | Description                            |
+| --------- | --------------------------- | -------------------------------------- |
+| Run       | `status`                    | Status badge with color coding         |
+| Started   | `startedAt` / `createdAt`   | Timestamp rendered by `ShowDateTime`   |
+| Duration  | `durationInSeconds`         | Formatted as `Xh Ym`, `Xm Ys`, or `Xs` |
+| New Items | `newItemsCount`             | Items created in this run              |
+| Updated   | `updatedItemsCount`         | Items updated in this run              |
+| Total     | `totalItemsCount`           | Total items after this run             |
+| Tokens    | `metrics.total_tokens_used` | Formatted as `X.XK` or `X.XM`          |
 
 ### Status Color Coding
 
-| Status       | Color | CSS Classes                                       |
-| ------------ | ----- | ------------------------------------------------- |
-| `generating` | Blue  | `bg-blue-100 text-blue-800` / dark variants       |
-| `generated`  | Green | `bg-emerald-100 text-emerald-800` / dark variants |
-| `error`      | Red   | `bg-red-100 text-red-800` / dark variants         |
-| `cancelled`  | Gray  | `bg-gray-200 text-gray-800` / dark variants       |
+| Status                    | Color | CSS Classes                                      |
+| ------------------------- | ----- | ------------------------------------------------ |
+| `generating`              | Blue  | `bg-blue-50 text-blue-700` / dark variants       |
+| `generated`               | Green | `bg-emerald-50 text-emerald-700` / dark variants |
+| `generated` with warnings | Amber | `bg-amber-50 text-amber-700` / dark variants     |
+| `error`                   | Red   | `bg-red-50 text-red-700` / dark variants         |
+| `cancelled`               | Gray  | `bg-muted/60 text-text-muted` / dark variants    |
 
 ### Formatting Utilities
 
@@ -190,7 +191,7 @@ interface PluginGridProps {
 | Flat grid | `false`   | All plugins in a single responsive grid   |
 | Grouped   | `true`    | Plugins organized under category headings |
 
-Both modes use the same responsive grid: `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4`.
+Both modes use the same responsive grid, sized by container queries: `grid-cols-1 @lg/main:grid-cols-2 @3xl/main:grid-cols-3 gap-4`.
 
 ### Category Grouping
 
@@ -214,8 +215,8 @@ Each category section renders a heading using `getCategoryLabel()` followed by a
 
 The grid shows contextual empty states:
 
-- **With search query**: Search icon, "No results" message, and "Clear search" button.
-- **Without search**: Simple "No plugins" message.
+- **With search query**: Search icon, `No plugins match "{query}"` message, and "Clear search" button.
+- **Without search**: Simple "No plugins available" message.
 
 ## MembersList -- Work Members
 
