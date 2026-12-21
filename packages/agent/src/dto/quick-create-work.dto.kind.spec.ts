@@ -8,8 +8,9 @@ import { USER_SELECTABLE_WORK_KINDS } from '../entities/work.entity';
 /**
  * `QuickCreateWorkDto.kind`: the onboarding wizard and the home-page hand-off
  * send it. Its description promises that unknown values are coerced to
- * `default`. The kinds a dedicated flow mints (`company`, `campaign`,
- * `project`) are unknown to this path too.
+ * `default`, `company` included. `campaign` and `project` have their own
+ * create routes, and a quick-create would make a generated directory and
+ * start its generation instead, so they are refused with that route.
  */
 const BASE = {
     slug: 'ai-robots',
@@ -28,7 +29,7 @@ async function parse(kind: unknown) {
 }
 
 describe('QuickCreateWorkDto.kind', () => {
-    it.each(['campaign', 'project', 'company', 'no-such-kind'])(
+    it.each(['company', 'no-such-kind'])(
         'coerces %s to default instead of refusing it',
         async (kind) => {
             const result = await parse(kind);
@@ -36,6 +37,17 @@ describe('QuickCreateWorkDto.kind', () => {
             expect(result.errors).toHaveLength(0);
         },
     );
+
+    it.each([
+        ['campaign', 'POST /api/works/from-campaign-template'],
+        ['project', 'POST /api/works/projects'],
+    ])('refuses %s with the route that creates it', async (kind, route) => {
+        const result = await parse(kind);
+        expect(result.errors).toHaveLength(1);
+        expect(Object.values(result.errors[0].constraints ?? {})).toEqual([
+            `kind "${kind}" is not created by this endpoint: use ${route}`,
+        ]);
+    });
 
     it('keeps every catalog kind as sent', async () => {
         for (const kind of USER_SELECTABLE_WORK_KINDS) {

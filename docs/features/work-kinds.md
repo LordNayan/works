@@ -31,7 +31,7 @@ The vocabulary and the per-kind capability registry live in one shared package (
 Three rules apply everywhere a kind is read or written:
 
 - **Unknown values never crash anything.** `work.kind` is stored as an open string, so a newer server can ship a kind an older dashboard has not heard of. Every consumer routes the value through `normalizeWorkKind()`, which trims, lower-cases, maps `landing` → `landing-page`, and falls back to `default` for anything it does not recognize.
-- **The create path cannot mint `company`, `campaign` or `project`.** Sending `kind: "company"` to `POST /api/works` is coerced to `default`; a Company Work only comes out of the Register-Company flow (`WorkLifecycleService.createCompanyWork`), a Campaign Work only out of campaign activation (`createCampaignWork`), and a Project Work only out of `POST /api/works/projects` (`createProjectWork`), which answers `400 project_works_disabled` unless the API has `EVER_WORKS_PROJECT_WORKS_ENABLED=true` (exactly that string; default off).
+- **The create path cannot mint `company`, `campaign` or `project`.** Sending `kind: "company"` to `POST /api/works` or `POST /api/works/quick-create` is coerced to `default`, while `campaign` and `project` answer `400` with a message that names the route below. A Company Work only comes out of the Register-Company flow (`WorkLifecycleService.createCompanyWork`), a Campaign Work only out of campaign activation (`POST /api/works/from-campaign-template`, `createCampaignWork`), and a Project Work only out of `POST /api/works/projects` (`createProjectWork`), which answers `400 project_works_disabled` unless the API has `EVER_WORKS_PROJECT_WORKS_ENABLED=true` (exactly that string; default off).
 - **Kind is create-only.** `UpdateWorkDto` has no `kind` field, so a `PUT /api/works/:id` carrying one is rejected with `400`. A rename or any other update leaves the persisted kind untouched.
 
 The dashboard's **Store** chip creates a Store Work like any other kind chip, and it is gated by the `works-store` flag like every other chip: while that flag resolves to `false` (the hosted platform today) it renders as an inert **Soon** chip on `/new`, `/works/new` and the `/works` composer; on installs without PostHog it is live. While the flag is off, the dashboard's create actions (the chat assistant's included) refuse a Store Work as well; with it on, the chat assistant creates one when you ask it for a store. A Store Work can also be created from the **Store** chip on the ever.works home page or with `kind: "store"` through the API — see [Store Builder](./store-builder.md).
@@ -206,13 +206,14 @@ curl -X POST "https://api.ever.works/api/works" \
 
 The response is the usual envelope — `{ "status": "success", "work": { ..., "kind": "blog", "websiteTemplateId": null } }` — and the kind is echoed by `GET /api/works/:id` and in the `GET /api/works` listing. Input is normalized at the boundary (`normalizeCreateWorkKind`, enforced by `@IsIn` on `CreateWorkDto`):
 
-| You send                                                 | Persisted                               |
-| -------------------------------------------------------- | --------------------------------------- |
-| `"blog"`, `" WEBSITE "`                                  | `blog`, `website`                       |
-| `"landing"`                                              | `landing-page`                          |
-| `"company"`                                              | `default`                               |
-| unknown string, number, `null`, `""`, or omitted         | `default`                               |
-| `"campaign"`, `"project"`, or any unknown extra property | `400` (`@IsIn`, `forbidNonWhitelisted`) |
+| You send                                         | Persisted                                                |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| `"blog"`, `" WEBSITE "`                          | `blog`, `website`                                        |
+| `"landing"`                                      | `landing-page`                                           |
+| `"company"`                                      | `default`                                                |
+| unknown string, number, `null`, `""`, or omitted | `default`                                                |
+| `"campaign"`, `"project"`                        | `400` (`@IsIn`), naming the route that creates that kind |
+| any unknown extra property                       | `400` (`forbidNonWhitelisted`)                           |
 
 To pin a template at the same time, add `"websiteTemplateId": "classic"` (or `"web"`, `"minimal"`, `"web-minimal"`); an unknown id is a `400`.
 

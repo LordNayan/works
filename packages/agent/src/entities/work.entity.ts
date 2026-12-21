@@ -118,11 +118,10 @@ const REQUESTABLE_WORK_KINDS: ReadonlySet<string> = new Set<string>([
 
 /**
  * Normalize the `kind` of a create REQUEST — the `CreateWorkDto` and
- * `QuickCreateWorkDto` transforms. Same rules as `normalizeCreateWorkKind`,
- * plus one: `campaign` and `project` are minted by their own flows and are
- * not offered by the create endpoints, so a request naming one becomes
- * `'default'` like any other value outside the catalog. The result is
- * always a member of the DTOs' `@IsIn` list, which stays as the guard.
+ * `QuickCreateWorkDto` transforms. Same rules as `normalizeCreateWorkKind`:
+ * a kind with its own create route (`campaign`, `project`) is kept, so the
+ * DTOs' `@IsIn` refuses it with that route ({@link requestedWorkKindRefusal}),
+ * and any other value outside the catalog becomes `'default'`.
  *
  * Programmatic callers (the create service, the account import) keep
  * `normalizeCreateWorkKind`.
@@ -132,10 +131,33 @@ export function normalizeRequestedWorkKind(value?: string | null): WorkKind | un
     if (kind === undefined) {
         return undefined;
     }
-    if (REQUESTABLE_WORK_KINDS.has(kind)) {
+    const isRequestable = REQUESTABLE_WORK_KINDS.has(kind);
+    const hasOwnRoute = OWN_CREATE_ROUTE_BY_KIND.has(kind);
+    if (isRequestable || hasOwnRoute) {
         return kind;
     }
     return 'default';
+}
+
+/**
+ * Kinds the general create endpoints do not make, with the route that does.
+ * A `default` Work in their place would provision repositories (and, on
+ * quick-create, start generation) for a caller who asked for neither.
+ */
+const OWN_CREATE_ROUTE_BY_KIND: ReadonlyMap<string, string> = new Map([
+    ['campaign', 'POST /api/works/from-campaign-template'],
+    ['project', 'POST /api/works/projects'],
+]);
+
+/** The 400 message of the create DTOs' `kind` check. */
+export function requestedWorkKindRefusal(kind: unknown): string {
+    if (typeof kind === 'string') {
+        const route = OWN_CREATE_ROUTE_BY_KIND.get(kind);
+        if (route) {
+            return `kind "${kind}" is not created by this endpoint: use ${route}`;
+        }
+    }
+    return `kind must be one of the following values: ${[...REQUESTABLE_WORK_KINDS].join(', ')}`;
 }
 
 /**

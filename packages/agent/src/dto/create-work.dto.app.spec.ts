@@ -192,16 +192,22 @@ describe('CreateWorkDto — App Work fields (APW-01 T5)', () => {
             }
         });
 
-        it('coerces `campaign` and `project` to `default` like any kind outside the catalog', async () => {
-            // Both are in `WORK_KINDS` but minted by their own flows, so the
-            // create path does not offer them. They used to pass the kind
-            // Transform unchanged and then fail `@IsIn` with a 400, against the
-            // property's own description ("Unknown values are coerced to
-            // "default""). They now take the same road as `company`.
+        it('refuses `campaign` and `project` with the route that creates them', async () => {
+            // Both are in `WORK_KINDS` but minted by their own flows. As a
+            // `default` Work they would get repositories the caller never asked
+            // for, so the 400 names the route that makes them instead.
+            const routes: Record<string, string> = {
+                campaign: 'POST /api/works/from-campaign-template',
+                project: 'POST /api/works/projects',
+            };
             for (const kind of ['campaign', 'project', 'Campaign']) {
                 const dto = instance({ ...bareBase, kind });
-                expect(dto.kind).toBe('default');
-                expect(await validate(dto)).toHaveLength(0);
+                const canonical = kind.toLowerCase();
+                const errors = await validate(dto);
+                expect(dto.kind).toBe(canonical);
+                expect(errors.map((error) => error.constraints?.isIn)).toEqual([
+                    `kind "${canonical}" is not created by this endpoint: use ${routes[canonical]}`,
+                ]);
             }
         });
     });

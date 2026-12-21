@@ -13,7 +13,11 @@ import {
 import { WORK_SLUG_MAX_LENGTH } from '@ever-works/contracts';
 import { MarkdownReadmeConfigDto } from './create-work.dto';
 import { sanitizeDescription, sanitizeName, sanitizePrompt } from '../utils/sanitize.util';
-import { normalizeRequestedWorkKind, USER_SELECTABLE_WORK_KINDS } from '../entities/work.entity';
+import {
+    normalizeRequestedWorkKind,
+    requestedWorkKindRefusal,
+    USER_SELECTABLE_WORK_KINDS,
+} from '../entities/work.entity';
 
 /**
  * EW-617 G4 — payload for `POST /api/works/quick-create`.
@@ -123,13 +127,16 @@ export class QuickCreateWorkDto {
             'knowledge-base, store). ' +
             'Forwarded into CreateWorkDto so the kind-aware default website template applies. ' +
             'Unknown values are coerced to "default"; omitted keeps the column default. ' +
+            '`campaign` and `project` are refused with a 400 that names the route creating them. ' +
             '`repo` needs a `repositoryUrl`, which quick-create does not carry, and has nothing to generate — ' +
             'the request is rejected with 400; register a Repository Work through POST /api/works instead.',
         enum: [...USER_SELECTABLE_WORK_KINDS, 'default'],
     })
     @IsOptional()
     @IsString()
-    @IsIn([...USER_SELECTABLE_WORK_KINDS, 'default'])
+    @IsIn([...USER_SELECTABLE_WORK_KINDS, 'default'], {
+        message: ({ value }) => requestedWorkKindRefusal(value),
+    })
     @Transform(({ value }) => normalizeRequestedWorkKind(value))
     kind?: string;
 
