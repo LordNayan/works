@@ -2173,8 +2173,10 @@ export class KnowledgeBaseService {
      * writes degrades to a dangling forward-pointer on the survivor
      * (benign), never to a superseded doc without its replacement.
      *
-     * Accepting a `proposed` decision also flips `reviewState` to
-     * `accepted` — an explicit status acceptance IS the human review.
+     * Accepting or superseding a `proposed` decision also flips
+     * `reviewState` to `accepted`: that explicit choice IS the human
+     * review, so the document leaves the review queue. A superseded
+     * decision still stays out of default context injection.
      */
     async transitionDecisionStatus(
         workId: string,
@@ -2244,7 +2246,9 @@ export class KnowledgeBaseService {
         }
 
         const patch: Partial<WorkKnowledgeDocument> = { decision, updatedById: userId };
-        if (current === KbDecisionStatus.PROPOSED && next === KbDecisionStatus.ACCEPTED) {
+        const settlesProposal =
+            next === KbDecisionStatus.ACCEPTED || next === KbDecisionStatus.SUPERSEDED;
+        if (current === KbDecisionStatus.PROPOSED && settlesProposal) {
             patch.reviewState = KbReviewState.ACCEPTED;
         }
 

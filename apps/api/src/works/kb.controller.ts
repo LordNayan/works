@@ -648,7 +648,7 @@ export class KbController {
     @ApiOperation({
         summary: 'Transition the status of a decision-class KB document',
         description:
-            'Platform-side decision status machine (proposed → accepted → superseded → archived; archived reachable from every non-terminal state). Owner-scoped; validates the transition and returns 409 on an illegal move. Transitioning to superseded with `supersededByDocId` records the replacement chain on both documents.',
+            'Platform-side decision status machine (proposed → accepted → superseded → archived; a proposed decision can also be superseded directly; archived reachable from every non-terminal state). Owner-scoped; validates the transition and returns 409 on an illegal move. Transitioning to superseded with `supersededByDocId` records the replacement chain on both documents.',
     })
     @ApiResponse({ status: 200, description: 'Decision status transitioned' })
     @ApiResponse({ status: 400, description: 'Not a decision-class document' })

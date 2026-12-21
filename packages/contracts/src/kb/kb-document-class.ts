@@ -32,7 +32,7 @@ export type KbDocumentClass = (typeof KB_DOCUMENT_CLASSES)[number];
  * M4). Transitions are platform-side only — an API call flips the
  * status transactionally, validated against the status machine:
  *
- *   proposed → accepted | archived
+ *   proposed → accepted | superseded | archived
  *   accepted → superseded | archived
  *   superseded → archived
  *   archived → (terminal)

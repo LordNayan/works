@@ -211,7 +211,7 @@ A `decision`-class document records a call: what was decided, why, and whether i
 proposed  →  accepted  →  superseded  →  archived
 ```
 
-`archived` is reachable from any non-terminal state, and an illegal move is refused with `409`. Superseding with a `supersededByDocId` records the replacement on both documents, so a reader always lands on the decision currently in force. Accepted decisions are injected into every run in their own labelled section, ahead of general notes; a superseded or archived one that a query drags back is labelled _historical — replaced by_ so the archive is never served as current truth.
+`archived` is reachable from any non-terminal state, a `proposed` decision can also be superseded directly when a decision already in force covers it, and an illegal move is refused with `409`. Superseding with a `supersededByDocId` records the replacement on both documents, so a reader always lands on the decision currently in force. Accepted decisions are injected into every run in their own labelled section, ahead of general notes; a superseded or archived one that a query drags back is labelled _historical — replaced by_ so the archive is never served as current truth.
 
 ### How to: clear a Work's review queue
 

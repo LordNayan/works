@@ -60,14 +60,20 @@ export enum KbDecisionStatus {
 /**
  * The decision status machine: `proposed → accepted → superseded →
  * archived`, with `archived` reachable from every non-terminal state
- * (rejecting a proposal, retiring a live decision). `archived` is
- * terminal; nothing ever moves backwards — a reversed call is demoted
- * (superseded, chain-linked), never resurrected in place.
+ * (rejecting a proposal, retiring a live decision). A proposal can also
+ * be superseded directly, when a decision already in force covers it
+ * (the review queue's Supersede). `archived` is terminal; nothing ever
+ * moves backwards — a reversed call is demoted (superseded,
+ * chain-linked), never resurrected in place.
  */
 export const KB_DECISION_STATUS_TRANSITIONS: Readonly<
     Record<KbDecisionStatus, ReadonlyArray<KbDecisionStatus>>
 > = {
-    [KbDecisionStatus.PROPOSED]: [KbDecisionStatus.ACCEPTED, KbDecisionStatus.ARCHIVED],
+    [KbDecisionStatus.PROPOSED]: [
+        KbDecisionStatus.ACCEPTED,
+        KbDecisionStatus.SUPERSEDED,
+        KbDecisionStatus.ARCHIVED,
+    ],
     [KbDecisionStatus.ACCEPTED]: [KbDecisionStatus.SUPERSEDED, KbDecisionStatus.ARCHIVED],
     [KbDecisionStatus.SUPERSEDED]: [KbDecisionStatus.ARCHIVED],
     [KbDecisionStatus.ARCHIVED]: [],

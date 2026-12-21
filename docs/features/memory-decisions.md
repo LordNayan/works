@@ -25,7 +25,7 @@ A KB document with `class: decision` records a choice — what was decided, why,
 proposed  →  accepted  →  superseded  →  archived
 ```
 
-`archived` is reachable from any non-terminal state. Illegal moves are rejected with `409`.
+`archived` is reachable from any non-terminal state, and a `proposed` decision can also be superseded directly when a decision already in force covers it. Illegal moves are rejected with `409`.
 
 ```
 POST /api/works/:id/kb/documents/:docId/decision-status
