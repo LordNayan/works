@@ -922,6 +922,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Tunggu hingga lampiran selesai diunggah sebelum memulai obrolan.",
+                "uploadFailed": "Hapus lampiran yang gagal diunggah sebelum memulai obrolan.",
+                "startInChat": "Mulai di obrolan",
+                "examples": {
+                    "aiCodingAssistants": "mis. \"Pilih asisten coding AI terbaik dan perbarui daftarnya setiap minggu\"",
+                    "climateTech": "mis. \"Kelola direktori perusahaan teknologi iklim yang mendukung kerja jarak jauh\"",
+                    "mcpServers": "mis. \"Pantau server MCP baru yang rilis setiap minggu dan tandai yang paling menonjol\"",
+                    "observability": "mis. \"Terbitkan perbandingan terbaru alat observabilitas open source untuk investor setiap bulan\"",
+                    "eslintRules": "mis. \"Jaga awesome list aturan ESLint untuk TypeScript tetap sesuai dengan rilis terbaru\"",
+                    "tailwindLibraries": "mis. \"Buat direktori khusus pustaka komponen Tailwind dan perbarui metadatanya\""
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             },
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "mis. \"Asisten riset yang mengumpulkan makalah keamanan AI dan merangkumnya setiap minggu\"",
+                    "contentEditor": "mis. \"Editor konten yang menulis ulang deskripsi direktori kami dengan gaya yang konsisten\"",
+                    "releaseNotes": "mis. \"Penulis catatan rilis yang memantau repositori dan mengusulkan draf\"",
+                    "prTriage": "mis. \"Agen triase PR yang memberi label pada PR baru dari komunitas dan menyarankan peninjau\""
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "Tautan"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, other {Mengunggah # berkas}}",
+                "failed": "{count, plural, other {# unggahan gagal}}",
+                "attached": "{count, plural, other {# berkas terlampir}}"
+            },
+            "uploadingPercent": "Mengunggah: {progress} persen",
+            "uploadFailed": "Unggahan gagal",
+            "attachButton": "Tambahkan lampiran",
+            "attachTitle": "Tambahkan gambar, berkas, atau folder",
+            "attachTitleWithRepo": "Tambahkan gambar, berkas, folder, atau repositori GitHub",
+            "attachMenuLabel": "Opsi lampiran",
+            "attachMenu": {
+                "image": {
+                    "label": "Tambahkan foto",
+                    "hint": "Atau tempel tangkapan layar"
+                },
+                "file": {
+                    "label": "Unggah berkas",
+                    "hint": "PDF, dokumen, data, kode"
+                },
+                "folder": {
+                    "label": "Unggah folder",
+                    "hint": "Semua isinya"
+                },
+                "github": {
+                    "label": "Impor repositori GitHub",
+                    "hint": "URL repositori publik"
+                }
+            },
+            "githubForm": {
+                "label": "URL repositori GitHub",
+                "invalidUrl": "Masukkan URL seperti https://github.com/owner/repo",
+                "cancel": "Batal",
+                "add": "Tambahkan"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

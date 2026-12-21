@@ -894,6 +894,17 @@
                 "label": "Démarrer une nouvelle Mission",
                 "submitTitle": "Créer la Mission",
                 "minLength": "La description doit comporter au moins 10 caractères.",
+                "uploading": "Attendez la fin de l'envoi des pièces jointes avant de démarrer le chat.",
+                "uploadFailed": "Retirez les pièces jointes dont l'envoi a échoué avant de démarrer le chat.",
+                "startInChat": "Démarrer dans le chat",
+                "examples": {
+                    "aiCodingAssistants": "ex. « Sélectionner les meilleurs assistants de code IA et mettre la liste à jour chaque semaine »",
+                    "climateTech": "ex. « Tenir un annuaire des entreprises de la climate tech ouvertes au télétravail »",
+                    "mcpServers": "ex. « Suivre les nouveaux serveurs MCP publiés chaque semaine et signaler les plus marquants »",
+                    "observability": "ex. « Publier chaque mois un comparatif à jour des outils d'observabilité open source, destiné aux investisseurs »",
+                    "eslintRules": "ex. « Garder une liste awesome de règles ESLint pour TypeScript à jour avec les dernières versions »",
+                    "tailwindLibraries": "ex. « Lancer un annuaire de niche des bibliothèques de composants Tailwind et tenir leurs métadonnées à jour »"
+                },
                 "created": "Mission créée",
                 "error": "Impossible de créer la Mission. Veuillez réessayer."
             },
@@ -1203,7 +1214,13 @@
             "prompt": {
                 "label": "Décrivez l'Agent que vous souhaitez",
                 "minLength": "Décrivez votre Agent avec quelques mots de plus.",
-                "submitTitle": "Construire cet Agent"
+                "submitTitle": "Construire cet Agent",
+                "examples": {
+                    "researchAssistant": "ex. « Assistant de recherche qui rassemble les articles sur la sécurité de l'IA et les résume chaque semaine »",
+                    "contentEditor": "ex. « Éditeur de contenu qui réécrit les descriptions de notre annuaire sur un ton cohérent »",
+                    "releaseNotes": "ex. « Rédacteur de notes de version qui suit un dépôt et propose des brouillons »",
+                    "prTriage": "ex. « Agent de tri des PR qui étiquette les nouvelles PR de la communauté et suggère des relecteurs »"
+                }
             },
             "chips": {
                 "viewAll": "Voir tout",
@@ -11696,6 +11713,43 @@
                 "link": "Lien"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, one {Envoi de # fichier} other {Envoi de # fichiers}}",
+                "failed": "{count, plural, one {# envoi a échoué} other {# envois ont échoué}}",
+                "attached": "{count, plural, one {# fichier joint} other {# fichiers joints}}"
+            },
+            "uploadingPercent": "Envoi : {progress} pour cent",
+            "uploadFailed": "Échec de l'envoi",
+            "attachButton": "Ajouter une pièce jointe",
+            "attachTitle": "Ajouter des images, des fichiers ou des dossiers",
+            "attachTitleWithRepo": "Ajouter des images, des fichiers, des dossiers ou un dépôt GitHub",
+            "attachMenuLabel": "Options des pièces jointes",
+            "attachMenu": {
+                "image": {
+                    "label": "Ajouter des photos",
+                    "hint": "Ou collez une capture d'écran"
+                },
+                "file": {
+                    "label": "Envoyer des fichiers",
+                    "hint": "PDF, documents, données, code"
+                },
+                "folder": {
+                    "label": "Envoyer un dossier",
+                    "hint": "Tout son contenu"
+                },
+                "github": {
+                    "label": "Importer un dépôt GitHub",
+                    "hint": "URL d'un dépôt public"
+                }
+            },
+            "githubForm": {
+                "label": "URL du dépôt GitHub",
+                "invalidUrl": "Saisissez une URL comme https://github.com/owner/repo",
+                "cancel": "Annuler",
+                "add": "Ajouter"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

@@ -1386,6 +1386,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Wait for attachments to finish uploading before starting the chat.",
+                "uploadFailed": "Remove failed attachments before starting the chat.",
+                "startInChat": "Start in chat",
+                "examples": {
+                    "aiCodingAssistants": "e.g. \"Curate the best AI coding assistants and refresh the list weekly\"",
+                    "climateTech": "e.g. \"Maintain a directory of remote-friendly climate-tech companies\"",
+                    "mcpServers": "e.g. \"Track new MCP servers shipped each week and tag the standout ones\"",
+                    "observability": "e.g. \"Publish a fresh investor-targeted comparison of OSS observability tools every month\"",
+                    "eslintRules": "e.g. \"Keep an awesome-list of TypeScript ESLint rules in sync with the latest releases\"",
+                    "tailwindLibraries": "e.g. \"Spin up a niche directory of Tailwind component libraries and refresh metadata\""
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             },
@@ -2021,7 +2032,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "e.g. \"Research assistant that fetches AI safety papers and summarizes them weekly\"",
+                    "contentEditor": "e.g. \"Content editor that rewrites our directory descriptions in a consistent voice\"",
+                    "releaseNotes": "e.g. \"Release-notes drafter that watches a repo and proposes draft notes\"",
+                    "prTriage": "e.g. \"PR triage agent that labels new community PRs and suggests reviewers\""
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -14609,6 +14626,43 @@
                 "link": "Link"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "Uploading {count, plural, one {# file} other {# files}}",
+                "failed": "{count, plural, one {# upload failed} other {# uploads failed}}",
+                "attached": "{count, plural, one {# file attached} other {# files attached}}"
+            },
+            "uploadingPercent": "Uploading {progress} percent",
+            "uploadFailed": "Upload failed",
+            "attachButton": "Add attachment",
+            "attachTitle": "Add images, files, or folders",
+            "attachTitleWithRepo": "Add images, files, folders, or a GitHub repo",
+            "attachMenuLabel": "Attachment options",
+            "attachMenu": {
+                "image": {
+                    "label": "Add photos",
+                    "hint": "Or paste a screenshot"
+                },
+                "file": {
+                    "label": "Upload files",
+                    "hint": "PDF, docs, data, code"
+                },
+                "folder": {
+                    "label": "Upload a folder",
+                    "hint": "Everything inside it"
+                },
+                "github": {
+                    "label": "Import GitHub repo",
+                    "hint": "Public repository URL"
+                }
+            },
+            "githubForm": {
+                "label": "GitHub repo URL",
+                "invalidUrl": "Enter a URL like https://github.com/owner/repo",
+                "cancel": "Cancel",
+                "add": "Add"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

@@ -894,6 +894,17 @@
                 "label": "התחל משימה חדשה",
                 "submitTitle": "צור משימה",
                 "minLength": "התיאור חייב להכיל לפחות 10 תווים.",
+                "uploading": "המתינו לסיום העלאת הקבצים המצורפים לפני התחלת הצ'אט.",
+                "uploadFailed": "הסירו קבצים מצורפים שהעלאתם נכשלה לפני התחלת הצ'אט.",
+                "startInChat": "התחל בצ'אט",
+                "examples": {
+                    "aiCodingAssistants": "לדוגמה \"לאסוף את עוזרי התכנות הטובים ביותר מבוססי AI ולעדכן את הרשימה בכל שבוע\"",
+                    "climateTech": "לדוגמה \"לנהל מדריך של חברות אקלים-טק שמאפשרות עבודה מרחוק\"",
+                    "mcpServers": "לדוגמה \"לעקוב אחרי שרתי MCP חדשים שיוצאים בכל שבוע ולסמן את הבולטים שבהם\"",
+                    "observability": "לדוגמה \"לפרסם בכל חודש השוואה עדכנית של כלי ניטור בקוד פתוח, מיועדת למשקיעים\"",
+                    "eslintRules": "לדוגמה \"לשמור רשימת awesome של כללי ESLint ל-TypeScript מעודכנת לגרסאות האחרונות\"",
+                    "tailwindLibraries": "לדוגמה \"להקים מדריך נישה של ספריות רכיבים ל-Tailwind ולעדכן את המטא-נתונים שלהן\""
+                },
                 "created": "המשימה נוצרה",
                 "error": "לא ניתן ליצור משימה. אנא נסה שוב."
             },
@@ -1203,7 +1214,13 @@
             "prompt": {
                 "label": "תאר את הסוכן שאתה רוצה",
                 "minLength": "תאר את הסוכן שלך במילים נוספות.",
-                "submitTitle": "בנה את הסוכן הזה"
+                "submitTitle": "בנה את הסוכן הזה",
+                "examples": {
+                    "researchAssistant": "לדוגמה \"עוזר מחקר שאוסף מאמרים על בטיחות AI ומסכם אותם בכל שבוע\"",
+                    "contentEditor": "לדוגמה \"עורך תוכן שכותב מחדש את התיאורים במדריך שלנו בקול אחיד\"",
+                    "releaseNotes": "לדוגמה \"כותב הערות גרסה שעוקב אחרי מאגר ומציע טיוטות\"",
+                    "prTriage": "לדוגמה \"סוכן מיון PR שמתייג PR חדשים מהקהילה ומציע סוקרים\""
+                }
             },
             "chips": {
                 "viewAll": "הצג הכל",
@@ -11696,6 +11713,43 @@
                 "link": "קישור"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, one {מעלה קובץ אחד} other {מעלה # קבצים}}",
+                "failed": "{count, plural, one {העלאה אחת נכשלה} other {# העלאות נכשלו}}",
+                "attached": "{count, plural, one {צורף קובץ אחד} other {צורפו # קבצים}}"
+            },
+            "uploadingPercent": "מעלה: {progress} אחוז",
+            "uploadFailed": "ההעלאה נכשלה",
+            "attachButton": "הוספת קובץ מצורף",
+            "attachTitle": "הוספת תמונות, קבצים או תיקיות",
+            "attachTitleWithRepo": "הוספת תמונות, קבצים, תיקיות או מאגר GitHub",
+            "attachMenuLabel": "אפשרויות צירוף",
+            "attachMenu": {
+                "image": {
+                    "label": "הוספת תמונות",
+                    "hint": "או הדבקת צילום מסך"
+                },
+                "file": {
+                    "label": "העלאת קבצים",
+                    "hint": "PDF, מסמכים, נתונים, קוד"
+                },
+                "folder": {
+                    "label": "העלאת תיקייה",
+                    "hint": "כל מה שבתוכה"
+                },
+                "github": {
+                    "label": "ייבוא מאגר GitHub",
+                    "hint": "כתובת URL של מאגר ציבורי"
+                }
+            },
+            "githubForm": {
+                "label": "כתובת ה-URL של מאגר GitHub",
+                "invalidUrl": "יש להזין כתובת URL כמו https://github.com/owner/repo",
+                "cancel": "ביטול",
+                "add": "הוספה"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

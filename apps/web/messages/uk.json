@@ -922,6 +922,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Дочекайтеся завершення завантаження вкладень, перш ніж починати чат.",
+                "uploadFailed": "Видаліть вкладення, які не вдалося завантажити, перш ніж починати чат.",
+                "startInChat": "Почати в чаті",
+                "examples": {
+                    "aiCodingAssistants": "напр. «Відбирати найкращих ШІ-асистентів для програмування й щотижня оновлювати список»",
+                    "climateTech": "напр. «Вести каталог кліматичних технологічних компаній, де можна працювати віддалено»",
+                    "mcpServers": "напр. «Стежити за новими MCP-серверами, що виходять щотижня, і позначати найпомітніші»",
+                    "observability": "напр. «Щомісяця публікувати свіже порівняння open-source інструментів спостережуваності для інвесторів»",
+                    "eslintRules": "напр. «Підтримувати awesome-список правил ESLint для TypeScript в актуальному стані з останніми релізами»",
+                    "tailwindLibraries": "напр. «Запустити нішевий каталог бібліотек компонентів Tailwind і оновлювати їхні метадані»"
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             },
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "напр. «Асистент-дослідник, який збирає статті про безпеку ШІ й щотижня робить їх огляд»",
+                    "contentEditor": "напр. «Редактор, який переписує описи в нашому каталозі в єдиному стилі»",
+                    "releaseNotes": "напр. «Укладач нотаток до релізів, який стежить за репозиторієм і пропонує чернетки»",
+                    "prTriage": "напр. «Агент для розбору PR, який позначає нові PR від спільноти й пропонує рецензентів»"
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "Посилання"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, one {Завантажується # файл} few {Завантажуються # файли} many {Завантажуються # файлів} other {Завантажуються # файлу}}",
+                "failed": "{count, plural, one {# завантаження не вдалося} few {# завантаження не вдалися} many {# завантажень не вдалося} other {# завантаження не вдалося}}",
+                "attached": "{count, plural, one {Прикріплено # файл} few {Прикріплено # файли} many {Прикріплено # файлів} other {Прикріплено # файлу}}"
+            },
+            "uploadingPercent": "Завантаження: {progress} відсотків",
+            "uploadFailed": "Не вдалося завантажити",
+            "attachButton": "Додати вкладення",
+            "attachTitle": "Додати зображення, файли або папки",
+            "attachTitleWithRepo": "Додати зображення, файли, папки або репозиторій GitHub",
+            "attachMenuLabel": "Параметри вкладень",
+            "attachMenu": {
+                "image": {
+                    "label": "Додати фото",
+                    "hint": "Або вставте знімок екрана"
+                },
+                "file": {
+                    "label": "Завантажити файли",
+                    "hint": "PDF, документи, дані, код"
+                },
+                "folder": {
+                    "label": "Завантажити папку",
+                    "hint": "Увесь її вміст"
+                },
+                "github": {
+                    "label": "Імпортувати репозиторій GitHub",
+                    "hint": "URL публічного репозиторію"
+                }
+            },
+            "githubForm": {
+                "label": "URL репозиторію GitHub",
+                "invalidUrl": "Введіть URL, наприклад https://github.com/owner/repo",
+                "cancel": "Скасувати",
+                "add": "Додати"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

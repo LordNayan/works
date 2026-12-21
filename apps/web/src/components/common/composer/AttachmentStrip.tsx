@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useWorkspaceScope } from '@/lib/hooks/use-workspace-scope';
 import { withUploadServeScope } from '@/lib/api/upload-serve-url';
 import { safeDownloadHref } from '@/lib/utils/safe-link';
@@ -154,6 +155,7 @@ function RetryButton({
 }
 
 function TileFace({ attachment }: { readonly attachment: ComposerFileAttachment }) {
+    const t = useTranslations('common.promptComposer');
     const { displayName, uploading, progress, error, file } = attachment;
     const kind = fileIconKind(displayName, file.type);
     const Icon = KIND_ICONS[kind];
@@ -180,7 +182,7 @@ function TileFace({ attachment }: { readonly attachment: ComposerFileAttachment 
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                     <span
                         className="text-[10px] font-medium tabular-nums"
-                        aria-label={`Uploading ${progress} percent`}
+                        aria-label={t('uploadingPercent', { progress })}
                     >
                         {progress}%
                     </span>

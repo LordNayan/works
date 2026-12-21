@@ -922,6 +922,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "请等待附件上传完成后再开始聊天。",
+                "uploadFailed": "请先移除上传失败的附件，再开始聊天。",
+                "startInChat": "在聊天中开始",
+                "examples": {
+                    "aiCodingAssistants": "例如“精选最好的 AI 编程助手，并每周更新列表”",
+                    "climateTech": "例如“维护一个支持远程办公的气候科技公司目录”",
+                    "mcpServers": "例如“追踪每周发布的新 MCP 服务器，并为其中的佼佼者打上标签”",
+                    "observability": "例如“每月发布一份面向投资者的开源可观测性工具最新对比”",
+                    "eslintRules": "例如“让 TypeScript ESLint 规则的 awesome 列表与最新版本保持同步”",
+                    "tailwindLibraries": "例如“搭建一个 Tailwind 组件库的垂直目录，并更新其元数据”"
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             },
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "例如“收集 AI 安全论文并每周进行总结的研究助手”",
+                    "contentEditor": "例如“用统一语气改写我们目录描述的内容编辑”",
+                    "releaseNotes": "例如“关注代码仓库并起草发布说明的撰写助手”",
+                    "prTriage": "例如“为社区新 PR 添加标签并推荐审阅者的 PR 分诊代理”"
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "链接"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, other {正在上传 # 个文件}}",
+                "failed": "{count, plural, other {# 个文件上传失败}}",
+                "attached": "{count, plural, other {已附加 # 个文件}}"
+            },
+            "uploadingPercent": "正在上传：{progress}%",
+            "uploadFailed": "上传失败",
+            "attachButton": "添加附件",
+            "attachTitle": "添加图片、文件或文件夹",
+            "attachTitleWithRepo": "添加图片、文件、文件夹或 GitHub 仓库",
+            "attachMenuLabel": "附件选项",
+            "attachMenu": {
+                "image": {
+                    "label": "添加照片",
+                    "hint": "或粘贴截图"
+                },
+                "file": {
+                    "label": "上传文件",
+                    "hint": "PDF、文档、数据、代码"
+                },
+                "folder": {
+                    "label": "上传文件夹",
+                    "hint": "其中的所有内容"
+                },
+                "github": {
+                    "label": "导入 GitHub 仓库",
+                    "hint": "公开仓库的 URL"
+                }
+            },
+            "githubForm": {
+                "label": "GitHub 仓库 URL",
+                "invalidUrl": "请输入类似 https://github.com/owner/repo 的 URL",
+                "cancel": "取消",
+                "add": "添加"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

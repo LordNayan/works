@@ -930,6 +930,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Wacht tot de bijlagen zijn geüpload voordat je de chat start.",
+                "uploadFailed": "Verwijder mislukte bijlagen voordat je de chat start.",
+                "startInChat": "Starten in de chat",
+                "examples": {
+                    "aiCodingAssistants": "bijv. \"De beste AI-codeerassistenten selecteren en de lijst elke week bijwerken\"",
+                    "climateTech": "bijv. \"Een overzicht bijhouden van klimaattechbedrijven die op afstand werken mogelijk maken\"",
+                    "mcpServers": "bijv. \"Elke week nieuwe MCP-servers volgen en de opvallendste markeren\"",
+                    "observability": "bijv. \"Elke maand een nieuwe vergelijking van open-source observability-tools voor investeerders publiceren\"",
+                    "eslintRules": "bijv. \"Een awesome-lijst met TypeScript-ESLint-regels gelijk houden met de nieuwste releases\"",
+                    "tailwindLibraries": "bijv. \"Een nichegids van Tailwind-componentbibliotheken opzetten en de metadata bijwerken\""
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             }
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "bijv. \"Onderzoeksassistent die artikelen over AI-veiligheid verzamelt en elke week samenvat\"",
+                    "contentEditor": "bijv. \"Contentredacteur die de beschrijvingen in onze gids in een consistente toon herschrijft\"",
+                    "releaseNotes": "bijv. \"Schrijver van release notes die een repository volgt en concepten voorstelt\"",
+                    "prTriage": "bijv. \"PR-triage-agent die nieuwe community-PR's labelt en reviewers voorstelt\""
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "Link"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, one {# bestand wordt geüpload} other {# bestanden worden geüpload}}",
+                "failed": "{count, plural, one {# upload mislukt} other {# uploads mislukt}}",
+                "attached": "{count, plural, one {# bestand bijgevoegd} other {# bestanden bijgevoegd}}"
+            },
+            "uploadingPercent": "Uploaden: {progress} procent",
+            "uploadFailed": "Uploaden mislukt",
+            "attachButton": "Bijlage toevoegen",
+            "attachTitle": "Afbeeldingen, bestanden of mappen toevoegen",
+            "attachTitleWithRepo": "Afbeeldingen, bestanden, mappen of een GitHub-repository toevoegen",
+            "attachMenuLabel": "Bijlageopties",
+            "attachMenu": {
+                "image": {
+                    "label": "Foto's toevoegen",
+                    "hint": "Of plak een schermafbeelding"
+                },
+                "file": {
+                    "label": "Bestanden uploaden",
+                    "hint": "PDF, documenten, data, code"
+                },
+                "folder": {
+                    "label": "Een map uploaden",
+                    "hint": "Alles wat erin staat"
+                },
+                "github": {
+                    "label": "GitHub-repository importeren",
+                    "hint": "URL van een openbare repository"
+                }
+            },
+            "githubForm": {
+                "label": "URL van de GitHub-repository",
+                "invalidUrl": "Voer een URL in zoals https://github.com/owner/repo",
+                "cancel": "Annuleren",
+                "add": "Toevoegen"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

@@ -922,6 +922,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "चैट शुरू करने से पहले अटैचमेंट का अपलोड पूरा होने तक प्रतीक्षा करें।",
+                "uploadFailed": "चैट शुरू करने से पहले विफल अटैचमेंट हटाएँ।",
+                "startInChat": "चैट में शुरू करें",
+                "examples": {
+                    "aiCodingAssistants": "उदा. \"सबसे अच्छे AI कोडिंग असिस्टेंट चुनें और हर हफ़्ते सूची अपडेट करें\"",
+                    "climateTech": "उदा. \"रिमोट काम की सुविधा देने वाली क्लाइमेट-टेक कंपनियों की एक डायरेक्टरी बनाए रखें\"",
+                    "mcpServers": "उदा. \"हर हफ़्ते आने वाले नए MCP सर्वर पर नज़र रखें और सबसे ख़ास को टैग करें\"",
+                    "observability": "उदा. \"हर महीने निवेशकों के लिए ओपन-सोर्स ऑब्ज़र्वेबिलिटी टूल्स की एक नई तुलना प्रकाशित करें\"",
+                    "eslintRules": "उदा. \"TypeScript ESLint नियमों की एक awesome-list को नवीनतम रिलीज़ के साथ अपडेट रखें\"",
+                    "tailwindLibraries": "उदा. \"Tailwind कंपोनेंट लाइब्रेरी की एक खास डायरेक्टरी शुरू करें और उनका मेटाडेटा अपडेट करें\""
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             },
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "उदा. \"रिसर्च असिस्टेंट जो AI सुरक्षा पर पेपर इकट्ठा करे और हर हफ़्ते उनका सारांश दे\"",
+                    "contentEditor": "उदा. \"कंटेंट एडिटर जो हमारी डायरेक्टरी के विवरण एक जैसी शैली में दोबारा लिखे\"",
+                    "releaseNotes": "उदा. \"रिलीज़ नोट्स लेखक जो किसी रिपॉज़िटरी पर नज़र रखे और ड्राफ़्ट सुझाए\"",
+                    "prTriage": "उदा. \"PR ट्राइएज एजेंट जो कम्युनिटी के नए PR पर लेबल लगाए और रिव्यूअर सुझाए\""
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "लिंक"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, one {# फ़ाइल अपलोड हो रही है} other {# फ़ाइलें अपलोड हो रही हैं}}",
+                "failed": "{count, plural, one {# अपलोड विफल रहा} other {# अपलोड विफल रहे}}",
+                "attached": "{count, plural, one {# फ़ाइल संलग्न है} other {# फ़ाइलें संलग्न हैं}}"
+            },
+            "uploadingPercent": "अपलोड हो रहा है: {progress} प्रतिशत",
+            "uploadFailed": "अपलोड विफल रहा",
+            "attachButton": "अटैचमेंट जोड़ें",
+            "attachTitle": "इमेज, फ़ाइलें या फ़ोल्डर जोड़ें",
+            "attachTitleWithRepo": "इमेज, फ़ाइलें, फ़ोल्डर या कोई GitHub रिपॉज़िटरी जोड़ें",
+            "attachMenuLabel": "अटैचमेंट विकल्प",
+            "attachMenu": {
+                "image": {
+                    "label": "फ़ोटो जोड़ें",
+                    "hint": "या कोई स्क्रीनशॉट पेस्ट करें"
+                },
+                "file": {
+                    "label": "फ़ाइलें अपलोड करें",
+                    "hint": "PDF, दस्तावेज़, डेटा, कोड"
+                },
+                "folder": {
+                    "label": "फ़ोल्डर अपलोड करें",
+                    "hint": "उसके अंदर का सब कुछ"
+                },
+                "github": {
+                    "label": "GitHub रिपॉज़िटरी इम्पोर्ट करें",
+                    "hint": "सार्वजनिक रिपॉज़िटरी का URL"
+                }
+            },
+            "githubForm": {
+                "label": "GitHub रिपॉज़िटरी का URL",
+                "invalidUrl": "https://github.com/owner/repo जैसा URL डालें",
+                "cancel": "रद्द करें",
+                "add": "जोड़ें"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

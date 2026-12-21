@@ -894,6 +894,17 @@
                 "label": "ابدأ مهمة جديدة",
                 "submitTitle": "إنشاء مهمة",
                 "minLength": "يجب أن تكون الوصف على الأقل 10 أحرف.",
+                "uploading": "انتظر حتى يكتمل رفع المرفقات قبل بدء المحادثة.",
+                "uploadFailed": "أزل المرفقات التي فشل رفعها قبل بدء المحادثة.",
+                "startInChat": "ابدأ في المحادثة",
+                "examples": {
+                    "aiCodingAssistants": "مثال: «اختر أفضل مساعدي البرمجة بالذكاء الاصطناعي وحدّث القائمة كل أسبوع»",
+                    "climateTech": "مثال: «حافظ على دليل لشركات التقنيات المناخية التي تتيح العمل عن بُعد»",
+                    "mcpServers": "مثال: «تابع خوادم MCP الجديدة التي تصدر كل أسبوع وميّز أبرزها»",
+                    "observability": "مثال: «انشر كل شهر مقارنة محدّثة لأدوات المراقبة مفتوحة المصدر موجّهة إلى المستثمرين»",
+                    "eslintRules": "مثال: «حافظ على قائمة awesome لقواعد ESLint الخاصة بـ TypeScript متوافقة مع أحدث الإصدارات»",
+                    "tailwindLibraries": "مثال: «أنشئ دليلًا متخصصًا لمكتبات مكونات Tailwind وحدّث بياناتها الوصفية»"
+                },
                 "created": "تم إنشاء المهمة",
                 "error": "لم يتمكن من إنشاء المهمة. يرجى المحاولة مرة أخرى."
             },
@@ -1203,7 +1214,13 @@
             "prompt": {
                 "label": "صف الوكيل الذي تريده",
                 "minLength": "صف وكيلك ببضع كلمات أخرى.",
-                "submitTitle": "بناء هذا الوكيل"
+                "submitTitle": "بناء هذا الوكيل",
+                "examples": {
+                    "researchAssistant": "مثال: «مساعد بحث يجمع الأوراق البحثية عن أمان الذكاء الاصطناعي ويلخّصها كل أسبوع»",
+                    "contentEditor": "مثال: «محرر محتوى يعيد كتابة أوصاف دليلنا بأسلوب موحّد»",
+                    "releaseNotes": "مثال: «كاتب ملاحظات الإصدار يتابع مستودعًا ويقترح مسودات»",
+                    "prTriage": "مثال: «وكيل لفرز طلبات الدمج يصنّف طلبات الدمج الجديدة من المجتمع ويقترح مراجعين»"
+                }
             },
             "chips": {
                 "viewAll": "عرض الكل",
@@ -11696,6 +11713,43 @@
                 "link": "رابط"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, one {جارٍ رفع ملف واحد} two {جارٍ رفع ملفين} few {جارٍ رفع # ملفات} many {جارٍ رفع # ملفًا} other {جارٍ رفع # ملف}}",
+                "failed": "{count, plural, one {فشل رفع ملف واحد} two {فشل رفع ملفين} few {فشل رفع # ملفات} many {فشل رفع # ملفًا} other {فشل رفع # ملف}}",
+                "attached": "{count, plural, one {تم إرفاق ملف واحد} two {تم إرفاق ملفين} few {تم إرفاق # ملفات} many {تم إرفاق # ملفًا} other {تم إرفاق # ملف}}"
+            },
+            "uploadingPercent": "جارٍ الرفع: {progress} بالمئة",
+            "uploadFailed": "فشل الرفع",
+            "attachButton": "إضافة مرفق",
+            "attachTitle": "إضافة صور أو ملفات أو مجلدات",
+            "attachTitleWithRepo": "إضافة صور أو ملفات أو مجلدات أو مستودع GitHub",
+            "attachMenuLabel": "خيارات المرفقات",
+            "attachMenu": {
+                "image": {
+                    "label": "إضافة صور",
+                    "hint": "أو الصق لقطة شاشة"
+                },
+                "file": {
+                    "label": "رفع ملفات",
+                    "hint": "PDF ومستندات وبيانات وشيفرة"
+                },
+                "folder": {
+                    "label": "رفع مجلد",
+                    "hint": "كل ما بداخله"
+                },
+                "github": {
+                    "label": "استيراد مستودع GitHub",
+                    "hint": "عنوان URL لمستودع عام"
+                }
+            },
+            "githubForm": {
+                "label": "عنوان URL لمستودع GitHub",
+                "invalidUrl": "أدخل عنوان URL مثل https://github.com/owner/repo",
+                "cancel": "إلغاء",
+                "add": "إضافة"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

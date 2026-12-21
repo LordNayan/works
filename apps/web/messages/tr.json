@@ -922,6 +922,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Sohbeti başlatmadan önce eklerin yüklenmesinin bitmesini bekleyin.",
+                "uploadFailed": "Sohbeti başlatmadan önce yüklenemeyen ekleri kaldırın.",
+                "startInChat": "Sohbette başlat",
+                "examples": {
+                    "aiCodingAssistants": "örn. “En iyi yapay zekâ kodlama asistanlarını seç ve listeyi her hafta güncelle”",
+                    "climateTech": "örn. “Uzaktan çalışmaya uygun iklim teknolojisi şirketlerinden oluşan bir dizin tut”",
+                    "mcpServers": "örn. “Her hafta çıkan yeni MCP sunucularını takip et ve öne çıkanları işaretle”",
+                    "observability": "örn. “Her ay yatırımcılara yönelik, açık kaynak gözlemlenebilirlik araçlarının güncel bir karşılaştırmasını yayınla”",
+                    "eslintRules": "örn. “TypeScript ESLint kurallarından oluşan bir awesome listesini en son sürümlerle güncel tut”",
+                    "tailwindLibraries": "örn. “Tailwind bileşen kütüphaneleri için niş bir dizin kur ve meta verilerini güncelle”"
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             },
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "örn. “Yapay zekâ güvenliği makalelerini toplayıp her hafta özetleyen araştırma asistanı”",
+                    "contentEditor": "örn. “Dizin açıklamalarımızı tutarlı bir üslupla yeniden yazan içerik editörü”",
+                    "releaseNotes": "örn. “Bir depoyu izleyip sürüm notu taslakları öneren sürüm notu yazarı”",
+                    "prTriage": "örn. “Topluluktan gelen yeni PR'ları etiketleyip gözden geçirenler öneren PR ön değerlendirme ajanı”"
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "Bağlantı"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, other {# dosya yükleniyor}}",
+                "failed": "{count, plural, other {# yükleme başarısız oldu}}",
+                "attached": "{count, plural, other {# dosya eklendi}}"
+            },
+            "uploadingPercent": "Yükleniyor: yüzde {progress}",
+            "uploadFailed": "Yükleme başarısız oldu",
+            "attachButton": "Ek ekle",
+            "attachTitle": "Görsel, dosya veya klasör ekle",
+            "attachTitleWithRepo": "Görsel, dosya, klasör veya bir GitHub deposu ekle",
+            "attachMenuLabel": "Ek seçenekleri",
+            "attachMenu": {
+                "image": {
+                    "label": "Fotoğraf ekle",
+                    "hint": "Ya da bir ekran görüntüsü yapıştır"
+                },
+                "file": {
+                    "label": "Dosya yükle",
+                    "hint": "PDF, belgeler, veriler, kod"
+                },
+                "folder": {
+                    "label": "Klasör yükle",
+                    "hint": "İçindeki her şey"
+                },
+                "github": {
+                    "label": "GitHub deposunu içe aktar",
+                    "hint": "Herkese açık depo URL'si"
+                }
+            },
+            "githubForm": {
+                "label": "GitHub deposu URL'si",
+                "invalidUrl": "https://github.com/owner/repo gibi bir URL girin",
+                "cancel": "İptal",
+                "add": "Ekle"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

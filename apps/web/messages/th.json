@@ -922,6 +922,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "รอให้อัปโหลดไฟล์แนบเสร็จก่อนเริ่มแชต",
+                "uploadFailed": "นำไฟล์แนบที่อัปโหลดไม่สำเร็จออกก่อนเริ่มแชต",
+                "startInChat": "เริ่มในแชต",
+                "examples": {
+                    "aiCodingAssistants": "เช่น “คัดเลือกผู้ช่วยเขียนโค้ด AI ที่ดีที่สุดและอัปเดตรายการทุกสัปดาห์”",
+                    "climateTech": "เช่น “ดูแลไดเรกทอรีบริษัทเทคโนโลยีภูมิอากาศที่เปิดให้ทำงานทางไกล”",
+                    "mcpServers": "เช่น “ติดตามเซิร์ฟเวอร์ MCP ใหม่ที่ออกทุกสัปดาห์และติดแท็กตัวที่โดดเด่น”",
+                    "observability": "เช่น “เผยแพร่การเปรียบเทียบเครื่องมือ observability แบบโอเพนซอร์สฉบับใหม่สำหรับนักลงทุนทุกเดือน”",
+                    "eslintRules": "เช่น “ดูแล awesome list ของกฎ ESLint สำหรับ TypeScript ให้ทันรุ่นล่าสุดเสมอ”",
+                    "tailwindLibraries": "เช่น “สร้างไดเรกทอรีเฉพาะทางของไลบรารีคอมโพเนนต์ Tailwind และอัปเดตเมทาดาทา”"
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             },
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "เช่น “ผู้ช่วยวิจัยที่รวบรวมบทความด้านความปลอดภัยของ AI และสรุปให้ทุกสัปดาห์”",
+                    "contentEditor": "เช่น “บรรณาธิการเนื้อหาที่เขียนคำอธิบายในไดเรกทอรีของเราใหม่ด้วยน้ำเสียงเดียวกัน”",
+                    "releaseNotes": "เช่น “ผู้ร่างบันทึกประจำรุ่นที่เฝ้าดูรีโพสิทอรีและเสนอฉบับร่าง”",
+                    "prTriage": "เช่น “เอเจนต์คัดกรอง PR ที่ติดป้ายกำกับ PR ใหม่จากชุมชนและแนะนำผู้รีวิว”"
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "ลิงก์"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, other {กำลังอัปโหลด # ไฟล์}}",
+                "failed": "{count, plural, other {อัปโหลดไม่สำเร็จ # รายการ}}",
+                "attached": "{count, plural, other {แนบแล้ว # ไฟล์}}"
+            },
+            "uploadingPercent": "กำลังอัปโหลด {progress} เปอร์เซ็นต์",
+            "uploadFailed": "อัปโหลดไม่สำเร็จ",
+            "attachButton": "เพิ่มไฟล์แนบ",
+            "attachTitle": "เพิ่มรูปภาพ ไฟล์ หรือโฟลเดอร์",
+            "attachTitleWithRepo": "เพิ่มรูปภาพ ไฟล์ โฟลเดอร์ หรือรีโพสิทอรี GitHub",
+            "attachMenuLabel": "ตัวเลือกไฟล์แนบ",
+            "attachMenu": {
+                "image": {
+                    "label": "เพิ่มรูปภาพ",
+                    "hint": "หรือวางภาพหน้าจอ"
+                },
+                "file": {
+                    "label": "อัปโหลดไฟล์",
+                    "hint": "PDF เอกสาร ข้อมูล โค้ด"
+                },
+                "folder": {
+                    "label": "อัปโหลดโฟลเดอร์",
+                    "hint": "ทุกอย่างที่อยู่ข้างใน"
+                },
+                "github": {
+                    "label": "นำเข้ารีโพสิทอรี GitHub",
+                    "hint": "URL ของรีโพสิทอรีสาธารณะ"
+                }
+            },
+            "githubForm": {
+                "label": "URL ของรีโพสิทอรี GitHub",
+                "invalidUrl": "ป้อน URL เช่น https://github.com/owner/repo",
+                "cancel": "ยกเลิก",
+                "add": "เพิ่ม"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

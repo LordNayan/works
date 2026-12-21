@@ -930,6 +930,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "채팅을 시작하기 전에 첨부 파일 업로드가 끝날 때까지 기다려 주세요.",
+                "uploadFailed": "채팅을 시작하기 전에 업로드에 실패한 첨부 파일을 제거하세요.",
+                "startInChat": "채팅에서 시작",
+                "examples": {
+                    "aiCodingAssistants": "예: \"최고의 AI 코딩 어시스턴트를 선별하고 매주 목록 업데이트하기\"",
+                    "climateTech": "예: \"원격 근무가 가능한 기후테크 기업 디렉터리 운영하기\"",
+                    "mcpServers": "예: \"매주 출시되는 새 MCP 서버를 추적하고 눈에 띄는 서버에 태그 달기\"",
+                    "observability": "예: \"투자자를 위한 오픈 소스 관측성 도구 비교를 매달 새로 발행하기\"",
+                    "eslintRules": "예: \"TypeScript ESLint 규칙 awesome 리스트를 최신 릴리스에 맞춰 유지하기\"",
+                    "tailwindLibraries": "예: \"Tailwind 컴포넌트 라이브러리 전문 디렉터리를 만들고 메타데이터 업데이트하기\""
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             }
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "예: \"AI 안전 논문을 모아 매주 요약하는 리서치 어시스턴트\"",
+                    "contentEditor": "예: \"디렉터리 설명을 일관된 어조로 다시 쓰는 콘텐츠 편집자\"",
+                    "releaseNotes": "예: \"저장소를 지켜보고 릴리스 노트 초안을 제안하는 작성자\"",
+                    "prTriage": "예: \"커뮤니티의 새 PR에 라벨을 달고 리뷰어를 제안하는 PR 분류 에이전트\""
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "링크"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, other {파일 #개 업로드 중}}",
+                "failed": "{count, plural, other {업로드 #개 실패}}",
+                "attached": "{count, plural, other {파일 #개 첨부됨}}"
+            },
+            "uploadingPercent": "업로드 중: {progress}퍼센트",
+            "uploadFailed": "업로드 실패",
+            "attachButton": "첨부 파일 추가",
+            "attachTitle": "이미지, 파일 또는 폴더 추가",
+            "attachTitleWithRepo": "이미지, 파일, 폴더 또는 GitHub 저장소 추가",
+            "attachMenuLabel": "첨부 옵션",
+            "attachMenu": {
+                "image": {
+                    "label": "사진 추가",
+                    "hint": "또는 스크린샷 붙여넣기"
+                },
+                "file": {
+                    "label": "파일 업로드",
+                    "hint": "PDF, 문서, 데이터, 코드"
+                },
+                "folder": {
+                    "label": "폴더 업로드",
+                    "hint": "폴더 안의 모든 항목"
+                },
+                "github": {
+                    "label": "GitHub 저장소 가져오기",
+                    "hint": "공개 저장소 URL"
+                }
+            },
+            "githubForm": {
+                "label": "GitHub 저장소 URL",
+                "invalidUrl": "https://github.com/owner/repo 형식의 URL을 입력하세요",
+                "cancel": "취소",
+                "add": "추가"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

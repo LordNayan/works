@@ -930,6 +930,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "チャットを開始する前に、添付ファイルのアップロードが完了するまでお待ちください。",
+                "uploadFailed": "チャットを開始する前に、アップロードに失敗した添付ファイルを削除してください。",
+                "startInChat": "チャットで開始",
+                "examples": {
+                    "aiCodingAssistants": "例: 「最高のAIコーディングアシスタントを厳選し、毎週リストを更新する」",
+                    "climateTech": "例: 「リモートワークができる気候テック企業のディレクトリを管理する」",
+                    "mcpServers": "例: 「毎週リリースされる新しいMCPサーバーを追跡し、注目のものにタグを付ける」",
+                    "observability": "例: 「投資家向けに、オープンソースのオブザーバビリティツールの最新比較を毎月公開する」",
+                    "eslintRules": "例: 「TypeScript向けESLintルールのawesomeリストを最新リリースに合わせて更新し続ける」",
+                    "tailwindLibraries": "例: 「Tailwindコンポーネントライブラリの専門ディレクトリを立ち上げ、メタデータを更新する」"
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             }
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "例: 「AI安全性に関する論文を集め、毎週要約するリサーチアシスタント」",
+                    "contentEditor": "例: 「ディレクトリの説明文を一貫したトーンで書き直すコンテンツ編集者」",
+                    "releaseNotes": "例: 「リポジトリを監視し、リリースノートの下書きを提案するライター」",
+                    "prTriage": "例: 「コミュニティからの新しいPRにラベルを付け、レビュアーを提案するPRトリアージエージェント」"
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "リンク"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, other {# 件のファイルをアップロード中}}",
+                "failed": "{count, plural, other {# 件のアップロードに失敗しました}}",
+                "attached": "{count, plural, other {# 件のファイルを添付済み}}"
+            },
+            "uploadingPercent": "アップロード中: {progress} パーセント",
+            "uploadFailed": "アップロードに失敗しました",
+            "attachButton": "添付ファイルを追加",
+            "attachTitle": "画像、ファイル、フォルダーを追加",
+            "attachTitleWithRepo": "画像、ファイル、フォルダー、GitHubリポジトリを追加",
+            "attachMenuLabel": "添付オプション",
+            "attachMenu": {
+                "image": {
+                    "label": "写真を追加",
+                    "hint": "スクリーンショットを貼り付けることもできます"
+                },
+                "file": {
+                    "label": "ファイルをアップロード",
+                    "hint": "PDF、ドキュメント、データ、コード"
+                },
+                "folder": {
+                    "label": "フォルダーをアップロード",
+                    "hint": "中身をすべて"
+                },
+                "github": {
+                    "label": "GitHubリポジトリをインポート",
+                    "hint": "公開リポジトリのURL"
+                }
+            },
+            "githubForm": {
+                "label": "GitHubリポジトリのURL",
+                "invalidUrl": "https://github.com/owner/repo のようなURLを入力してください",
+                "cancel": "キャンセル",
+                "add": "追加"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

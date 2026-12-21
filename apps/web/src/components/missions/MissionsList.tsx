@@ -1,7 +1,7 @@
 'use client';
 
 import { RECORD_TAB_PARAM, withRecordTab, type RecordListView } from '@/lib/record-visibility';
-import { useState, useTransition, useEffect, type ReactNode } from 'react';
+import { useState, useTransition, useEffect, useMemo, type ReactNode } from 'react';
 import { HelpLink } from '@/components/help/HelpLink';
 import { Target, Search, PenLine } from 'lucide-react';
 import { Select } from '@/components/ui/select';
@@ -57,14 +57,15 @@ interface MissionsListProps {
  * Mission-only composer.
  */
 
-const MISSION_PLACEHOLDERS: ReadonlyArray<string> = [
-    'e.g. "Curate the best AI coding assistants and refresh the list weekly"',
-    'e.g. "Maintain a directory of remote-friendly climate-tech companies"',
-    'e.g. "Track new MCP servers shipped each week and tag the standout ones"',
-    'e.g. "Publish a fresh investor-targeted comparison of OSS observability tools every month"',
-    'e.g. "Keep an awesome-list of TypeScript ESLint rules in sync with the latest releases"',
-    'e.g. "Spin up a niche directory of Tailwind component libraries and refresh metadata"',
-];
+/** Example prompts the composer types out, under `dashboard.missionsPage.quickAdd.examples`. */
+const MISSION_EXAMPLE_KEYS = [
+    'aiCodingAssistants',
+    'climateTech',
+    'mcpServers',
+    'observability',
+    'eslintRules',
+    'tailwindLibraries',
+] as const;
 
 export function MissionsList({
     missions,
@@ -75,6 +76,11 @@ export function MissionsList({
     tab = 'mine',
 }: MissionsListProps) {
     const t = useTranslations('dashboard.missionsPage');
+    // The composer restarts its typing animation whenever this list changes, so it is kept stable.
+    const placeholderExamples = useMemo(
+        () => MISSION_EXAMPLE_KEYS.map((key) => t(`quickAdd.examples.${key}`)),
+        [t],
+    );
     const [draft, setDraft] = useState('');
     const [attachments, setAttachments] = useState<ReadonlyArray<ComposerAttachment>>([]);
     const [submitting, startSubmit] = useTransition();
@@ -94,14 +100,14 @@ export function MissionsList({
             (a) => (a.kind === 'file' || a.kind === 'folder-file') && a.uploading,
         );
         if (uploadsInProgress) {
-            toast.error('Wait for attachments to finish uploading before starting the chat.');
+            toast.error(t('quickAdd.uploading'));
             return;
         }
         const failedUploads = attachments.some(
             (a) => (a.kind === 'file' || a.kind === 'folder-file') && a.error,
         );
         if (failedUploads) {
-            toast.error('Remove failed attachments before starting the chat.');
+            toast.error(t('quickAdd.uploadFailed'));
             return;
         }
         // The quick-add composer no longer creates a Mission inline.
@@ -151,9 +157,9 @@ export function MissionsList({
                     onChange={setDraft}
                     onSubmit={submit}
                     submitting={submitting}
-                    placeholderExamples={MISSION_PLACEHOLDERS}
+                    placeholderExamples={placeholderExamples}
                     ariaLabel={t('quickAdd.label')}
-                    submitTitle="Start in chat"
+                    submitTitle={t('quickAdd.startInChat')}
                     testId="missions-quick-add"
                     onAttachmentsChange={setAttachments}
                 />

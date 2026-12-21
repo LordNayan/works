@@ -922,6 +922,17 @@
                 "label": "Start a new Mission",
                 "submitTitle": "Create Mission",
                 "minLength": "Description must be at least 10 characters.",
+                "uploading": "Hãy chờ tệp đính kèm tải lên xong trước khi bắt đầu trò chuyện.",
+                "uploadFailed": "Hãy xóa các tệp đính kèm tải lên thất bại trước khi bắt đầu trò chuyện.",
+                "startInChat": "Bắt đầu trong trò chuyện",
+                "examples": {
+                    "aiCodingAssistants": "vd. “Tuyển chọn những trợ lý lập trình AI tốt nhất và cập nhật danh sách hằng tuần”",
+                    "climateTech": "vd. “Duy trì danh bạ các công ty công nghệ khí hậu cho phép làm việc từ xa”",
+                    "mcpServers": "vd. “Theo dõi các máy chủ MCP mới ra mắt mỗi tuần và gắn thẻ những cái nổi bật”",
+                    "observability": "vd. “Mỗi tháng đăng một bản so sánh mới về các công cụ quan sát hệ thống mã nguồn mở dành cho nhà đầu tư”",
+                    "eslintRules": "vd. “Giữ một danh sách awesome về các quy tắc ESLint cho TypeScript luôn khớp với các bản phát hành mới nhất”",
+                    "tailwindLibraries": "vd. “Dựng một danh bạ chuyên biệt về thư viện component Tailwind và cập nhật siêu dữ liệu”"
+                },
                 "created": "Mission created",
                 "error": "Couldn't create Mission. Please try again."
             },
@@ -1254,7 +1265,13 @@
             "prompt": {
                 "label": "Describe the Agent you want",
                 "minLength": "Describe your Agent in a few more words.",
-                "submitTitle": "Build this Agent"
+                "submitTitle": "Build this Agent",
+                "examples": {
+                    "researchAssistant": "vd. “Trợ lý nghiên cứu thu thập các bài báo về an toàn AI và tóm tắt chúng hằng tuần”",
+                    "contentEditor": "vd. “Biên tập viên viết lại mô tả trong danh bạ của chúng tôi với một giọng văn thống nhất”",
+                    "releaseNotes": "vd. “Người soạn ghi chú phát hành theo dõi một kho mã và đề xuất bản nháp”",
+                    "prTriage": "vd. “Agent phân loại PR gắn nhãn các PR mới từ cộng đồng và gợi ý người review”"
+                }
             },
             "chips": {
                 "viewAll": "View All",
@@ -11697,6 +11714,43 @@
                 "link": "Liên kết"
             },
             "plainTextFallback": "Shown as plain text: this text is too long or too complex to format safely."
+        },
+        "promptComposer": {
+            "status": {
+                "uploading": "{count, plural, other {Đang tải lên # tệp}}",
+                "failed": "{count, plural, other {# lượt tải lên thất bại}}",
+                "attached": "{count, plural, other {Đã đính kèm # tệp}}"
+            },
+            "uploadingPercent": "Đang tải lên: {progress} phần trăm",
+            "uploadFailed": "Tải lên thất bại",
+            "attachButton": "Thêm tệp đính kèm",
+            "attachTitle": "Thêm hình ảnh, tệp hoặc thư mục",
+            "attachTitleWithRepo": "Thêm hình ảnh, tệp, thư mục hoặc một kho GitHub",
+            "attachMenuLabel": "Tùy chọn đính kèm",
+            "attachMenu": {
+                "image": {
+                    "label": "Thêm ảnh",
+                    "hint": "Hoặc dán ảnh chụp màn hình"
+                },
+                "file": {
+                    "label": "Tải tệp lên",
+                    "hint": "PDF, tài liệu, dữ liệu, mã"
+                },
+                "folder": {
+                    "label": "Tải thư mục lên",
+                    "hint": "Mọi thứ bên trong"
+                },
+                "github": {
+                    "label": "Nhập kho GitHub",
+                    "hint": "URL của kho công khai"
+                }
+            },
+            "githubForm": {
+                "label": "URL kho GitHub",
+                "invalidUrl": "Nhập URL dạng https://github.com/owner/repo",
+                "cancel": "Hủy",
+                "add": "Thêm"
+            }
         },
         "recordEdit": {
             "titleLabel": "Title",

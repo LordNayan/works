@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import { HelpLink } from '@/components/help/HelpLink';
 import { Bot, Network, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -53,12 +53,13 @@ const CHART_LINK_CLASSES =
     'bg-button-primary dark:bg-button-primary-dark hover:bg-button-primary-hover dark:hover:bg-button-primary-hover-dark ' +
     'text-button-primary-foreground dark:text-button-primary-foreground-dark';
 
-const AGENT_PLACEHOLDERS: ReadonlyArray<string> = [
-    'e.g. "Research assistant that fetches AI safety papers and summarizes them weekly"',
-    'e.g. "Content editor that rewrites our directory descriptions in a consistent voice"',
-    'e.g. "Release-notes drafter that watches a repo and proposes draft notes"',
-    'e.g. "PR triage agent that labels new community PRs and suggests reviewers"',
-];
+/** Example prompts the composer types out, under `dashboard.agentsPage.prompt.examples`. */
+const AGENT_EXAMPLE_KEYS = [
+    'researchAssistant',
+    'contentEditor',
+    'releaseNotes',
+    'prTriage',
+] as const;
 
 export interface AgentsListProps {
     agents: Agent[];
@@ -70,6 +71,11 @@ export interface AgentsListProps {
 
 export function AgentsList({ agents, templates = [], userTemplates = [] }: AgentsListProps) {
     const t = useTranslations('dashboard.agentsPage');
+    // The composer restarts its typing animation whenever this list changes, so it is kept stable.
+    const placeholderExamples = useMemo(
+        () => AGENT_EXAMPLE_KEYS.map((key) => t(`prompt.examples.${key}`)),
+        [t],
+    );
     const router = useRouter();
     const startFromPrompt = useStartFromPrompt();
     const [prompt, setPrompt] = useState('');
@@ -150,7 +156,7 @@ export function AgentsList({ agents, templates = [], userTemplates = [] }: Agent
                     onChange={setPrompt}
                     onSubmit={submit}
                     submitting={submitting}
-                    placeholderExamples={AGENT_PLACEHOLDERS}
+                    placeholderExamples={placeholderExamples}
                     ariaLabel={t('prompt.label')}
                     submitTitle={t('prompt.submitTitle')}
                     testId="agents-prompt"
