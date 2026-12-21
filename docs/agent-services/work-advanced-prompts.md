@@ -13,13 +13,13 @@ The `WorkAdvancedPromptsService` manages per-work custom prompt overrides that a
 
 ## Architecture
 
-The service provides a thin layer over the `WorkAdvancedPromptsRepository` with ownership-based access control. During generation, the `ItemsGeneratorService` calls `getPromptsForGeneration()` (no auth required) to load custom prompts that augment the standard pipeline prompts.
+The service provides a thin layer over the `WorkAdvancedPromptsRepository` with ownership-based access control. During generation, the step pipeline engine reads the prompts through `GenerationAdvancedPromptsService.resolveForGeneration()` (no auth required, same row and same audit entry as `getPromptsForGeneration()`) and puts them on the pipeline context, where the Standard Pipeline's steps append them to their prompts.
 
 ```
 API Layer (authenticated)                    Generation Pipeline (internal)
         |                                              |
         v                                              v
-getAdvancedPrompts(workId, userId)    getPromptsForGeneration(workId)
+getAdvancedPrompts(workId, userId)    resolveForGeneration(workId)
 updateAdvancedPrompts(workId, dto)           |
 deleteAdvancedPrompts(workId, userId)        v
         |                                  WorkAdvancedPrompts entity
@@ -56,7 +56,7 @@ Creates or updates the custom prompts. Requires editor access.
 
 #### `getPromptsForGeneration(workId)`
 
-Internal method for the generation pipeline. No authentication check -- used by background jobs and internal services.
+Internal read with no authentication check. The generation pipeline uses `GenerationAdvancedPromptsService.resolveForGeneration()`, which reads the same row and writes the same audit entry.
 
 | Parameter | Type     | Description |
 | --------- | -------- | ----------- |
@@ -174,5 +174,5 @@ if (prompts?.categorization) {
 ## Related Services
 
 - [Work Ownership](/agent-services/work-ownership-service) -- provides authorization for prompt management
-- [Items Generator](/agent-services/items-generator) -- consumes prompts during the AI generation pipeline
+- [Standard Pipeline](/plugin-system/standard-pipeline-deep-dive) -- its steps append these prompts during generation
 - [Work Generation](/agent-services/work-generation) -- triggers the pipeline that uses these prompts

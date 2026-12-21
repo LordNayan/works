@@ -4,6 +4,7 @@ jest.mock('@ever-works/agent/work-operations', () => ({
 jest.mock('@ever-works/agent/services', () => ({
     WorkModule: class WorkModule {},
     KnowledgeBaseModule: class KnowledgeBaseModule {},
+    GenerationAdvancedPromptsModule: class GenerationAdvancedPromptsModule {},
 }));
 jest.mock('@ever-works/agent/notifications', () => ({
     NotificationsModule: class NotificationsModule {},
@@ -126,7 +127,11 @@ jest.mock('./trigger-internal.controller', () => ({
 
 import { FacadesModule } from '@ever-works/agent/facades';
 import { NotificationsModule } from '@ever-works/agent/notifications';
-import { KnowledgeBaseModule, WorkModule } from '@ever-works/agent/services';
+import {
+    GenerationAdvancedPromptsModule,
+    KnowledgeBaseModule,
+    WorkModule,
+} from '@ever-works/agent/services';
 import { WorkOperationsModule } from '@ever-works/agent/work-operations';
 import { MissionsModule } from '@ever-works/agent/missions';
 import { AppDeployRequestModule } from '@ever-works/agent/app-runtime';
@@ -157,6 +162,12 @@ describe('TriggerInternalModule', () => {
         // the `@Optional()` parameter resolves `undefined`, and the worker's every Build read
         // answers `Unknown remote target: AppDeployBuildSourceAdapter`.
         expect(meta('imports')).toContain(AppDeployRequestModule);
+    });
+
+    it('imports GenerationAdvancedPromptsModule, whose reader a worker-run generation proxies', () => {
+        // Without it the controller's `@Optional()` reader resolves `undefined` and a worker-run
+        // generation answers `Unknown remote target: GenerationAdvancedPromptsService`.
+        expect(meta('imports')).toContain(GenerationAdvancedPromptsModule);
     });
 
     it('declares the internal trigger controller', () => {

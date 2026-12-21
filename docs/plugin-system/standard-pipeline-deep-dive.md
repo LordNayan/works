@@ -144,11 +144,9 @@ The Standard Pipeline provides a comprehensive form schema through the `IFormSch
 | `capture_screenshots` | `boolean` | `false`    | Capture screenshots for items |
 | `generation_method`   | `string`  | `'CREATE'` | `CREATE` or `CREATE_UPDATE`   |
 
-#### Advanced Settings
+#### Advanced Prompts
 
-| Field              | Type     | Default | Description               |
-| ------------------ | -------- | ------- | ------------------------- |
-| `advanced_prompts` | `object` | `{}`    | Per-step prompt overrides |
+The per-step custom prompts are not a form field. They are the Work's [advanced prompts](../features/advanced-prompts.md): the engine reads them at the start of every run, a resumed one included, and puts them on `context.advancedPrompts`. Each step that has one appends it to its own prompt with `appendCustomPrompt`.
 
 ### Form Schema Provider
 

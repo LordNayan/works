@@ -10,20 +10,13 @@ import type {
 	IPipelineContext,
 	WorkReference,
 	GenerationRequest,
-	ExistingItems
+	ExistingItems,
+	AdvancedPromptsContext
 } from '@ever-works/plugin';
 import type { ReferenceEntry } from '@ever-works/plugin';
 import type { StandardPipelineMetrics } from './step-data-types.js';
 
-export interface AdvancedPromptsContext {
-	readonly relevanceAssessment?: string | null;
-	readonly itemGeneration?: string | null;
-	readonly itemExtraction?: string | null;
-	readonly searchQuery?: string | null;
-	readonly categorization?: string | null;
-	readonly deduplication?: string | null;
-	readonly sourceValidation?: string | null;
-}
+export type { AdvancedPromptsContext } from '@ever-works/plugin';
 
 export interface MutableGenerationContext extends IPipelineContext {
 	work: WorkReference;

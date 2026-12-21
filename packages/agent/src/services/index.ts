@@ -16,6 +16,8 @@ export * from './work-invitation.service';
 export * from './organization-invitation.service';
 export * from './work-import.service';
 export * from './work-advanced-prompts.service';
+export * from './generation-advanced-prompts.service';
+export * from './generation-advanced-prompts.module';
 export * from './repository-management.service';
 export * from './work-taxonomy.service';
 export * from './item-health.service';

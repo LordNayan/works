@@ -30,7 +30,7 @@ import {
     createEmptyPipelineOutputs,
     isPipelineModifierPlugin,
 } from '@ever-works/plugin';
-import type { IKbToolsFacade } from '@ever-works/plugin';
+import type { AdvancedPromptsContext, IKbToolsFacade } from '@ever-works/plugin';
 import type { GenerationStepLog } from '@ever-works/contracts/api';
 import type { KbContextBundleData } from '@ever-works/contracts';
 import { PipelineBuilderService } from './pipeline-builder.service';
@@ -42,6 +42,8 @@ import { KnowledgeBaseService } from '../services/knowledge-base.service';
 import { KbToolsFacadeAdapter } from '../services/kb-tools-facade.adapter';
 import { GeneratorSkillsService } from '../skills/generator-skills.service';
 import { withGeneratorSkills } from './with-generator-skills';
+import { GenerationAdvancedPromptsService } from '../services/generation-advanced-prompts.service';
+import { applyAdvancedPrompts } from './apply-advanced-prompts';
 
 export interface CheckpointData {
     stepIndex: number;
@@ -147,6 +149,10 @@ export class StepPipelineExecutorService {
         // Optional like the KB services: absent, steps get exactly the
         // context they got before.
         @Optional() private readonly generatorSkills?: GeneratorSkillsService,
+        // Advanced prompts feature: the Work's saved custom prompts, looked up
+        // once per run and put on the context the steps read. Optional like
+        // the services above: absent, the context stays as the plugin made it.
+        @Optional() private readonly generationAdvancedPrompts?: GenerationAdvancedPromptsService,
     ) {}
 
     /**
@@ -211,6 +217,26 @@ export class StepPipelineExecutorService {
         }
     }
 
+    /**
+     * Advanced prompts feature: the Work's saved custom prompts, or `null`
+     * when it has none. Same posture as `resolveKbContextSafe`: a failure is
+     * logged and the run goes on without them. Only the run's own Work id is
+     * ever passed, because the lookup checks no access.
+     */
+    private async resolveAdvancedPromptsSafe(
+        work: WorkReference,
+    ): Promise<AdvancedPromptsContext | null> {
+        if (!this.generationAdvancedPrompts || !work.id) return null;
+        try {
+            return await this.generationAdvancedPrompts.resolveForGeneration(work.id);
+        } catch (err) {
+            this.logger.warn(
+                `Advanced prompts lookup failed for work=${work.id}: ${(err as Error).message}. Continuing without advanced prompts.`,
+            );
+            return null;
+        }
+    }
+
     async execute(
         plugin: IPipelinePlugin,
         work: WorkReference,
@@ -229,6 +255,8 @@ export class StepPipelineExecutorService {
         // routing, but a caller wiring the executor directly must not end up
         // with `context.work === undefined` (TypeError at the first `work.id`).
         const context = await plugin.createContext(work, request, existing);
+        const advancedPrompts = await this.resolveAdvancedPromptsSafe(work);
+        applyAdvancedPrompts(context, advancedPrompts);
 
         // Attach log interceptor to capture ALL plugin logger output
         const onLogEntry = options?.onLogEntry;
@@ -614,6 +642,8 @@ export class StepPipelineExecutorService {
         const kbContext = await this.resolveKbContextSafe(context.work, context.request);
         const kbTools = this.resolveKbToolsFacadeSafe(context.work);
         const generatorSkills = await this.resolveGeneratorSkillsSafe(context.work);
+        const advancedPrompts = await this.resolveAdvancedPromptsSafe(context.work);
+        applyAdvancedPrompts(context, advancedPrompts);
         return this.executePipeline(
             plugin,
             context,

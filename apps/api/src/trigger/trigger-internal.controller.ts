@@ -104,6 +104,7 @@ import {
 import { EventIngestService, EventSourcePullService } from '@ever-works/agent/ingest';
 import { DigestService } from '@ever-works/agent/digest';
 import {
+    GenerationAdvancedPromptsService,
     MemoryConsolidationScheduleService,
     MemoryFactEmbedService,
     MemoryFactSweepService,
@@ -851,6 +852,13 @@ export class TriggerInternalController implements OnModuleInit {
         // per the arity rule above.
         @Optional()
         private readonly generatorSkillsService?: GeneratorSkillsService,
+        // Advanced prompts feature: a Work generation the Trigger.dev worker
+        // runs reads the Work's saved custom prompts through
+        // `resolveForGeneration()` over the internal RPC channel. Provided and
+        // exported by the agent `GenerationAdvancedPromptsModule`. Appended
+        // LAST + `@Optional()` per the arity rule above.
+        @Optional()
+        private readonly generationAdvancedPromptsService?: GenerationAdvancedPromptsService,
     ) {}
 
     onModuleInit() {
@@ -1072,6 +1080,18 @@ export class TriggerInternalController implements OnModuleInit {
             // Skills feature: a worker-hosted Work generation calls
             // `resolveForGeneration()` here (allow-list auto-derived).
             GeneratorSkillsService: this.generatorSkillsService,
+            // Advanced prompts feature: a worker-hosted Work generation calls
+            // `resolveForGeneration(workId)` here, and only that: a one-member
+            // facade, so a method added to the service later is not exposed.
+            // The lookup checks no access; the worker passes the id of the
+            // Work it generates. `undefined` (a loud "Unknown remote target")
+            // when the service is not bound.
+            GenerationAdvancedPromptsService: this.generationAdvancedPromptsService
+                ? {
+                      resolveForGeneration: (workId: string) =>
+                          this.generationAdvancedPromptsService!.resolveForGeneration(workId),
+                  }
+                : undefined,
             // APW-02 T28 — the App upstream trio. `AppUpstreamStateService` backs
             // the `app-fork-readiness` / `app-upstream-sync` jobs' claim and
             // probes, `AppUpstreamSyncDispatcherService` backs the

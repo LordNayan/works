@@ -10,6 +10,9 @@ jest.mock('../environments/environments.module', () => ({
 jest.mock('../skills/skills.module', () => ({
     SkillsModule: class SkillsModule {},
 }));
+jest.mock('../services/generation-advanced-prompts.module', () => ({
+    GenerationAdvancedPromptsModule: class GenerationAdvancedPromptsModule {},
+}));
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -25,6 +28,7 @@ import { PluginRegistryService } from '../plugins/services/plugin-registry.servi
 import { PluginContextFactoryService } from '../plugins/services/plugin-context-factory.service';
 import { KnowledgeBaseService } from '../services/knowledge-base.service';
 import { GeneratorSkillsService } from '../skills/generator-skills.service';
+import { GenerationAdvancedPromptsService } from '../services/generation-advanced-prompts.service';
 
 // Silence loggers for the runtime-DI block — keeps assertion failures front-and-centre.
 jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -67,7 +71,7 @@ describe('PipelineModule', () => {
         expect(exports).toHaveLength(5);
     });
 
-    it('imports FacadesModule + KnowledgeBaseModule + EnvironmentsModule + SkillsModule (PluginsModule stays globally-registered)', () => {
+    it('imports FacadesModule + KnowledgeBaseModule + EnvironmentsModule + SkillsModule + GenerationAdvancedPromptsModule (PluginsModule stays globally-registered)', () => {
         const imports = meta('imports') as Array<{ name?: string }>;
         const names = imports.map((m) => m?.name);
         // FacadesModule for AI/Search/Screenshot/etc. facades.
@@ -84,15 +88,19 @@ describe('PipelineModule', () => {
         // Skills: SkillsModule must be in scope so the step executor's
         // @Optional() GeneratorSkillsService injection resolves at runtime.
         expect(names).toContain('SkillsModule');
+        // Advanced prompts: GenerationAdvancedPromptsModule must be in scope so
+        // the step executor's @Optional() GenerationAdvancedPromptsService
+        // injection resolves at runtime.
+        expect(names).toContain('GenerationAdvancedPromptsModule');
         // PluginsModule stays globally-registered via forRoot() at the
         // app root; the pipeline module specifically does NOT import
         // it directly (documentation comment pins this contract).
         expect(names).not.toContain('PluginsModule');
     });
 
-    it('keeps the imports list at the documented 4-module shape', () => {
+    it('keeps the imports list at the documented 5-module shape', () => {
         // Pin so a future silent extra-import is a deliberate change.
-        expect(meta('imports')).toHaveLength(4);
+        expect(meta('imports')).toHaveLength(5);
     });
 });
 
@@ -207,6 +215,31 @@ describe('PipelineModule — runtime DI resolution (row 33c)', () => {
 
         const service = module.get(StepPipelineExecutorService);
         expect((service as any).generatorSkills).toBeUndefined();
+    });
+
+    it('StepPipelineExecutorService resolves GenerationAdvancedPromptsService through its module scope when wired', async () => {
+        const advancedPromptsStub = { resolveForGeneration: jest.fn() };
+
+        const module: TestingModule = await Test.createTestingModule({
+            providers: [
+                StepPipelineExecutorService,
+                PipelineBuilderService,
+                ...baseProviders(),
+                { provide: GenerationAdvancedPromptsService, useValue: advancedPromptsStub },
+            ],
+        }).compile();
+
+        const service = module.get(StepPipelineExecutorService);
+        expect((service as any).generationAdvancedPrompts).toBe(advancedPromptsStub);
+    });
+
+    it('StepPipelineExecutorService: @Optional() injection leaves generationAdvancedPrompts undefined when not in scope', async () => {
+        const module: TestingModule = await Test.createTestingModule({
+            providers: [StepPipelineExecutorService, PipelineBuilderService, ...baseProviders()],
+        }).compile();
+
+        const service = module.get(StepPipelineExecutorService);
+        expect((service as any).generationAdvancedPrompts).toBeUndefined();
     });
 
     it('FullPipelineExecutorService resolves KnowledgeBaseService through its module scope when wired', async () => {

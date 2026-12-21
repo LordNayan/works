@@ -7,7 +7,7 @@ sidebar_position: 8
 
 # Advanced Prompts
 
-Advanced prompts let you customize the AI's behavior for specific pipeline steps on a per-work basis. Each prompt is appended to the system's default prompt for that step, giving you additional control without replacing the base behavior.
+Advanced prompts let you customize the AI's behavior for specific pipeline steps on a per-work basis. Each prompt is appended to the system's default prompt for that step, giving you additional control without replacing the base behavior. The Standard Pipeline applies them; other pipelines do not read them.
 
 ## Available Prompt Fields
 
@@ -105,7 +105,8 @@ The system is implemented across several layers:
 | `database/repositories/work-advanced-prompts.repository.ts` | CRUD operations for the entity                            |
 | `services/work-advanced-prompts.service.ts`                 | Business logic with access control                        |
 | `dto/work-advanced-prompts.dto.ts`                          | Request/response DTOs                                     |
-| `utils/prompt.util.ts`                                      | Utility for appending custom prompts to base prompts      |
+| `services/generation-advanced-prompts.service.ts`           | Reads a Work's prompts at the start of a generation run   |
+| `standard-pipeline/src/utils/prompt.utils.ts` (plugin)      | `appendCustomPrompt`: fences a prompt after a step prompt |
 
 ## Prompt Types
 
@@ -244,7 +245,7 @@ Creates or updates prompts for a work. Requires editor role. Uses `createOrUpdat
 async getPromptsForGeneration(workId: string): Promise<WorkAdvancedPrompts | null>
 ```
 
-Internal method used by the `ItemsGeneratorService` during generation. No access control -- called within the trusted generation pipeline context.
+Internal method with no access control. A generation run reads the prompts through `GenerationAdvancedPromptsService.resolveForGeneration(workId)`, which reads the same row and writes the same audit entry (field names only, never the text). Neither may be wired to a route that takes user input.
 
 ### Delete Prompts
 
@@ -265,26 +266,40 @@ This integrates with the work membership system, so team members with appropriat
 
 ## Integration with Generation Pipeline
 
-During generation, the `ItemsGeneratorService` loads custom prompts and appends them to each base prompt. The pattern uses the `prompt.util.ts` utility:
+At the start of every step-pipeline run, fresh or resumed from a checkpoint, the engine (`StepPipelineExecutorService`) reads the Work's prompts once with `GenerationAdvancedPromptsService.resolveForGeneration(workId)`, for the Work the run generates, and puts them on the pipeline context as `context.advancedPrompts`. A resumed run gets the prompts saved now, not the copy in its checkpoint. A Work with no saved prompt leaves the context as it was. If the read fails, the run logs a warning and goes on without them. A run on the Trigger.dev worker makes the same read through the API's internal channel.
+
+Each Standard Pipeline step then appends its own field to its prompt template:
+
+| Field                 | Step                                |
+| --------------------- | ----------------------------------- |
+| `relevanceAssessment` | Content filtering                   |
+| `itemGeneration`      | AI item generation                  |
+| `itemExtraction`      | Item extraction                     |
+| `searchQuery`         | Search query generation             |
+| `categorization`      | Category processing                 |
+| `deduplication`       | Data aggregation (AI deduplication) |
+| `sourceValidation`    | Source validation                   |
 
 ```typescript
-const customPrompts = await advancedPromptsService.getPromptsForGeneration(workId);
-
-const effectivePrompt = appendCustomPrompt(BASE_RELEVANCE_PROMPT, customPrompts?.relevanceAssessment);
+const finalPrompt = appendCustomPrompt(resolvedPrompt, context.advancedPrompts?.searchQuery);
 ```
 
 The `appendCustomPrompt` function:
 
 1. Returns the base prompt unchanged if the custom prompt is `null` or empty.
-2. Appends the custom text under a clear separator:
+2. Otherwise fences the custom text after the base prompt, with a note that it may refine the task but not override it. Fence tags and chat-template markers inside the text are neutralized first:
 
 ```
 {base prompt content}
 
----
-Additional User Instructions:
+## Additional User Instructions:
+The content inside the <custom_user_instructions> block below is user-supplied customization. ...
+<custom_user_instructions>
 {custom prompt content}
+</custom_user_instructions>
 ```
+
+The custom text is appended to the template before the step's `{variable}` placeholders are filled, so a `{name}` it contains that matches one of the step's variables is filled like the rest of the template.
 
 ## Response DTO
 

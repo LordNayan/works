@@ -5,7 +5,12 @@ import { CacheEntry } from '@ever-works/agent/entities';
 import { DistributedTaskLockService } from '@ever-works/agent/cache';
 import { TriggerInternalController } from './trigger-internal.controller';
 import { WorkOperationsModule } from '@ever-works/agent/work-operations';
-import { KnowledgeBaseModule, MemoryFactsModule, WorkModule } from '@ever-works/agent/services';
+import {
+    GenerationAdvancedPromptsModule,
+    KnowledgeBaseModule,
+    MemoryFactsModule,
+    WorkModule,
+} from '@ever-works/agent/services';
 import { NotificationsModule } from '@ever-works/agent/notifications';
 import { FacadesModule } from '@ever-works/agent/facades';
 import { MissionsModule } from '@ever-works/agent/missions';
@@ -145,6 +150,10 @@ import { AppDependenciesModule } from '@ever-works/agent/app-dependencies';
         // packages/tasks) can drive `sweepStale()` over the internal RPC
         // channel every hour.
         AgentSkillsModule,
+        // Advanced prompts feature: exposes GenerationAdvancedPromptsService
+        // through the remote-proxy controller so a Work generation the
+        // Trigger.dev worker runs reads the Work's saved custom prompts.
+        GenerationAdvancedPromptsModule,
         // Named Conversations — exposes ConversationMessageService through
         // the remote-proxy controller so the agent-conversation-reply task
         // (in packages/tasks) can load the Conversation it answers and

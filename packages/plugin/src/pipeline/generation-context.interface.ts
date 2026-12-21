@@ -128,6 +128,21 @@ export interface ExistingItems {
 }
 
 /**
+ * The custom prompts a Work's editors saved for its generation, one per AI task.
+ * Each is free text written by an editor: a pipeline that uses one must treat it
+ * as untrusted and fence it.
+ */
+export interface AdvancedPromptsContext {
+	readonly relevanceAssessment?: string | null;
+	readonly itemGeneration?: string | null;
+	readonly itemExtraction?: string | null;
+	readonly searchQuery?: string | null;
+	readonly categorization?: string | null;
+	readonly deduplication?: string | null;
+	readonly sourceValidation?: string | null;
+}
+
+/**
  * Minimal pipeline context interface.
  * All pipeline-specific context types extend this.
  * The engine works with this interface only — it never accesses pipeline-specific fields.
@@ -135,6 +150,11 @@ export interface ExistingItems {
 export interface IPipelineContext {
 	readonly work: WorkReference;
 	readonly request: GenerationRequest;
+	/**
+	 * Set by the engine at the start of every run, a resumed one included, from the
+	 * Work's saved advanced prompts. Absent when the Work has none.
+	 */
+	advancedPrompts?: AdvancedPromptsContext | null;
 	shouldStop?: boolean;
 	warnings: string[];
 }

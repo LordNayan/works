@@ -4,6 +4,7 @@ import { FacadesModule } from '../facades/facades.module';
 import { KnowledgeBaseModule } from '../services/knowledge-base.module';
 import { EnvironmentsModule } from '../environments/environments.module';
 import { SkillsModule } from '../skills/skills.module';
+import { GenerationAdvancedPromptsModule } from '../services/generation-advanced-prompts.module';
 
 import { PipelineBuilderService } from './pipeline-builder.service';
 import { StepPipelineExecutorService } from './step-pipeline-executor.service';
@@ -57,9 +58,20 @@ const EXPORTS = [
  * bound for the generator). It imports only `DatabaseModule`,
  * `ActivityLogModule` and the `PolicyModule` leaf, none of which reach
  * back here.
+ *
+ * Advanced prompts: `GenerationAdvancedPromptsModule` is imported for the
+ * `@Optional() GenerationAdvancedPromptsService` on
+ * `StepPipelineExecutorService` (the Work's saved custom prompts). It
+ * imports only `DatabaseModule`.
  */
 @Module({
-    imports: [FacadesModule, KnowledgeBaseModule, EnvironmentsModule, SkillsModule],
+    imports: [
+        FacadesModule,
+        KnowledgeBaseModule,
+        EnvironmentsModule,
+        SkillsModule,
+        GenerationAdvancedPromptsModule,
+    ],
     providers: PROVIDERS,
     exports: EXPORTS,
 })
