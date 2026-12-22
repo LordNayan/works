@@ -137,8 +137,10 @@ export async function findOrCreateRelease(args, token) {
 			name: args.tag,
 			body: releaseBody({ tag: args.tag, sourceRepo: args.source_repo, sourceSha: args.source_sha }),
 			prerelease: args.prerelease,
-			// The API takes a string here: "true", "false" or "legacy".
-			make_latest: args.prerelease ? 'false' : 'true'
+			// Never latest on creation: a cell that fails before its uploads finish would leave an empty release as the
+			// latest one, which the downloads page and every installed app's update check read (v0.460.5, 2026-12-20).
+			// publish() marks it latest once its files are up. The API takes a string here: "true", "false" or "legacy".
+			make_latest: 'false'
 		})
 	});
 	if (created.status === 201) return created.json;
@@ -181,6 +183,14 @@ async function uploadAsset(args, release, file, token) {
 	await uploadContent(args, release, path.basename(file), readFileSync(file), token);
 }
 
+/** Make the release GitHub's latest one (what /releases/latest, the downloads page and electron-updater read). */
+export async function markLatest(args, release, token) {
+	await request('PATCH', `${API}/repos/${args.repo}/releases/${release.id}`, token, {
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ make_latest: 'true' })
+	});
+}
+
 /** Attach the files to the release of args.tag (found or created), each installer followed by its checksum file. */
 export async function publish(args, files, token) {
 	const release = await findOrCreateRelease(args, token);
@@ -193,6 +203,8 @@ export async function publish(args, files, token) {
 			await uploadContent(args, release, checksum.name, Buffer.from(checksum.content), token);
 		}
 	}
+	// Only once every file of this cell is up: the first cell to finish makes a main release the latest one.
+	if (!args.prerelease) await markLatest(args, release, token);
 	return release;
 }
 

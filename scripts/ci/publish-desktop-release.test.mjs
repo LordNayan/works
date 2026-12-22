@@ -216,6 +216,9 @@ async function withGitHub({ existing = [], uploadStatus = 201 } = {}, run) {
 	};
 	try {
 		return { result: await run(), requests };
+	} catch (error) {
+		error.requests = requests;
+		throw error;
 	} finally {
 		globalThis.fetch = original;
 	}
@@ -244,4 +247,50 @@ test('publish replaces an existing checksum asset', async () => {
 	const deleted = calls.indexOf('DELETE /repos/ever-co/works-desktop/releases/assets/5');
 	const uploaded = calls.findIndex((call) => call.includes('name=x.exe.sha256'));
 	assert.ok(deleted !== -1 && deleted < uploaded, calls.join('\n'));
+});
+
+test('findOrCreateRelease creates a main release that is not latest yet', async () => {
+	let sent;
+	await withFetch(
+		[
+			[404, {}],
+			[201, { id: 8 }]
+		],
+		async () => {
+			const original = globalThis.fetch;
+			globalThis.fetch = async (url, init) => {
+				if (init.method === 'POST') sent = JSON.parse(init.body);
+				return original(url, init);
+			};
+			return findOrCreateRelease({ ...ARGS, prerelease: false }, 't');
+		}
+	);
+	assert.equal(sent.prerelease, false);
+	assert.equal(sent.make_latest, 'false');
+});
+
+test('publish marks a main release latest after its uploads', async () => {
+	const [file] = tempFiles({ 'x.exe': 'exe-bytes' });
+	const { requests } = await withGitHub({}, () => publish({ ...ARGS, prerelease: false }, [file], 't'));
+	const last = requests.at(-1);
+	assert.equal(last.call, 'PATCH /repos/ever-co/works-desktop/releases/7');
+	assert.deepEqual(JSON.parse(last.body), { make_latest: 'true' });
+	assert.equal(requests.filter((r) => r.call.startsWith('PATCH')).length, 1);
+});
+
+test('publish never marks a prerelease latest', async () => {
+	const [file] = tempFiles({ 'x.exe': 'exe-bytes' });
+	const { requests } = await withGitHub({}, () => publish({ ...ARGS, prerelease: true }, [file], 't'));
+	assert.equal(requests.filter((r) => r.call.startsWith('PATCH')).length, 0);
+});
+
+test('publish does not mark latest when an upload fails', async () => {
+	const [file] = tempFiles({ 'x.exe': 'exe-bytes' });
+	await assert.rejects(
+		withGitHub({ uploadStatus: 403 }, () => publish({ ...ARGS, prerelease: false }, [file], 't')),
+		(error) =>
+			error instanceof HttpError &&
+			error.status === 403 &&
+			!error.requests.some((request) => request.call.startsWith('PATCH'))
+	);
 });
