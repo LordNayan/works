@@ -71,6 +71,13 @@ linux:
   category: Development
   maintainer: Ever Co. LTD <ever@ever.co>
 
+# Static AppImage runtime (type2-runtime 20251108), which links no system library. The default legacy runtime
+# ("0.0.0") needs libfuse.so.2, which Ubuntu 22.04 and later do not install, and its arm64 build needs the
+# unversioned libz.so, which only zlib1g-dev provides. 1.0.3 rather than 1.0.2: 1.0.2 fails to build on Ubuntu 25.10
+# (electron-builder#9598). The static runtime cannot read xz, so the image is compressed with zstd.
+toolsets:
+  appimage: '1.0.3'
+
 # Where installers are released (ever.works/downloads reads this repo). electron-builder never uploads itself:
 # `desktop-build.yml` packages with `--publish never` (which still writes the latest*.yml update manifests for this
 # target) and attaches the files with `scripts/ci/publish-desktop-release.mjs`.

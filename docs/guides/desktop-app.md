@@ -245,6 +245,8 @@ Code-signing certificates never live in the repository: the workflow maps reposi
 | **Test connection** returns **Failed** with a transport error              | DNS, TLS or the network — the message names the exact URL it could not reach.                                                                                            |
 | The URL is refused before any probe runs                                   | It carries credentials or uses a non-HTTP scheme. Both are rejected rather than silently rewritten.                                                                      |
 | A service badge sits on `starting`, then `crashed`                         | Read the log pane on the **Boot services** step; it streams both processes' output. Common cause: the database or Redis named in the env file is not up.                 |
+| The AppImage exits with `dlopen(): error loading libfuse.so.2`             | An older AppImage, built on the FUSE 2 runtime Ubuntu 22.04+ lacks. Use a current release, `sudo apt install libfuse2t64`, or run it with `--appimage-extract-and-run`.  |
+| An arm64 AppImage reports `libz.so: cannot open shared object file`        | It was packaged with electron-builder's legacy runtime. Rebuild with `toolsets.appimage: '1.0.3'` (the repo's setting), or `sudo apt install zlib1g-dev`.                |
 
 ## Related
 
