@@ -357,10 +357,11 @@ jobs:
       # ever-co/works-desktop (ever.works/downloads lists them), each installer with a <file>.sha256 beside it. Safe in
       # parallel: the script finds or creates the release and replaces an asset of the same name. A main release becomes
       # the latest one only after a cell's files are all up, so a cell that fails never leaves an empty latest release
-      # (v0.460.5). Token: in the cluster (ci-builds) GITHUB_TOKEN is the org push
-      # token, which writes to ever-co/works-desktop; naming it here is also what gives the Windows leg that token
-      # (k8s-gitops apps/ci-builds/scripts/mk_env.py). On GitHub-hosted runners the default token is scoped to this repo
-      # alone, so there set DESKTOP_RELEASE_TOKEN (contents: write on ever-co/works-desktop).
+      # (v0.460.5), and a re-run of an older tag never takes latest back from a newer release.
+      # Token: in the cluster (ci-builds) GITHUB_TOKEN is the org push token, which writes to ever-co/works-desktop;
+      # naming it here is also what gives the Windows leg that token (k8s-gitops apps/ci-builds/scripts/mk_env.py). On
+      # GitHub-hosted runners the default token is scoped to this repo alone, so there set DESKTOP_RELEASE_TOKEN
+      # (contents: write on ever-co/works-desktop).
       - name: Publish installers to GitHub Releases
         if: steps.release.outputs.publish == 'true'
         shell: bash

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 
 import {
+	CHECKSUMMED_FILE,
 	HttpError,
 	checksumFor,
 	findOrCreateRelease,
@@ -13,8 +14,8 @@ import {
 	parseArgs,
 	publish,
 	releaseBody,
-	selectFiles,
-	sha256File
+	isNewerTag,
+	selectFiles
 } from './publish-desktop-release.mjs';
 
 test('selectFiles keeps installers, blockmaps and update manifests only', () => {
@@ -179,8 +180,14 @@ test('checksumFor writes the sha256sum -c format', () => {
 	});
 });
 
+const tempDirs = [];
+after(() => {
+	for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
+
 function tempFiles(contents) {
 	const dir = mkdtempSync(path.join(os.tmpdir(), 'publish-desktop-'));
+	tempDirs.push(dir);
 	return Object.entries(contents).map(([name, content]) => {
 		const file = path.join(dir, name);
 		writeFileSync(file, content);
@@ -188,16 +195,11 @@ function tempFiles(contents) {
 	});
 }
 
-test('sha256File hashes the file contents', async () => {
-	const [file] = tempFiles({ 'hello.txt': 'hello\n' });
-	assert.equal(await sha256File(file), '5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03');
-});
-
 /**
- * A fake GitHub for publish(): the release (id 7) exists, `existing` lists the assets already on it, and `uploadStatus`
- * answers every upload. Records each request as `METHOD path` plus the body of uploads and edits.
+ * A fake GitHub for publish(): the release (id 7) exists, `existing` lists the assets already on it, `uploadStatus`
+ * answers every upload, and `latestTag` names the current latest release (none when absent). Records each request as `METHOD path` plus the body of uploads and edits.
  */
-async function withGitHub({ existing = [], uploadStatus = 201 } = {}, run) {
+async function withGitHub({ existing = [], uploadStatus = 201, latestTag } = {}, run) {
 	const requests = [];
 	const original = globalThis.fetch;
 	globalThis.fetch = async (url, init) => {
@@ -207,6 +209,8 @@ async function withGitHub({ existing = [], uploadStatus = 201 } = {}, run) {
 			status,
 			text: async () => (body === undefined ? '' : JSON.stringify(body))
 		});
+		if (init.method === 'GET' && target.endsWith('/releases/latest'))
+			return latestTag ? answer(200, { tag_name: latestTag }) : answer(404, { message: 'Not Found' });
 		if (init.method === 'GET' && target.includes('/releases/tags/')) return answer(200, { id: 7 });
 		if (init.method === 'GET' && target.includes('/releases/7/assets')) return answer(200, existing);
 		if (init.method === 'DELETE') return answer(204);
@@ -293,4 +297,47 @@ test('publish does not mark latest when an upload fails', async () => {
 			error.status === 403 &&
 			!error.requests.some((request) => request.call.startsWith('PATCH'))
 	);
+});
+
+test('CHECKSUMMED_FILE covers every installer type and nothing else', () => {
+	for (const ext of ['exe', 'dmg', 'zip', 'AppImage', 'deb', 'rpm'])
+		assert.ok(CHECKSUMMED_FILE.test(`a.${ext}`), ext);
+	for (const name of ['a.exe.blockmap', 'latest.yml', 'latest-mac.yml', 'a.exe.sha256']) {
+		assert.ok(!CHECKSUMMED_FILE.test(name), name);
+	}
+});
+
+test('publish removes the old checksum before uploading the installer', async () => {
+	const [file] = tempFiles({ 'x.exe': 'exe-bytes' });
+	const { requests } = await withGitHub({ existing: [{ id: 5, name: 'x.exe.sha256' }] }, () =>
+		publish({ ...ARGS, prerelease: true }, [file], 't')
+	);
+	const calls = requests.map((r) => r.call);
+	const deleted = calls.indexOf('DELETE /repos/ever-co/works-desktop/releases/assets/5');
+	const installer = calls.findIndex((call) => call.includes('name=x.exe') && !call.includes('.sha256'));
+	assert.ok(deleted !== -1 && deleted < installer, calls.join('\n'));
+});
+
+test('isNewerTag compares version numbers, not text', () => {
+	assert.equal(isNewerTag('v0.460.10', 'v0.460.9'), true);
+	assert.equal(isNewerTag('v1.0.0', 'v0.999.999'), true);
+	assert.equal(isNewerTag('v0.460.5', 'v0.460.5'), false);
+	assert.equal(isNewerTag('v0.460.4', 'v0.460.5'), false);
+	assert.equal(isNewerTag('not-a-version', 'v0.460.5'), false);
+});
+
+test('publish does not take latest away from a newer release (a re-run of an older build)', async () => {
+	const [file] = tempFiles({ 'x.exe': 'exe-bytes' });
+	const { requests } = await withGitHub({ latestTag: 'v0.449.25' }, () =>
+		publish({ ...ARGS, prerelease: false }, [file], 't')
+	);
+	assert.equal(requests.filter((r) => r.call.startsWith('PATCH')).length, 0);
+});
+
+test('publish marks latest when the current latest release is older', async () => {
+	const [file] = tempFiles({ 'x.exe': 'exe-bytes' });
+	const { requests } = await withGitHub({ latestTag: 'v0.449.23' }, () =>
+		publish({ ...ARGS, prerelease: false }, [file], 't')
+	);
+	assert.equal(requests.at(-1).call, 'PATCH /repos/ever-co/works-desktop/releases/7');
 });

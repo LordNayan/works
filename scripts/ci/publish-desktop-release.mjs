@@ -13,7 +13,7 @@
 // The token comes from GH_TOKEN (never an argument: arguments show in process listings). It needs contents: write on --repo.
 
 import { createHash } from 'node:crypto';
-import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,11 +35,15 @@ export function checksumFor(name, hex) {
 	return { name: `${name}.sha256`, content: `${hex}  ${name}\n` };
 }
 
-/** SHA-256 of a file as lowercase hex, streamed: installers are several hundred MiB. */
-export async function sha256File(file) {
-	const hash = createHash('sha256');
-	for await (const chunk of createReadStream(file)) hash.update(chunk);
-	return hash.digest('hex');
+/** True when tag `a` (vX.Y.Z) is a higher version than tag `b`; false when either is not a version. */
+export function isNewerTag(a, b) {
+	const parse = (tag) => /^v(\d+)\.(\d+)\.(\d+)/.exec(tag)?.slice(1).map(Number);
+	const [x, y] = [parse(a), parse(b)];
+	if (!x || !y) return false;
+	for (let i = 0; i < 3; i += 1) {
+		if (x[i] !== y[i]) return x[i] > y[i];
+	}
+	return false;
 }
 
 export function parseArgs(argv) {
@@ -179,12 +183,14 @@ async function uploadContent(args, release, name, data, token) {
 	throw new Error(`upload of ${name} kept answering 422 (name taken)`);
 }
 
-async function uploadAsset(args, release, file, token) {
-	await uploadContent(args, release, path.basename(file), readFileSync(file), token);
-}
-
 /** Make the release GitHub's latest one (what /releases/latest, the downloads page and electron-updater read). */
+// A re-run of an older build (its tag already superseded) must not take latest back from the newer release.
 export async function markLatest(args, release, token) {
+	const current = await request('GET', `${API}/repos/${args.repo}/releases/latest`, token, { accept: [200, 404] });
+	if (current.status === 200 && isNewerTag(current.json.tag_name, args.tag)) {
+		console.log(`[publish-desktop-release] ${current.json.tag_name} is newer and stays the latest release`);
+		return;
+	}
 	await request('PATCH', `${API}/repos/${args.repo}/releases/${release.id}`, token, {
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ make_latest: 'true' })
@@ -196,12 +202,18 @@ export async function publish(args, files, token) {
 	const release = await findOrCreateRelease(args, token);
 	console.log(`[publish-desktop-release] ${args.repo} ${args.tag}: ${release.html_url}`);
 	for (const file of files) {
-		await uploadAsset(args, release, file, token);
 		const name = path.basename(file);
-		if (CHECKSUMMED_FILE.test(name)) {
-			const checksum = checksumFor(name, await sha256File(file));
-			await uploadContent(args, release, checksum.name, Buffer.from(checksum.content), token);
+		const data = readFileSync(file);
+		if (!CHECKSUMMED_FILE.test(name)) {
+			await uploadContent(args, release, name, data, token);
+			continue;
 		}
+		// Hash the bytes that are uploaded. The old checksum goes first, so a run that stops between the installer and
+		// its checksum never leaves a previous build's checksum beside a new installer.
+		const checksum = checksumFor(name, createHash('sha256').update(data).digest('hex'));
+		await deleteAssetNamed(args, release, checksum.name, token);
+		await uploadContent(args, release, name, data, token);
+		await uploadContent(args, release, checksum.name, Buffer.from(checksum.content), token);
 	}
 	// Only once every file of this cell is up: the first cell to finish makes a main release the latest one.
 	if (!args.prerelease) await markLatest(args, release, token);
