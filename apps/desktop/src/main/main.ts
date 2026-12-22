@@ -511,6 +511,8 @@ function bootstrap(): void {
 			onUpdateReady: (version) => {
 				trayController.showUpdateReady(version);
 				const options: MessageBoxOptions = {
+					// Without a title, Windows shows the package name (`ever-works-desktop`) in the dialog's title bar.
+					title: 'Ever Works Desktop',
 					type: 'info',
 					buttons: ['Restart now', 'Later'],
 					defaultId: 0,
