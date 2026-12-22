@@ -1,0 +1,73 @@
+# Throwaway test for ever-co/works#3885 (auto-update) on a real Windows machine. Lives only on the
+# `test/desktop-update-windows` branch of a fork; not for merging.
+#
+# Builds the desktop app as 0.0.1, 0.0.2 and 0.0.3 with the update feed pointed at a local server, installs 0.0.1,
+# and drives both install paths: "Restart now" (0.0.1 -> 0.0.2) and "install on quit" via the tray's Quit (0.0.2 ->
+# 0.0.3). Screenshots and logs are uploaded as an artifact kept for one day.
+name: Test desktop auto-update on Windows
+
+on:
+  push:
+    branches: [test/desktop-update-windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update-windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.33.3
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter ever-works-desktop
+
+      - name: Download the Electron binary
+        working-directory: apps/desktop
+        run: node node_modules/electron/install.js
+
+      - name: Build and test the desktop shell
+        run: |
+          pnpm --filter ever-works-desktop build
+          pnpm --filter ever-works-desktop test
+          pnpm --filter ever-works-desktop bundle:skip
+
+      # Test-only: the update feed becomes a local server instead of the works-desktop GitHub releases.
+      - name: Point the update feed at a local server
+        working-directory: apps/desktop
+        run: |
+          node -e "const fs=require('fs');const f='electron-builder.yml';const s=fs.readFileSync(f,'utf8');const t=s.replace(/^publish:\r?\n(?:  .*\r?\n?)+/m,'publish:\n  provider: generic\n  url: http://127.0.0.1:8765\n');if(t===s)throw new Error('publish block not found');fs.writeFileSync(f,t)"
+          Select-String -Path electron-builder.yml -Pattern '^publish:' -Context 0,2
+
+      - name: Package 0.0.1, 0.0.2 and 0.0.3
+        working-directory: apps/desktop
+        run: |
+          foreach ($v in '0.0.1', '0.0.2', '0.0.3') {
+            node scripts/package-app.js --os win --publish never "-c.extraMetadata.version=$v" "-c.directories.output=release-$v"
+            if ($LASTEXITCODE -ne 0) { throw "packaging $v failed" }
+            Get-ChildItem "release-$v" -File | Format-Table Name, Length
+          }
+
+      - name: Run the update test
+        run: ./.github/desktop-windows-test/run-update-test.ps1 -DesktopDir apps/desktop -Out "$env:RUNNER_TEMP/evidence"
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-update-windows-evidence
+          path: ${{ runner.temp }}/evidence
+          retention-days: 1

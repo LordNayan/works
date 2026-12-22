@@ -1,0 +1,19 @@
+update feed now serves 0.0.2
+installing ever-works-desktop-x64-0.0.1.exe silently (/S)
+installed: C:\Users\runneradmin\AppData\Local\Programs\Ever Works Desktop\Ever Works Desktop.exe, version 0.0.1.0
+update dialog for 0.0.2 shown
+update feed now serves 0.0.3
+chose "Restart now" (mouse click at 524,352)
+installed version after Restart now: 0.0.2.0
+app relaunched after the update (pids 1848,2536,7952,10164)
+PATH 1 (Restart now): PASS
+update dialog for 0.0.3 shown
+chose "Later" (mouse click at 524,394)
+tray icon settings promoted: 1
+tray icon: 'Ever Works Desktop' (SystemTray.NormalButton)
+tray menu shows: Restart to update to v0.0.3
+clicked tray "Quit"
+installed version after Quit: 0.0.3.0
+app processes running after the install-on-quit: 0 (expected 0: no relaunch on quit)
+PATH 2 (install on quit): PASS
+updater cache dir: C:\Users\runneradmin\AppData\Local\ever-works-desktop-updater
