@@ -8,9 +8,12 @@
 //   node scripts/ci/publish-desktop-release.mjs --repo ever-co/works-desktop --tag v0.449.24 [--prerelease] \
 //     --source-repo ever-co/works --source-sha <sha> --dir apps/desktop/release
 //
+// Every installer also gets a `<file>.sha256` beside it, in `sha256sum -c` format, so people can check a download.
+//
 // The token comes from GH_TOKEN (never an argument: arguments show in process listings). It needs contents: write on --repo.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +25,21 @@ export const PUBLISHED_FILE = /(\.(exe|dmg|zip|AppImage|deb|rpm|blockmap)|^lates
 
 export function selectFiles(names) {
 	return names.filter((name) => PUBLISHED_FILE.test(name)).sort();
+}
+
+/** Files that get a `<file>.sha256` beside them: the installers, not their blockmaps or the update manifests. */
+export const CHECKSUMMED_FILE = /\.(exe|dmg|zip|AppImage|deb|rpm)$/;
+
+/** The checksum asset of one installer, in the format `sha256sum -c` reads. */
+export function checksumFor(name, hex) {
+	return { name: `${name}.sha256`, content: `${hex}  ${name}\n` };
+}
+
+/** SHA-256 of a file as lowercase hex, streamed: installers are several hundred MiB. */
+export async function sha256File(file) {
+	const hash = createHash('sha256');
+	for await (const chunk of createReadStream(file)) hash.update(chunk);
+	return hash.digest('hex');
 }
 
 export function parseArgs(argv) {
@@ -142,9 +160,7 @@ async function deleteAssetNamed(args, release, name, token) {
 
 // Replaces an asset of the same name (a rebuild of the same tag, or what an interrupted upload left behind: GitHub answers
 // 422 to an upload whose name is taken, so a retry deletes first).
-async function uploadAsset(args, release, file, token) {
-	const name = path.basename(file);
-	const data = readFileSync(file);
+async function uploadContent(args, release, name, data, token) {
 	const url = `${UPLOADS}/repos/${args.repo}/releases/${release.id}/assets?name=${encodeURIComponent(name)}`;
 	for (let attempt = 1; attempt <= 3; attempt += 1) {
 		await deleteAssetNamed(args, release, name, token);
@@ -161,6 +177,25 @@ async function uploadAsset(args, release, file, token) {
 	throw new Error(`upload of ${name} kept answering 422 (name taken)`);
 }
 
+async function uploadAsset(args, release, file, token) {
+	await uploadContent(args, release, path.basename(file), readFileSync(file), token);
+}
+
+/** Attach the files to the release of args.tag (found or created), each installer followed by its checksum file. */
+export async function publish(args, files, token) {
+	const release = await findOrCreateRelease(args, token);
+	console.log(`[publish-desktop-release] ${args.repo} ${args.tag}: ${release.html_url}`);
+	for (const file of files) {
+		await uploadAsset(args, release, file, token);
+		const name = path.basename(file);
+		if (CHECKSUMMED_FILE.test(name)) {
+			const checksum = checksumFor(name, await sha256File(file));
+			await uploadContent(args, release, checksum.name, Buffer.from(checksum.content), token);
+		}
+	}
+	return release;
+}
+
 async function main() {
 	const args = parseArgs(process.argv.slice(2));
 	const token = process.env.GH_TOKEN || '';
@@ -171,11 +206,7 @@ async function main() {
 		.filter((file) => statSync(file).isFile());
 	if (files.length === 0) throw new Error(`no installer files in ${args.dir}`);
 
-	const release = await findOrCreateRelease(args, token);
-	console.log(`[publish-desktop-release] ${args.repo} ${args.tag}: ${release.html_url}`);
-	for (const file of files) {
-		await uploadAsset(args, release, file, token);
-	}
+	await publish(args, files, token);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
