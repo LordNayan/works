@@ -1,4 +1,5 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron';
+import type { MessageBoxOptions } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -472,10 +473,15 @@ function bootstrap(): void {
 	});
 
 	let updates: AutoUpdates | undefined;
-	// `quitting` first: otherwise the window's close handler hides it to the tray and the app never quits to install.
-	// The services stop in `before-quit`, before the installer replaces the files they run from.
-	const installUpdate = (): void => {
+	// electron-updater starts the installer (or, for an AppImage, the new app) BEFORE it quits this one, so `before-quit`
+	// would stop the services too late: the Windows installer kills whatever still runs from the install directory, and a
+	// new AppImage loses the single-instance lock to this one. So the services stop first. `quitting` is set so the
+	// window's close handler lets the app quit instead of hiding it to the tray.
+	const installUpdate = async (): Promise<void> => {
 		quitting = true;
+		await stopServices().catch((error: unknown) =>
+			console.error('[ever-works-desktop] updater: stopping services:', error)
+		);
 		updates?.installNow();
 	};
 
@@ -486,7 +492,7 @@ function bootstrap(): void {
 		},
 		onStartServices: () => void startServices(),
 		onStopServices: () => void stopServices(),
-		onInstallUpdate: installUpdate,
+		onInstallUpdate: () => void installUpdate(),
 		onQuit: () => {
 			quitting = true;
 			app.quit();
@@ -504,18 +510,21 @@ function bootstrap(): void {
 		updates = startAutoUpdates({
 			onUpdateReady: (version) => {
 				trayController.showUpdateReady(version);
-				void dialog
-					.showMessageBox(window, {
-						type: 'info',
-						buttons: ['Restart now', 'Later'],
-						defaultId: 0,
-						cancelId: 1,
-						message: `Ever Works Desktop ${version} is ready`,
-						detail: 'Restart now to install it, or it installs the next time you quit the app.'
-					})
-					.then(({ response }) => {
-						if (response === 0) installUpdate();
-					});
+				const options: MessageBoxOptions = {
+					type: 'info',
+					buttons: ['Restart now', 'Later'],
+					defaultId: 0,
+					cancelId: 1,
+					message: `Ever Works Desktop ${version} is ready`,
+					detail: 'Restart now to install it, or it installs the next time you quit the app.'
+				};
+				// A window hidden to the tray would hide its dialog with it (an invisible sheet on macOS).
+				const shown = window.isVisible()
+					? dialog.showMessageBox(window, options)
+					: dialog.showMessageBox(options);
+				void shown.then(({ response }) => {
+					if (response === 0) void installUpdate();
+				});
 			}
 		});
 	}

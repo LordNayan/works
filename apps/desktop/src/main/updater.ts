@@ -41,13 +41,20 @@ export function startAutoUpdates(options: { onUpdateReady(version: string): void
 	// two only keep an unhandled event or rejection from reaching the process; they do not log it again.
 	autoUpdater.on('error', () => undefined);
 
+	// With autoDownload the download runs as a separate promise (`downloadPromise`); a failed download (network,
+	// checksum, macOS refusing an unsigned app) rejects it, so it needs its own handler too.
 	const check = (): void => {
-		autoUpdater.checkForUpdates().catch(() => undefined);
+		autoUpdater
+			.checkForUpdates()
+			.then((result) => result?.downloadPromise?.catch(() => undefined))
+			.catch(() => undefined);
 	};
 	check();
 	setInterval(check, UPDATE_CHECK_INTERVAL_MS);
 
 	return {
-		installNow: () => autoUpdater.quitAndInstall()
+		// Silent, then start the new version: the Windows installer is the assisted one (oneClick: false), and its wizard
+		// should not reappear for an update.
+		installNow: () => autoUpdater.quitAndInstall(true, true)
 	};
 }
