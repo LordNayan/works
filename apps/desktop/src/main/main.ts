@@ -1,8 +1,10 @@
-import { BrowserWindow, app, ipcMain, shell } from 'electron';
+import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { withDefaultPackagesDir } from './packages-dir';
+import type { AutoUpdates } from './updater';
+import { startAutoUpdates } from './updater';
 import type {
 	DesktopConfig,
 	DesktopMode,
@@ -28,6 +30,7 @@ import {
 import { ProcessManager } from '../services/process-manager';
 import type { CommandRunner } from '../services/prereq-check';
 import { checkPrerequisites } from '../services/prereq-check';
+import { shouldRunUpdater } from '../services/update-policy';
 import { allowedOriginsFor, probeRemote, resolveRemoteConnection } from '../services/remote-connection';
 import type { LayoutIo, LayoutProbeInput, RuntimeLayout } from '../services/runtime-layout';
 import { resolveRuntimeLayout, resolveServiceLaunch, toLayoutSummary } from '../services/runtime-layout';
@@ -468,18 +471,54 @@ function bootstrap(): void {
 		}
 	});
 
-	createTray({
+	let updates: AutoUpdates | undefined;
+	// `quitting` first: otherwise the window's close handler hides it to the tray and the app never quits to install.
+	// The services stop in `before-quit`, before the installer replaces the files they run from.
+	const installUpdate = (): void => {
+		quitting = true;
+		updates?.installNow();
+	};
+
+	const trayController = createTray({
 		onShow: () => {
 			window.show();
 			window.focus();
 		},
 		onStartServices: () => void startServices(),
 		onStopServices: () => void stopServices(),
+		onInstallUpdate: installUpdate,
 		onQuit: () => {
 			quitting = true;
 			app.quit();
 		}
 	});
+
+	if (
+		shouldRunUpdater({
+			isPackaged: app.isPackaged,
+			platform: process.platform,
+			repoRootOverride: process.env.EVER_WORKS_REPO_ROOT,
+			appImagePath: process.env.APPIMAGE
+		})
+	) {
+		updates = startAutoUpdates({
+			onUpdateReady: (version) => {
+				trayController.showUpdateReady(version);
+				void dialog
+					.showMessageBox(window, {
+						type: 'info',
+						buttons: ['Restart now', 'Later'],
+						defaultId: 0,
+						cancelId: 1,
+						message: `Ever Works Desktop ${version} is ready`,
+						detail: 'Restart now to install it, or it installs the next time you quit the app.'
+					})
+					.then(({ response }) => {
+						if (response === 0) installUpdate();
+					});
+			}
+		});
+	}
 
 	app.on('before-quit', (event) => {
 		quitting = true;

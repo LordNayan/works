@@ -166,7 +166,19 @@ Once the wizard is done, the app opens on its status screen instead:
 - **Local-stack mode** — one row per supervised service with its state and pid, and **Start all**, **Stop all**, **Open app**.
 - **Client mode** — a **Remote** badge with the instance's label, web URL and **API** URL, and **Open Ever Works**.
 
-The tray icon (tooltip _Ever Works Desktop_) carries **Open Ever Works**, **Start services**, **Stop services** and **Quit**, so a running local stack keeps working with the window closed.
+The tray icon (tooltip _Ever Works Desktop_) carries **Open Ever Works**, **Start services**, **Stop services** and **Quit**, so a running local stack keeps working with the window closed. Once an update has downloaded, **Restart to update to vX.Y.Z** appears at the top of that menu.
+
+## Updates
+
+An installed app keeps itself up to date from the releases on `ever-co/works-desktop`. It checks at launch and every four hours, and only takes stable releases (the latest release, built from `main`), never the prereleases built from `stage`. A newer version downloads in the background; then a dialog, _Ever Works Desktop X.Y.Z is ready_, offers **Restart now** or **Later**, and the tray gains **Restart to update to vX.Y.Z**. **Later** installs it the next time you quit the app. Either way the API and web processes stop first, so the installer can replace the files they run from.
+
+A failed check (no network, or a release whose update files are not up yet) only writes an `[ever-works-desktop] updater:` line to the log and tries again at the next check.
+
+The app does not update itself when:
+
+- it was installed from the `.deb` package (the system package manager owns that install; install the newer `.deb` by hand, or use the AppImage);
+- it runs from source (`pnpm --filter ever-works-desktop start`) or with `EVER_WORKS_REPO_ROOT` pointing at a checkout;
+- it is an unsigned macOS build (macOS only installs updates to a signed app; the refusal is logged).
 
 ## The Desktop Node worker
 

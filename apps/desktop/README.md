@@ -80,8 +80,11 @@ client mode.
 - `src/main/` — Electron main process (single-instance lock, window + tray, IPC wiring, secure
   defaults: `contextIsolation` on, `nodeIntegration` off, sandboxed preload).
 - `src/main/preload.ts` — minimal typed IPC bridge (`window.everworks`).
+- `src/main/updater.ts` — electron-updater against the `ever-co/works-desktop` releases (stable only);
+  `src/services/update-policy.ts` decides when it runs.
 - `src/services/` — pure, unit-tested logic: `process-manager.ts`, `runtime-layout.ts`,
-  `remote-connection.ts`, `runtime-setup.ts`, `prereq-check.ts`, `health.ts`, `signing-plan.ts`.
+  `remote-connection.ts`, `runtime-setup.ts`, `prereq-check.ts`, `health.ts`, `signing-plan.ts`,
+  `update-policy.ts`.
 - `src/renderer/` — small React/Vite UI for the pre-boot wizard + status screen only.
 - `src/shared/` — IPC contract + runtime catalog shared across processes.
 - `scripts/` — `prepare-bundle.js` (runtime payload staging) and `package-app.js`
@@ -151,4 +154,4 @@ without it (`bundle:strict`); `workflow_dispatch` stages it on Linux, or on all 
 
 - Electron e2e (smoke-launch the shell, drive the wizard via Playwright's `_electron`) — unit tests
   cover the pure logic today.
-- Auto-update channels on top of the now-signed artifacts.
+- A prerelease update channel (builds from `stage`); today the app takes stable releases only.
