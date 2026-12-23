@@ -479,9 +479,9 @@ function bootstrap(): void {
 	// window's close handler lets the app quit instead of hiding it to the tray.
 	const installUpdate = async (): Promise<void> => {
 		quitting = true;
-		await stopServices().catch((error: unknown) =>
-			console.error('[ever-works-desktop] updater: stopping services:', error)
-		);
+		await stopServices().catch((error: unknown) => {
+			console.error('[ever-works-desktop] updater: stopping services:', error);
+		});
 		updates?.installNow();
 	};
 

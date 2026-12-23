@@ -23,7 +23,12 @@ export interface TrayController {
 function buildMenu(handlers: TrayHandlers, updateVersion?: string): Menu {
 	const updateItems: MenuItemConstructorOptions[] = updateVersion
 		? [
-				{ label: `Restart to update to v${updateVersion}`, click: () => handlers.onInstallUpdate() },
+				{
+					label: `Restart to update to v${updateVersion}`,
+					click: () => {
+						handlers.onInstallUpdate();
+					}
+				},
 				{ type: 'separator' }
 			]
 		: [];

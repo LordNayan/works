@@ -22,9 +22,15 @@ export function startAutoUpdates(options: { onUpdateReady(version: string): void
 	autoUpdater.autoInstallOnAppQuit = true;
 	autoUpdater.allowPrerelease = false;
 	autoUpdater.logger = {
-		info: (message) => log('info', message),
-		warn: (message) => log('warn', message),
-		error: (message) => log('error', message),
+		info: (message) => {
+			log('info', message);
+		},
+		warn: (message) => {
+			log('warn', message);
+		},
+		error: (message) => {
+			log('error', message);
+		},
 		debug: () => undefined
 	};
 
